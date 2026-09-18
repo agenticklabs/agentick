@@ -5,11 +5,17 @@
  * The app folds the executors into `ctxExtensions`; this types the slots.
  */
 
-import type { EmbeddingModelExecutorProtocol, ImageModelExecutorProtocol } from "@agentick/spec";
+import type {
+  DecisionModelExecutorProtocol,
+  EmbeddingModelExecutorProtocol,
+  ImageModelExecutorProtocol,
+} from "@agentick/spec";
 
 declare module "@agentick/spec" {
   interface ToolHandlerCtxExtensions {
     readonly images?: ImageModelExecutorProtocol;
     readonly embeddings?: EmbeddingModelExecutorProtocol;
+    /** The decision-model family (ADR 112). */
+    readonly decisions?: DecisionModelExecutorProtocol;
   }
 }

@@ -12,6 +12,11 @@
 
 import { Effect } from "effect";
 import type {
+  DecideInput,
+  DecideResult,
+  DecisionModelAdapter,
+  DecisionModelExecutorProtocol,
+  DecisionQuestions,
   EmbedInput,
   EmbedResult,
   EmbeddingModelAdapter,
@@ -50,6 +55,7 @@ declare module "@agentick/runtime" {
       output: ImageGenerateResult;
     };
     "model:embed": { input: ModalityCall<EmbedInput>; output: EmbedResult };
+    "model:decide": { input: ModalityCall<DecideInput>; output: DecideResult };
   }
 }
 
@@ -135,6 +141,7 @@ abstract class ModalityExecutor<I, R> extends BaseHarness<typeof SURFACE> {
 
 export type ImageModelExecutorOptions = ModalityExecutorOptions<ImageModelAdapter>;
 export type EmbeddingModelExecutorOptions = ModalityExecutorOptions<EmbeddingModelAdapter>;
+export type DecisionModelExecutorOptions = ModalityExecutorOptions<DecisionModelAdapter>;
 
 export class ImageModelExecutor
   extends ModalityExecutor<ImageGenerateInput, ImageGenerateResult>
@@ -222,6 +229,55 @@ export class EmbeddingModelExecutor
     return {
       [`${ns}.embedding.model`]: this.target.modelId,
       ...(input !== undefined ? { [`${ns}.embedding.count`]: input.input.length } : {}),
+    };
+  }
+}
+
+export class DecisionModelExecutor
+  extends ModalityExecutor<DecideInput, DecideResult>
+  implements DecisionModelExecutorProtocol
+{
+  readonly family = "decision-model" as const;
+
+  constructor(
+    scopeId: string,
+    journal: OperationJournal,
+    bus: EventBus,
+    inbox: MessageInbox,
+    options: DecisionModelExecutorOptions,
+  ) {
+    const { adapter } = options;
+    super(
+      scopeId,
+      journal,
+      bus,
+      inbox,
+      options,
+      {
+        target: adapter.target,
+        call: (input, signal) => adapter.decide(input, signal),
+        ...(adapter.mapProviderError
+          ? { mapProviderError: adapter.mapProviderError.bind(adapter) }
+          : {}),
+      },
+      { name: "model:decide", description: "the decision provider call" },
+    );
+  }
+
+  decide<const Q extends DecisionQuestions>(
+    input: DecideInput<Q>,
+    opts?: ModalityCallOptions,
+  ): Promise<DecideResult<Q>> {
+    return this.run(input, opts) as Promise<DecideResult<Q>>;
+  }
+
+  protected familyAttributes(input: DecideInput | undefined): Readonly<Record<string, unknown>> {
+    const ns = this.telemetryNamespace;
+    return {
+      [`${ns}.decision.model`]: this.target.modelId,
+      ...(input !== undefined
+        ? { [`${ns}.decision.questions`]: Object.keys(input.questions).length }
+        : {}),
     };
   }
 }

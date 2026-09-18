@@ -33,6 +33,8 @@ import "./augment.js";
 export {
   ImageModelExecutor,
   EmbeddingModelExecutor,
+  DecisionModelExecutor,
   type ImageModelExecutorOptions,
   type EmbeddingModelExecutorOptions,
+  type DecisionModelExecutorOptions,
 } from "./modality-executor.js";

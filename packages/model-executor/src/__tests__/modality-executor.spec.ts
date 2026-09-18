@@ -5,12 +5,20 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { EmbeddingModelAdapter, ImageModelAdapter } from "@agentick/spec";
-import { SPEC_VERSION, isExecuteError } from "@agentick/spec";
+import type {
+  DecisionModelAdapter,
+  EmbeddingModelAdapter,
+  ImageModelAdapter,
+} from "@agentick/spec";
+import { SPEC_VERSION, decisions, isExecuteError } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 
-import { EmbeddingModelExecutor, ImageModelExecutor } from "../modality-executor.js";
+import {
+  DecisionModelExecutor,
+  EmbeddingModelExecutor,
+  ImageModelExecutor,
+} from "../modality-executor.js";
 
 const PNG = "iVBORw0KGgo=";
 
@@ -119,5 +127,85 @@ describe("EmbeddingModelExecutor", () => {
     ]);
     expect(result.dimensions).toBe(2);
     expect(exec.family).toBe("embedding-model");
+  });
+});
+
+function decisionAdapter(calls: unknown[] = []): DecisionModelAdapter {
+  return {
+    provider: "stub",
+    target: { kind: "decision-model", provider: "stub", modelId: "dec-1" },
+    async decide(input) {
+      calls.push(input);
+      const answers = Object.fromEntries(
+        Object.keys(input.questions).map((name) => [name, { type: "noul", probability: 0.9 }]),
+      );
+      return {
+        specVersion: SPEC_VERSION,
+        output: [blocks.json(answers)],
+        answers: answers as never,
+        usage: { inputTokens: 12, outputTokens: 0, totalTokens: 12 },
+      };
+    },
+  };
+}
+
+describe("DecisionModelExecutor", () => {
+  it("decide runs the adapter through the model:decide command, answers typed from the questions", async () => {
+    const { journal, bus, inbox } = substrate();
+    const calls: unknown[] = [];
+    const exec = new DecisionModelExecutor("t:decisions", journal, bus, inbox, {
+      adapter: decisionAdapter(calls),
+    });
+    await exec.ready;
+
+    const result = await exec.decide({
+      state: "refund me",
+      questions: { refund: decisions.noul("Refund?") },
+    });
+
+    expect(result.answers.refund.probability).toBe(0.9);
+    expect(result.output[0]).toMatchObject({ type: "json" });
+    expect(calls[0]).toMatchObject({ state: "refund me" });
+    expect(exec.family).toBe("decision-model");
+    expect(exec.target.modelId).toBe("dec-1");
+  });
+
+  it("the guard-bag key vetoes the call before the adapter runs", async () => {
+    const { journal, bus, inbox } = substrate();
+    const calls: unknown[] = [];
+    const exec = new DecisionModelExecutor("t:decisions", journal, bus, inbox, {
+      adapter: decisionAdapter(calls),
+    });
+    await exec.ready;
+    exec.guard({
+      modelDecide: (call) =>
+        Object.keys(call.input.questions).length > 8
+          ? { kind: "veto", reason: "too many questions" }
+          : undefined,
+    });
+
+    const questions = Object.fromEntries(
+      Array.from({ length: 9 }, (_, i) => [`q${i}`, decisions.noul(`Q${i}?`)]),
+    );
+    await expect(exec.decide({ state: "x", questions })).rejects.toThrow(/vetoed/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a raw provider throw arrives as the typed ExecuteErrorChannel", async () => {
+    const { journal, bus, inbox } = substrate();
+    const adapter: DecisionModelAdapter = {
+      ...decisionAdapter(),
+      async decide() {
+        throw Object.assign(new Error("rate limited"), { status: 429 });
+      },
+    };
+    const exec = new DecisionModelExecutor("t:decisions", journal, bus, inbox, { adapter });
+    await exec.ready;
+
+    const failure = await exec
+      .decide({ state: "x", questions: { q: decisions.noul("?") } })
+      .catch((e) => e);
+    expect(isExecuteError(failure)).toBe(true);
+    expect(failure).toMatchObject({ status: 429 });
   });
 });
