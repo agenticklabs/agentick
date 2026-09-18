@@ -1,0 +1,64 @@
+{
+  "name": "@agentick/model-typesafe",
+  "version": "1.0.0-next.216",
+  "description": "TypeSafe.ai (System One) DecisionModelAdapter for Agentick v2 (ADR 112). typesafe.decisions(model?, options?) — typed questions in, calibrated answers out. Zero Effect, zero substrate.",
+  "keywords": [
+    "agent",
+    "agentick",
+    "ai",
+    "decision",
+    "executor",
+    "harness",
+    "typesafe"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/model-typesafe"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "dependencies": {
+    "@agentick/model": "workspace:*",
+    "@agentick/spec": "workspace:*",
+    "@typesafe-ai/sdk": "^0.6.0"
+  },
+  "devDependencies": {
+    "@agentick/model-executor": "workspace:*",
+    "@agentick/runtime": "workspace:*"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
