@@ -48,6 +48,11 @@
       "types": "./src/blocks/index.ts",
       "import": "./src/blocks/index.ts",
       "default": "./src/blocks/index.ts"
+    },
+    "./decisions": {
+      "types": "./src/decisions/index.ts",
+      "import": "./src/decisions/index.ts",
+      "default": "./src/decisions/index.ts"
     }
   },
   "publishConfig": {
@@ -77,6 +82,11 @@
         "types": "./dist/blocks/index.d.ts",
         "import": "./dist/blocks/index.js",
         "default": "./dist/blocks/index.js"
+      },
+      "./decisions": {
+        "types": "./dist/decisions/index.d.ts",
+        "import": "./dist/decisions/index.js",
+        "default": "./dist/decisions/index.js"
       }
     },
     "main": "./dist/index.js",
@@ -94,6 +104,9 @@
         ],
         "blocks": [
           "./dist/blocks/index.d.ts"
+        ],
+        "decisions": [
+          "./dist/decisions/index.d.ts"
         ]
       }
     }

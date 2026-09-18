@@ -34,6 +34,7 @@ import type {
   ImageGenerateInput,
   ImageGenerateResult,
 } from "../data/modalities.js";
+import type { DecideInput, DecideResult, DecisionQuestions } from "../data/decisions.js";
 import type { ExecutionTarget, LanguageModelTarget } from "../data/execution-target.js";
 import type {
   ExecutionResult,
@@ -818,6 +819,42 @@ export function isEmbeddingModelAdapter(v: unknown): v is EmbeddingModelAdapter 
     typeof v === "object" &&
     v !== null &&
     typeof (v as EmbeddingModelAdapter).embed === "function" &&
+    !("family" in v)
+  );
+}
+
+// ============================================================================
+// decision-model family (ADR 112) — typed questions in, calibrated answers out
+// ============================================================================
+
+export interface DecisionModelAdapter {
+  readonly provider: string;
+  /** `kind: "decision-model"`. */
+  readonly target: ExecutionTarget;
+  decide<const Q extends DecisionQuestions>(
+    input: DecideInput<Q>,
+    signal?: AbortSignal,
+  ): Promise<DecideResult<Q>>;
+  mapProviderError?(cause: unknown): ExecuteErrorChannel;
+}
+
+export interface DecisionModelExecutorProtocol {
+  readonly family: "decision-model";
+  readonly target: ExecutionTarget;
+  readonly ready: Promise<void>;
+  /** The `model:decide` command. */
+  decide<const Q extends DecisionQuestions>(
+    input: DecideInput<Q>,
+    opts?: ModalityCallOptions,
+  ): Promise<DecideResult<Q>>;
+}
+
+/** Structural guard for the `decisions:` app slot. */
+export function isDecisionModelAdapter(v: unknown): v is DecisionModelAdapter {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    typeof (v as DecisionModelAdapter).decide === "function" &&
     !("family" in v)
   );
 }
