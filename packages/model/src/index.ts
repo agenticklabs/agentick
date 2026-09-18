@@ -30,6 +30,11 @@ export {
   type LanguageModelAdapterDefinition,
   type StreamAccumulatorView,
 } from "./language-model-adapter.js";
+export {
+  defineDecisionModelAdapter,
+  type DecisionModelAdapterDefinition,
+  type DecisionWire,
+} from "./decision-model-adapter.js";
 export { StreamAccumulator, type AccumToolCall } from "./stream-accumulator.js";
 export { type DeltaTransform, composeTransforms, identityTransform } from "./delta-transform.js";
 export {
