@@ -50,6 +50,8 @@ import type {
   ImageModelExecutorProtocol,
   EmbeddingModelAdapter,
   EmbeddingModelExecutorProtocol,
+  DecisionModelAdapter,
+  DecisionModelExecutorProtocol,
   ModelFacts,
   TaskRecord,
   TaskWakePolicy,
@@ -73,6 +75,7 @@ import { buildTelemetryExport } from "./telemetry-wiring.js";
 import {
   ImageModelExecutor,
   EmbeddingModelExecutor,
+  DecisionModelExecutor,
   LanguageModelExecutor as TheLanguageModelExecutor,
 } from "@agentick/model-executor";
 import {
@@ -103,6 +106,7 @@ import {
 import {
   isImageModelAdapter,
   isEmbeddingModelAdapter,
+  isDecisionModelAdapter,
   AppClosedError,
   AppExecutionFailed,
   BranchSourceEntryNotFoundError,
@@ -394,6 +398,8 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
   readonly images?: ImageModelAdapter | ImageModelExecutorProtocol;
   /** The `embedding-model` family slot — as `images`, reaching tools as `ctx.embeddings`. */
   readonly embeddings?: EmbeddingModelAdapter | EmbeddingModelExecutorProtocol;
+  /** The `decision-model` family slot (ADR 112) — as `images`, reaching tools as `ctx.decisions`. */
+  readonly decisions?: DecisionModelAdapter | DecisionModelExecutorProtocol;
   /**
    * Credential providers for this app (ADR 107) — one per namespace, each
    * resolving what a principal acts WITH. Registered into the gateway's harness
@@ -979,6 +985,7 @@ export class AppHarness<P = unknown>
   /** ADR 105 family executors — `undefined` when the slot was not configured. */
   readonly images: ImageModelExecutorProtocol | undefined;
   readonly embeddings: EmbeddingModelExecutorProtocol | undefined;
+  readonly decisions: DecisionModelExecutorProtocol | undefined;
   /** ADR 107 — always present: the gateway's registry, or this app's own. */
   readonly credentials: CredentialsHarnessProtocol;
   private readonly target: ExecutionTarget | undefined;
@@ -1427,6 +1434,16 @@ export class AppHarness<P = unknown>
               interceptorParent: this,
             })
           : options.embeddings;
+    this.decisions =
+      options.decisions === undefined
+        ? undefined
+        : isDecisionModelAdapter(options.decisions)
+          ? new DecisionModelExecutor(`${appId}:decisions`, journal, bus, inbox, {
+              adapter: options.decisions,
+              inheritedInterceptors: this.resolvedInterceptors(),
+              interceptorParent: this,
+            })
+          : options.decisions;
     // ADR 89 §2 — the adapter→executor builder threaded into every session so
     // `session.model.setModel(adapter)` matches construction's `model` sugar.
     // Injected UNLESS the app supplied a BYO `modelExecutor` (that app opted out
@@ -2980,6 +2997,7 @@ export class AppHarness<P = unknown>
     // ADR 105 — the modality executors, as `ctx.images` / `ctx.embeddings`.
     if (this.images !== undefined) ctxExtensionEntries.images = this.images;
     if (this.embeddings !== undefined) ctxExtensionEntries.embeddings = this.embeddings;
+    if (this.decisions !== undefined) ctxExtensionEntries.decisions = this.decisions;
     const ctxExtensions: Readonly<Record<string, unknown>> | undefined =
       Object.keys(ctxExtensionEntries).length > 0 ? ctxExtensionEntries : undefined;
 
