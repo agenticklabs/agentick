@@ -42,6 +42,11 @@ function dispatchOf(name: string, toolCallId: string, input: unknown = {}): Disp
   };
 }
 
+/** Raw middleware sees every op on the harness; a dispatch input is the one carrying `context`. */
+function isDispatch(input: unknown): input is DispatchInput {
+  return typeof input === "object" && input !== null && "context" in input;
+}
+
 describe("ToolExecutorHarness — .fx.use(middleware)", () => {
   it("wraps the dispatch body — sees both input and result", async () => {
     const observed: Array<{ phase: string; payload: unknown }> = [];
@@ -55,8 +60,11 @@ describe("ToolExecutorHarness — .fx.use(middleware)", () => {
       ],
     });
 
+    // Raw `.fx.use` is global: it wraps the nested `tool:confirm` op too, so
+    // scope to the dispatch command by its input.
     harness.fx.use((input, next) =>
       Effect.gen(function* () {
+        if (!isDispatch(input)) return yield* next(input);
         observed.push({ phase: "before", payload: input });
         const result = yield* next(input);
         observed.push({ phase: "after", payload: result });
@@ -85,6 +93,7 @@ describe("ToolExecutorHarness — .fx.use(middleware)", () => {
 
     harness.fx.use((input, next) =>
       Effect.gen(function* () {
+        if (!isDispatch(input)) return yield* next(input);
         order.push("A-in");
         const r = yield* next(input);
         order.push("A-out");
@@ -93,6 +102,7 @@ describe("ToolExecutorHarness — .fx.use(middleware)", () => {
     );
     harness.fx.use((input, next) =>
       Effect.gen(function* () {
+        if (!isDispatch(input)) return yield* next(input);
         order.push("B-in");
         const r = yield* next(input);
         order.push("B-out");
@@ -117,6 +127,7 @@ describe("ToolExecutorHarness — .fx.use(middleware)", () => {
     });
     const unsub = harness.fx.use((input, next) =>
       Effect.gen(function* () {
+        if (!isDispatch(input)) return yield* next(input);
         count++;
         return yield* next(input);
       }),

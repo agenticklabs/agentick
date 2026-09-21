@@ -307,6 +307,15 @@ the two authorization subjects cleanly.
 
 ### 6.1 One choke point, one port
 
+> **Amendment — 2026-09-21 (blueprint 114, built).** The seam landed as a
+> COMMAND, not a port: `tool:confirm`, internal, nested in dispatch, with
+> `ask` on its input projected from the annotations. Policy is a hook on it
+> (`onToolConfirm`) or a guard before it; `allow | deny | ask` is `next` with
+> `ask` set, a returned denial, or a veto. `learn()`, `PolicyRule`, the
+> `backend` string and §6.2's narrowing cascade are NOT framework shape —
+> rules-as-data is one hook an adopter may write, and "always" replies are
+> learned from the resolution `next` returns. `confirmationPolicy` is gone.
+
 Every model action flows through `ToolExecutor.dispatch`. The existing gate
 (`requiresConfirmation` + the hint-derived default + `confirmationPolicy` +
 elicitation confirmation) generalizes in place into the `DispatchPolicy` port:

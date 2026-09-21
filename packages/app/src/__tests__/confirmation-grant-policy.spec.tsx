@@ -1,7 +1,7 @@
 /**
  * "Always allow this tool" is an APPLICATION feature, built from two pieces
  * the framework does ship: the decision it publishes on
- * `DispatchResult.confirmation`, and the `confirmationPolicy` seam it consults
+ * `DispatchResult.confirmation`, and the `onToolConfirm` hook it consults
  * before asking. Nothing in the framework remembers the grant — this file is
  * the whole pattern, written the way an adopter writes it.
  */
@@ -93,17 +93,19 @@ describe("AppHarness — an adopter's standing grants", () => {
         ],
       ]),
       hooks: {
-        onAfterToolDispatch: (result) => {
-          const decision = result.confirmation;
-          if (decision?.outcome === "approved" && decision.always === true) {
-            granted.add(`${decision.sessionId}:${decision.toolName}`);
+        // The whole standing-grant pattern in one place: read the store
+        // before `next`, write it after — both halves closed over one key.
+        onToolConfirm: async (confirm, next) => {
+          const key = `${confirm.sessionId}:${confirm.declaration.name}`;
+          if (confirm.ask && granted.has(key)) return next({ ...confirm, ask: false });
+          const resolution = await next(confirm);
+          if (resolution.outcome === "approved" && resolution.always === true) {
+            granted.add(key);
           }
-          return result;
+          return resolution;
         },
       },
       toolExecutor: {
-        confirmationPolicy: ({ declaration, ctx, toolVerdict }) =>
-          granted.has(`${ctx.sessionId}:${declaration.name}`) ? false : toolVerdict,
         // A re-ask must fail fast rather than hang out the test timeout.
         defaultConfirmationTimeoutMs: 1_000,
       },

@@ -9,7 +9,7 @@
  *     decision is the application's job.
  *   - A tool that declares no verdict of its own gets one derived from its
  *     advisory hints, which an explicit `requiresConfirmation` — and above
- *     that a `confirmationPolicy` — outranks.
+ *     that an `onToolConfirm` hook — outranks.
  */
 
 import { describe, expect, it } from "vitest";
@@ -122,6 +122,7 @@ describe("ToolExecutorHarness — the decision rides the dispatch result", () =>
     const result = await dispatchP;
 
     expect(result.confirmation).toEqual({
+      asked: true,
       toolUseId: "tc-1",
       toolName: "delete-file",
       sessionId: "sess-decide",
@@ -210,6 +211,7 @@ describe("ToolExecutorHarness — the decision rides the dispatch result", () =>
 
     expect(rejection).toBeInstanceOf(ToolConfirmationTimeoutError);
     expect((rejection as ToolConfirmationTimeoutError).confirmation).toEqual({
+      asked: true,
       toolUseId: "tc-4",
       toolName: "delete-file",
       sessionId: "sess-expire",
@@ -384,17 +386,13 @@ describe("ToolExecutorHarness — the verdict a tool did not declare", () => {
     expect(ran.count).toBe(1);
   });
 
-  it("the policy outranks both — a read-only tool it forces an ask on is asked about", async () => {
+  it("a hook outranks the hints — a read-only tool it asks about is asked about", async () => {
     const ran = { count: 0 };
-    const verdicts: boolean[] = [];
     const { harness, bus, elicitation } = await createTestHarness({
       tools: [toolWith({ readOnlyHint: true })],
       handlers: [okHandler(ran)],
-      confirmationPolicy: ({ toolVerdict }) => {
-        verdicts.push(toolVerdict);
-        return true;
-      },
     });
+    harness.hooks.onToolConfirm((confirm, next) => next({ ...confirm, ask: true }));
 
     const idP = nextElicitationCorrelationId(bus);
     const dispatchP = harness.dispatch(dispatchOf("tc-hint-5"));
@@ -405,8 +403,7 @@ describe("ToolExecutorHarness — the verdict a tool did not declare", () => {
     });
     const result = await dispatchP;
 
-    expect(verdicts).toEqual([false]);
-    expect(result.confirmation?.outcome).toBe("approved");
+    expect(result.confirmation).toMatchObject({ outcome: "approved", asked: true });
     expect(ran.count).toBe(1);
   });
 });

@@ -20,7 +20,6 @@ import type {
   ElicitationHarnessProtocol,
   Resources,
   TasksHarnessProtocol,
-  ToolConfirmationPolicy,
   ToolHandler,
   ToolRegistration,
   ToolGroupInfo,
@@ -105,17 +104,9 @@ export interface ToolExecutorHarnessOptions {
   readonly defaultConfirmationTimeoutMs?: number;
 
   /**
-   * Deployment-wide confirmation policy — the final say on whether the
-   * confirmation gate asks, for EVERY dispatch. Receives the tool's own
-   * resolved `requiresConfirmation` as `toolVerdict` and composes with it
-   * (defer / force / suppress). See {@link ToolConfirmationPolicy}. Absent:
-   * the tool's own verdict stands, exactly as before.
-   */
-  readonly confirmationPolicy?: ToolConfirmationPolicy;
-
-  /**
    * Admission policy — may this actor call this tool at all — consulted
-   * before the confirmation gate. See {@link ToolDispatchPolicy}. Absent:
+   * before `tool:confirm`. Whether to ASK is that command's business and a
+   * hook on it (`onToolConfirm`). See {@link ToolDispatchPolicy}. Absent:
    * {@link speakOnlyForNonOwners} — owner turns unchanged, non-owner turns
    * speak and do not dispatch.
    */

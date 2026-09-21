@@ -247,11 +247,13 @@ export interface DispatchResult {
    */
   readonly presentation?: ToolPresentation;
   /**
-   * How the confirmation gate settled, when the gate asked at all. Absent
-   * for a dispatch nobody was asked about. The framework publishes the
-   * decision and forgets it — an interceptor reading this is how a `reply.
-   * always` grant becomes durable (see {@link ToolConfirmationResolution}).
-   * A `timeout` rejects instead, carrying the same record on the error.
+   * How the confirmation settled, when there was a decision: an approval
+   * somebody gave, or a denial (by the user, or by a hook that refused
+   * without asking). Absent for a dispatch nobody decided about. The
+   * framework publishes the decision and forgets it — an interceptor reading
+   * this is how a `reply.always` grant becomes durable (see
+   * {@link ToolConfirmationResolution}). A `timeout` rejects instead,
+   * carrying the same record on the error.
    */
   readonly confirmation?: ToolConfirmationResolution;
   readonly metadata?: Readonly<Record<string, unknown>>;
@@ -663,12 +665,20 @@ export interface ToolConfirmationResolution {
   /** The session whose gate asked — the scope any grant written from this belongs to. */
   readonly sessionId: string;
   readonly outcome: "approved" | "denied" | "timeout" | "aborted";
+  /**
+   * Whether anyone was asked. `false` with `outcome: "approved"` is the
+   * `tool:confirm` command resolving without an elicitation — the tool's
+   * annotations or a hook said not to ask. That record is the command's
+   * output and what a hook's `next` returns; it is not stamped on the
+   * dispatch result.
+   */
+  readonly asked: boolean;
   /** The validated arguments the ask carried, before any host edit. */
   readonly arguments: Readonly<Record<string, unknown>>;
   /**
    * The host asked for a standing grant. The framework RELAYS it and forgets
    * it — remembering a decision is application policy, written from this
-   * record and read back through {@link ToolConfirmationPolicy}.
+   * record and read back from a hook on the `tool:confirm` command.
    */
   readonly always?: boolean;
   readonly reason?: string;

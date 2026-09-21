@@ -67,3 +67,4 @@ export type {
   ValidatorResult,
 } from "./types.js";
 export { speakOnlyForNonOwners, PROCEED, assertDispatchVerdict } from "./dispatch-policy.js";
+export { askFromAnnotations, hintedVerdict, denied, type ToolConfirmInput } from "./confirm.js";

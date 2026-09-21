@@ -287,55 +287,125 @@ const transfer = createTool({
 ```
 
 - **`confirmationMessage`** — static string or a per-call function (sync or async) over the validated input + ctx. Becomes the elicitation `message`; unset falls back to `Approve tool "<name>"?`.
-- **`confirmationPreview`** — awaited at the gate and merged under `metadata.preview`, leaving `toolUseId` / `toolName` / `arguments` intact, so a client renders a diff or a cost breakdown without a bespoke channel.
+- **`confirmationPreview`** — awaited before the ask and sent under `metadata.preview`, leaving `toolUseId` / `toolName` / `arguments` intact, so a client renders a diff or a cost breakdown without a bespoke channel.
 
 The wire envelope is an ordinary elicitation with `hints.kind === "tool_confirmation"`. Approval requires `accepted` **and** `reply.approved === true`; every other outcome — declined, cancelled, aborted, schema violation, accepted-with-`approved: false` — becomes a denial-shaped result (`isError: true`, `executedBy: "agentick"` because the tool never ran). `reply.modifiedArguments` is re-validated before the handler runs. A wait past the bound is `ToolConfirmationTimeoutError`.
 
 ### When a tool declares no verdict
 
-A tool with no `requiresConfirmation` of its own gets one from its advisory hints: `destructiveHint: true` asks, `readOnlyHint: true` never does (MCP scopes the destructive hint to writes, so read-only wins when a server sends both), and a tool that says neither is not gated. An explicit `requiresConfirmation` outranks the hints; the policy below outranks everything.
+A tool with no `requiresConfirmation` of its own gets one from its advisory hints: `destructiveHint: true` asks, `readOnlyHint: true` never does (MCP scopes the destructive hint to writes, so read-only wins when a server sends both), and a tool that says neither is not gated. An explicit `requiresConfirmation` outranks the hints. That projection is `askFromAnnotations`, exported; it fills `ask` on the command below, and a hook may rewrite it.
 
-This is what makes `withMCP` safe by default. The MCP spec's default for an omitted `destructiveHint` is `true`, `withMCP` materializes that default rather than dropping it, and so **an MCP tool whose server annotated nothing is confirmed** — no policy required. A server that declares `readOnlyHint: true` opts its tool out.
+This is what makes `withMCP` safe by default. The MCP spec's default for an omitted `destructiveHint` is `true`, `withMCP` materializes that default rather than dropping it, and so **an MCP tool whose server annotated nothing is confirmed** — no hook required. A server that declares `readOnlyHint: true` opts its tool out.
 
-### Deployment-wide policy
+### `tool:confirm` — the ask as a command
 
-`confirmationPolicy` (a harness option, reachable through `createApp({ toolExecutor })`) is the executor-level counterpart to the per-tool seam: ONE function consulted for **every** dispatch, with the final say on whether the gate asks. It receives the tool's own resolved verdict, so it composes rather than replaces:
+Whether to ask, and the asking, is its own command inside dispatch: `tool:confirm`, `exposure: "internal"`, reachable only from the dispatch body. Its input is everything the ask is made of:
 
 ```ts
-createApp(root, {
-  toolExecutor: {
-    confirmationPolicy: async ({ declaration, ctx, toolVerdict }) => {
-      if (await grants.allowed(ctx.sessionId, declaration.name)) return false; // standing grant
-      return toolVerdict; // otherwise the tool's own word stands
-    },
-  },
+interface ToolConfirmInput {
+  declaration: ToolDeclaration;
+  input: unknown; // validated
+  toolCallId: string;
+  sessionId?: string; // the dispatch's scope; executionId and tickId ride too
+  ask: boolean; // projected from the annotations
+  declared: boolean; // the tool itself asked, not the hints
+  message?: string; // ── what the user sees ──
+  preview?: unknown; //   diff, cost, anything the UI renders beside the arguments
+  timeoutMs?: number; //  how long the ask waits
+}
+```
+
+The body is dumb. `ask: false` resolves as approved without asking. `ask: true` sends exactly this elicitation, built from the input it was handed and nothing else:
+
+```ts
+elicitation.elicit({
+  message: confirm.message,
+  schema: TOOL_CONFIRMATION_REPLY_SCHEMA, // { approved, always?, modifiedArguments?, reason? }
+  hints: { kind: "tool_confirmation" },
+  metadata: { toolUseId, toolName, arguments: confirm.input, preview: confirm.preview },
 });
 ```
 
-- Return `toolVerdict` to defer, `true` to force an ask the tool did not request, `false` to suppress one a standing grant covers. Async, so a grant lookup can hit a store.
-- `toolVerdict` already folds in the hint-derived default above — declarations and hints are handled before your policy runs, so policy code is only ever about what the _deployment_ knows: grants, principals, environments.
-- The hints (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) are typed members of `ToolAnnotations` if a policy wants to read them directly; `withMCP` projects them from the server's advertisement, dropping wrong-typed values rather than trusting them.
+That is the envelope a host UI renders and an MCP client receives as `elicitation/create`. `message`, `preview` and `timeoutMs` are resolved from `confirmationMessage` / `confirmationPreview` / `confirmationTimeoutMs` **before any hook runs**, so they are ordinary fields on the input by the time you see them. The command answers with a `ToolConfirmationResolution`; its `asked` says whether anyone was.
+
+`createApp({ hooks })` carries `onToolConfirm`, which wraps the command: `(confirm, next, ctx) => resolution`. `ctx` is the interceptor ctx every hook gets — `principal`, `actor`, session and execution ids, `log`, `trace`, `run`. Whatever you pass to `next` is what the body sends. Return a resolution instead and nobody is asked.
+
+Change what the user sees:
+
+```ts
+hooks: {
+  onToolConfirm: async (confirm, next, ctx) => {
+    if (!confirm.ask) return next(confirm);
+    const tenant = await tenantName(ctx.principal);
+    return next({
+      ...confirm,
+      message: `${confirm.message} This changes ${tenant}'s live records.`,
+      preview: { ...(confirm.preview as object), tenant },
+      timeoutMs: 60_000,
+    });
+  },
+},
+```
+
+Ask for every write:
+
+```ts
+hooks: {
+  onToolConfirm: (confirm, next) => {
+    if (confirm.declaration.annotations?.readOnlyHint) return next(confirm);
+    return next({ ...confirm, ask: true });
+  },
+},
+```
+
+Deny without asking:
+
+```ts
+hooks: {
+  onToolConfirm: async (confirm, next) => {
+    if (await tenantDenies(confirm)) return denied(confirm, "disabled for this account");
+    return next(confirm);
+  },
+},
+```
+
+Or as a guard, which runs before any hook and answers with a verdict:
+
+```ts
+guards: {
+  toolConfirm: async (confirm) => {
+    if (await tenantDenies(confirm)) return { kind: "veto", reason: "disabled for this account" };
+    return undefined;
+  },
+},
+```
+
+A veto is the same soft error.
+
+There is one confirmation dialog per dispatch and the body sends it. A hook shapes it through the input; it does not send its own. A hook that needs to ask the user something _else_ first — a justification, a second factor — uses the elicitation harness on its own ctx, and that is a separate prompt before the confirmation, not instead of it.
+
+A mode is which hook is registered; every registrar returns `off()`. A session-level hook wraps inside an app-level one by the command cascade. `onBeforeToolConfirm` and `onAfterToolConfirm` exist too, as for every verb.
 
 ### Standing grants — an application feature
 
-The framework respects what a tool declares and publishes what a host decided. It does **not** remember the decision: `reply.always` is relayed on the record and nothing more, so the second call is asked about exactly like the first unless your policy says otherwise. Memory is yours, and it takes two pieces you already have.
+The framework respects what a tool declares and publishes what a host decided. It does **not** remember the decision: `reply.always` is relayed on the record and nothing more, so the second call is asked about exactly like the first unless your hook says otherwise. Memory is yours, and it takes one hook: read the store before `next`, write it after.
 
-Every dispatch the gate asked about carries a `ToolConfirmationResolution` on `result.confirmation`. Read it from the house interceptor plane and write whatever store the policy reads:
+Every dispatch somebody decided about carries a `ToolConfirmationResolution` on `result.confirmation`. The same record is what `next` returns inside `onToolConfirm`:
 
 ```ts
 createApp(root, {
   hooks: {
-    onAfterToolDispatch: (result) => {
-      const decision = result.confirmation;
-      if (decision?.outcome === "approved" && decision.always) {
-        void grants.record(decision.sessionId, decision.toolName);
+    onToolConfirm: async (confirm, next) => {
+      if (!confirm.ask || confirm.declared) return next(confirm);
+      if (await grants.allowed(confirm.sessionId, confirm.declaration.name)) {
+        return next({ ...confirm, ask: false });
       }
-      return result;
+      const resolution = await next(confirm);
+      if (resolution.outcome === "approved" && resolution.always) {
+        await grants.record(resolution.sessionId, resolution.toolName);
+      }
+      return resolution;
     },
-  },
-  toolExecutor: {
-    confirmationPolicy: async ({ declaration, ctx, toolVerdict }) =>
-      (await grants.allowed(ctx.sessionId, declaration.name)) ? false : toolVerdict,
   },
 });
 ```
@@ -343,9 +413,9 @@ createApp(root, {
 - `outcome` is `"approved" | "denied" | "timeout" | "aborted"` — an expired ask and a torn-down one are nobody deciding, not denials, and an audit log that cannot tell them apart is lying. The record also carries `toolUseId`, `toolName`, `sessionId`, the `arguments` that were asked about, and `reason` / `modifiedArguments` when the host supplied them.
 - `toolName` is the CANONICAL name — the declaration's own, never the alias the call was dispatched by. Key a grants store on it and a later call under any of the tool's names is covered.
 - The `timeout` arm rejects rather than resolving, so it has no `DispatchResult` to ride: it arrives as `ToolConfirmationTimeoutError.confirmation` instead.
-- Present only when the gate actually asked. A dispatch the policy waved through leaves `result.confirmation` undefined.
+- Present only when there was a decision — an approval somebody gave, or a denial by the user or by a hook. A dispatch the projection or a hook waved through leaves `result.confirmation` undefined.
 - Present only for an approval that will actually run: if the host's `modifiedArguments` fail re-validation, the dispatch rejects and nothing claims an approval.
-- Scope is your call. The example keys grants by session; keying by user or workspace, expiring them, or persisting them across processes are all the same two pieces with a different store behind them.
+- Scope is your call. The example keys grants by session; keying by user or workspace, expiring them, or persisting them across processes are the same hook with a different store behind it.
 
 > [!WARNING]
 > **Not a security boundary.** `requiresConfirmation`, `guardDispatch`, and `exposure` are policy seams — they shape what the model is offered and when a human approves. A call that clears the gate runs with the host process's full permissions, and inspecting command strings inside a predicate is advisory UX, not containment (pipes, base64, and heredocs defeat textual filtering). The confinement boundary is OS-level and lives in the sandbox provider.
@@ -873,7 +943,7 @@ Types: `ClientToolCall`, `ClientToolCallHandle`, `ClientToolCallsHandle`, `Clien
 - `src/__tests__/tool-result-currency.spec.ts` — string / array / envelope currency, `isError` (soft, resolves) vs throw (hard, rejects), `structuredContent` × `outputSchema` validation, and that a smuggled `executedBy`/`durationMs` is ignored top-level and inside `metadata`.
 - `src/__tests__/registry.spec.ts` + `layered-tools.spec.ts` — multi-binding storage, idempotency and shape-conflict, every precedence rung, filter-before-precedence, `replaceCompilerSlice`, `removeWhere`, and the execution-tail serialization guarantee.
 - `src/__tests__/tools-handle.spec.ts` — `session.tools`: `ToolInfo` projection, exposure filter, name-then-alias `get`/`has`, canonical-name dispatch binding, and the two subscription shapes.
-- `src/__tests__/confirmation-resolution.spec.ts` + `@agentick/app`'s `confirmation-grant-policy.spec.tsx` — the record stamped on `result.confirmation` for an approval (canonically named, carrying the pre-edit `arguments` beside the host's `modifiedArguments`), a denial with its reason, and a caller-abort told apart from a denial by `outcome`; the timeout arm rejecting and carrying the same record on the error; a dispatch nobody was asked about leaving `result.confirmation` undefined; an alias dispatch asked about and reported under the declaration's own name; `always: true` relayed but NOT remembered, so the next call is asked about again; an approval whose `modifiedArguments` fail validation rejecting with nothing claiming approval and the handler never running; the hint-derived default verdict in all five of its arms (destructive asks, read-only never does, read-only beating destructive, an unhinted tool ungated, an explicit `requiresConfirmation: false` beating a destructive hint, and a policy forcing an ask on a read-only tool); and — through `createApp` — the whole standing-grant pattern as an adopter writes it: an `onAfterToolDispatch` hook recording `result.confirmation` into a store a `confirmationPolicy` reads back, asked once and never again, with the same app minus the policy re-asking until it times out.
+- `src/__tests__/confirm.spec.ts` (the command: resolves unasked, asks, journals under the dispatch op; a hook forces, retires, remembers, denies; a guard vetoes first; the projection) + `src/__tests__/confirmation-resolution.spec.ts` + `@agentick/app`'s `confirmation-grant-policy.spec.tsx` — the record stamped on `result.confirmation` for an approval (canonically named, carrying the pre-edit `arguments` beside the host's `modifiedArguments`), a denial with its reason, and a caller-abort told apart from a denial by `outcome`; the timeout arm rejecting and carrying the same record on the error; a dispatch nobody was asked about leaving `result.confirmation` undefined; an alias dispatch asked about and reported under the declaration's own name; `always: true` relayed but NOT remembered, so the next call is asked about again; an approval whose `modifiedArguments` fail validation rejecting with nothing claiming approval and the handler never running; the hint-derived default verdict in all five of its arms (destructive asks, read-only never does, read-only beating destructive, an unhinted tool ungated, an explicit `requiresConfirmation: false` beating a destructive hint, and a hook forcing an ask on a read-only tool); and — through `createApp` — the whole standing-grant pattern as an adopter writes it: one `onToolConfirm` hook reading a store before `next` and recording `result.confirmation` after, asked once and never again, with the same app minus the hook re-asking until it times out.
 - `src/__tests__/confirmation.spec.ts` + `confirmation-seams.spec.ts` — approve / deny / declined / `always` / `modifiedArguments` / abort / timeout, the wire envelope's `hints.kind` and metadata, `confirmationMessage` (string, sync and async function, default-prompt regression), `confirmationPreview` merging under `metadata.preview`, callable `defaultResult`, and dispatch by alias.
 - `src/__tests__/client-tools.spec.ts` + `pending-snapshot.spec.ts` — async `requiresConfirmation` predicates, `requiresResponse` suspend/relay/resume, fire-and-forget notify, timeout fallback and `ToolCallTimeoutError`, bare-string relay normalization, the unspoofable `executedBy: "client"`, unknown-correlation no-op, the present-but-unresolvable `handlerRef` regression guard, gating before relay, and the mid-call snapshot frame.
 - `src/__tests__/readme-client-tools.spec.ts` — the `readSelection` / `navigateTo` examples on this page, compiled and run against the public `/client` entry with a real zod schema: the handler's input inferred off the schema with no cast, the schema projected to the JSON Schema the wire carries, and neither example carrying a routing rule of its own.

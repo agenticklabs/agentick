@@ -329,21 +329,28 @@ interface ToolConfirmationResolution {
 ```
 
 The resolution is PUBLISHED, not remembered. It rides
-`DispatchResult.confirmation` for the three arms that resolve and
-`ToolConfirmationTimeoutError.confirmation` for the one that rejects, so an
-`onAfterToolDispatch` hook sees every decision. `always: true` is relayed on
-that record and nothing more — the executor holds no allow-list, and a
-deployment that wants a standing grant writes one from the hook and reads it
-back through `confirmationPolicy`. `modifiedArguments` causes a re-validation
-pass before handler invocation; an edit that fails it rejects the dispatch, so
-no record claims an approval that never ran.
+`DispatchResult.confirmation` for the three arms that decide and
+`ToolConfirmationTimeoutError.confirmation` for the one arm that rejects. `always: true` is relayed on that record and nothing more — the
+executor holds no allow-list; a deployment that wants a standing grant reads
+its store before `next` and writes it after, in one `onToolConfirm` hook.
+`modifiedArguments` causes a re-validation pass before handler invocation; an
+edit that fails it rejects the dispatch, so no record claims an approval that
+never ran.
 
-A tool that declares no `requiresConfirmation` gets a verdict derived from its
-advisory hints — `destructiveHint: true` asks, `readOnlyHint: true` never does
-(read-only wins when both are set, per MCP's own scoping). `withMCP`
-materializes the MCP spec's absence-defaults, so a server that annotated
-nothing yields a destructive tool and its calls are confirmed with no adopter
-policy in the path.
+**The ask is a command (blueprint 114).** `tool:confirm`, `exposure:
+"internal"`, nested inside the dispatch body via `commandEffect` so its
+envelope parents under the dispatch op. Its input is the declaration, the
+validated input, the call id, what the user will see
+(`message`, `preview`, `timeoutMs`, resolved before any hook), and `ask` — projected from the tool's
+annotations by `askFromAnnotations` (`requiresConfirmation` if declared, else
+`destructiveHint: true` asks, `readOnlyHint: true` never does, read-only wins
+when both are sent) with `declared` saying which. The body asks iff `ask`.
+Being a command, it takes `onToolConfirm` / `onBeforeToolConfirm` /
+`onAfterToolConfirm` and `guards.toolConfirm` on `createApp` like every verb;
+that is the whole policy surface — there is no executor-level confirmation
+option. `withMCP` materializes the MCP spec's absence-defaults, so a server
+that annotated nothing yields a destructive tool and its calls are confirmed
+with no hook in the path.
 
 `DiffPreviewMetadata` (file edit tools) is `[V1-INHERITED]`.
 

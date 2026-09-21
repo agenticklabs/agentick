@@ -147,6 +147,7 @@ describe("@agentick/spec — tool executor protocol", () => {
         toolName: "fs.delete",
         sessionId: "s_1",
         outcome: "approved",
+        asked: true,
         arguments: { path: "/tmp/foo" },
         always: true,
         modifiedArguments: { path: "/tmp/foo-renamed" },
@@ -156,6 +157,7 @@ describe("@agentick/spec — tool executor protocol", () => {
         toolName: "fs.delete",
         sessionId: "s_1",
         outcome: "denied",
+        asked: true,
         arguments: { path: "/tmp/foo" },
         reason: "policy denies fs.delete",
       };
@@ -164,6 +166,7 @@ describe("@agentick/spec — tool executor protocol", () => {
         toolName: "fs.delete",
         sessionId: "s_1",
         outcome: "timeout",
+        asked: true,
         arguments: { path: "/tmp/foo" },
       };
       const abandoned: ToolConfirmationResolution = {
@@ -171,6 +174,7 @@ describe("@agentick/spec — tool executor protocol", () => {
         toolName: "fs.delete",
         sessionId: "s_1",
         outcome: "aborted",
+        asked: true,
         arguments: { path: "/tmp/foo" },
       };
       expect([granted.outcome, denied.outcome, expired.outcome, abandoned.outcome]).toEqual([

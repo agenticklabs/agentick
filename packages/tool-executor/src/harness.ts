@@ -60,8 +60,6 @@ import type {
   SubstrateError,
   TaskHandle,
   TasksHarnessProtocol,
-  ToolAnnotations,
-  ToolConfirmationPolicy,
   ToolConfirmationResolution,
   ToolDeclaration,
   ToolExecutorErrorChannel,
@@ -96,11 +94,16 @@ import {
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
+import { TOOL_CONFIRMATION_KIND, TOOL_CONFIRMATION_REPLY_SCHEMA } from "./confirmation-schema.js";
 import {
-  TOOL_CONFIRMATION_KIND,
-  TOOL_CONFIRMATION_REPLY_SCHEMA,
-  type ToolConfirmationReply,
-} from "./confirmation-schema.js";
+  askFromAnnotations,
+  confirmationBase,
+  denialReason,
+  extractReply,
+  wasAborted,
+  type ConfirmationElicitResult,
+  type ToolConfirmInput,
+} from "./confirm.js";
 import {
   TOOL_CALL_CHANNEL,
   TOOL_CLIENT_CALL_COMMAND,
@@ -169,7 +172,6 @@ export class ToolExecutorHarness
   private readonly stateStore = new Map<string, unknown>();
   private readonly defaultTimeoutMs?: number;
   private readonly defaultConfirmationTimeoutMs?: number;
-  private readonly confirmationPolicy?: ToolConfirmationPolicy;
   private readonly dispatchPolicy: ToolDispatchPolicy;
   private readonly channelPublisher?: ChannelPublisher;
   private readonly elicitation: ElicitationHarnessProtocol;
@@ -230,7 +232,6 @@ export class ToolExecutorHarness
     this.handlerResolver = options.handlerResolver;
     this.defaultTimeoutMs = options.defaultTimeoutMs;
     this.defaultConfirmationTimeoutMs = options.defaultConfirmationTimeoutMs;
-    this.confirmationPolicy = options.confirmationPolicy;
     this.dispatchPolicy = options.dispatchPolicy ?? speakOnlyForNonOwners;
     this.channelPublisher = options.channelPublisher;
     this.elicitation = options.elicitation;
@@ -280,6 +281,20 @@ export class ToolExecutorHarness
           tickId: i.context.tickId,
         }),
       handler: (i) => this.dispatchBody(i),
+    });
+
+    // `tool:confirm` — the ask-or-not step of a dispatch as its own command
+    // (blueprint 114). Internal: only the dispatch body reaches it, no facade.
+    // Hookable like every verb: `onToolConfirm` wraps it, `guards.toolConfirm`
+    // vetoes before it. Op id keyed by the tool call so a replayed dispatch
+    // replays the same confirmation envelope.
+    this.command<ToolConfirmInput, ToolConfirmationResolution, ToolConfirmationTimeoutError>({
+      name: "tool:confirm",
+      exposure: "internal",
+      opId: (i) => `tool:confirm:${i.toolCallId}`,
+      scope: (i) =>
+        omitUndefined({ sessionId: i.sessionId, executionId: i.executionId, tickId: i.tickId }),
+      handler: (i) => this.confirmBody(i),
     });
 
     // Eager registrations applied synchronously so callers can dispatch
@@ -723,6 +738,80 @@ export class ToolExecutorHarness
    * / `Effect.sync` and receive scope through the explicit `ctx` arg
    * the harness builds from the operation input.
    */
+  /**
+   * The `tool:confirm` body. Dumb by design: resolves approved without an ask
+   * when `ask` is false; otherwise elicits with the standard confirmation
+   * envelope and maps the reply onto a resolution. Timeout is the one arm that
+   * rejects (existing contract — the loop sees `ToolConfirmationTimeoutError`).
+   */
+  private confirmBody(
+    confirm: ToolConfirmInput,
+  ): Effect.Effect<ToolConfirmationResolution, ToolConfirmationTimeoutError, never> {
+    return Effect.gen(this, function* () {
+      const base = confirmationBase(confirm, this.scopeId);
+      if (!confirm.ask) {
+        return { ...base, outcome: "approved", asked: false } satisfies ToolConfirmationResolution;
+      }
+
+      // The envelope is built from the input the hooks handed down — message,
+      // preview, timeout — nothing is resolved here. The dispatch's signal flows through to the elicitation registry; an
+      // inbox abort or caller abort settles the pending elicit with
+      // `{ outcome: "failed", failure.kind: "aborted" }`.
+      const elicit = this.elicitation.elicit(
+        {
+          message: confirm.message ?? `Approve tool "${confirm.declaration.name}"?`,
+          schema: TOOL_CONFIRMATION_REPLY_SCHEMA,
+          hints: { kind: TOOL_CONFIRMATION_KIND },
+          metadata: {
+            toolUseId: base.toolUseId,
+            toolName: base.toolName,
+            arguments: base.arguments,
+            ...(confirm.preview !== undefined ? { preview: confirm.preview } : {}),
+          },
+        },
+        {
+          ...omitUndefined({
+            timeoutMs: confirm.timeoutMs,
+            // The dispatch this ask belongs to, by its call id: its abort
+            // controller settles the pending ask on `tool:abort` / caller abort.
+            signal: this.inFlight.get(confirm.toolCallId)?.controller.signal,
+          }),
+        },
+      );
+      const elicitResult = (yield* Effect.promise(() => elicit)) as ConfirmationElicitResult;
+
+      if (elicitResult.outcome === "failed" && elicitResult.failure.kind === "timeout") {
+        return yield* Effect.fail(
+          new ToolConfirmationTimeoutError({
+            toolName: confirm.declaration.name,
+            ms: confirm.timeoutMs ?? 0,
+            confirmation: { ...base, outcome: "timeout", asked: true },
+          }),
+        );
+      }
+
+      // Approval requires accepted + reply.approved === true. Every other
+      // path — declined, cancelled, failed.aborted, failed.schema_violation,
+      // accepted-with-approved-false — refuses. Only the ANSWERED refusals are
+      // denials: an ask torn down by an abort was never decided.
+      const reply = extractReply(elicitResult);
+      if (reply?.approved !== true) {
+        return {
+          ...base,
+          outcome: wasAborted(elicitResult) ? "aborted" : "denied",
+          asked: true,
+          ...omitUndefined({ reason: denialReason(elicitResult, reply) }),
+        } satisfies ToolConfirmationResolution;
+      }
+      return {
+        ...base,
+        outcome: "approved",
+        asked: true,
+        ...omitUndefined({ always: reply.always, modifiedArguments: reply.modifiedArguments }),
+      } satisfies ToolConfirmationResolution;
+    });
+  }
+
   private dispatchBody(input: DispatchInput): Effect.Effect<DispatchResult, unknown, never> {
     return Effect.gen(this, function* () {
       const reg = this.registry.get(input.name);
@@ -1086,176 +1175,101 @@ export class ToolExecutorHarness
         return vetoResult;
       }
 
-      // ─── Confirmation gate ──────────────────────────────────────────
-      // Tools whose `requiresConfirmation` resolves truthy route through
-      // the ElicitationHarness. `true` always confirms; a predicate is
-      // evaluated (sync or async) against the validated input + this ctx.
-      // The wire envelope is the standard elicitation shape
-      // (session:channel:elicitation, hints.kind === "tool_confirmation");
-      // the response is validated against TOOL_CONFIRMATION_REPLY_SCHEMA.
-      // Applies to client-handled tools too — they gate BEFORE relaying.
-      const requiresConfirmation = reg.declaration.annotations?.requiresConfirmation;
-      const toolVerdict =
-        requiresConfirmation === undefined
-          ? hintedConfirmationVerdict(reg.declaration.annotations)
-          : typeof requiresConfirmation === "function"
-            ? yield* Effect.promise(() => Promise.resolve(requiresConfirmation(validated, ctx)))
-            : requiresConfirmation === true;
-      // The deployment-wide policy gets the FINAL say, with the tool's own
-      // verdict in hand — force, suppress, or defer. Session-scoped `always`
-      // grants (a user's confirmation reply) still short-circuit below.
-      const policy = this.confirmationPolicy;
-      const needsConfirmation =
-        policy !== undefined
-          ? yield* Effect.promise(() =>
-              Promise.resolve(
-                policy({ declaration: reg.declaration, input: validated, ctx, toolVerdict }),
-              ),
-            )
-          : toolVerdict;
-      // A decision is keyed by the declaration's own name: `input.name` may be
-      // an alias the registry resolved, and a store keyed on the alias
-      // recognizes nothing when the next call arrives under the real name.
-      const canonicalName = reg.declaration.name;
-      let confirmation: ToolConfirmationResolution | undefined;
-      if (needsConfirmation) {
-        const asked = {
-          toolUseId: input.toolCallId,
-          toolName: canonicalName,
-          sessionId: input.context.sessionId ?? this.scopeId,
-          arguments: validated as Record<string, unknown>,
-        } as const;
-        const confirmationTimeoutMs =
-          reg.declaration.annotations?.confirmationTimeoutMs ??
-          input.confirmationTimeoutMs ??
-          this.defaultConfirmationTimeoutMs;
-
-        // Confirmation seams (restored from v1) — evaluated INTO the
-        // existing elicit `message` / `metadata` slots, no new elicit
-        // machinery. `confirmationMessage` is a static string OR a per-call
-        // function on the validated input + ctx; it becomes the elicit
-        // `message`, falling back to the default prompt. `confirmationPreview`
-        // is awaited and merged under `metadata.preview` so the existing
-        // `toolUseId` / `toolName` / `arguments` keys stay intact.
-        const confirmationAnnotations = reg.declaration.annotations;
-        const confirmationMessage = confirmationAnnotations?.confirmationMessage;
-        const message =
-          (typeof confirmationMessage === "function"
+      // ─── Confirmation — `tool:confirm` ──────────────────────────────
+      // A nested command (blueprint 114): the body asks only when `ask` is
+      // true, and `ask` is the tool's own word projected from its annotations.
+      // A hook on the command may rewrite it, or answer without asking. The
+      // wire envelope is the standard elicitation shape
+      // (session:channel:elicitation, hints.kind === "tool_confirmation").
+      // Applies to client-handled tools too — they are asked about BEFORE
+      // relaying. `commandEffect`, not the facade: the op must parent under
+      // THIS fiber so the envelope threads `parentOpId` and an abort upstream
+      // reaches the pending ask.
+      const confirmationAnnotations = reg.declaration.annotations;
+      const projected = yield* Effect.promise(() =>
+        askFromAnnotations(reg.declaration, validated, ctx),
+      );
+      // What the user sees — message and preview — is resolved HERE so it
+      // rides the input past the hooks, and only when there is an ask to
+      // attach it to: a per-call `confirmationMessage` must not run for a
+      // dispatch nobody will be asked about.
+      const confirmationMessage = confirmationAnnotations?.confirmationMessage;
+      const message = !projected.ask
+        ? undefined
+        : ((typeof confirmationMessage === "function"
             ? yield* Effect.promise(() => Promise.resolve(confirmationMessage(validated, ctx)))
-            : confirmationMessage) ?? `Approve tool "${canonicalName}"?`;
-        const confirmationPreview = confirmationAnnotations?.confirmationPreview;
-        const preview =
-          confirmationPreview !== undefined
-            ? yield* Effect.promise(() => confirmationPreview(validated, ctx))
-            : undefined;
+            : confirmationMessage) ?? `Approve tool "${reg.declaration.name}"?`);
+      const confirmationPreview = confirmationAnnotations?.confirmationPreview;
+      const preview =
+        projected.ask && confirmationPreview !== undefined
+          ? yield* Effect.promise(() => confirmationPreview(validated, ctx))
+          : undefined;
+      const confirmationTimeoutMs =
+        confirmationAnnotations?.confirmationTimeoutMs ??
+        input.confirmationTimeoutMs ??
+        this.defaultConfirmationTimeoutMs;
+      const confirmation = yield* this.commandEffect<
+        ToolConfirmInput,
+        ToolConfirmationResolution,
+        ToolConfirmationTimeoutError
+      >("tool:confirm", {
+        declaration: reg.declaration,
+        input: validated,
+        toolCallId: input.toolCallId,
+        ...omitUndefined({
+          sessionId: input.context.sessionId,
+          executionId: input.context.executionId,
+          tickId: input.context.tickId,
+        }),
+        ask: projected.ask,
+        declared: projected.declared,
+        ...omitUndefined({ message, preview, timeoutMs: confirmationTimeoutMs }),
+      });
 
-        // The signal flows through to the elicitation registry; an
-        // inbox abort or caller signal abort settles the pending
-        // elicit with `{ outcome: "failed", failure.kind: "aborted" }`.
-        const elicit = this.elicitation.elicit(
-          {
-            message,
-            schema: TOOL_CONFIRMATION_REPLY_SCHEMA,
-            hints: { kind: TOOL_CONFIRMATION_KIND },
-            metadata: {
-              toolUseId: input.toolCallId,
-              toolName: canonicalName,
-              arguments: validated as Record<string, unknown>,
-              ...(preview !== undefined ? { preview } : {}),
-            },
-          },
-          {
-            ...omitUndefined({ timeoutMs: confirmationTimeoutMs }),
-            signal: controller.signal,
-          },
-        );
+      if (confirmation.outcome !== "approved") {
+        callerSignal?.removeEventListener("abort", onCallerAbort);
+        this.inFlight.delete(input.toolCallId);
+        const denialResult: DispatchResult = {
+          toolCallId: input.toolCallId,
+          name: input.name,
+          // Denial is a SOFT error (ADR 70): the dispatch completed, the
+          // model sees the denial text and can adapt. HARD failures reject.
+          isError: true,
+          content: [
+            blocks.text(
+              confirmation.reason
+                ? `Tool "${input.name}" denied: ${confirmation.reason}`
+                : `Tool "${input.name}" denied by user.`,
+            ),
+          ],
+          // A DENIAL is produced by the confirmation step — the tool never
+          // ran, so declaration provenance (`mcp:<serverId>`) would claim an
+          // execution that never happened. `executedBy` means "who ran the
+          // tool"; on a denial that is the framework.
+          executedBy: "agentick",
+          durationMs: 0,
+          confirmation,
+        };
+        return denialResult;
+      }
 
-        // `Effect.promise` bridges the elicit() Promise into the
-        // surrounding Effect generator. elicit() never throws for
-        // form-mode requests; URL-mode would throw but tool
-        // confirmation only ever sends form-mode.
-        const elicitResult = yield* Effect.promise(() => elicit);
-
-        // Timeout → caller error so the loop sees it via
-        // ToolConfirmationTimeoutError (existing contract).
-        if (elicitResult.outcome === "failed" && elicitResult.failure.kind === "timeout") {
+      // Re-validate when the host returned modifiedArguments — the user may
+      // have edited the call before approving. An edit that fails validation
+      // rejects the dispatch: the approved call never ran.
+      if (confirmation.modifiedArguments !== undefined) {
+        const revalidated = yield* Effect.tryPromise({
+          try: async () => validator.validate(confirmation.modifiedArguments),
+          catch: (cause): { readonly _tag: "ToolValidationError"; readonly cause: unknown } => ({
+            _tag: "ToolValidationError",
+            cause,
+          }),
+        });
+        if (isValidationFailure(revalidated)) {
           return yield* Effect.fail(
-            new ToolConfirmationTimeoutError({
-              toolName: input.name,
-              ms: confirmationTimeoutMs ?? 0,
-              confirmation: { ...asked, outcome: "timeout" },
-            }),
+            new ToolValidationError({ toolName: input.name, issues: revalidated.issues }),
           );
         }
-
-        // Approval requires accepted + reply.approved === true. Every
-        // other path — declined, cancelled, failed.aborted,
-        // failed.schema_violation, or accepted-with-approved-false —
-        // refuses the dispatch. Only the ANSWERED refusals are reported as
-        // denials: an ask torn down by an abort was never decided.
-        const reply = extractReply(elicitResult);
-        const approved = reply?.approved === true;
-
-        if (!approved) {
-          callerSignal?.removeEventListener("abort", onCallerAbort);
-          this.inFlight.delete(input.toolCallId);
-          const denyReason = denialReason(elicitResult, reply);
-          const denialResult: DispatchResult = {
-            toolCallId: input.toolCallId,
-            name: input.name,
-            // Denial is a SOFT error (ADR 70): the dispatch completed, the
-            // model sees the denial text and can adapt. HARD failures reject.
-            isError: true,
-            content: [
-              blocks.text(
-                denyReason
-                  ? `Tool "${input.name}" denied: ${denyReason}`
-                  : `Tool "${input.name}" denied by user.`,
-              ),
-            ],
-            // A DENIAL is produced by the agentick confirmation gate — the
-            // tool never ran, so declaration provenance (`mcp:<serverId>`)
-            // would claim an execution that never happened. `executedBy`
-            // means "who ran the tool"; on a denial that is the framework.
-            executedBy: "agentick",
-            durationMs: 0,
-            confirmation: {
-              ...asked,
-              outcome: wasAborted(elicitResult) ? "aborted" : "denied",
-              ...omitUndefined({ reason: denyReason }),
-            },
-          };
-          return denialResult;
-        }
-
-        // Re-validate when the host returns modifiedArguments — the
-        // user may have edited the call before approving. An edit that fails
-        // validation rejects the dispatch, so the approval record below is
-        // never written: the approved call never ran.
-        if (reply!.modifiedArguments !== undefined) {
-          const revalidated = yield* Effect.tryPromise({
-            try: async () => validator.validate(reply!.modifiedArguments),
-            catch: (cause): { readonly _tag: "ToolValidationError"; readonly cause: unknown } => ({
-              _tag: "ToolValidationError",
-              cause,
-            }),
-          });
-          if (isValidationFailure(revalidated)) {
-            return yield* Effect.fail(
-              new ToolValidationError({ toolName: input.name, issues: revalidated.issues }),
-            );
-          }
-          validated = revalidated.value;
-        }
-
-        confirmation = {
-          ...asked,
-          outcome: "approved",
-          ...omitUndefined({
-            always: reply!.always,
-            modifiedArguments: reply!.modifiedArguments,
-          }),
-        };
+        validated = revalidated.value;
       }
 
       // ─── Tool-call presentation (Pass B) ────────────────────────────
@@ -1425,7 +1439,7 @@ export class ToolExecutorHarness
           executedBy: "client",
           durationMs: Date.now() - started,
           presentation,
-          ...(confirmation !== undefined ? { confirmation } : {}),
+          ...(confirmation.asked ? { confirmation } : {}),
         };
         return clientResult;
       }
@@ -1662,7 +1676,7 @@ export class ToolExecutorHarness
           executedBy: reg.declaration.annotations?.executedBy ?? "agentick",
           durationMs: Date.now() - started,
           presentation,
-          ...(confirmation !== undefined ? { confirmation } : {}),
+          ...(confirmation.asked ? { confirmation } : {}),
         };
         return dispatchResult;
       }
@@ -1757,60 +1771,6 @@ function isTaggedToolError(value: unknown): value is { readonly _tag: string } {
     tag === "ToolTimeoutError" ||
     tag === "ToolHandlerError"
   );
-}
-
-type ConfirmationElicitResult =
-  | { readonly outcome: "accepted"; readonly value: ToolConfirmationReply }
-  | { readonly outcome: "declined"; readonly reason?: string }
-  | { readonly outcome: "cancelled"; readonly reason?: string }
-  | {
-      readonly outcome: "failed";
-      readonly failure: { readonly kind: string; readonly reason?: string };
-    };
-
-/**
- * Pull the validated reply out of an `accepted` elicitation result.
- * Returns `undefined` for any other outcome.
- */
-function extractReply(result: ConfirmationElicitResult): ToolConfirmationReply | undefined {
-  return result.outcome === "accepted" ? result.value : undefined;
-}
-
-/**
- * The verdict for a tool that declared none of its own. Read-only wins over
- * destructive because MCP defines `destructiveHint` as meaningful only when
- * `readOnlyHint` is false — a server may advertise both.
- */
-function hintedConfirmationVerdict(annotations: ToolAnnotations | undefined): boolean {
-  if (annotations?.readOnlyHint === true) return false;
-  return annotations?.destructiveHint === true;
-}
-
-/**
- * The ask was torn down rather than answered — the caller's signal aborted
- * or the host cancelled the prompt. Distinct from a decline, which IS an
- * answer.
- */
-function wasAborted(result: ConfirmationElicitResult): boolean {
-  return (
-    result.outcome === "cancelled" ||
-    (result.outcome === "failed" && result.failure.kind === "aborted")
-  );
-}
-
-/**
- * Compose a denial reason from the available signals: the user's
- * `accepted+approved:false` reason, declined/cancelled reason, or a
- * failure-kind label.
- */
-function denialReason(
-  result: ConfirmationElicitResult,
-  reply: ToolConfirmationReply | undefined,
-): string | undefined {
-  if (reply !== undefined) return reply.reason;
-  if (result.outcome === "declined" || result.outcome === "cancelled") return result.reason;
-  if (result.outcome === "failed") return result.failure.reason ?? result.failure.kind;
-  return undefined;
 }
 
 // Silence unused-import linting until 4a.6+ uses ToolRegistration alias.

@@ -2,6 +2,14 @@
 
 **Branch:** `feat/v2`
 
+**2026-09-21 — the ask is a command: `tool:confirm` (blueprint 114, uncommitted, `feat/v2`).**
+
+The confirmation step of a dispatch — decide whether to ask, then ask — was private to the dispatch body, so every attempt to shape it grew an executor option (`confirmationPolicy`, `toolVerdict`). It is now `tool:confirm`, an `exposure: "internal"` command registered beside `tool:dispatch` and invoked from the body via `commandEffect` so its envelope parents under the dispatch op (opId `tool:confirm:<toolCallId>`, so a replayed dispatch replays the same ask). Input: the declaration, the validated input, `toolCallId`, the scope dims, `message` / `preview` / `timeoutMs` resolved before any hook runs (so a hook rewrites what the user sees as plain fields), `ask` projected by `askFromAnnotations` (declared flag, else hints) and `declared` saying which filled it. No ctx on the input: a hook's own `InterceptorCtx` already carries identity plus the observability and ops facets. The body is dumb: `ask: false` resolves approved without asking; `ask: true` is the old elicit flow verbatim. Policy is `onToolConfirm` — `(confirm, next, ctx)` — or `guards.toolConfirm`; `createApp({ hooks })` carries them mechanically. `ToolConfirmationResolution` gains `asked` (the command's output says whether anyone was); `result.confirmation` semantics are unchanged. Deleted: `confirmationPolicy`, `ToolConfirmationPolicy`, `ToolConfirmationDecision`, `hintedConfirmationVerdict`; the moved helpers live in `tool-executor/src/confirm.ts`. `dispatchPolicy` (admission) untouched.
+
+One consequence worth knowing: raw `.fx.use` middleware is global and now wraps the nested confirm op too — three `middleware-and-hooks` tests that counted one op per dispatch now scope by input shape (a dispatch input carries `toolCallId`; raw `.fx.use` middleware receives no ctx). The typed `on<Command>` hooks were always per-verb and are unaffected. The extension facets (`elicit`, `decisions`, `sandbox`) are not on `InterceptorCtx` today — a runtime gap, not papered over here.
+
+Not done here: flipping the projection so every write asks (sized separately), and the client-tool advisory hints (its own change).
+
 **2026-08-23 — interruption detection is a property of REHYDRATING, not of the resume door (uncommitted, `feat/v2`).**
 
 `app.resumeSession(id)` ran the two-signal crash detection; `app.createSession({ sessionId })` on an id with a durable record rehydrated it and ran nothing — so a crashed turn reopened through the create door (in-process adopters, and any host using create-as-open) was silently forgotten. That is a second recovery path wearing the first one's clothes, which `checkpointing.md §4` exists to forbid. Both doors now call ONE `AppHarness.reconcileInterruption(sessionId)`; the resume door's sequence was factored, not copied, so the two cannot drift.

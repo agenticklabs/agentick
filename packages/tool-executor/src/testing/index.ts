@@ -14,7 +14,6 @@ import type {
   ElicitationHarnessProtocol,
   TasksHarnessProtocol,
   ToolBinding,
-  ToolConfirmationPolicy,
   ToolDeclaration,
   ToolRegistration,
   ToolDispatchPolicy,
@@ -64,8 +63,6 @@ export interface TestHarnessOptions {
   readonly defaultTimeoutMs?: number;
   /** Default elicitation/confirmation wait bound. */
   readonly defaultConfirmationTimeoutMs?: number;
-  /** Deployment-wide confirmation policy — see {@link ToolConfirmationPolicy}. */
-  readonly confirmationPolicy?: ToolConfirmationPolicy;
   /** Admission policy; absent → the executor's default (`speakOnlyForNonOwners`). */
   readonly dispatchPolicy?: ToolDispatchPolicy;
   /** Scope ID; defaults to a random ULID-ish string. */
@@ -153,7 +150,6 @@ export async function createTestHarness(
     ...omitUndefined({
       defaultTimeoutMs: options.defaultTimeoutMs,
       defaultConfirmationTimeoutMs: options.defaultConfirmationTimeoutMs,
-      confirmationPolicy: options.confirmationPolicy,
       dispatchPolicy: options.dispatchPolicy,
       ctxExtensions: options.ctxExtensions,
     }),
