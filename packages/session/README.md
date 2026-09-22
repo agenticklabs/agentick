@@ -298,6 +298,29 @@ const carrying = await session.spawn({ agent: <Auditor />, branch: true }); // �
 
 `branch` takes an entry id or `true` — `true` inherits to the tip without naming one.
 
+### Delegating from a tool handler — `ctx.delegation`
+
+A tool never sees the session; it sees a curated projection of it (ADR 66). `ctx.delegation` is that projection for branching, with two verbs on one axis: `spawn` starts a worker with a **fresh** context, `fork` a worker that **inherits** this conversation through an entry — internal ∧ inherited, an ordinary row of the table above. Both are `session.spawn` underneath, and both hand back a handle so a program can steer or stop the child; the two shipped tools return only its answer.
+
+```ts
+import { delegationTools, delegationHandlers } from "@agentick/session";
+
+const app = await createApp(<Agent />, {
+  model,
+  tools: delegationTools,            // `spawn` and `fork`, as the model sees them
+  toolHandlers: delegationHandlers,  // their handlers, on the app's resolver
+  agents: { extractor: <Extractor /> }, // roots a task may ask for by name
+});
+
+// inside any tool handler
+const handle = await ctx.delegation.spawn({ task, agent: "extractor", title }, { originCallId: ctx.toolCallId });
+const { response, sessionId } = await handle.result;
+await handle.send("and now the totals"); // a follow-up into the same child
+await handle.abort();
+```
+
+The app wires the slot on every session; the resolver behind it runs at dispatch, when the session is registered. An unknown agent name is `UnknownDelegationAgentError`, never a silent copy of the parent. The child carries the parent's principal (ownership descends) and the tool call as its origin stamp; the adopter's metadata bag is the caller's to forward (`metadata`).
+
 `relation(record)` folds those two fields into that last column. Nothing stores it — "fork", "reply" and "worker" are vocabulary, derived on read for lists, UI, and logs.
 
 **An anchor nobody names is resolved at genesis, not when you asked.** Name an entry and it is validated here, against the source's own log. Leave it out — `fork()`, or `spawn({ branch: true })` — and the create door reads the source's tip as the new session is born. One rule for both, because it has to be: the client's `fork()` cannot know the tip from a browser, and ADR 100 gives both poles the same verbs.
@@ -891,21 +914,22 @@ const session = factory({
 
 ### Session verbs
 
-| Method                         | Returns                                                        |
-| ------------------------------ | -------------------------------------------------------------- |
-| `status`                       | What the session is doing now — the live twin of the record    |
-| `send(input)`                  | `Promise<SessionExecutionHandle>` — `.result` + `.events()`    |
-| `spawn(input)`                 | An internal worker, or its handle when `send` is supplied      |
-| `fork(input?)`                 | A conversation branching away from an entry (default: the tip) |
-| `reply(entryId, input?)`       | A side-thread anchored at that entry                           |
-| `branch(input)`                | The explicit form the two above are defaults over              |
-| `reflect(input)`               | One more turn with an appended instruction; `output` → `data`  |
-| `snapshot()` / `restore()`     | Flush every store-backed layer / read it back; both `void`     |
-| `resumeExecution(id)`\*        | Re-drive a crashed turn under its own id; resolves at accept   |
-| `close(opts?)`                 | Teardown; `{ reason: "evicted" }` is a checkpoint, not an end  |
-| `channel(name)`                | Per-channel publish/subscribe plus correlated request/response |
-| `interceptEscalation(handler)` | Mediate a descendant's input request; returns an `Unsubscribe` |
-| `use` / `guard` / `hook`       | Session-scoped interceptors and the command hook surface       |
+| Method                          | Returns                                                              |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `status`                        | What the session is doing now — the live twin of the record          |
+| `send(input)`                   | `Promise<SessionExecutionHandle>` — `.result` + `.events()`          |
+| `spawn(input)`                  | An internal worker, or its handle when `send` is supplied            |
+| `fork(input?)`                  | A conversation branching away from an entry (default: the tip)       |
+| `reply(entryId, input?)`        | A side-thread anchored at that entry                                 |
+| `branch(input)`                 | The explicit form the two above are defaults over                    |
+| `ctx.delegation` (in a handler) | `spawn` / `fork` → `{ sessionId, executionId, result, send, abort }` |
+| `reflect(input)`                | One more turn with an appended instruction; `output` → `data`        |
+| `snapshot()` / `restore()`      | Flush every store-backed layer / read it back; both `void`           |
+| `resumeExecution(id)`\*         | Re-drive a crashed turn under its own id; resolves at accept         |
+| `close(opts?)`                  | Teardown; `{ reason: "evicted" }` is a checkpoint, not an end        |
+| `channel(name)`                 | Per-channel publish/subscribe plus correlated request/response       |
+| `interceptEscalation(handler)`  | Mediate a descendant's input request; returns an `Unsubscribe`       |
+| `use` / `guard` / `hook`        | Session-scoped interceptors and the command hook surface             |
 
 \* On the concrete `SessionHarness`, not `SessionHarnessProtocol` — as is `flushRecordWrites()`. Both are the app's to call.
 
