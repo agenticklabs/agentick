@@ -53,9 +53,11 @@ async function mkApp(answers: readonly string[]) {
 }
 
 describe("ctx.delegation", () => {
-  it("spawn: the tool returns the worker's answer; the child is internal, origin-stamped, and a child of the parent", async () => {
+  it("spawn: the tool returns the worker's answer; the child is internal, origin-stamped, a child of the parent, and carries the adopter's bag", async () => {
     const app = await mkApp(["worker answer"]);
-    const parent = await app.createSession();
+    const parent = await app.createSession({
+      metadata: { principal: { tenantId: 42, userId: 7 } },
+    });
     const content = await parent.tools.dispatch("spawn", {
       task: "count the beans",
       title: "beans",
@@ -68,7 +70,10 @@ describe("ctx.delegation", () => {
     expect(child.from?.sessionId).toBe(parent.id);
     expect(child.from?.inherited).toBe(false);
     expect(child.originCallId).toBeTruthy();
-    expect(child.metadata).toMatchObject({ title: "beans" });
+    expect(child.metadata).toMatchObject({
+      title: "beans",
+      principal: { tenantId: 42, userId: 7 },
+    });
     await app.closeApp();
   });
 

@@ -3011,7 +3011,10 @@ export class AppHarness<P = unknown>
     // resolver runs at dispatch, when this session is registered.
     ctxExtensionEntries.delegation = createDelegation<P>(
       () => this.getSession(sessionId),
-      omitUndefined({ agents: this.agents }),
+      omitUndefined({
+        agents: this.agents,
+        metadata: () => this.registry.get(sessionId)?.metadata,
+      }),
     );
     const ctxExtensions: Readonly<Record<string, unknown>> | undefined =
       Object.keys(ctxExtensionEntries).length > 0 ? ctxExtensionEntries : undefined;

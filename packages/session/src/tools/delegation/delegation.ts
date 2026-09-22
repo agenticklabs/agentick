@@ -67,7 +67,16 @@ export interface DelegationMeta {
 export interface DelegationOptions {
   /** Named roots a task may ask for by name. */
   readonly agents?: Readonly<Record<string, unknown>>;
+  /**
+   * The parent's adopter metadata bag, read at dispatch — a child carries it
+   * forward unless the call overrides keys. The framework's `principal` descends
+   * on its own; this is for what the adopter stamped beside it (a tenant, a
+   * principal object its stores read).
+   */
+  readonly metadata?: () => MaybePromise<Readonly<Record<string, unknown>> | undefined>;
 }
+
+type MaybePromise<T> = T | Promise<T>;
 
 export class UnknownDelegationAgentError extends Error {
   constructor(
@@ -110,7 +119,7 @@ export function createDelegation<P>(
       omitUndefined({
         agent: rootFor(input.agent),
         branch,
-        metadata: mergedMetadata(input),
+        metadata: mergedMetadata(await options.metadata?.(), input),
         originCallId: meta?.originCallId,
       }),
     )) as SessionHarnessProtocol<P>;
@@ -139,8 +148,12 @@ export function createDelegation<P>(
   };
 }
 
-function mergedMetadata(input: DelegationInput): Readonly<Record<string, unknown>> | undefined {
+function mergedMetadata(
+  inherited: Readonly<Record<string, unknown>> | undefined,
+  input: DelegationInput,
+): Readonly<Record<string, unknown>> | undefined {
   const bag = {
+    ...(inherited ?? {}),
     ...(input.metadata ?? {}),
     ...(input.title !== undefined ? { title: input.title } : {}),
   };
