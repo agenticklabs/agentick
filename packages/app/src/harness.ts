@@ -81,6 +81,7 @@ import {
 import {
   SessionHarness,
   InMemorySessionStore,
+  createDelegation,
   type SessionHarnessOptions,
 } from "@agentick/session";
 import type {
@@ -702,6 +703,12 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    * resolver.
    */
   readonly toolHandlers?: ReadonlyMap<string, ToolHandler>;
+  /**
+   * Named agent roots a delegation may ask for by name
+   * (`ctx.delegation.spawn({ agent: "extractor" })`). Absent or unnamed, a
+   * spawned worker is a fresh instance of the session's own agent.
+   */
+  readonly agents?: Readonly<Record<string, unknown>>;
 
   // ────────── Substrate slots ──────────
 
@@ -973,6 +980,7 @@ export class AppHarness<P = unknown>
   readonly description: string | undefined;
 
   private readonly rootElement: unknown;
+  private readonly agents: Readonly<Record<string, unknown>> | undefined;
   /**
    * The app-default model-executor, or `undefined` for a model-less app (no
    * `model` / `modelExecutor` at construction). Model-less apps are legal —
@@ -1347,6 +1355,7 @@ export class AppHarness<P = unknown>
     }
 
     this.rootElement = options.rootElement;
+    this.agents = options.agents;
     // Model/executor slots (ADR 52): `model` takes an adapter — the
     // app wraps it in the ONE LanguageModelExecutor on the app's
     // substrate. `modelExecutor` takes a BYO engine (instance or legacy
@@ -2998,6 +3007,12 @@ export class AppHarness<P = unknown>
     if (this.images !== undefined) ctxExtensionEntries.images = this.images;
     if (this.embeddings !== undefined) ctxExtensionEntries.embeddings = this.embeddings;
     if (this.decisions !== undefined) ctxExtensionEntries.decisions = this.decisions;
+    // ADR 66 — `ctx.delegation`: spawn/fork workers from a tool handler. The
+    // resolver runs at dispatch, when this session is registered.
+    ctxExtensionEntries.delegation = createDelegation<P>(
+      () => this.getSession(sessionId),
+      omitUndefined({ agents: this.agents }),
+    );
     const ctxExtensions: Readonly<Record<string, unknown>> | undefined =
       Object.keys(ctxExtensionEntries).length > 0 ? ctxExtensionEntries : undefined;
 

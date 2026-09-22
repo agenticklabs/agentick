@@ -50,3 +50,6 @@ export {
   type RoundTripSink,
   type VerbatimViolation,
 } from "./round-trip-recorder.js";
+
+// The delegation capability group (ADR 66 slot `ctx.delegation`): tools + the ctx factory.
+export * from "./tools/delegation/index.js";
