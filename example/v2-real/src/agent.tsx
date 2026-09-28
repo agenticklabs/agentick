@@ -63,7 +63,7 @@ export function Agent() {
       </System>
 
       {/* Tool declaration + handler — registered with the session's tool executor at mount. */}
-      <Calculator.Tool />
+      <Calculator />
 
       {/* Auto-renders the knob_set tool + the current knob values as a Section the model sees. */}
       <Knobs />

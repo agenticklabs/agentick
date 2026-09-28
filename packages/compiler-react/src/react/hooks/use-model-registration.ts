@@ -1,18 +1,18 @@
 /**
  * `useModelRegistration` — the render-time half of ADR 56's tree-declared
- * per-tick model, mirroring `createTool`'s `Tool` component verbatim.
+ * per-tick model, mirroring a `createTool` component verbatim.
  *
  * Two jobs, exactly as the tool pattern splits them:
  *
  *   1. **Live side** — registers the run-ready {@link RegisteredModel} on
  *      the session's {@link ModelBridge} (via `useModelBridge`), keyed by
  *      `modelRef`, and unregisters on unmount. This is the analogue of
- *      the `Tool` component's `useEffect(() => bridge.register(...))`.
+ *      the tool component's `useEffect(() => mount.attach(bridge))`.
  *
  *   2. **IR side** — contributes `declarations.model = { modelRef,
  *      parameters }` to THIS render's IR by RETURNING the
  *      `<model-declaration>` host intrinsic. The caller renders it. This
- *      is the analogue of the `Tool` component's
+ *      is the analogue of the tool component's
  *      `return React.createElement("tool", ...)`.
  *
  * **Why this returns a `ReactElement`, not `void`.** Declarations enter
@@ -21,7 +21,7 @@
  * render-scoped side channel — a `void` hook cannot contribute to the
  * synchronous IR without inventing a parallel mechanism (which ADR 56
  * explicitly forbids: "follow the real path"). `createTool` faces the
- * identical constraint and resolves it by having the `Tool` component
+ * identical constraint and resolves it by having its component
  * RETURN the `<tool>` intrinsic. `useModelRegistration` returns the
  * `<model-declaration>` intrinsic for the caller to render — the exact
  * same mechanism.

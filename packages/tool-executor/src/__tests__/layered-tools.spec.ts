@@ -43,7 +43,6 @@ function reg(
   binding: ToolBinding,
   overrides?: {
     handlerRef?: string;
-    useDeps?: Readonly<Record<string, unknown>>;
     declaration?: Partial<ToolDeclaration>;
   },
 ): ToolRegistration {
@@ -51,7 +50,6 @@ function reg(
     declaration: mkDecl(name, overrides?.declaration),
     handlerRef: overrides?.handlerRef ?? `h.${name}.${binding.scope}`,
     binding,
-    ...(overrides?.useDeps !== undefined ? { useDeps: overrides.useDeps } : {}),
   };
 }
 

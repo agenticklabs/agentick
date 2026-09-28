@@ -38,8 +38,8 @@ function el(
   return inst;
 }
 
-function run(root: HostInstance) {
-  return collect({ roots: [root], registry: createBuiltInRegistry(), rootScope });
+function run(...roots: HostInstance[]) {
+  return collect({ roots, registry: createBuiltInRegistry(), rootScope });
 }
 
 const SCHEMA = {} as StandardSchemaV1;
@@ -80,6 +80,23 @@ describe("tool contributor — the motivating bug", () => {
     expect(tool?.description).toBe("Use this when stuck");
     expect(tool?.exposure).toEqual(["model"]);
     expect(typeof tool?.id).toBe("string");
+  });
+});
+
+describe("collect — one name, one tool", () => {
+  it("two tool sources with one name yield DUPLICATE_TOOL_NAME and keep the first in walk order", () => {
+    const { tree, diagnostics } = run(
+      el("tool", { name: "shell", description: "first", inputSchema: SCHEMA }),
+      el("tool", { name: "other", description: "other", inputSchema: SCHEMA }),
+      el("tool", { name: "shell", description: "second", inputSchema: SCHEMA }),
+    );
+    expect(tree.declarations?.tools?.map((t) => [t.name, t.description])).toEqual([
+      ["shell", "first"],
+      ["other", "other"],
+    ]);
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ severity: "error", code: "DUPLICATE_TOOL_NAME" }),
+    );
   });
 });
 

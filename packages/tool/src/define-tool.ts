@@ -1,23 +1,3 @@
-/**
- * `createTool` — generic, compiler-agnostic tool authoring.
- *
- * Returns a `ToolRegistration` + handler + validator bundle that
- * drops directly into any `HandlerResolver.register(...)` +
- * `ToolExecutorHarness.register(...)` pair. Zero render-time
- * concerns; no React hooks; no DI plumbing.
- *
- * Tools that need tree-scoped context (sandbox, MCP connection,
- * provided services) use a compiler-specific factory layered on
- * top of this one — e.g., `createTool` in `@agentick/compiler-react`
- * adds a `use()` hook slot that captures React-Context-derived deps
- * during the compiler's collect walk.
- *
- * Depends only on `@agentick/spec` — peer of `@agentick/tool-executor`,
- * not consumer of it. The authoring layer doesn't pull the runtime.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
- */
-
 import type {
   ContentBlock,
   ProviderToolOptions,
@@ -25,7 +5,6 @@ import type {
   ToolAnnotations,
   ToolDeclaration,
   ToolExposure,
-  ToolHandler,
   ToolHandlerCtx,
   ToolHandlerResult,
   Validator,
@@ -39,7 +18,10 @@ import { omitUndefined } from "@agentick/utils";
 // Spec
 // ============================================================================
 
-export interface ToolSpec<TInput = unknown> {
+export type ToolDeps = Readonly<Record<string, unknown>>;
+export type NoDeps = Readonly<Record<never, never>>;
+
+export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
   /** Tool name. Used as the registry key and as the model-facing identifier. */
   readonly name: string;
   /** Human-readable description. Surfaced to the model in the tool list. */
@@ -89,10 +71,11 @@ export interface ToolSpec<TInput = unknown> {
   readonly outputSchema?: StandardSchemaV1;
   /**
    * The async function invoked at dispatch time. Receives the
-   * validated input + a `ctx` bundle (toolCallId, sessionId,
-   * executionId, abort signal, channel emit).
+   * validated input + `{ ctx, use }`: `ctx` is the dispatch-resolved
+   * handler context; `use` is what the mount's `use()` returned (`{}` for
+   * an unmounted registration).
    *
-   * OPTIONAL. Omit it to declare a CLIENT-HANDLED tool: `createTool`
+   * OPTIONAL. Omit it to declare a CLIENT-HANDLED tool: `defineTool`
    * synthesizes no `handlerRef` (the declaration's `handlerRef` stays
    * `undefined`) and registers no handler, so the tool executor relays
    * dispatch to the client rather than invoking a server handler. This
@@ -107,7 +90,7 @@ export interface ToolSpec<TInput = unknown> {
    * dispatch rejects). The three shapes stay type-discriminable, so a
    * wrong-shape return is a compile error.
    */
-  readonly handler?: (input: TInput, args: { readonly ctx: ToolHandlerCtx }) => ToolHandlerResult;
+  readonly handler?: TypedToolHandler<TInput, TDeps>;
   /**
    * Where the tool is reachable from. Defaults to `["model"]`.
    *   - `"model"` — model-callable via function-calling
@@ -133,7 +116,7 @@ export interface ToolSpec<TInput = unknown> {
    * DISTINCTLY from the model's own `_summary` narration and from
    * `title`/name; the framework collapses none of them (the client
    * composes precedence). Typed to `TInput`; erased to `unknown` on
-   * {@link ToolAnnotations.displaySummary} (same typed-on-createTool /
+   * {@link ToolAnnotations.displaySummary} (same typed-on-defineTool /
    * erased-on-declaration pattern as `handler`). `[V1-RESTORED]`.
    */
   readonly displaySummary?:
@@ -153,7 +136,7 @@ export interface ToolSpec<TInput = unknown> {
    * + dispatch ctx (sync or async), evaluated at the gate into the
    * elicitation request's `message` (falling back to a default prompt).
    * Typed here to `TInput`; erased to `unknown` on the declaration's
-   * {@link ToolAnnotations.confirmationMessage} (the same typed-on-createTool
+   * {@link ToolAnnotations.confirmationMessage} (the same typed-on-defineTool
    * / erased-on-declaration pattern as `handler`). Threaded into
    * `annotations.confirmationMessage` (top-level wins over any set inside
    * `annotations`).
@@ -211,77 +194,53 @@ export interface ToolSpec<TInput = unknown> {
 // Output
 // ============================================================================
 
+export type TypedToolHandler<TInput, TDeps extends ToolDeps> = (
+  input: TInput,
+  deps: { readonly ctx: ToolHandlerCtx; readonly use: TDeps },
+) => ToolHandlerResult;
+
 /**
- * Bundle returned by `createTool`. Each field maps to one thing the
- * tool executor needs:
- *
- *   - `declaration` → `ToolExecutorHarness.register({ registration })`
- *   - `handlerRef` + `handler` + `validator` →
- *     `HandlerResolver.register(handlerRef, handler, validator)`
+ * What `defineTool` returns. `handler` and `validator` are ABSENT for a
+ * CLIENT-HANDLED tool (no `handler` in the spec): `declaration.handlerRef`
+ * is then `undefined` and the executor relays dispatch to the client.
  */
-export interface CreatedTool {
+export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
   readonly declaration: ToolDeclaration;
-  /**
-   * All three are ABSENT for a CLIENT-HANDLED tool (created with no
-   * `handler`): there is no server handler to resolve, so
-   * `declaration.handlerRef` is `undefined` and the executor relays
-   * dispatch to the client. Present for the common server-handled tool.
-   */
-  readonly handlerRef?: string;
-  readonly handler?: ToolHandler;
+  /** Typed for direct calls; registration sites erase it to `ToolHandler`. */
+  readonly handler?: TypedToolHandler<TInput, TDeps>;
   readonly validator?: Validator;
 }
 
 /**
- * Structural type guard for {@link CreatedTool}. Discriminates the
- * `createTool` registration bundle from a raw `ToolDeclaration`,
- * other plain objects, or arbitrary runtime values.
- *
- * Used by registries that accept BOTH `CreatedTool[]` shorthand AND
- * raw declarations (e.g., the `@agentick/mcp/server` tools slot). Living
- * in this package keeps the guard next to the type it discriminates
- * — no duplicated structural checks scattered across consumers.
- *
- * The discriminator is the NESTED `declaration` object: a raw
- * `ToolDeclaration` carries `name`/`inputSchema` at the top level and
- * has no `declaration` field. This admits CLIENT-HANDLED bundles
- * (handler-less `createTool`, where `handler`/`handlerRef` are absent);
- * when present, `handler` must be a function.
+ * Discriminates a {@link ToolDefinition} from a raw `ToolDeclaration`: the
+ * definition nests its declaration. Admits functions, since a compiler's
+ * tool value may be a component that is also a definition.
  */
-export function isCreatedTool(value: unknown): value is CreatedTool {
-  if (value === null || typeof value !== "object") return false;
+export function isToolDefinition(value: unknown): value is ToolDefinition {
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
   const obj = value as Record<string, unknown>;
   if (typeof obj.declaration !== "object" || obj.declaration === null) return false;
-  // A server-handled bundle carries a function handler + string ref;
-  // a client-handled bundle omits both. Reject partial/garbage shapes.
-  if (obj.handler !== undefined && typeof obj.handler !== "function") return false;
-  if (obj.handlerRef !== undefined && typeof obj.handlerRef !== "string") return false;
-  return true;
+  return obj.handler === undefined || typeof obj.handler === "function";
 }
 
 // ============================================================================
-// createTool
+// defineTool
 // ============================================================================
 
 let autoCounter = 0;
 
 /**
- * Merge the typed-on-`createTool` confirmation seams (`confirmationMessage`
- * / `confirmationPreview` / `defaultResult`) into the erased
- * {@link ToolAnnotations} carried by the declaration. Top-level spec fields
- * win over any equivalents set inside `spec.annotations`. The `TInput`
- * typing erases to `unknown` here — mirroring how the typed `handler`
- * lands on the erased declaration. Returns `undefined` when nothing
- * contributes an annotation (so `omitUndefined` drops the slot).
+ * Merge the typed seams (`confirmationMessage`, `displaySummary`, …) into the
+ * erased {@link ToolAnnotations}; top-level spec fields win over
+ * `spec.annotations`. `undefined` when nothing contributes.
  */
-function buildAnnotations<TInput>(spec: ToolSpec<TInput>): ToolAnnotations | undefined {
+function buildAnnotations<TInput, TDeps extends ToolDeps>(
+  spec: ToolSpec<TInput, TDeps>,
+): ToolAnnotations | undefined {
   const seams = omitUndefined({
     confirmationMessage: spec.confirmationMessage as ToolAnnotations["confirmationMessage"],
     confirmationPreview: spec.confirmationPreview as ToolAnnotations["confirmationPreview"],
     defaultResult: spec.defaultResult as ToolAnnotations["defaultResult"],
-    // Pass B — tool-call presentation seams. `title`/`narrate` are plain
-    // values; `displaySummary` erases its `TInput` typing to `unknown`
-    // here, mirroring `confirmationMessage`.
     title: spec.title,
     displaySummary: spec.displaySummary as ToolAnnotations["displaySummary"],
     narrate: spec.narrate,
@@ -290,52 +249,18 @@ function buildAnnotations<TInput>(spec: ToolSpec<TInput>): ToolAnnotations | und
   return { ...spec.annotations, ...seams };
 }
 
-export function createTool<TInput = unknown>(spec: ToolSpec<TInput>): CreatedTool {
+export function defineTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
+  spec: ToolSpec<TInput, TDeps>,
+): ToolDefinition<TInput, TDeps> {
   const schema: StandardSchemaV1<unknown, TInput> =
     spec.inputSchema ?? (jsonSchema({ type: "object" }) as StandardSchemaV1<unknown, TInput>);
-
-  const annotations = buildAnnotations(spec);
-
-  // No handler → CLIENT-HANDLED tool: synthesize no handlerRef (the
-  // declaration stays `handlerRef`-less so the executor relays dispatch
-  // to the client) and register no handler / validator.
-  if (spec.handler === undefined) {
-    // `requiresResponse` is NOT defaulted here, unlike the client-side
-    // `createTool` in `@agentick/tool-executor/client`.
-    //
-    // A handler-less declaration is genuinely ambiguous. It may be a tool a
-    // client executes — which wants the response — or a rendering instruction
-    // the timeline carries, which wants an instant ack and no client
-    // involvement at all. Defaulting the wait on makes the second block on a
-    // reply nobody will send, and time out.
-    //
-    // The client-side factory can default it because its tool HAS a handler,
-    // typed to return a result. Here there is nothing to infer from, so the
-    // author says which they meant.
-    const declaration: ToolDeclaration = {
-      id: spec.name,
-      name: spec.name,
-      description: spec.description,
-      inputSchema: schema,
-      ...omitUndefined({
-        summary: spec.summary,
-        group: spec.group,
-        outputSchema: spec.outputSchema,
-      }),
-      exposure: spec.exposure ?? ["model"],
-      ...omitUndefined({
-        handlerRef: spec.handlerRef,
-        aliases: spec.aliases,
-        annotations,
-        metadata: spec.metadata,
-        providerOptions: spec.providerOptions,
-      }),
-    };
-    return { declaration };
-  }
-
-  const specHandler = spec.handler;
-  const handlerRef = spec.handlerRef ?? `tool:${spec.name}:${++autoCounter}`;
+  // A handler-less declaration is ambiguous (a client-executed tool, or a
+  // rendering instruction wanting an instant ack), so unlike the client-side
+  // factory, `requiresResponse` is not defaulted: the author says which.
+  const handlerRef =
+    spec.handler === undefined
+      ? spec.handlerRef
+      : (spec.handlerRef ?? `tool:${spec.name}:${++autoCounter}`);
 
   const declaration: ToolDeclaration = {
     id: spec.name,
@@ -348,25 +273,19 @@ export function createTool<TInput = unknown>(spec: ToolSpec<TInput>): CreatedToo
       outputSchema: spec.outputSchema,
     }),
     exposure: spec.exposure ?? ["model"],
-    handlerRef,
     ...omitUndefined({
+      handlerRef,
       aliases: spec.aliases,
-      annotations,
+      annotations: buildAnnotations(spec),
       metadata: spec.metadata,
       providerOptions: spec.providerOptions,
     }),
   };
+  if (spec.handler === undefined) return { declaration };
 
-  const handler: ToolHandler = (input, { ctx }) => {
-    // Return shape forwarded as-is — executor accepts every member of
-    // ToolHandlerResult (sync ContentBlock[], Promise, Effect, or
-    // TaskHandle / wrapped TaskHandle). Wrapping in `async` here would
-    // force-Promise TaskHandle returns into Promise<TaskHandle>, which
-    // the executor handles, but stays one indirection cheaper without.
-    return specHandler(input as TInput, { ctx });
+  return {
+    declaration,
+    handler: spec.handler,
+    validator: spec.inputSchema ? fromStandardSchema(schema) : permissiveValidator,
   };
-
-  const validator: Validator = spec.inputSchema ? fromStandardSchema(schema) : permissiveValidator;
-
-  return { declaration, handlerRef, handler, validator };
 }

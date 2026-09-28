@@ -8,6 +8,7 @@ import type { ToolGroupInfo } from "@agentick/spec";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { ElicitationHarness } from "@agentick/elicitation";
 
+import { InMemoryHandlerResolver } from "../handler-resolver.js";
 import { ToolExecutorHarness } from "../harness.js";
 
 async function mkExecutor(groups?: readonly ToolGroupInfo[]) {
@@ -17,6 +18,7 @@ async function mkExecutor(groups?: readonly ToolGroupInfo[]) {
   const elicitation = new ElicitationHarness("g:elicitation", journal, bus, inbox);
   const harness = new ToolExecutorHarness("g:tools", journal, bus, inbox, {
     elicitation,
+    handlerResolver: new InMemoryHandlerResolver(),
     ...(groups !== undefined ? { initialToolGroups: groups } : {}),
   });
   await harness.ready;
@@ -69,6 +71,7 @@ describe("aliases cannot orphan the lookup doors", () => {
     const elicitation = new ElicitationHarness("s:elicitation", journal, bus, inbox);
     const harness = new ToolExecutorHarness("s:tools", journal, bus, inbox, {
       elicitation,
+      handlerResolver: new InMemoryHandlerResolver(),
       initialTools: [
         {
           declaration: {

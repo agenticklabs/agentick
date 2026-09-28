@@ -8,11 +8,11 @@
  */
 
 import { jsonSchema } from "@agentick/spec";
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 
 export const SPAWN = "spawn";
 
-export const spawnTool = createTool({
+export const spawnTool = defineTool({
   name: SPAWN,
   summary: "Delegate a self-contained task to a fresh sub-agent and get back only its result.",
   description: [

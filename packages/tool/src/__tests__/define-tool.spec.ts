@@ -1,32 +1,32 @@
 /**
- * Smoke tests for `createTool` — verifies the bundle shape and that
+ * Smoke tests for `defineTool` — verifies the bundle shape and that
  * it registers cleanly with the tool-executor harness (testing the
  * peer-dependency arrangement end-to-end).
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { fakeToolHandlerCtx } from "@agentick/spec-conformance";
+import { fakeToolHandlerCtx } from "../testing/index.js";
 
-import { createTool, isCreatedTool } from "../create-tool.js";
+import { defineTool, isToolDefinition } from "../define-tool.js";
 import * as blocks from "@agentick/spec/blocks";
 
-describe("createTool — bundle shape", () => {
-  it("produces { declaration, handlerRef, handler, validator }", () => {
-    const tool = createTool({
+describe("defineTool — bundle shape", () => {
+  it("produces { declaration, handler, validator }", () => {
+    const tool = defineTool({
       name: "calculator",
       description: "Evaluate arithmetic",
       handler: async () => [blocks.text("ok")],
     });
     expect(tool.declaration.name).toBe("calculator");
     expect(tool.declaration.description).toBe("Evaluate arithmetic");
-    expect(tool.handlerRef).toMatch(/^tool:calculator:/);
+    expect(tool.declaration.handlerRef).toMatch(/^tool:calculator:/);
     expect(typeof tool.handler).toBe("function");
     expect(typeof tool.validator!.validate).toBe("function");
   });
 
   it("defaults exposure to ['model']", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "x",
       description: "y",
       handler: async () => [],
@@ -35,18 +35,17 @@ describe("createTool — bundle shape", () => {
   });
 
   it("respects caller-supplied handlerRef override", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "x",
       description: "y",
       handlerRef: "my.custom.ref",
       handler: async () => [],
     });
-    expect(t.handlerRef).toBe("my.custom.ref");
     expect(t.declaration.handlerRef).toBe("my.custom.ref");
   });
 
   it("forwards annotations + metadata to the declaration", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "x",
       description: "y",
       annotations: { requiresConfirmation: true, timeout: 30_000 },
@@ -58,11 +57,11 @@ describe("createTool — bundle shape", () => {
     expect(t.declaration.metadata?.custom).toBe("tag");
   });
 
-  it("threads confirmation seams + aliases (typed on createTool, on the declaration)", () => {
+  it("threads confirmation seams + aliases (typed on defineTool, on the declaration)", () => {
     type Del = { path: string };
     const preview = async (i: Del) => ({ path: i.path });
     const message = (i: Del) => `Delete ${i.path}?`;
-    const t = createTool<Del>({
+    const t = defineTool<Del>({
       name: "delete_file",
       description: "risky",
       inputSchema: z.object({ path: z.string() }),
@@ -81,7 +80,7 @@ describe("createTool — bundle shape", () => {
 
   it("callable defaultResult on a client-handled tool lands on annotations", () => {
     const fn = () => [blocks.text("ack")];
-    const t = createTool({
+    const t = defineTool({
       name: "client_default",
       description: "client",
       defaultResult: fn,
@@ -91,9 +90,9 @@ describe("createTool — bundle shape", () => {
   });
 });
 
-describe("createTool — Standard Schema runtime validation", () => {
+describe("defineTool — Standard Schema runtime validation", () => {
   it("permissiveValidator when no input schema is supplied", async () => {
-    const t = createTool({
+    const t = defineTool({
       name: "permissive",
       description: "no validation",
       handler: async () => [],
@@ -104,7 +103,7 @@ describe("createTool — Standard Schema runtime validation", () => {
 
   it("Zod schema validates and narrows the handler input type", async () => {
     type Calc = { a: number; b: number };
-    const t = createTool<Calc>({
+    const t = defineTool<Calc>({
       name: "add",
       description: "sum two numbers",
       inputSchema: z.object({ a: z.number(), b: z.number() }),
@@ -117,11 +116,11 @@ describe("createTool — Standard Schema runtime validation", () => {
   });
 });
 
-describe("createTool — handler invocation contract", () => {
+describe("defineTool — handler invocation contract", () => {
   it("handler receives validated input + ctx bundle", async () => {
     let receivedInput: unknown;
     let receivedCtx: unknown;
-    const t = createTool({
+    const t = defineTool({
       name: "echo",
       description: "echo input",
       handler: async (input, { ctx }) => {
@@ -137,21 +136,36 @@ describe("createTool — handler invocation contract", () => {
   });
 });
 
-describe("createTool — client-handled (no handler)", () => {
+describe("defineTool — client-handled (no handler)", () => {
   it("produces a declaration with handlerRef undefined + no handler/validator", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "client_tool",
       description: "handled by the client",
       annotations: { requiresResponse: true },
     });
     expect(t.declaration.name).toBe("client_tool");
     expect(t.declaration.handlerRef).toBeUndefined();
-    expect(t.handlerRef).toBeUndefined();
     expect(t.handler).toBeUndefined();
     expect(t.validator).toBeUndefined();
-    // Still a CreatedTool by the structural guard (nested declaration).
-    expect(isCreatedTool(t)).toBe(true);
+    // Still a ToolDefinition by the structural guard (nested declaration).
+    expect(isToolDefinition(t)).toBe(true);
     // Annotations still flow through for the executor's client path.
     expect(t.declaration.annotations?.requiresResponse).toBe(true);
+  });
+});
+
+describe("defineTool — typing", () => {
+  it("handler is callable with typed input; a wrong input is a compile error", async () => {
+    const t = defineTool({
+      name: "add",
+      description: "sum",
+      inputSchema: z.object({ a: z.number(), b: z.number() }),
+      handler: ({ a, b }) => String(a + b),
+    });
+    expectTypeOf(t.handler!).parameter(0).toEqualTypeOf<{ a: number; b: number }>();
+    const deps = { ctx: fakeToolHandlerCtx(), use: {} };
+    expect(await t.handler!({ a: 1, b: 2 }, deps)).toBe("3");
+    // @ts-expect-error the input is typed by inputSchema
+    void (() => t.handler!({ a: "1" }, deps));
   });
 });

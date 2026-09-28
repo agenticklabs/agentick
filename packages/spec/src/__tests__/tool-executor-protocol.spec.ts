@@ -54,7 +54,6 @@ describe("@agentick/spec — tool executor protocol", () => {
           executionId: "e_1",
           tickId: "t_1",
           request: { traceparent: "00-…" },
-          use: { sandbox: "opaque-bridge-ref" },
         },
         signal: new AbortController().signal,
         timeoutMs: 5_000,
@@ -121,7 +120,7 @@ describe("@agentick/spec — tool executor protocol", () => {
   });
 
   describe("Registry I/O", () => {
-    it("ToolRegistration carries declaration + handlerRef (+ optional useDeps)", () => {
+    it("ToolRegistration carries declaration + handlerRef", () => {
       const decl: ToolDeclaration = {
         id: "calc.add",
         name: "calc.add",
@@ -132,7 +131,6 @@ describe("@agentick/spec — tool executor protocol", () => {
       const reg: ToolRegistration = {
         declaration: decl,
         handlerRef: "h.calc.add",
-        useDeps: { logger: "opaque" },
         binding: { scope: "runtime" },
       };
       const input: RegisterToolInput = { registration: reg };

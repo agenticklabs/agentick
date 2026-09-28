@@ -17,7 +17,7 @@
  *     `toWireTool` projects them onto the wire `Tool._meta` and
  *     `Tool.annotations` (`projection/tools.ts`).
  *   - **Tool result** — a `ToolResultEnvelope.metadata.mcp` carries
- *     {@link McpToolResultExtensions} (`meta`). The CreatedTool wrapper
+ *     {@link McpToolResultExtensions} (`meta`). The ToolDefinition wrapper
  *     (`config.ts`) reads it off the normalized result and the tools
  *     projection spreads it onto the wire `CallToolResult._meta`.
  *   - **Prompt declaration** — `PromptDeclaration.metadata.mcp` carries
@@ -115,11 +115,11 @@ export type McpMetadataFragment<T> = { readonly [MCP_METADATA_KEY]: T };
 
 /**
  * Build the `metadata` fragment carrying declaration-side MCP extensions.
- * Merge (or spread) the result into `createTool({ metadata })` — never
+ * Merge (or spread) the result into `defineTool({ metadata })` — never
  * hand-write the `mcp` key.
  *
  * @example
- *   createTool({
+ *   defineTool({
  *     name: "search_invoices",
  *     description: "Search invoices (read-only).",
  *     input: schema,

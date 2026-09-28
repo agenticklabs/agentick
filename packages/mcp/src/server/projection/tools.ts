@@ -69,7 +69,7 @@ import type { McpHandlerExtra, RunCrossing } from "./crossing.js";
  *     `TaskHandle`. Projection registers it with the server task
  *     registry and returns a `CreateTaskResult` on the wire.
  *
- * Adopters using the `tools: CreatedTool[]` form get this shape
+ * Adopters using the `tools: ToolDefinition[]` form get this shape
  * built for them automatically (the framework inspects the handler
  * return via `isTaskHandle`). Adopters dropping to the low-level
  * `{ registry, resolveHandler }` escape hatch return this shape
@@ -95,7 +95,7 @@ export type ToolHandlerInvokeResult =
       readonly isError?: boolean;
       /**
        * MCP result-side `_meta` (3b-0b-B). Free-form metadata projected
-       * verbatim onto the wire `CallToolResult._meta`. The CreatedTool
+       * verbatim onto the wire `CallToolResult._meta`. The ToolDefinition
        * wrapper reads it from the result envelope's `metadata.mcp.meta`
        * carriage ({@link McpToolResultExtensions}); low-level
        * `resolveHandler` adopters may set it directly. The canonical
@@ -373,7 +373,7 @@ export function projectTools(
  *
  * The wire `title` resolves `metadata.title ?? annotations.title`:
  * `metadata.title` is the per-connection OVERRIDE a `setTitle` transform
- * writes, and `annotations.title` is where `createTool({ title })` lands.
+ * writes, and `annotations.title` is where `defineTool({ title })` lands.
  * The MCP `annotations` block on the wire still carries hints ONLY — the
  * title is a top-level field, one source of truth for the value.
  *
@@ -393,7 +393,7 @@ export function toWireTool(decl: ToolDeclaration): McpWireTool {
     wire.outputSchema = toJsonSchema(decl.outputSchema) as McpWireTool["outputSchema"];
   }
   // `metadata.title` is the OVERRIDE (a per-connection `setTitle` transform
-  // writes there); `annotations.title` is what `createTool({ title })` sets.
+  // writes there); `annotations.title` is what `defineTool({ title })` sets.
   // Reading only the former made an authored title vanish from the wire —
   // the tool showed up under its snake_case name with no way to tell why.
   const title = readMetadataTitle(meta) ?? decl.annotations?.title;
@@ -406,7 +406,7 @@ export function toWireTool(decl: ToolDeclaration): McpWireTool {
   }
   // 3b-0b-B — MCP declaration extensions carried under `metadata.mcp`.
   // TODO(hints): the four hints are typed on `ToolAnnotations` now, so
-  // `createTool({ annotations: { readOnlyHint } })` should project here too —
+  // `defineTool({ annotations: { readOnlyHint } })` should project here too —
   // `metadata.mcp.annotations` overriding, as `title` already does above.
   const mcpExt = readMcpToolExtensions(meta);
   // The declaration's own `group` / `summary` ride `_meta` under agentick

@@ -100,7 +100,7 @@ export interface TypedPromptDeclaration<A extends readonly PromptArgument[]> ext
  * narrowing lives on the PARAMETER and the result is the plain
  * {@link PromptDeclaration} the harness consumes.
  *
- * That erasure is the `createTool` precedent (`ToolSpec<TInput>` in, erased
+ * That erasure is the `defineTool` precedent (`ToolSpec<TInput>` in, erased
  * `ToolDeclaration` out) and it is forced rather than chosen: a `render` narrowed
  * to `PromptArgs<A>` is a strictly-narrower callback than
  * `PromptDeclaration.render`, so the authoring type cannot be assignable to the

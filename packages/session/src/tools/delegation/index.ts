@@ -28,8 +28,8 @@ export const delegationTools = createToolGroup({
 /** `handlerRef → handler` for the group, in the shape `createApp({ toolHandlers })` takes. */
 export const delegationHandlers: ReadonlyMap<string, ToolHandler> = new Map(
   [spawnTool, forkTool].flatMap((t) =>
-    t.handlerRef !== undefined && t.handler !== undefined
-      ? [[t.handlerRef, t.handler] as const]
+    t.declaration.handlerRef !== undefined && t.handler !== undefined
+      ? [[t.declaration.handlerRef, t.handler] as const]
       : [],
   ),
 );

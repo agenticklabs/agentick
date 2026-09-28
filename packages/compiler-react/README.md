@@ -471,29 +471,27 @@ function ConfirmDestructive() {
 
 ## Tools in the tree
 
-`createTool` here extends the compiler-agnostic factory in [@agentick/tool](../tool) with a render-time `use()` slot. Handlers run at dispatch, long after render, so `use()` is the bridge: it runs during render (where hooks are legal), and the handler reads whatever the most recent render captured.
+`createTool` returns one value that is both a component and a tool. Mount it and the model can call it; unmount it and it can't. It wraps `defineTool` + `mountTool` from [@agentick/tool](../tool): each mount gets its own handler ref and its own `use`, so two sessions — or two positions in one tree — never share a binding.
 
 ```tsx
 import { z } from "zod";
 import { createTool } from "@agentick/compiler-react";
+import { useSandbox } from "@agentick/sandbox/react";
 
-declare function useSandbox(): { exec(cmd: string): Promise<{ stdout: string }> };
-
-const { Tool: Shell } = createTool({
+export const Shell = createTool({
   name: "shell",
-  description: "Run a command in the sandbox",
+  description: "Run a command in the enclosing sandbox.",
   inputSchema: z.object({ command: z.string() }),
-  use: () => ({ sandbox: useSandbox() }), // render-time; hooks are fine here
-  handler: async ({ command }, { use }) => {
-    const { stdout } = await use.sandbox.exec(command);
-    return [{ type: "text", text: stdout }];
-  },
+  use: () => ({ sandbox: useSandbox() }), // runs every render of each mount; hooks are fine
+  handler: async ({ command }, { use }) => (await use.sandbox!.exec({ command })).stdout,
 });
 
 const Agent = () => <Shell />;
 ```
 
-The returned `Tool` component registers the handler on mount, unregisters on unmount, and renders the declaration into the IR. Registration is keyed by a stable `handlerRef`, so re-renders never re-register.
+Props override the definition's defaults for that mount only: `description`, `exposure`, `requiresConfirmation`, `confirmationMessage`, `narrate` (`<Shell exposure={["dispatch"]} />`). `name` is identity, not a prop — two tools with one name in one tree produce a `DUPLICATE_TOOL_NAME` error diagnostic on the session log and the first in tree order wins, so give each its own name with a factory (`createTool({ ...spec, name })`). The value is also a `ToolDefinition`: `Shell.declaration`, `Shell.handler(input, { ctx, use })`, and — when it declares no `use` — an entry in `createApp({ tools })`.
+
+For a one-off, `<Tool name description inputSchema handler />` takes the same fields minus `use`; its handler closes over render values and re-rendering never re-registers it.
 
 > [!NOTE]
 > Reserve `use()` for genuinely tree-positional values — something an ancestor provider put in React context. Session-scoped capabilities reach the handler through `ctx` instead, resolved fresh at dispatch: `ctx.elicit`, `ctx.tasks`, `ctx.resource`, `ctx.log`, `ctx.progress`. See [@agentick/tool-executor](../tool-executor).
@@ -623,7 +621,7 @@ Anything that needs the live session — tool dispatch, hibernate and resume, ch
 | the `useOn*` family                        | lifecycle observers — see [Observing the run](#observing-the-run)     |
 | the guard / transform family               | in-path interceptors — see [Participating](#participating-in-the-run) |
 
-`useModelRegistration` mirrors `createTool`'s `Tool` component: it registers the run-ready model on the bridge and returns the declaration element for you to render. It returns an element rather than nothing because declarations enter the IR through exactly one path — the walker traversing the committed tree — and a `void` hook cannot contribute to it.
+`useModelRegistration` mirrors a `createTool` component: it registers the run-ready model on the bridge and returns the declaration element for you to render. It returns an element rather than nothing because declarations enter the IR through exactly one path — the walker traversing the committed tree — and a `void` hook cannot contribute to it.
 
 ### Compiler, factory, contexts
 
@@ -633,7 +631,7 @@ Anything that needs the live session — tool dispatch, hibernate and resume, ch
 | `CompilerHarness` / `CompilerHarnessOptions`                                   | The implementation, for direct construction |
 | `createCompiler` / `createHostConfig`                                          | Low-level `react-reconciler` integration    |
 | `compileTemplate` / `renderTemplate`                                           | One-shot IR and string entry points         |
-| `createTool`                                                                   | React-flavored tool factory with `use()`    |
+| `createTool` / `Tool` / `ToolComponent`                                        | Tool as a component, over `mountTool`       |
 | `BridgeProvider` / `useBridges` / `BridgeContext`                              | React context over the bridge record        |
 | `LifecycleProvider` / `useLifecycleDispatch` / `LifecycleContext`              | React context over lifecycle dispatch       |
 | `InterceptorProvider` / `useCommandInterceptorRegistry` / `InterceptorContext` | React context over the per-mount registry   |
@@ -686,7 +684,7 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 - `src/__tests__/tree-interceptors.spec.tsx` — guard and transform registration, per-mount isolation, and unmount cleanup. The end-to-end veto, defer-to-elicitation, and transform-reaches-the-model paths are covered in [@agentick/session](../session).
 - `src/__tests__/use-context-info.spec.tsx` — the window / `usedTokens` / `utilization` merge across the two channels.
 - `src/__tests__/render-context.spec.tsx` — `useActiveModel` and render-context threading.
-- `src/__tests__/create-tool.spec.tsx` — register and unregister, and `use()` capture reaching the handler.
+- `src/__tests__/create-tool.spec.tsx` — the value is both component and definition, per-mount overrides, inline `<Tool>` registering once with byte-identical tools-block JSON, and a dropped duplicate leaving the survivor registered. Cross-session isolation is proven at the adopter's entry point in [@agentick/app](../app) (`tool-binding.spec.tsx`).
 - `src/__tests__/content-blocks.spec.tsx` — every content-block intrinsic and its IR shape.
 - `src/__tests__/formatter-scope.spec.tsx` + `formatter-registry.spec.tsx` — subtree formatter framing and `renderedWith` stamping, AND that the stamp changes rendered output: `<XML>` really emits tags, an explicit `formatter` option still pins over a declared dialect, and the inner scope wins when they nest.
 - `src/__tests__/nested-custom.spec.tsx` — `<custom>` nests to any depth with attributes at every level, and still emits the flat block form for a leaf or an explicit `content` prop.

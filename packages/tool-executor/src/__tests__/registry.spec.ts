@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ToolRegistration } from "@agentick/spec";
 import { ToolAlreadyRegistered, jsonSchema } from "@agentick/spec";
+import { z } from "zod";
 import { InMemoryToolRegistry } from "../registry.js";
 
 function reg(name: string, overrides: Partial<ToolRegistration> = {}): ToolRegistration {
@@ -14,7 +15,6 @@ function reg(name: string, overrides: Partial<ToolRegistration> = {}): ToolRegis
       ...(overrides.declaration ?? {}),
     },
     handlerRef: overrides.handlerRef ?? `h.${name}`,
-    ...(overrides.useDeps ? { useDeps: overrides.useDeps } : {}),
     binding: overrides.binding ?? { scope: "runtime" },
   };
 }
@@ -134,5 +134,47 @@ describe("InMemoryToolRegistry", () => {
     r.clear();
     expect(r.size()).toBe(0);
     expect(r.names()).toEqual([]);
+  });
+});
+
+describe("InMemoryToolRegistry — replaceCompilerSlice", () => {
+  const compiler = { scope: "compiler", mountId: "m1" } as const;
+  const zodSlice = (description = "search"): ToolRegistration[] => [
+    {
+      declaration: {
+        id: "search",
+        name: "search",
+        description,
+        inputSchema: z.object({ q: z.string() }),
+        exposure: ["model"],
+      },
+      handlerRef: "search@m1",
+      binding: compiler,
+    },
+  ];
+
+  it("a structurally equal slice (fresh zod schema, same shape) mutates nothing and notifies no listener", () => {
+    const r = new InMemoryToolRegistry();
+    r.replaceCompilerSlice("m1", zodSlice());
+    const before = r.get("search");
+    const notified: (string | undefined)[] = [];
+    r.subscribe((name) => notified.push(name));
+
+    r.replaceCompilerSlice("m1", zodSlice());
+
+    expect(notified).toEqual([]);
+    expect(r.get("search")).toBe(before);
+  });
+
+  it("a changed slice replaces and notifies", () => {
+    const r = new InMemoryToolRegistry();
+    r.replaceCompilerSlice("m1", zodSlice());
+    const notified: (string | undefined)[] = [];
+    r.subscribe((name) => notified.push(name));
+
+    r.replaceCompilerSlice("m1", zodSlice("search the web"));
+
+    expect(notified).toContain(undefined);
+    expect(r.get("search")?.declaration.description).toBe("search the web");
   });
 });

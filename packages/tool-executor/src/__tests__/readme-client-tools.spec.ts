@@ -12,10 +12,10 @@ import { describe, expect, it } from "vitest";
 import { NOOP_METRICS, OFF_TRACE, createLog } from "@agentick/spec";
 import { z } from "zod";
 
-import { createTool, toDeclaration } from "../client/index.js";
+import { createClientTool, toDeclaration } from "../client/index.js";
 
 // ── README: "A client tool is one object" ───────────────────────────────────
-const readSelection = createTool({
+const readSelection = createClientTool({
   name: "read_selection",
   description: "What the user currently has highlighted on the page",
   inputSchema: z.object({ includeHtml: z.boolean().optional() }),
@@ -26,7 +26,7 @@ const readSelection = createTool({
 });
 
 // ── README: "When the user has several tabs open" ───────────────────────────
-const navigateTo = createTool({
+const navigateTo = createClientTool({
   name: "navigate_to",
   description: "Navigate this tab to a route",
   inputSchema: z.object({ to: z.string() }),

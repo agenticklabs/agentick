@@ -10,7 +10,7 @@
  * Two scope rules:
  *
  *  1. Transforms operate on `ToolDeclaration` only. Handler wrapping
- *     requires the registration bundle (`CreatedTool`); that's a
+ *     requires the registration bundle (`ToolDefinition`); that's a
  *     separate primitive (`wrapHandler`, NOT in this module).
  *
  *  2. Semantic annotations (`readOnlyHint` / `destructiveHint` /

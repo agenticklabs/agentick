@@ -169,9 +169,9 @@ export function Agent() {
       </System>
 
       {/* Tools registered with the session's tool executor at mount. */}
-      <Calculator.Tool />
-      <SlowCompute.Tool />
-      <DeployBranch.Tool />
+      <Calculator />
+      <SlowCompute />
+      <DeployBranch />
 
       {/* Auto-renders the knob_set tool + the current knob values as a Section the model sees. */}
       <Knobs />

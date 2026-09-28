@@ -78,6 +78,7 @@ import {
   withContext,
 } from "@agentick/runtime";
 import type {
+  ReconcileDiagnostic,
   TerminalEvent,
   ContentBlock,
   ExecutionRunResult,
@@ -1058,6 +1059,13 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
       principal: input.principal,
       actor: input.actor,
     });
+    const logRenderDiagnostics = (diagnostics: readonly ReconcileDiagnostic[]) => {
+      for (const d of diagnostics) {
+        void Effect.runFork(
+          this.emitLog(modelScope, d.severity === "error" ? "warning" : "debug", d, "compiler"),
+        );
+      }
+    };
     return Effect.gen(function* () {
       // Tick-start orchestration event (public stream). The
       // `useOnTickStart` projection rides `onBeforeLoopTick` (ADR 89 §4).
@@ -1118,6 +1126,8 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         renderResult = yield* renderWith(toolsAfterSync);
         yield* syncCompilerTools(renderResult.tree);
       }
+      // TODO(render-diagnostics-dedup): logged every tick; dedupe per code+path per session.
+      logRenderDiagnostics(renderResult.diagnostics);
 
       // ADR 56 — tree-declared per-tick model. If THIS render's IR
       // declared a model, resolve its ref (via the session-supplied

@@ -31,19 +31,16 @@ const app = await createApp(<Agent />, {
 function Agent() {
   return (
     <>
-      <Bash.Tool />
-      <ReadFile.Tool />
-      <WriteFile.Tool />
-      <EditFile.Tool />
+      <Bash />
+      <ReadFile />
+      <WriteFile />
+      <EditFile />
     </>
   );
 }
 ```
 
 The four built-in tools reach the session's `"primary"` sandbox through `ctx.sandbox` — no `<Sandbox>` JSX required. Mount `<Sandbox provider={…}>` only when you need a second, differently-configured sandbox in the same tree.
-
-> [!IMPORTANT]
-> The tools are values, not components — mount them as `<Bash.Tool />`. `Bash` itself is the created tool (name, schema, handler); `Bash.Tool` is the React element that registers the handler with the session.
 
 `withSandbox` is session-scoped: it builds the registry on the session's substrate at install time — which is what lets sandbox operations journal into the same store as everything else and show up in `app.events({ surface: "sandbox" })` — and, given a `provider`, spins the `"primary"` sandbox and tears it down on session close. `defineSandbox({ … })` is the declarative arm the `sandbox` slot resolves; `extensions: [withSandbox({ … })]` is the dynamic escape hatch.
 
@@ -150,6 +147,8 @@ const InScope = createTool({
   },
 });
 ```
+
+Each mount and each session gets its own `use`, so two `<Sandbox>` subtrees can each hold a shell — named per sandbox (`shell_eu`, `shell_us`), since a name is one tool.
 
 Neither the tool executor nor the app harness imports this package. The `ctx.sandbox` type arrives by module augmentation from here; the value is filled generically from the registered `sandbox` namespace.
 
@@ -351,7 +350,7 @@ Addressable command names: `sandbox:exec`, `sandbox:read-file`, `sandbox:write-f
 | ---------------------------------------------- | ------------------------------------------------------ |
 | `<Sandbox>`                                    | Materializes a sandbox and provides it to descendants. |
 | `useSandbox()`                                 | Tree-nearest harness instance, or `null`.              |
-| `Bash` / `ReadFile` / `WriteFile` / `EditFile` | The built-in tools; mount as `<X.Tool />`.             |
+| `Bash` / `ReadFile` / `WriteFile` / `EditFile` | The built-in tools; mount as `<Bash />` etc.           |
 
 `<Sandbox>` props: `provider` (required) · `id` (default `"primary"`) · `workspace`, `mounts`, `allow`, `env`, `limits` · `onPermissionTimeout`, `permissionTimeoutMs`.
 
@@ -377,7 +376,7 @@ Addressable command names: `sandbox:exec`, `sandbox:read-file`, `sandbox:write-f
 
 **Approval UI.** [@agentick/elicitation](../elicitation) owns the prompt transport. Filter on `hints.kind === "sandbox_permission"` to render a purpose-built dialog instead of a generic form.
 
-**Tools.** [@agentick/compiler-react](../compiler-react) owns `createTool` and the `use:` slot; [@agentick/tool](../tool) owns the tool registry the handlers land in.
+**Tools.** [@agentick/compiler-react](../compiler-react) owns `createTool` and the `use:` slot; [@agentick/tool](../tool) owns `defineTool` and `mountTool`, the per-mount binding under both.
 
 **Observability.** Every command journals through [@agentick/runtime](../runtime), so `app.events({ scope: { sandboxId } })` narrows the audit trail to one sandbox.
 

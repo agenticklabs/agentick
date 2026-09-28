@@ -11,10 +11,13 @@
 
 import type { ToolDeclaration } from "@agentick/spec";
 
-import { isCreatedTool, type CreatedTool } from "./create-tool.js";
+import { isToolDefinition, type ToolDefinition } from "./define-tool.js";
 
 /** A tool, a raw declaration, or a nested group's flattened output. */
-export type ToolGroupMember = CreatedTool | ToolDeclaration | readonly ToolGroupMember[];
+export type ToolGroupMember =
+  | ToolDefinition<any, any>
+  | ToolDeclaration
+  | readonly ToolGroupMember[];
 
 export interface ToolGroupSpec {
   /** Path segment prepended to every descendant's {@link ToolDeclaration.group}. */
@@ -44,5 +47,5 @@ function isNestedGroup(member: ToolGroupMember): member is readonly ToolGroupMem
 
 function toDeclarations(member: ToolGroupMember): readonly ToolDeclaration[] {
   if (isNestedGroup(member)) return member.flatMap(toDeclarations);
-  return [isCreatedTool(member) ? member.declaration : member];
+  return [isToolDefinition(member) ? member.declaration : member];
 }

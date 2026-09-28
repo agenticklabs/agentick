@@ -38,11 +38,12 @@ import {
   type ToolResultInput,
 } from "@agentick/spec";
 import {
-  isCreatedTool,
+  isToolDefinition,
   isToolCatalog,
   staticToolCatalog,
-  type CreatedTool,
+  type NoDeps,
   type ToolCatalog,
+  type ToolDefinition,
 } from "@agentick/tool";
 import type { ToolTransform } from "@agentick/tool/transforms";
 import { isObject } from "@agentick/utils";
@@ -72,9 +73,9 @@ export type ToolsFilter = (tool: ToolDeclaration, ctx: McpRequestContext) => boo
  * Config-object form of the tools slot. Authoring patterns (mutually
  * exclusive — exactly ONE must be present):
  *
- *   - `tools: CreatedTool[]` — the standard ergonomic shape. Server
+ *   - `tools: ToolDefinition[]` — the standard ergonomic shape. Server
  *     builds an internal registry + handler resolver from each
- *     `CreatedTool` bundle. Matches the top-level array shorthand
+ *     `ToolDefinition` bundle. Matches the top-level array shorthand
  *     with added projection rules.
  *
  *   - `registry: ToolDeclaration[]` + `resolveHandler:
@@ -91,7 +92,7 @@ export type ToolsFilter = (tool: ToolDeclaration, ctx: McpRequestContext) => boo
  */
 export interface McpServerToolsConfig {
   /** Inline tools — server builds an internal handler registry from each. */
-  readonly tools?: readonly CreatedTool[];
+  readonly tools?: readonly ToolDefinition<any, NoDeps>[];
   /**
    * Low-level: explicit canonical registry (paired with `resolveHandler`).
    *
@@ -116,18 +117,18 @@ export interface McpServerToolsConfig {
  * Form B / instance shorthand is deferred; see {@link McpServerToolsConfig}
  * for the rationale):
  *
- *   1. `readonly CreatedTool[]` — array shorthand. Server builds the
+ *   1. `readonly ToolDefinition[]` — array shorthand. Server builds the
  *      underlying registry + handler resolver internally and owns its
  *      lifecycle.
  *   2. {@link McpServerToolsConfig} — config object: either inline
- *      `tools: CreatedTool[]` OR the low-level
+ *      `tools: ToolDefinition[]` OR the low-level
  *      `registry + resolveHandler` pair, plus optional `filter` +
  *      `transforms`.
  *
  * Discrimination is structural — arrays go to form 1, plain objects go
  * to form 2.
  */
-export type McpServerToolsOptions = readonly CreatedTool[] | McpServerToolsConfig;
+export type McpServerToolsOptions = readonly ToolDefinition<any, NoDeps>[] | McpServerToolsConfig;
 
 /**
  * Per-connection visibility predicate for prompts. Hidden prompts are
@@ -873,7 +874,7 @@ export interface ResolvedToolsOptions {
  */
 export function resolveToolsOption(option: McpServerToolsOptions): ResolvedToolsOptions {
   if (Array.isArray(option)) {
-    return resolveFromCreatedTools(option, null, []);
+    return resolveFromToolDefinitions(option, null, []);
   }
   const cfg = option as McpServerToolsConfig;
   const hasTools = cfg.tools !== undefined;
@@ -892,15 +893,15 @@ export function resolveToolsOption(option: McpServerToolsOptions): ResolvedTools
   }
   if (!hasTools && !hasRegistry) {
     throw invalid(
-      "tools config must supply either `tools: CreatedTool[]` OR `registry`+`resolveHandler`",
+      "tools config must supply either `tools: ToolDefinition[]` OR `registry`+`resolveHandler`",
       ["tools"],
     );
   }
   if (hasTools) {
     if (!Array.isArray(cfg.tools)) {
-      throw invalid("tools.tools must be an array of CreatedTool", ["tools", "tools"]);
+      throw invalid("tools.tools must be an array of ToolDefinition", ["tools", "tools"]);
     }
-    return resolveFromCreatedTools(cfg.tools, cfg.filter ?? null, cfg.transforms ?? []);
+    return resolveFromToolDefinitions(cfg.tools, cfg.filter ?? null, cfg.transforms ?? []);
   }
   // hasRegistry === true
   if (typeof cfg.resolveHandler !== "function") {
@@ -928,31 +929,32 @@ export function resolveToolsOption(option: McpServerToolsOptions): ResolvedTools
   };
 }
 
-function resolveFromCreatedTools(
-  created: readonly CreatedTool[],
+function resolveFromToolDefinitions(
+  created: readonly ToolDefinition<any, NoDeps>[],
   filter: ToolsFilter | null,
   transforms: readonly ToolTransform<McpRequestContext>[],
 ): ResolvedToolsOptions {
   const registry: ToolDeclaration[] = [];
-  const handlersByRef = new Map<string, NonNullable<CreatedTool["handler"]>>();
+  const handlersByRef = new Map<string, NonNullable<ToolDefinition["handler"]>>();
   for (const [i, t] of created.entries()) {
-    if (!isCreatedTool(t)) {
-      throw invalid(
-        `tools[${i}] is not a CreatedTool (missing handler / handlerRef / declaration)`,
-        ["tools", String(i)],
-      );
+    if (!isToolDefinition(t)) {
+      throw invalid(`tools[${i}] is not a ToolDefinition (missing declaration)`, [
+        "tools",
+        String(i),
+      ]);
     }
-    // A CLIENT-HANDLED tool (handler-less `createTool`) has no server
+    // A CLIENT-HANDLED tool (handler-less `defineTool`) has no server
     // handler to project onto the MCP server — an MCP server the host
     // OWNS must resolve its own handlers. Reject explicitly.
-    if (t.handler === undefined || t.handlerRef === undefined) {
+    const handlerRef = t.declaration.handlerRef;
+    if (t.handler === undefined || handlerRef === undefined) {
       throw invalid(
         `tools[${i}] is client-handled (no handler); MCP server tools require a handler`,
         ["tools", String(i)],
       );
     }
     registry.push(t.declaration);
-    handlersByRef.set(t.handlerRef, t.handler);
+    handlersByRef.set(handlerRef, t.handler);
   }
   const resolveHandler: ResolvedToolsOptions["resolveHandler"] = (handlerRef) => {
     const h = handlersByRef.get(handlerRef);

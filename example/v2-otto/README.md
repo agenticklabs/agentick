@@ -6,7 +6,7 @@ End-to-end Agentick v2 example with a **real model** (OpenAI via the AI SDK adap
 
 - **Ergonomic API surface** — `createApp` + `aisdk` + `<Agent />` + `app.send`.
 - **The full layered-tools cascade** — three of the seven layered seams exercised in one example:
-  - Compiler-emitted tools (JSX `<Calculator.Tool />`)
+  - Compiler-emitted tools (JSX `<Calculator />`)
   - App-level tools (`createApp({ tools: [...] })`)
   - MCP-discovered tools (in-memory MCP server, `withMCP` extension)
 - **MCP tools without `<MCPTools>`** — discovered tools auto-appear via the layered-tools compile. No JSX ceremony.
@@ -14,7 +14,7 @@ End-to-end Agentick v2 example with a **real model** (OpenAI via the AI SDK adap
 - **Pattern A vs Pattern B background tasks** — `withTasks()` is installed; three task-using tools demonstrate both patterns LOCALLY AND across the MCP wire:
   - **Pattern A (`slow_compute`)** — submits a `ctx.tasks.submit(...)` task; the executor awaits the handle transparently. The model sees only the final result; never the taskId.
   - **Pattern B local (`deploy_branch`, `taskSupport: "required"`)** — submits a task; the executor returns immediately with a `session_task_ref` JSON content block. The model uses the auto-registered `task_get / task_cancel / task_await` tools to manage the task across subsequent ticks.
-  - **Pattern B over MCP (`demo__lint_repo`, MCP `execution.taskSupport: "required"`)** — discovered from the in-memory MCP server (via `withMCP`). The server is a v2 `McpServerHarness` (post-#171d.3) where the tool is just `createTool({ annotations: { taskSupport: "required" }, handler: ({ ctx }) => ctx.tasks!.submit(...) })` — the SAME authoring shape as in-process Pattern B tools. The harness recognises the `TaskHandle` return, projects it to `CreateTaskResult` on the wire, and serves `tasks/get` / `tasks/result` / `tasks/cancel` / `tasks/list` plus `notifications/tasks/status` automatically. The `withMCP` client recognises `execution.taskSupport === "required"`, wraps the handler in `ctx.tasks.submit(...)`, and from the model's perspective the tool is indistinguishable from `deploy_branch` — same `session_task_ref` block, same `task_*` driver tools. **Pattern B is transport-transparent — same handler code, both sides.**
+  - **Pattern B over MCP (`demo__lint_repo`, MCP `execution.taskSupport: "required"`)** — discovered from the in-memory MCP server (via `withMCP`). The server is a v2 `McpServerHarness` (post-#171d.3) where the tool is just `defineTool({ annotations: { taskSupport: "required" }, handler: ({ ctx }) => ctx.tasks!.submit(...) })` — the SAME authoring shape as in-process Pattern B tools. The harness recognises the `TaskHandle` return, projects it to `CreateTaskResult` on the wire, and serves `tasks/get` / `tasks/result` / `tasks/cancel` / `tasks/list` plus `notifications/tasks/status` automatically. The `withMCP` client recognises `execution.taskSupport === "required"`, wraps the handler in `ctx.tasks.submit(...)`, and from the model's perspective the tool is indistinguishable from `deploy_branch` — same `session_task_ref` block, same `task_*` driver tools. **Pattern B is transport-transparent — same handler code, both sides.**
 
 ## Run
 
@@ -64,7 +64,7 @@ export function Agent() {
         You are a concise assistant with a calculator tool.
         {verbose ? " Explain step by step." : " Be terse."}
       </System>
-      <Calculator.Tool />
+      <Calculator />
       <Knobs />
     </>
   );
@@ -129,11 +129,11 @@ session > execution > {app, extension@app} > gateway > runtime
 
 Each layer accepts the same `tools: ToolDeclaration[]` shape. Layers exercised in this example:
 
-| Layer         | Where                                        | Binding                                |
-| ------------- | -------------------------------------------- | -------------------------------------- |
-| Compiler      | JSX `<Calculator.Tool />` inside `<Agent />` | `{ scope: "compiler", mountId }`       |
-| Extension@app | `withMCP` extension                          | `{ scope: "extension", level: "app" }` |
-| App           | `createApp({ tools: [...] })`                | `{ scope: "app", appId }`              |
+| Layer         | Where                                   | Binding                                |
+| ------------- | --------------------------------------- | -------------------------------------- |
+| Compiler      | JSX `<Calculator />` inside `<Agent />` | `{ scope: "compiler", mountId }`       |
+| Extension@app | `withMCP` extension                     | `{ scope: "extension", level: "app" }` |
+| App           | `createApp({ tools: [...] })`           | `{ scope: "app", appId }`              |
 
 Layers not exercised here but available:
 

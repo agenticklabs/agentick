@@ -39,13 +39,11 @@ import { omitUndefined } from "@agentick/utils";
 export function fakeRegistration(input: {
   readonly declaration: ToolDeclaration;
   readonly handlerRef?: string;
-  readonly useDeps?: Readonly<Record<string, unknown>>;
   readonly binding?: ToolBinding;
 }): ToolRegistration {
   return {
     declaration: input.declaration,
     handlerRef: input.handlerRef ?? `h.${input.declaration.name}`,
-    ...omitUndefined({ useDeps: input.useDeps }),
     binding: input.binding ?? { scope: "runtime" },
   };
 }

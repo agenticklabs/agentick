@@ -1,16 +1,4 @@
-/**
- * `fakeToolHandlerCtx()` — shared factory for in-test
- * `ToolHandlerCtx` fakes. Replaces ad-hoc fixtures scattered across
- * `@agentick/tool/__tests__`, `@agentick/compiler-react/__tests__`, etc.
- *
- * Why centralized: when the canonical `ToolHandlerCtx` shape evolves
- * (new required fields, new sugar slots), one update here propagates
- * to every consumer's tests. ADR 43 Slice 1 added the `transport`
- * discriminator + `mcp?` extras; without a shared factory the
- * required-field addition would have broken every spec independently.
- *
- * @see docs/proposals/v2/blueprint/43-unified-tool-handler-ctx.md
- */
+/** A complete `ToolHandlerCtx` for calling a handler directly in a test. */
 
 import { createLog, createProgress } from "@agentick/spec";
 import type {

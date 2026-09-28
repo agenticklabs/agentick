@@ -45,6 +45,7 @@ import { ElicitationHarness, buildElicitSugar } from "@agentick/elicitation";
 import { CredentialsHarness, inMemoryCredentialProvider } from "@agentick/credentials";
 import { TasksHarness, InMemoryTaskStore } from "@agentick/tasks";
 import type { TaskExecutor, TaskStore } from "@agentick/tasks";
+import { isToolDefinition, type NoDeps, type ToolDefinition } from "@agentick/tool";
 import type {
   ImageModelAdapter,
   ImageModelExecutorProtocol,
@@ -168,6 +169,7 @@ import type {
   SessionExtension,
   SessionInstaller,
   TelemetrySetting,
+  ToolBridge,
   ToolRegistration,
   Validator,
   SessionHarnessProtocol,
@@ -613,7 +615,9 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
   readonly toolExecutor?: ToolExecutorDefaults | ToolExecutorFactory;
 
   /**
-   * App-level tool declarations (layered config). Each declaration is
+   * App-level tools (layered config): declarations, or `defineTool` /
+   * `createTool` values (their handler registers on the app resolver;
+   * a tool with `use` needs a mount, so it is not accepted). Each is
    * bound at app scope and merged into every session's tool registry
    * at session-create time. Precedence (slice 2's `compileForTick`):
    * session > app (this slot) > extension@app > gateway > runtime.
@@ -633,7 +637,9 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    *
    * @see ToolBinding in `@agentick/spec` for the precedence ladder.
    */
-  readonly tools?: ReadonlyArray<import("@agentick/spec").ToolDeclaration>;
+  readonly tools?: ReadonlyArray<
+    import("@agentick/spec").ToolDeclaration | ToolDefinition<any, NoDeps>
+  >;
   /**
    * Pre-tagged tool registrations propagated from a parent context
    * (today: a `Gateway` hosting this app, slice 7 #141). These
@@ -1218,14 +1224,6 @@ export class AppHarness<P = unknown>
   private readonly appName: string | undefined;
 
   /**
-   * Tool bridge surfaced to each session's HookBridges. Wraps the
-   * shared HandlerResolver so compiler-side tools (React
-   * `createTool` with `use()`) can register handlers at render time
-   * keyed by `handlerRef`. Constructed in the constructor.
-   */
-  private readonly toolBridge!: import("@agentick/spec").ToolBridge;
-
-  /**
    * App-level service registry. Integrations + sessions read from
    * here. Simple key/value; no token branding (callers annotate the
    * type at the get site).
@@ -1533,8 +1531,8 @@ export class AppHarness<P = unknown>
       this.toolDefaults = options.toolExecutor ?? {};
     }
     // App-level tools (layered config). Bound once at construction.
-    this.appLevelTools = (options.tools ?? []).map((decl) =>
-      toRegistration(decl, { scope: "app", appId }),
+    this.appLevelTools = (options.tools ?? []).map((tool) =>
+      toRegistration(isToolDefinition(tool) ? tool.declaration : tool, { scope: "app", appId }),
     );
     // Gateway-propagated tools — pre-tagged, captured verbatim.
     this.inheritedTools = options.inheritedTools ?? [];
@@ -1626,13 +1624,11 @@ export class AppHarness<P = unknown>
         this.handlerResolver.register(ref, handler);
       }
     }
-    this.toolBridge = {
-      register: (handlerRef, handler, validator) => {
-        this.handlerResolver.register(handlerRef, handler, validator);
-        return () => this.handlerResolver.unregister(handlerRef);
-      },
-      unregister: (handlerRef) => this.handlerResolver.unregister(handlerRef),
-    };
+    for (const tool of options.tools ?? []) {
+      if (isToolDefinition(tool) && tool.handler) {
+        this.handlerResolver.register(tool.declaration.handlerRef!, tool.handler, tool.validator);
+      }
+    }
 
     // Per ADR 26: extensions are a discriminated union by `target`.
     // App filters for `target === "app"` and installs immediately;
@@ -3074,6 +3070,9 @@ export class AppHarness<P = unknown>
     // Cascade: per-call `createSession.*` > per-app `session.*` >
     // shorthand (`defaultMaxTicks`/`initialProps`/`initialKnobs`).
     // sessionDefaults already collapsed (longhand vs shorthand).
+    // TODO(#151): a per-session HandlerResolver over the app's would make
+    // cross-session ref collisions impossible by construction.
+    const toolBridge = scopedToolBridge(this.handlerResolver);
     const session = new SessionHarness<P>(this.journal, sessionBus, this.inbox, {
       ...this.sessionDefaults,
       sessionId,
@@ -3212,9 +3211,7 @@ export class AppHarness<P = unknown>
       ...omitUndefined({ metadata: input.metadata }),
       // Inject self as SpawnContext so the child can spawn grandchildren.
       spawnContext: this,
-      // Surface the shared handler resolver as a ToolBridge so
-      // compiler-side tools register handlers at render time.
-      toolBridge: this.toolBridge,
+      toolBridge,
       // Extension-provided bridges. App-level bridges are merged in
       // at `sessionExtensionBridges` construction (above); session-
       // extensions overlay them via `installer.registerNamespace`.
@@ -3243,6 +3240,7 @@ export class AppHarness<P = unknown>
       }),
     });
     claimed.push(session);
+    session.onClose(toolBridge.release);
     // The node outlives the session only if something else still holds it —
     // the last session on a principal's node takes the node down with it.
     if (nodeLease !== undefined) session.onClose(() => nodeLease.release());
@@ -4186,6 +4184,24 @@ export class AppHarness<P = unknown>
 // ============================================================================
 // Helpers
 // ============================================================================
+
+/** A session's view of the app resolver; `release` drops every handler the session registered. */
+function scopedToolBridge(resolver: InMemoryHandlerResolver): ToolBridge & { release(): void } {
+  const refs = new Set<string>();
+  const unregister = (ref: string) => {
+    if (refs.delete(ref)) resolver.unregister(ref);
+  };
+  return {
+    register(ref, handler, validator) {
+      resolver.register(ref, handler, validator);
+      refs.add(ref);
+      return () => unregister(ref);
+    },
+    release() {
+      for (const ref of refs) unregister(ref);
+    },
+  };
+}
 
 function mapAppError(cause: unknown): AppError {
   if (

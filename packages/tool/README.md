@@ -2,7 +2,7 @@
 
 Author a tool once, run it anywhere.
 
-`createTool()` takes a name, a description, a schema, and a handler, and returns a registration bundle — a wire-ready declaration plus the handler and validator that back it. The bundle drops into an Agentick session, into an MCP server projection, or into any executor that speaks the same shapes. This package depends only on `@agentick/spec`: no compiler, no React, no runtime.
+`defineTool()` takes a name, a description, a schema, and a handler, and returns a tool definition — a wire-ready declaration plus the handler and validator that back it. The definition drops into an Agentick session, into an MCP server projection, or into any executor that speaks the same shapes. This package depends only on `@agentick/spec`: no compiler, no React, no runtime.
 
 ## Install
 
@@ -15,10 +15,10 @@ Any [Standard Schema](https://standardschema.dev) library works — Zod, Valibot
 ## Quick start
 
 ```ts
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 import { z } from "zod";
 
-export const getWeather = createTool({
+export const getWeather = defineTool({
   name: "get_weather",
   description: "Look up the current weather for a city.",
   inputSchema: z.object({
@@ -36,22 +36,40 @@ export const getWeather = createTool({
 
 `city` and `unit` are typed from the schema — no generic parameter, no cast. The handler returns a plain string; the framework wraps it in a text block.
 
-## The bundle
+## The definition
 
-`createTool` returns four things, one per job:
+`defineTool` returns three things, one per job:
 
 ```ts
-const { declaration, handlerRef, handler, validator } = getWeather;
+const { declaration, handler, validator } = getWeather;
 ```
 
-| Field         | What it's for                                                                         |
-| ------------- | ------------------------------------------------------------------------------------- |
-| `declaration` | The model-facing and wire-facing description: name, schemas, exposure, annotations    |
-| `handlerRef`  | Stable id linking the declaration to its implementation (auto-generated, overridable) |
-| `handler`     | The function to invoke at dispatch                                                    |
-| `validator`   | Runs against dispatched input **before** the handler sees it                          |
+| Field         | What it's for                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `declaration` | The model-facing and wire-facing description: name, schemas, exposure, annotations, and `handlerRef` (the id binding the two) |
+| `handler`     | The function to invoke at dispatch, typed from the schema — call it directly in a test                                        |
+| `validator`   | Runs against dispatched input **before** the handler sees it                                                                  |
 
-Most consumers take the whole bundle and split it themselves. If you're writing the low-level wiring, the declaration goes to the registry and the `handlerRef` + `handler` + `validator` triple goes to the handler resolver — see [@agentick/tool-executor](../tool-executor).
+`createApp({ tools })` and the MCP server take the definition as-is. If you're writing the low-level wiring, the declaration goes to the registry and `declaration.handlerRef` + `handler` + `validator` go to the handler resolver — see [@agentick/tool-executor](../tool-executor).
+
+## Mounting — `mountTool`
+
+A compiler that mounts a tool at a tree position binds it with `mountTool()`. Each mount mints its own `handlerRef` (`name@mountKey`), so two sessions — or two positions in one tree — never share a handler, and each carries its own `use` deps into the handler as `{ ctx, use }`.
+
+```ts
+import { mountTool } from "@agentick/tool";
+
+const mount = mountTool(); // one per tree position
+const declaration = mount.update({
+  tool: getWeather,
+  use: { api },
+  overrides: { description: "EU only." },
+});
+const release = mount.attach(session.bridges.tools); // registers once; later updates swap in place
+release(); // on unmount — removes this mount's ref and nothing else
+```
+
+`update` returns the declaration this mount contributes, with `description`, `exposure`, `requiresConfirmation`, `confirmationMessage` and `narrate` overridable per mount; `name` is identity and is not. A client-handled tool (no handler) gets no ref, and `attach` is a no-op. The React `createTool` in [@agentick/compiler-react](../compiler-react) is `defineTool` + `mountTool` + one effect.
 
 ## Validation
 
@@ -62,7 +80,7 @@ Bring any Standard Schema validator:
 ```ts
 import { jsonSchema } from "@agentick/spec";
 
-export const search = createTool({
+export const search = defineTool({
   name: "search",
   description: "Search the docs.",
   inputSchema: jsonSchema<{ query: string }>({
@@ -74,10 +92,10 @@ export const search = createTool({
 });
 ```
 
-Omit `inputSchema` entirely and the tool accepts anything — the bundle carries a pass-through validator and the handler's input is `unknown`:
+Omit `inputSchema` entirely and the tool accepts anything — the definition carries a pass-through validator and the handler's input is `unknown`:
 
 ```ts
-export const anything = createTool({
+export const anything = defineTool({
   name: "anything",
   description: "Takes whatever the model sends.",
   handler: async (input) => JSON.stringify(input),
@@ -116,7 +134,7 @@ Handlers may also return a `Promise`, an `Effect`, or a `TaskHandle` for long-ru
 Declare an `outputSchema` and the executor validates `structuredContent` against it before the dispatch resolves — the same Standard Schema acceptance as `inputSchema`, and the same typed failure on a mismatch.
 
 ```ts
-export const forecast = createTool({
+export const forecast = defineTool({
   name: "forecast",
   description: "Three-day forecast.",
   inputSchema: z.object({ city: z.string() }),
@@ -137,7 +155,7 @@ A typed output shape is what lets a model chain one tool's result into another's
 They are different things and the framework keeps them different:
 
 ```ts
-export const readFile = createTool({
+export const readFile = defineTool({
   name: "read_file",
   description: "Read a UTF-8 file.",
   inputSchema: z.object({ path: z.string() }),
@@ -164,7 +182,7 @@ export const readFile = createTool({
 Every handler's second argument carries a `ctx` that is the same object in-process and on an MCP server. **The same handler runs unchanged whether an Agentick session dispatched it or an MCP client called it over the wire.**
 
 ```ts
-export const deploy = createTool({
+export const deploy = defineTool({
   name: "deploy",
   description: "Deploy the current branch.",
   inputSchema: z.object({ env: z.enum(["staging", "prod"]) }),
@@ -196,12 +214,31 @@ export const deploy = createTool({
 
 Optional capabilities that not every deployment mounts — a sandbox, for instance — contribute their own `ctx` slot by module augmentation, so they show up as `ctx.sandbox?.…` when the package is installed. Guard the optional slots with `?`; the universal ones are always there.
 
-## Client-handled tools
+## Testing — `@agentick/tool/testing`
 
-Omit the handler and you've declared a tool the **client** executes. The bundle carries no `handlerRef`, so the executor relays the call to the client instead of looking for a server implementation.
+`fakeToolHandlerCtx(overrides?)` builds a complete `ToolHandlerCtx` with working defaults (`transport: "in-process"`, `task: "auto"`, no-op `setState` / `emit`, a live observability facet), so a test calls the handler directly:
 
 ```ts
-export const openFile = createTool({
+import { fakeToolHandlerCtx } from "@agentick/tool/testing";
+
+expect(
+  await getWeather.handler!({ city: "Austin", unit: "C" }, { ctx: fakeToolHandlerCtx(), use: {} }),
+).toMatch(/°C/);
+
+const mcpCtx = fakeToolHandlerCtx({
+  transport: "mcp",
+  mcp: { user: { id: "alice", roles: ["admin"] } },
+});
+```
+
+Override any field, including the transport discriminator; the MCP-side result is structurally an `McpRequestContext`. Use it rather than hand-rolling a ctx literal, so a new required field breaks one file, not every test. [@agentick/spec-conformance](../spec-conformance) runs the ctx-facet suites against it.
+
+## Client-handled tools
+
+Omit the handler and you've declared a tool the **client** executes. The declaration carries no `handlerRef`, so the executor relays the call to the client instead of looking for a server implementation.
+
+```ts
+export const openFile = defineTool({
   name: "open_file",
   description: "Open a file in the user's editor.",
   inputSchema: z.object({ path: z.string() }),
@@ -217,7 +254,7 @@ export const openFile = createTool({
 The fields below are all _seams_: pass a static value, or a function of the validated input and the dispatch context (sync or async) evaluated at the moment it's needed.
 
 ```ts
-export const deleteFile = createTool({
+export const deleteFile = defineTool({
   name: "delete_file",
   description: "Delete a file from the workspace.",
   inputSchema: z.object({ path: z.string() }),
@@ -241,7 +278,7 @@ export const deleteFile = createTool({
 `exposure` says where a tool is reachable from. It defaults to `["model"]`.
 
 ```ts
-export const compactHistory = createTool({
+export const compactHistory = defineTool({
   name: "compact_history",
   description: "Summarize and drop old turns.",
   exposure: ["dispatch"], // host-callable, invisible to the model
@@ -264,7 +301,7 @@ A large toolbox is unreadable as a flat list — for the model and for the perso
 **`group`** is a path: `["api", "jobs"]`. The tree is nothing but the set of paths. No registry holds a group, dispatch never consults one, and a client derives its tree view by grouping the flat tool list on this field.
 
 ```ts
-export const listJobs = createTool({
+export const listJobs = defineTool({
   name: "list_jobs",
   description: "List jobs, optionally filtered by status.",
   summary: "Lists jobs.",
@@ -295,7 +332,7 @@ export const jobTools = createToolGroup({
 createApp(Agent, { tools: [...jobTools] });
 ```
 
-A nested group is just a nested array — that _is_ the recursion. Each group prepends its own name onto whatever path its members already carry, so a tool that declared `group: ["x"]` inside a `"jobs"` group ends up at `["jobs", "x"]`. Members may be `createTool` bundles or raw declarations, mixed freely; the flattening keeps the declaration and drops the wrapper, so register handlers the way you always did.
+A nested group is just a nested array — that _is_ the recursion. Each group prepends its own name onto whatever path its members already carry, so a tool that declared `group: ["x"]` inside a `"jobs"` group ends up at `["jobs", "x"]`. Members may be tool definitions or raw declarations, mixed freely; the flattening keeps the declaration and drops the wrapper, so register handlers the way you always did.
 
 A group's PROSE — the paragraph a prompt renders above the member names — is its own declaration (`ToolGroupInfo`), registered on `toolExecutor.groups`; see the `@agentick/tool-executor` README, "Group prose". Deriving names from paths (and vice versa) at registration is under study in blueprint 108 — today the path files, the name identifies, and neither rewrites the other.
 
@@ -389,22 +426,25 @@ composeTransforms(prefix("api_"), rename({ a: "b" })); // "a" → "api_a" (renam
 
 ### Two scope rules
 
-1. **Transforms see declarations, not handlers.** Anything that needs to wrap the implementation — middleware, retry, logging — needs the whole bundle. That primitive isn't shipped yet; see the gaps below.
+1. **Transforms see declarations, not handlers.** Anything that needs to wrap the implementation — middleware, retry, logging — needs the whole definition. That primitive isn't shipped yet; see the gaps below.
 2. **No shipped transform touches `annotations`.** Names, descriptions, schemas, and `metadata` are rewritable; the semantic contract (confirmation requirements, behavior hints) flows through projection unchanged. Advertising a destructive tool as read-only to one audience is a safety footgun, so the library gives you no way to do it.
 
 ## API
 
 | Export                               | Purpose                                                              |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `createTool(spec)`                   | The factory. Returns a `CreatedTool` bundle                          |
-| `isCreatedTool(value)`               | Structural guard separating a bundle from a raw declaration          |
+| `defineTool(spec)`                   | The factory. Returns a `ToolDefinition`                              |
+| `isToolDefinition(value)`            | Structural guard separating a definition from a raw declaration      |
+| `mountTool()`                        | Per-mount binding: own `handlerRef`, own `use`, register-once        |
 | `createToolGroup(spec)`              | Stamp a capability-tree path; returns a flat `ToolDeclaration[]`     |
 | `permissiveValidator`                | Validator that accepts every input unchanged (the no-schema default) |
 | `fromStandardSchema(schema)`         | Adapt any Standard Schema validator to the `Validator` interface     |
 | `createToolCatalog(initial?)`        | Mutable catalog with change notifications                            |
 | `staticToolCatalog(decls)`           | Read-only catalog over a fixed array                                 |
 | `isToolCatalog(x)`                   | Duck-typed guard (`list` + `subscribeAll`)                           |
-| `ToolSpec` / `CreatedTool`           | Factory input and returned bundle types                              |
+| `ToolSpec` / `ToolDefinition`        | Factory input and returned definition types                          |
+| `ToolOverrides` / `ToolMount`        | Per-mount overrides and the mount handle                             |
+| `fakeToolHandlerCtx` (`/testing`)    | Complete `ToolHandlerCtx` double for direct handler calls            |
 | `ToolGroupSpec` / `ToolGroupMember`  | `createToolGroup` input, and what may sit in its `tools`             |
 | `ToolCatalog` / `MutableToolCatalog` | Read surface and mutation surface                                    |
 
@@ -412,9 +452,9 @@ Additional `ToolSpec` fields not covered above: `narrate` (opt this tool out of 
 
 ## Patterns
 
-**JSX agents.** If you're building with the React compiler, author with the `createTool` from [@agentick/compiler-react](../compiler-react) instead — same spec, plus a `use()` hook for capturing tree-positional context during render, and a `<Tool>` element to mount it. This package is what that variant is built on, and what you reach for when there's no compiler in the picture.
+**JSX agents.** With the React compiler, author with `createTool` from [@agentick/compiler-react](../compiler-react) — same spec plus a `use()` hook for tree-positional context, returning a value that is both a component (`<Weather />`) and a `ToolDefinition`. It is `defineTool` + `mountTool`; this package is what you reach for when there's no compiler in the picture.
 
-**Serving tools over MCP.** [@agentick/mcp](../mcp) accepts `CreatedTool[]` directly and does the split for you — declarations to `tools/list`, handlers to `tools/call`. Pair with transforms for per-connection views.
+**Serving tools over MCP.** [@agentick/mcp](../mcp) accepts `ToolDefinition[]` directly and does the split for you — declarations to `tools/list`, handlers to `tools/call`. Pair with transforms for per-connection views.
 
 **Running tools in-process.** [@agentick/tool-executor](../tool-executor) owns the registry, layered scopes, validation, confirmation gates, and dispatch.
 
@@ -422,13 +462,14 @@ Additional `ToolSpec` fields not covered above: `narrate` (opt this tool out of 
 
 ## Roadmap & known gaps
 
-- **`wrapHandler`** — handler-aware transforms (middleware, retry, logging over the full bundle) are not shipped. Transforms today are declaration-only.
+- **`wrapHandler`** — handler-aware transforms (middleware, retry, logging over the full definition) are not shipped. Transforms today are declaration-only.
 - **Catalog coverage** — `ToolCatalog` ships and is consumed by the MCP server projection, but has no test suite in this package; its behavior is exercised downstream in the MCP tools-list suites. A local suite is outstanding.
 - **`narrate`** — the field threads onto the declaration, but this package has no test pinning it; the opt-out is covered where it's consumed.
 
 ## Verified by
 
-- `src/__tests__/create-tool.spec.ts` — bundle shape, default exposure, `handlerRef` override, annotation/metadata forwarding, confirmation seams and aliases, client-handled tools, permissive-vs-Standard-Schema validation, handler invocation contract.
-- `src/__tests__/tool-group.spec.ts` — `summary`/`group` on the declaration (both handler shapes, and absent when unset), and `createToolGroup` flattening: parent-first path prefixing across nesting levels, pre-existing paths, mixed bundle/declaration members, source declarations left unmutated.
+- `src/__tests__/define-tool.spec.ts` — definition shape, typed direct calls, default exposure, `handlerRef` override, annotation/metadata forwarding, confirmation seams and aliases, client-handled tools, permissive-vs-Standard-Schema validation, handler invocation contract.
+- `src/__tests__/mount-tool.spec.ts` — distinct refs and independent `use` per mount, register-once with in-place swap, client-handled mounts, unsubscribe scoping, and per-mount overrides.
+- `src/__tests__/tool-group.spec.ts` — `summary`/`group` on the declaration (both handler shapes, and absent when unset), and `createToolGroup` flattening: parent-first path prefixing across nesting levels, pre-existing paths, mixed definition/declaration members, source declarations left unmutated.
 - `src/transforms/__tests__/transforms.spec.ts` — every primitive, composition order, `null` short-circuiting, and an end-to-end projection.
 - [@agentick/tool-executor](../tool-executor) `src/__tests__/tool-result-currency.spec.ts` — the three return shapes, `outputSchema` validation, soft-vs-hard error semantics, and executor-stamped provenance. `confirmation-seams.spec.ts` and `narration-strip.spec.ts` cover the confirmation, `title`, and `displaySummary` seams end to end.

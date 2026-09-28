@@ -117,6 +117,15 @@ function sectionRoleInMessage(role: string): FormatDiagnostic {
  * Never mid-stream system. Enforced at compile time rather than by silently
  * hoisting the message to the front, which is the defect ADR 94 removes.
  */
+const duplicateToolName = (name: string): FormatDiagnostic => ({
+  severity: "error",
+  code: "DUPLICATE_TOOL_NAME",
+  message:
+    `Two tools named "${name}" are mounted in one tree; the first in tree order is kept ` +
+    "and the rest are dropped. Give each its own name (a factory: createTool({ ...spec, name })).",
+  metadata: { name },
+});
+
 const MID_STREAM_SYSTEM: FormatDiagnostic = {
   severity: "warning",
   code: "MID_STREAM_SYSTEM",
@@ -483,7 +492,11 @@ function foldFragments(
       case "tool-declaration":
         // A tool SOURCE (registration), not a surfacing op. Surfaced by
         // the `tools` projection (default, or a `<Tools>` override).
-        toolSources.push(frag.tool);
+        if (toolSources.some((t) => t.name === frag.tool.name)) {
+          diagnostics.push(duplicateToolName(frag.tool.name));
+        } else {
+          toolSources.push(frag.tool);
+        }
         break;
       case "provider-tool-declaration":
         providerTools.push(frag.providerTool);

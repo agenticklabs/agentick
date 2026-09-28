@@ -4,7 +4,7 @@
  *
  * Extends `BaseHarness<"tool">` from `@agentick/runtime`. Owns:
  *
- *   - an in-memory tool registry (declaration + handlerRef + useDeps),
+ *   - an in-memory tool registry (declaration + handlerRef),
  *   - a handler resolver (handlerRef → handler + validator),
  *   - a per-call AbortController map for in-flight tracking.
  *
@@ -872,7 +872,7 @@ export class ToolExecutorHarness
       // handler exists; dispatch relays the call to the client (see the
       // client-tool branch after the confirmation gate). `handlerRef`
       // PRESENT but the resolver returns undefined stays a
-      // `ToolHandlerMissing` bug. `createTool` synthesizes a handlerRef
+      // `ToolHandlerMissing` bug. `defineTool` synthesizes a handlerRef
       // for server tools, so absence only arises for handler-less /
       // wire-registered declarations.
       const isClientHandled = reg.handlerRef === undefined;
@@ -1453,11 +1453,6 @@ export class ToolExecutorHarness
         }, timeoutMs);
       }
 
-      const useDeps: Readonly<Record<string, unknown>> = {
-        ...(reg.useDeps ?? {}),
-        ...(input.context.use ?? {}),
-      };
-
       // Compose body that branches on handler shape. Resolves to the
       // ADR 70 `NormalizedToolResult` (content + optional structuredContent
       // / isError / metadata); the TaskHandle branches produce content-only.
@@ -1471,7 +1466,7 @@ export class ToolExecutorHarness
           // `entry` is defined here: the `isClientHandled` branch above
           // already returned for handler-less tools, so this path only
           // runs when the resolver produced an entry.
-          const handlerResult = entry!.handler(validated, { ctx, use: useDeps });
+          const handlerResult = entry!.handler(validated, { ctx, use: {} });
 
           // Abort watcher — fails the race when the dispatch
           // controller fires (caller abort or timeout). Shared between

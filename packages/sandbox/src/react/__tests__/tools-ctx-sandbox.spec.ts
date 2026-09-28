@@ -17,7 +17,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { ContentBlock, ToolHandler, ToolHandlerCtx } from "@agentick/spec";
+import type { ContentBlock, ToolHandlerCtx } from "@agentick/spec";
+import type { NoDeps, TypedToolHandler } from "@agentick/tool";
 import * as blocks from "@agentick/spec/blocks";
 
 import type { SandboxBridge, SandboxRegistration } from "../../bridge.js";
@@ -29,9 +30,9 @@ import { Bash, EditFile, ReadFile, WriteFile } from "../tools.js";
  * built-in sandbox tools always return `ContentBlock[]` (never a
  * `TaskHandle`), so the cast is safe for these tests.
  */
-async function run(
-  handler: ToolHandler,
-  input: unknown,
+async function run<I>(
+  handler: TypedToolHandler<I, NoDeps>,
+  input: I,
   ctx: ToolHandlerCtx,
 ): Promise<readonly ContentBlock[]> {
   return (await handler(input, { ctx, use: {} })) as readonly ContentBlock[];
