@@ -1,0 +1,49 @@
+# Knowify migration: next.218 → the site-launch line
+
+Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing below affects it until it upgrades. Evidence and file:line references: `research/knowify-client.md` §6. Paths are relative to `nx-knowify`.
+
+## 1. Authorization — do this first
+
+`permissiveAuthorizer` is deleted. The old helper enforced the same-principal rule, and Knowify's tenant isolation depends on it (`libs/ernesto-v2/src/gateway/index.ts:58-66`, `apps/ernesto/guards.ts:17`).
+
+- **Do not** rename it to a permissive helper. Anything that allows other principals' sessions opens cross-tenant access.
+- **Write `knowifyAuthorizer`**, Knowify's own policy in one function: tenant isolation (`tenant:user` principals), thread ownership (today's `requireThreadOwnership` hook at `apps/assistant-api/src/v2/module.ts:1199-1206`), and anything else Knowify-specific. The framework passes each request's principal, method, target session and owner fact (`owned` / `unowned` / `lost` / `new`); the function returns allowed or refused with a reason.
+- Decide what `unowned` and `lost` mean for Knowify (host-created sessions without a principal; owner records a store lost). Both reach the authorizer as distinct facts.
+- Test: a principal from tenant A cannot read, send to or subscribe to a tenant B session over the wire.
+
+## 2. Server: code that no longer compiles
+
+| Change                                        | Where                                                                                                                                                                                                                                                          | Fix                                                                                                                           |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `rootElement` → `root`                        | `libs/ernesto-v2/src/gateway/index.ts:275`, `apps/assistant-api/src/v2/email-classifier.ts:140`, `curator.ts:22`; `Omit<…, 'rootElement' \| 'appId'>` at `apps/ernesto/index.ts:127`, `comms-ingestion/index.ts:59`, `curator/index.ts:38` (25 mentions total) | Rename to `root`.                                                                                                             |
+| Base `createGateway` takes function roots     | `libs/ernesto-v2/src/gateway/index.ts`                                                                                                                                                                                                                         | Import `createGateway` from `@agentick/gateway/react`; the explicit `compiler: reactCompiler()` in each app becomes optional. |
+| Core `createTool` → `defineTool`              | 34 imports from `@agentick/tool` in `libs/mcp-v2`, `libs/ernesto-v2`                                                                                                                                                                                           | Rename. `@agentick/compiler-react`'s `createTool` is unchanged.                                                               |
+| `useSession` → `useSessionInfo`               | `agent/components/{user-context,timeline,rag-context,thread-context}.tsx`                                                                                                                                                                                      | Rename.                                                                                                                       |
+| `<Timeline>` render callback takes one object | `agent/components/timeline.tsx:395`                                                                                                                                                                                                                            | `{({ entries, budget, seqs }) => …}`                                                                                          |
+| `McpServers`, `Resources` moved               | `agent/agent.tsx:52`                                                                                                                                                                                                                                           | `@agentick/mcp/react`, `@agentick/resources/react`.                                                                           |
+
+## 3. Server: behaviour that changes silently
+
+- **Narration is off by default.** Ernesto's system prompt tells the model about `_summary` (`agent/components/identity.tsx:973-995`) and the client labels read it (`streaming-turn.ts:313`, `tool-calls.ts:116-148`). Set `narrate: true` in the Ernesto app options, or drop the prompt text and the client reliance.
+- **Only placed content reaches the model.** Ernesto, curator, extractor and comms agents already place `<Timeline>`; Ernesto places `<Resources />` and `<McpServers />`. comms-ingestion / email-classifier use `withMCP` without `<McpServers />`: they lose the server summary and instructions and log `UNPLACED_CONTENT`. Add `<McpServers />` where the servers' instructions matter, or place it with `render={() => null}` to exclude it deliberately.
+- **Compiler warnings reach `console.warn`** in development (once per session per code and key). Route them with `onDiagnostic` if the logs should go elsewhere.
+
+## 4. Client (`libs/ernesto-client`, `k-assistant-v3`)
+
+- Browser tool `createTool` from `@agentick/tool-executor/client` → `createClientTool`: `libs/ernesto-client/src/tools/navigate_to.tool.ts:1`, `get_node_map.tool.ts:1`, `client-tool-routing.spec.ts:17`, `libs/dom-map/README.md:199`.
+- `executionId` workaround (`streaming-turn.ts:183-197`, `conversation.service.ts:218-233`) is redundant since next.218 learns the id from events; delete it.
+- Stale docs: `libs/ernesto-client/README.md` "no tail-first history" gap; `k-assistant-v3/README.md` LOC and `onBusy: "queue"` claims (the code uses `steer`).
+- When the chat store lands (`specs/client-store.md`), most of `ErnestoConversation` and the generic parts of `ernesto-client` move into `@agentick/client` + `@agentick/client-angular`. Migrate then, not now.
+
+## 5. Packages and names
+
+- The unscoped `agentick` name is v1 in Knowify (`catalog:agentick` pins `^0.15.x`; v1 `libs/ernesto` imports `from "agentick"` in ~17 files). Adopting the v2 metapackage needs a pnpm alias or removing v1 first. `^0.15` won't resolve `1.0.0-next`, so nothing breaks by accident.
+- v1 leftovers that look dead (moderate confidence): `apps/knowify-app/app/src/ai/services/assistant-session.service.ts`, `feedback-controller.service.ts`, `threads-controller.service.ts`, `mcp-app-bridge.service.ts`, and the `@agentick/angular`, `@agentick/client-v1`, `@agentick/shared` dependencies. Confirm and delete.
+
+## 6. Order
+
+1. `knowifyAuthorizer` + the cross-tenant test.
+2. The compile fixes in §2 (mechanical).
+3. `narrate: true` for Ernesto; `<McpServers />` decisions for comms-ingestion.
+4. Client renames in §4.
+5. Upgrade, run Knowify's suites, then smoke the assistant panel end to end (send, stream, tool confirmation, reconnect, fork).
