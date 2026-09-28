@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createGateway, ownerOnly } from "@agentick/gateway";
+import { createGateway, allow } from "@agentick/gateway";
 
 import { anonymousIdentity, fetchServerTransport } from "../server/fetch.js";
 
@@ -66,7 +66,10 @@ describe("anonymousIdentity()", () => {
       csrf: false,
       identity: anonymousIdentity({ secret: SECRET }),
     });
-    const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
+    const gateway = await createGateway({
+      transports: [transport],
+      authorizer: allow({ sessions: "own" }),
+    });
     await gateway.listen();
     const listApps = (cookie?: string) =>
       handler(

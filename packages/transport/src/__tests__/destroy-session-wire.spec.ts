@@ -41,7 +41,7 @@ import {
   SPEC_VERSION,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { allowAll, createGateway, staticGrants, ownerOnly } from "@agentick/gateway";
+import { allow, createGateway, staticGrants } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
@@ -100,7 +100,7 @@ const IDENTITY_B: IngressIdentity = { principal: "userB", scopes: ["*"] };
 
 describe("app/destroy_session — wire round-trip", () => {
   it("creates then destroys a session over the wire, deleting the durable record", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -268,7 +268,7 @@ describe("app/destroy_session — ownership", () => {
 
 describe("gateway/destroy_session — app-less addressing", () => {
   it("resolves the owning app on a multi-app gateway and reports which one", async () => {
-    const gateway = await createGateway({ authorizer: allowAll() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "any" }) });
     await gateway.listen();
     // TWO mounted apps, and the target lives on the SECOND — so a handler that
     // guessed the first app, or only ever looked at one, fails here.
@@ -355,7 +355,7 @@ describe("gateway/destroy_session — app-less addressing", () => {
   });
 
   it("is idempotent for a session no mounted app claims — no appId, no fault", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 

@@ -12,8 +12,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createClient, type Client } from "@agentick/client-core";
 import {
   AuthorizerRequiredError,
+  allow,
   createGateway,
-  ownerOnly,
   type GatewayHarness,
 } from "@agentick/gateway/react";
 import { scriptedAdapter } from "@agentick/model/testing";
@@ -83,8 +83,8 @@ afterEach(async () => {
 });
 
 describe("route-handler recipe", () => {
-  it("under ownerOnly() the owner sends and reads its history; another principal cannot", async () => {
-    await recipeGateway(ownerOnly());
+  it('under allow({ sessions: "own" }) the owner sends and reads its history; another principal cannot', async () => {
+    await recipeGateway(allow({ sessions: "own" }));
     const alice = await browser("alice");
     const bob = await browser("bob");
 
@@ -111,6 +111,8 @@ describe("route-handler recipe", () => {
 
   it("signing callers in without an authorizer fails at listen(), naming the helpers", async () => {
     await expect(recipeGateway(undefined)).rejects.toBeInstanceOf(AuthorizerRequiredError);
-    await expect(singleton.agentickRecipe).rejects.toThrow(/allowAll\(\).*ownerOnly\(\)/);
+    await expect(singleton.agentickRecipe).rejects.toThrow(
+      /allow\(\{ sessions: "own" \}\).*staticGrants.*claims\(\)/,
+    );
   });
 });

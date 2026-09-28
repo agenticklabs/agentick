@@ -8,6 +8,7 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 
 - **Do not** rename it to a permissive helper. Anything that allows other principals' sessions opens cross-tenant access.
 - **Write `knowifyAuthorizer`**, Knowify's own policy in one function: tenant isolation (`tenant:user` principals), thread ownership (today's `requireThreadOwnership` hook at `apps/assistant-api/src/v2/module.ts:1199-1206`), and anything else Knowify-specific. The framework passes each request's principal, method, target session and owner fact (`owned` / `unowned` / `lost` / `new`); the function returns allowed or refused with a reason.
+- `knowifyAuthorizer` may delegate the ownership floor to `allow({ sessions: "own" })` and layer tenant rules over it. Never `allow({ sessions: "any" })`: it admits other principals' sessions.
 - Decide what `unowned` and `lost` mean for Knowify (host-created sessions without a principal; owner records a store lost). Both reach the authorizer as distinct facts.
 - Test: a principal from tenant A cannot read, send to or subscribe to a tenant B session over the wire.
 

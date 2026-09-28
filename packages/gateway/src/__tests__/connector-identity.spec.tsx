@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { reactCompiler } from "@agentick/compiler-react";
-import { createGateway, ownerOnly, type GatewayHarness } from "../index.js";
+import { createGateway, allow, type GatewayHarness } from "../index.js";
 import {
   SPEC_VERSION,
   type Authorizer,
@@ -63,7 +63,7 @@ async function buildStack(
   opts: { authorizer?: Authorizer } = {},
 ) {
   const gateway = await createGateway({
-    authorizer: opts.authorizer ?? ownerOnly(),
+    authorizer: opts.authorizer ?? allow({ sessions: "own" }),
     connectors: [defineConnector({ name: "test", ...probe.spec, ...spec })],
   });
   gateways.push(gateway);
@@ -94,12 +94,6 @@ function observeIdentity(gateway: GatewayHarness): { principal?: string; actor?:
   });
   return seen;
 }
-
-/** Admits anyone to anything — the shape an adopter uses to let staff into a customer's session. */
-const allowAll: Authorizer = {
-  backend: "allow-all",
-  authorize: () => Promise.resolve({ allowed: true }),
-};
 
 afterEach(async () => {
   while (gateways.length) await gateways.pop()!.close();
@@ -199,7 +193,11 @@ describe("connector — gateway.connectors", () => {
 
   it("an identity-bearing inbound into a session owned by someone else stamps the inbound's identity as the actor, owner unchanged", async () => {
     const probe = connectorProbe();
-    const { gateway, app } = await buildStack(probe, {}, { authorizer: allowAll });
+    const { gateway, app } = await buildStack(
+      probe,
+      {},
+      { authorizer: allow({ sessions: "any" }) },
+    );
     const seen = observeIdentity(gateway);
     const owner = await app.createSession({ sessionId: "bound-1", principal: "tenant-1:user-1" });
     expect(owner.principal).toBe("tenant-1:user-1");
@@ -214,7 +212,11 @@ describe("connector — gateway.connectors", () => {
 
   it("an inbound without identity into an owned session runs as the owner, as before", async () => {
     const probe = connectorProbe();
-    const { gateway, app } = await buildStack(probe, {}, { authorizer: allowAll });
+    const { gateway, app } = await buildStack(
+      probe,
+      {},
+      { authorizer: allow({ sessions: "any" }) },
+    );
     const seen = observeIdentity(gateway);
     await app.createSession({ sessionId: "bound-2", principal: "tenant-1:user-1" });
 

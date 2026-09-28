@@ -211,8 +211,8 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   /**
    * Identity-authorization policy, consulted for every wire
    * method. No default: without one every call is allowed, and `listen()`
-   * refuses a transport that authenticates. Bundled: `allowAll()`,
-   * `ownerOnly()`, `staticGrants({ grants })`, `claims()`.
+   * refuses a transport that authenticates. Bundled:
+   * `allow({ sessions, methods? })`, `staticGrants({ grants })`, `claims()`.
    */
   readonly authorizer?: import("@agentick/spec").Authorizer;
   /** The compiler for apps whose options name none. */

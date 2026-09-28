@@ -10,10 +10,10 @@ export {
 export { createGateway } from "./create-gateway.js";
 export { createWireExtensionRegistry } from "./wire-registry.js";
 export {
-  allowAll,
+  allow,
   claims,
-  ownerOnly,
   staticGrants,
+  type AllowOptions,
   type StaticGrantsOptions,
 } from "./authorizers.js";
 export { AuthorizerRequiredError, PartialDurabilityError } from "./errors.js";

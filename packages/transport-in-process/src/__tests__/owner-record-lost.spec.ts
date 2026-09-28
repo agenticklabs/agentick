@@ -3,7 +3,7 @@
  *
  * Two gateways over one surviving timeline store stand in for one process and
  * its restart. The session records live in memory, so the second gateway has
- * none: the gate reports the target's owner as `lost`, and `ownerOnly()`
+ * none: the gate reports the target's owner as `lost`, and `allow({ sessions: "own" })`
  * refuses it to everyone rather than letting the first sender claim it. With a
  * session store that also survives, the owner is known and only the owner
  * gets in.
@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fakeCompiler } from "@agentick/compiler/testing";
-import { createGateway, ownerOnly } from "@agentick/gateway";
+import { createGateway, allow } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { InMemorySessionStore } from "@agentick/session";
@@ -37,7 +37,7 @@ async function boot(timeline: MemoryTimelineStore, sessions?: SessionStore) {
     },
   });
   await executor.ready;
-  const gateway = await createGateway({ authorizer: ownerOnly() });
+  const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
   const app = await gateway.createApp({
     appId: "chat",
     root: null,

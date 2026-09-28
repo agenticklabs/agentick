@@ -64,7 +64,7 @@ export interface AuthorizeResult {
 
 export interface Authorizer {
   authorize(input: AuthorizeInput): Promise<AuthorizeResult>;
-  /** Self-identifying label for observability (`"static"`, `"owner-only"`). */
+  /** Self-identifying label for observability (`"static"`, `"allow-own"`). */
   readonly backend: string;
 }
 

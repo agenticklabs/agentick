@@ -21,7 +21,7 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
 
-import { createGateway, ownerOnly, staticGrants } from "../index.js";
+import { createGateway, allow, staticGrants } from "../index.js";
 
 const NULL_ROOT = null as unknown;
 
@@ -60,7 +60,7 @@ const IDENTITY: IngressIdentity = {
 };
 
 async function mkGateway() {
-  const gateway = await createGateway({ authorizer: ownerOnly() });
+  const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "classifier",

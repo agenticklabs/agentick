@@ -42,7 +42,7 @@ import {
   jsonSchema,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createGateway, ownerOnly, staticGrants } from "@agentick/gateway";
+import { createGateway, allow, staticGrants } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
@@ -117,7 +117,7 @@ const IDENTITY_A: IngressIdentity = { principal: "userA", scopes: ["*"] };
 
 describe("session-principal — stamped at creation, read by the gate (ADR 48)", () => {
   it("(1) app/create_session stamps the caller's principal onto the harness + record", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -144,7 +144,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
   });
 
   it("(2) a principal smuggled in the request body is IGNORED (edge asserts ownership)", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -174,7 +174,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
   });
 
   it("(3) an unauthenticated dispatch leaves the session unstamped", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 

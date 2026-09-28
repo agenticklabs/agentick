@@ -25,28 +25,31 @@ function targetRefusal(input: AuthorizeInput): AuthorizeResult | undefined {
   return undefined;
 }
 
-/**
- * Every call allowed, other principals' sessions included. For single-tenant
- * deployments where authentication decides who may connect at all.
- */
-export function allowAll(): Authorizer {
-  return {
-    backend: "allow-all",
-    authorize: () => Promise.resolve(ALLOW),
-  };
+export interface AllowOptions {
+  /**
+   * `"own"`: sessions the principal owns, new ones, and calls that name no
+   * session; another principal's, an unowned, or a lost-owner session is refused
+   * (the local pole keeps unowned ones). `"any"`: every session, other
+   * principals' included.
+   */
+  readonly sessions: "own" | "any";
+  /** Scope patterns the call must match (`"session:send"`, `"timeline:*"`). Absent: every method. */
+  readonly methods?: readonly string[];
 }
 
-/**
- * A principal may call any wire-exposed method on sessions it owns, create new
- * ones, and call methods that name no session (lists scope their rows to the
- * caller). Refused: another principal's session, an unowned session, and a
- * session whose owner record was lost. The local pole (no principal) keeps
- * today's access to unowned sessions.
- */
-export function ownerOnly(): Authorizer {
+export function allow(options: AllowOptions): Authorizer {
+  const sessions = options?.sessions;
+  if (sessions !== "own" && sessions !== "any") {
+    throw new TypeError(`allow() needs sessions: "own" or sessions: "any"`);
+  }
+  const { methods } = options;
   return {
-    backend: "owner-only",
+    backend: `allow-${sessions}`,
     authorize(input) {
+      if (methods !== undefined && !methods.some((p) => scopeCovers(p, input.scope))) {
+        return Promise.resolve(deny("method-not-allowed"));
+      }
+      if (sessions === "any") return Promise.resolve(ALLOW);
       const refused = targetRefusal(input);
       if (refused !== undefined) return Promise.resolve(refused);
       if (input.targetOwner === "unowned" && input.principal !== undefined) {

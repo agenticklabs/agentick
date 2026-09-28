@@ -37,14 +37,14 @@ A fetch-native framework (Next.js App Router, Hono, Bun, Deno) mounts the gatewa
 
 ```tsx
 // lib/agentick.tsx
-import { createGateway, ownerOnly, type GatewayHarness } from "@agentick/gateway/react";
+import { allow, createGateway, type GatewayHarness } from "@agentick/gateway/react";
 import { fetchServerTransport } from "@agentick/transport-http/fetch";
 
 const g = globalThis as { agentick?: Promise<GatewayHarness> };
 export const gateway = (g.agentick ??= (async () => {
   const gateway = await createGateway({
     transports: [fetchServerTransport({ identity: yourIdentity }).transport],
-    authorizer: ownerOnly(),
+    authorizer: allow({ sessions: "own" }),
     model,
   });
   await gateway.createApp(<TravelAgent />, { appId: "travel" });
@@ -326,17 +326,20 @@ The framework stamps the facts; the `Authorizer` decides; **the policy is yours*
 - **A transport authenticates** (an `AuthSource` or `identity` callback is configured) **and no `authorizer` was passed**: `listen()` rejects with `AuthorizerRequiredError`, naming the helpers below. Principals without a policy is a misconfiguration surfaced at startup, not a lockout discovered in production.
 
 ```ts
-import { createGateway, ownerOnly } from "@agentick/gateway";
+import { allow, createGateway } from "@agentick/gateway";
 
-const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
+const gateway = await createGateway({
+  transports: [transport],
+  authorizer: allow({ sessions: "own" }),
+});
 ```
 
-| Authorizer                 | Policy                                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `ownerOnly()`              | A principal may call any wire-exposed method on sessions it owns, create new ones, and call methods that name no session |
-| `allowAll()`               | Every call allowed, **other principals' sessions included**. Single-tenant deploys where sign-in is the whole gate       |
-| `staticGrants({ grants })` | Server-side table: principal → scope patterns. Cover-aware (`session:*`)                                                 |
-| `claims()`                 | Allow iff the credential's own scope claims cover the ask (OAuth-shaped)                                                 |
+| Authorizer                   | Policy                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `allow({ sessions: "own" })` | A principal may call any wire-exposed method on sessions it owns, create new ones, and call methods that name no session |
+| `allow({ sessions: "any" })` | Every call allowed, **other principals' sessions included**. Single-tenant deploys where sign-in is the whole gate       |
+| `staticGrants({ grants })`   | Server-side table: principal → scope patterns. Cover-aware (`session:*`)                                                 |
+| `claims()`                   | Allow iff the credential's own scope claims cover the ask (OAuth-shaped)                                                 |
 
 Or write your own: `{ backend, authorize(input) }`. What each call carries:
 
@@ -348,7 +351,9 @@ Or write your own: `{ backend, authorize(input) }`. What each call carries:
 | `targetOwner`          | `"owned"`, `"unowned"` (exists, no owner), `"lost"` (owner record gone, state may survive), or `"new"` (no such session) |
 | `tokenScopes`          | The credential's scope claims                                                                                            |
 
-`ownerOnly()`, `staticGrants()` and `claims()` refuse a session owned by another principal and a session whose owner was lost. `ownerOnly()` also refuses an unowned session to an authenticated principal (the local pole keeps it). `allowAll()` refuses nothing.
+`sessions` is required: `allow()` with no argument is a type error and throws. `methods` narrows either mode to the listed scope patterns (`allow({ sessions: "own", methods: ["session:send", "timeline:*"] })`); anything else is refused.
+
+`allow({ sessions: "own" })`, `staticGrants()` and `claims()` refuse a session owned by another principal and a session whose owner was lost. `sessions: "own"` also refuses an unowned session to an authenticated principal (the local pole keeps it). `sessions: "any"` refuses no session.
 
 **The owner record must outlive the history.** An app whose session state is durable (a Postgres timeline, say) and whose session records are in memory keeps a conversation across a restart and forgets who owned it. On a gateway whose transports authenticate, `createApp` refuses that app with `PartialDurabilityError`; pass `sessions: { store }` with a durable store such as [@agentick/session-store-postgres](../session-store-postgres). Where the pairing is allowed (no authenticating transport), the gateway reports `ownerRecordsComplete: false` and the gate stamps a record-less target as `"lost"` rather than `"new"`.
 
@@ -426,7 +431,7 @@ A veto surfaces to the client as `Forbidden`, a `defer` as a rate-limit with `re
 
 ### The structural ceiling
 
-A session may carry `requiredScopes`. The choke point checks it **first**, and **no authorizer can waive it** — not an absent one, not `allowAll()`, not a `required: false` method, not a hook. Hold the ceiling scopes or you never reach the session.
+A session may carry `requiredScopes`. The choke point checks it **first**, and **no authorizer can waive it** — not an absent one, not `allow({ sessions: "any" })`, not a `required: false` method, not a hook. Hold the ceiling scopes or you never reach the session.
 
 ### The contextual layer
 
@@ -830,19 +835,18 @@ Each is overridable — `allowedOrigins`, `allowedHosts`, `trustProxy`, `csrf`, 
 
 ### `@agentick/gateway`
 
-| Export                          | Purpose                                                    |
-| ------------------------------- | ---------------------------------------------------------- |
-| `createGateway(options?)`       | The factory. Resolves after the gateway is ready.          |
-| `GatewayHarness`                | The implementation, for direct construction.               |
-| `ownerOnly()`                   | Each principal reaches its own sessions.                   |
-| `allowAll()`                    | Everything, other principals' sessions included.           |
-| `staticGrants(options)`         | Server-side principal → scope-pattern table.               |
-| `claims()`                      | Allow iff the credential's own claims cover the ask.       |
-| `AuthorizerRequiredError`       | `listen()`: a transport authenticates, no authorizer.      |
-| `PartialDurabilityError`        | `createApp`: durable state over in-memory session records. |
-| `createWireExtensionRegistry()` | The registry, for embedding the dispatch model elsewhere.  |
-| `createDynamicCommandResolver`  | The one generic `exposure: "wire"` fallthrough resolver.   |
-| `createCommandsListHandler`     | The `commands/list` discovery handler.                     |
+| Export                          | Purpose                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `createGateway(options?)`       | The factory. Resolves after the gateway is ready.                                                                  |
+| `GatewayHarness`                | The implementation, for direct construction.                                                                       |
+| `allow({ sessions, methods? })` | `"own"`: each principal reaches its own sessions. `"any"`: other principals' sessions included. `methods` narrows. |
+| `staticGrants(options)`         | Server-side principal → scope-pattern table.                                                                       |
+| `claims()`                      | Allow iff the credential's own claims cover the ask.                                                               |
+| `AuthorizerRequiredError`       | `listen()`: a transport authenticates, no authorizer.                                                              |
+| `PartialDurabilityError`        | `createApp`: durable state over in-memory session records.                                                         |
+| `createWireExtensionRegistry()` | The registry, for embedding the dispatch model elsewhere.                                                          |
+| `createDynamicCommandResolver`  | The one generic `exposure: "wire"` fallthrough resolver.                                                           |
+| `createCommandsListHandler`     | The `commands/list` discovery handler.                                                                             |
 
 ### `createGateway(options)`
 
@@ -953,7 +957,7 @@ This is the multi-app pattern to reach for. Apps that pass `cluster` independent
 - `src/__tests__/server-transports.spec.ts` — `listen()` fanning out with the gateway as host, `close()` closing every owned transport, idempotent `listen()` not re-firing, the zero-transport no-op, and best-effort teardown when a transport's `close()` rejects.
 - `src/__tests__/wire-registry.spec.ts` + `wire-framework-extensions.spec.ts` — register, resolve, enumerate in insertion order, duplicate namespace and name rejection, sealing, and adopter attempts on all four framework namespaces failing.
 - `src/__tests__/create-session-from-guard.spec.ts` — the branch-from rule at both create doors: a `from` naming another principal's session refused with nothing created, the source's own owner admitted, an absent source refused with the identical error, an unstamped source open to anyone (the `visibleTo` rule), and a create with no `from` untouched. Plus the address half — a branch with no `appId` landing in the source's app and only there, a mismatched `appId` refused with the same error an absent source gets, an agreeing one admitted, and a plain create still needing an app to name — and the `gateway.as(identity)` door refusing and admitting exactly as the wire does.
-- `src/__tests__/authorizers.spec.ts` — `ownerOnly`, `allowAll`, `staticGrants` and `claims` over every `targetOwner`: another principal's session, an unowned one, a lost owner, a new id, and glob cover.
+- `src/__tests__/authorizers.spec.ts` — `allow` (both `sessions` modes, `methods` narrowing, the missing-`sessions` type and runtime error), `staticGrants` and `claims` over every `targetOwner`: another principal's session, an unowned one, a lost owner, a new id, and glob cover.
 - `src/__tests__/dynamic-commands.spec.ts` — exact-beats-dynamic resolution, single pre-seal registration, a non-`wire` verb being indistinguishable from an absent method, an exposed-and-granted verb dispatching with `origin: "wire"`, and `commands/list` showing a denied caller nothing.
 - `src/__tests__/gateway-extensions.spec.ts` — install during construction, the live installer host, async install awaited before ready, bridge-slot singleton enforcement, install failure rejecting `createGateway` without half-sealing the registry, bundle field distribution, bare app/session extensions cascading to every app and session, and LIFO `onClose` after apps close.
 - `@agentick/transport`'s `src/__tests__/list-sessions-wire.spec.ts` — `gateway/list_sessions` against a real gateway in BOTH modes: a mounted index answering with its own rows, its own ordering (deliberately not the canonical one, so a re-sort would fail the test) and its own cursor handed back verbatim, one query per page, and the caller's principal reaching it; and the fallback merge over two apps' stores in the framework's canonical order with the right `appId` on every row. Plus one cursor paging the union across the app boundary, the caller-scoping filter that is the verb's only defense (it names no session, so the dispatch gate has nothing to resolve), the graph filter and both conversation-list dispositions reaching the stores rather than post-filtering a fetched page, and an empty gateway's page shape. (Home is transport because this package does not depend on it.)

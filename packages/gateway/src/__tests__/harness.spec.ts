@@ -19,12 +19,7 @@ import type { ProtocolEvent } from "@agentick/spec";
 import { AppAlreadyExistsError, GatewayClosedError } from "@agentick/spec";
 import { InMemorySessionStore } from "@agentick/session";
 
-import {
-  AuthorizerRequiredError,
-  createGateway,
-  ownerOnly,
-  PartialDurabilityError,
-} from "../index.js";
+import { AuthorizerRequiredError, createGateway, allow, PartialDurabilityError } from "../index.js";
 import { spyServerTransport } from "../testing/index.js";
 
 /**
@@ -282,14 +277,19 @@ describe("GatewayHarness — app creation and startup", () => {
     const gateway = await createGateway({ transports: [transport] });
     const refused = gateway.listen();
     await expect(refused).rejects.toBeInstanceOf(AuthorizerRequiredError);
-    await expect(refused).rejects.toThrow(/allowAll\(\).*ownerOnly\(\).*staticGrants.*claims\(\)/);
+    await expect(refused).rejects.toThrow(
+      /allow\(\{ sessions: "own" \}\).*staticGrants.*claims\(\)/,
+    );
     expect(transport.listenCount).toBe(0);
     await gateway.close();
   });
 
   it("listen() binds an authenticating transport once an authorizer is passed", async () => {
     const transport = Object.assign(spyServerTransport("http:fetch"), { authenticates: true });
-    const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
+    const gateway = await createGateway({
+      transports: [transport],
+      authorizer: allow({ sessions: "own" }),
+    });
     await gateway.listen();
     expect(transport.listenCount).toBe(1);
     await gateway.close();
@@ -302,7 +302,7 @@ describe("GatewayHarness — partial durability (B-19)", () => {
   it("an authenticating gateway refuses an app with durable state over in-memory session records", async () => {
     const gateway = await createGateway({
       transports: [Object.assign(spyServerTransport(), { authenticates: true })],
-      authorizer: ownerOnly(),
+      authorizer: allow({ sessions: "own" }),
     });
     const created = gateway.createApp({
       appId: "chat",
@@ -317,7 +317,7 @@ describe("GatewayHarness — partial durability (B-19)", () => {
   it("a durable session store clears the refusal", async () => {
     const gateway = await createGateway({
       transports: [Object.assign(spyServerTransport(), { authenticates: true })],
-      authorizer: ownerOnly(),
+      authorizer: allow({ sessions: "own" }),
     });
     await gateway.createApp({
       root: {} as unknown,

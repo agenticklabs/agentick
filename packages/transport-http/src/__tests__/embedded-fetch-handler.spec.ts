@@ -14,13 +14,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  claims,
-  createGateway,
-  ownerOnly,
-  staticGrants,
-  type GatewayHarness,
-} from "@agentick/gateway";
+import { claims, createGateway, allow, staticGrants, type GatewayHarness } from "@agentick/gateway";
 import type { Authorizer } from "@agentick/spec";
 import { spyAuthorizer } from "@agentick/transport/testing";
 import { waitFor } from "@agentick/utils/testing";
@@ -184,7 +178,7 @@ describe("embedded fetch handler — scopes flow through authorizeDispatch (proo
 
 describe("embedded fetch handler — subscription over the handler surface (proof 5)", () => {
   it("GET SSE + sub/subscribe delivers at least one frame, then tears down on cancel", async () => {
-    const { gateway, handler, teardown } = await bound(ownerOnly(), {
+    const { gateway, handler, teardown } = await bound(allow({ sessions: "own" }), {
       csrf: false,
       identity: () => ({ principal: "alice", scopes: ["*"] }),
     });
@@ -283,7 +277,7 @@ describe("embedded fetch handler — gateway.close() sweeps live sessions (proof
       identity: () => ({ principal: "alice", scopes: ["*"] }),
     });
     const gateway = await createGateway({
-      authorizer: ownerOnly(),
+      authorizer: allow({ sessions: "own" }),
       transports: [transport],
     });
     await gateway.listen();
@@ -332,7 +326,7 @@ describe("embedded fetch handler — pre-listen / post-close refusal (proof 10)"
     expect(payload.error.data.reason).toBe("not-listening");
 
     // Bind, and the same request now dispatches.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await transport.listen(gateway);
     const ok = await handler(rpc("gateway/list_apps"));
     expect(ok.status).toBe(200);
@@ -391,7 +385,7 @@ describe("embedded fetch handler — a connection belongs to the principal that 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
   async function twoUsers() {
-    return bound(ownerOnly(), {
+    return bound(allow({ sessions: "own" }), {
       csrf: false,
       identity: (req) => ({ principal: req.headers.get("x-user") ?? "anonymous" }),
     });

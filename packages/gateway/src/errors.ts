@@ -7,8 +7,7 @@ export class AuthorizerRequiredError extends GatewayError {
   constructor(args: { readonly transportId: string }) {
     super(
       `transport "${args.transportId}" authenticates callers and no authorizer was passed to ` +
-        "createGateway. Pass one: allowAll() (any authenticated principal may call anything, " +
-        "other principals' sessions included), ownerOnly() (each principal reaches its own " +
+        'createGateway. Pass one: allow({ sessions: "own" }) (each principal reaches its own ' +
         "sessions), staticGrants({ grants }), claims(), or your own Authorizer.",
     );
     this.transportId = args.transportId;

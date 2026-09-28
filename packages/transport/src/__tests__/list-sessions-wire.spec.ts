@@ -67,7 +67,7 @@ import {
   sortSessionRecords,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createGateway, staticGrants, ownerOnly } from "@agentick/gateway";
+import { createGateway, staticGrants, allow } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
@@ -177,7 +177,7 @@ function listGateway(
 
 describe("app/list_sessions — the page and its shape", () => {
   it("lists newest-first and projects the record's descriptive slots", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -211,7 +211,7 @@ describe("app/list_sessions — the page and its shape", () => {
   });
 
   it("answers an app with no sessions with an empty page and no cursor", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -223,7 +223,7 @@ describe("app/list_sessions — the page and its shape", () => {
 
 describe("app/list_sessions — the keyset walk", () => {
   it("walks three pages without duplicates while rows move underneath it", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -276,7 +276,7 @@ describe("app/list_sessions — the keyset walk", () => {
     // tiebreaker in the sort key the cursor could not tell which side of the tie
     // it sat on, and a page boundary landing inside the tie would drop or repeat
     // rows. Asserted as a set, since the ordering WITHIN the tie is the id's.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
@@ -300,7 +300,7 @@ describe("app/list_sessions — the keyset walk", () => {
   it("answers a cursor it cannot decode with page one, not an error", async () => {
     // A client holding a stale or corrupted cursor has no recovery path from an
     // error; page one is a walk it can finish. Same contract as `paginate()`.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     await seed(app, ["x", "y"]);
@@ -427,7 +427,7 @@ describe("gateway/list_sessions — the index seam", () => {
       indexRow("ccc", "app-z"),
     ]);
     const gateway = await createGateway({
-      authorizer: ownerOnly(),
+      authorizer: allow({ sessions: "own" }),
       sessionIndex: index,
     });
     await gateway.listen();
@@ -480,7 +480,7 @@ describe("gateway/list_sessions — the index seam", () => {
   it("falls back to merging the apps' stores when no index is mounted", async () => {
     // The contrast case for the two tests above: same verb, same envelope, and a
     // caller cannot tell which mode answered — only the cost differs.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
@@ -557,7 +557,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
 
   it("hands back the store's own cursor verbatim when the store pages", async () => {
     const store = new OffsetCursorStore();
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
@@ -583,7 +583,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
     // The degraded path: the app snapshots the query and cuts with the
     // framework's default keyset. Same rows, same envelope — only the cost of
     // reading every match to serve two of them differs.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
@@ -606,7 +606,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
     // page cut before it were applied would come back short. The handler
     // snapshots instead, which is why this returns two full rows rather than one.
     const store = new OffsetCursorStore();
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
@@ -636,7 +636,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
 
 describe("gateway/list_sessions — the cross-app union", () => {
   it("merges two apps into one recency order and names the app on every row", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
@@ -656,7 +656,7 @@ describe("gateway/list_sessions — the cross-app union", () => {
   });
 
   it("pages the union with ONE cursor that crosses the app boundary", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
@@ -702,7 +702,7 @@ describe("gateway/list_sessions — the cross-app union", () => {
   });
 
   it("answers a gateway whose apps hold no sessions with an empty page", async () => {
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
@@ -719,7 +719,7 @@ describe("gateway/list_sessions — the cross-app union", () => {
     // (ADR 100 law 2): it excludes the worker, and — the thing the deleted
     // `root: true` filter got wrong — it keeps the FORK, which has a `from` and
     // is every bit a conversation.
-    const gateway = await createGateway({ authorizer: ownerOnly() });
+    const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
     const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 

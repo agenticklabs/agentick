@@ -128,7 +128,7 @@ HTTP is request-oriented, so an `AuthSource` runs **per request**: each `POST` a
 Every method that reaches the gateway is gated the same way: `POST`, the `GET` stream open, and `DELETE`. Session teardown is a mutation with a real blast radius — it releases the subscriptions, the in-flight registry, and the notification stream — so a refused `DELETE` answers `401` and leaves the session standing.
 
 ```ts
-import { createGateway, ownerOnly } from "@agentick/gateway";
+import { allow, createGateway } from "@agentick/gateway";
 import { staticTokenAuthSource } from "@agentick/transport";
 import { httpServerTransport } from "@agentick/transport-http/server";
 
@@ -141,12 +141,12 @@ const gateway = await createGateway({
       authSource: staticTokenAuthSource({ tokens: { "tok-alice": "alice" } }),
     }),
   ],
-  authorizer: ownerOnly(), // required once callers are authenticated
+  authorizer: allow({ sessions: "own" }), // required once callers are authenticated
 });
 await gateway.listen();
 ```
 
-Omitting `authSource` admits every request as the local pole — no principal, appropriate for a loopback bind behind your own process boundary. Configuring one makes the edge fail closed: a missing or unknown token is a `401`, never a silent downgrade to anonymous. It also makes the transport report `authenticates: true`, and the gateway then refuses to `listen()` without an `authorizer` — pick `ownerOnly()`, `allowAll()`, `staticGrants(...)`, `claims()` or your own (see [@agentick/gateway](../gateway)).
+Omitting `authSource` admits every request as the local pole — no principal, appropriate for a loopback bind behind your own process boundary. Configuring one makes the edge fail closed: a missing or unknown token is a `401`, never a silent downgrade to anonymous. It also makes the transport report `authenticates: true`, and the gateway then refuses to `listen()` without an `authorizer` — pick `allow({ sessions: "own" })`, `allow({ sessions: "any" })`, `staticGrants(...)`, `claims()` or your own (see [@agentick/gateway](../gateway)).
 
 A refused crossing publishes a `gateway:admission:failed` event carrying the failure class and transport kind, with the peer address the edge alone knows. Credential material never rides along — no token, no header bag, no `credential` key.
 
@@ -155,7 +155,7 @@ A refused crossing publishes a `gateway:admission:failed` event carrying the fai
 `fetchServerTransport` swaps the Node server for a web-standard handler you mount in your own route table. The gateway still owns the lifecycle: `gateway.listen()` binds it, `gateway.close()` sweeps every open SSE stream.
 
 ```ts
-import { createGateway, ownerOnly } from "@agentick/gateway";
+import { allow, createGateway } from "@agentick/gateway";
 import { fetchServerTransport, type Identity } from "@agentick/transport-http/fetch";
 
 // Construct BEFORE the gateway exists, so the handler can be mounted at
@@ -175,7 +175,10 @@ const { transport, handler } = fetchServerTransport({
 
 app.all("/agentick/*", (c) => handler(c.req.raw)); // Hono; Nitro/Next are the same shape
 
-const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
+const gateway = await createGateway({
+  transports: [transport],
+  authorizer: allow({ sessions: "own" }),
+});
 await gateway.listen();
 ```
 
@@ -314,6 +317,6 @@ That is the client attaching _its_ credential. It is unrelated to `authSource`, 
 - `src/__tests__/server-transport.spec.ts` (`runServerTransportConformance`) — the lifecycle contract for both `httpServerTransport` and `fetchServerTransport` (stable id, bind, teardown, idempotent listen and close, re-listen), plus a real gateway-owned bind: `gateway.listen()` binds the port and a client pings through it, `gateway.close()` frees it.
 - `src/__tests__/embedded-fetch-handler.spec.ts` — identity round-trip through the authorizer, `Response` short-circuit reaching nothing, fail-closed default and the `host-managed` opt-out, out-of-scope denial at the dispatch choke point, `GET` SSE plus `sub/subscribe` delivering a frame then tearing down on cancel, cross-site rejection while embedded, a Hono-shaped mount, `gateway.close()` closing live streams, the pre-listen / post-close `503`, UUID connection ids, a foreign principal's `Mcp-Session-Id` refused `404` on `POST`, `GET` and `DELETE` (the stream left open), and `authenticates` / `handle` on the transport.
 - `src/__tests__/anonymous-identity.spec.ts` — the signed cookie's attributes and round-trip, `Secure` over https, a forged id ignored, the missing-secret refusal, the production warning and its acknowledgment, and the cookie riding the handler's response through `IdentityReply`.
-- `src/__tests__/fetch-recipe.e2e.spec.tsx` — the route-handler recipe end to end: a `globalThis` singleton from `@agentick/gateway/react`, a `<Timeline />` app, a scripted model, and the framework client speaking through `gateway.handle(new Request(...))`. Under `ownerOnly()` the owner sends and reads its history; another principal is `Forbidden` on both; with no authorizer, `listen()` rejects naming the helpers.
+- `src/__tests__/fetch-recipe.e2e.spec.tsx` — the route-handler recipe end to end: a `globalThis` singleton from `@agentick/gateway/react`, a `<Timeline />` app, a scripted model, and the framework client speaking through `gateway.handle(new Request(...))`. Under `allow({ sessions: "own" })` the owner sends and reads its history; another principal is `Forbidden` on both; with no authorizer, `listen()` rejects naming the helpers.
 - Shared-server coexistence — one Node server carrying this transport, the WebSocket transport, a foreign `/health` handler, and a foreign upgrade listener — is verified in [@agentick/transport-websocket](../transport-websocket) (`src/__tests__/shared-server-coexistence.spec.ts`), which drives both transports at once.
 - The security policy's full allow/deny matrix and the full-jitter backoff distribution are verified upstream in [@agentick/transport](../transport).

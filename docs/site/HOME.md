@@ -225,7 +225,7 @@ _Split: a small diagram on the left (the gateway in the centre; browser, termina
 
 > The gateway hosts your apps and answers on HTTP, WebSocket and Unix sockets, and connectors turn a source such as Telegram or SMS into sessions. Every request carries who is calling, and your authorizer decides what they can do.
 
-**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway`, `ownerOnly`, HTTP and WebSocket transports from `agentick/server`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: ownerOnly()`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
+**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway`, `ownerOnly`, HTTP and WebSocket transports from `agentick/server`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: allow({ sessions: "own" })`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
 
 **Diagram:** Browser (`useChat` over HTTP) `[Planned: F-03]` · Terminal (Unix socket) · Telegram (a connector you write; no packaged Telegram connector) · Another service (HTTP or WebSocket).
 
