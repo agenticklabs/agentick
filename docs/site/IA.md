@@ -9,7 +9,7 @@ Draft for review, 2026-09-28. Assumes decisions D-01 to D-17 in `DX-LEDGER.md` a
 3. **Every code block is a real file.** Pages import examples from a typechecked workspace package; nothing is pasted into MDX. Twoslash hover shows real types.
 4. **Status is visible.** Every capability page and every example carries a badge from the inventory: Shipped, Preview or Planned. Planned things never appear in a typechecked example.
 5. **Two Reacts, said once and early.** Agent components run on the server and render context for the model; UI hooks run in the browser and render a session for a person. One diagram, on the quickstart and on the mental-model page.
-6. **The layering is visible.** Every capability page shows the React form first and a "Without JSX" tab with the `defineX()` core form. This is how the site proves capability lives in the framework (D-17) without saying it in adjectives.
+6. **One tab per compiler.** Every example is a `CompilerTabs` block with one tab per compiler: React (the default), Function, and any compiler added later. The chosen compiler is remembered site-wide, so picking one switches every block on every page. A tab the compiler can't serve yet says "Not available in this compiler yet" with a one-line reason instead of disappearing. Each tab is a real file (`src/react/…`, `src/function/…`), and each example has a parity test asserting both compilers send identical model requests. This is how the site proves capability lives in the framework (D-17): the same agent, on more than one runtime.
 7. **Examples show possibility, not prescription.** The framework takes no position on how a harness should be built. Examples are chosen to show what's possible (dynamic tools, reactive configuration, a model that changes mid-run) and say so. Best-practice guidance, where the site offers any, is labelled as such and kept separate from the examples.
 8. **Configuration renders.** Wherever a setting can live in the tree (`<Model>`, `<MCP>`, `<Sandbox>`, `<Output>`, generation settings), the docs show the tree form first and the `createApp` option second.
 
@@ -126,7 +126,7 @@ Your own code, no JSX: the imperative side of an app. Every page runs its code a
 Adopted from the existing v2 MCP and resources pages, which already work this way.
 
 1. **One-paragraph mental model.** What it is, in React terms.
-2. **Smallest complete example.** With the React / Without JSX tabs.
+2. **Smallest complete example.** One tab per compiler (React default, preference remembered); a gap is shown as "Not available in this compiler yet", with its reason.
 3. **The details.** Example-led sections, one idea each.
 4. **When not to use it.** And the traps.
 5. **API.** A compact table linking to TypeDoc.

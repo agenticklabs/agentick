@@ -81,6 +81,8 @@ const app = await createApp(<TravelAgent user="Ada" trips={["Lisbon", "Kyoto"]} 
 
 _Review note: the model is part of the tree, not app config. That's the point of the section: configuration renders too. D-02 shipped (99bf52bf9); the typechecked file declares `<Model>`._
 
+_Compiler note: once the function compiler lands, the hero gets one line under the code: the same agent runs on React or on plain functions. The code pane becomes a compiler-tabs block (React default, preference remembered). Not shown before then._
+
 **Right pane, "What the model sees":** `[Shipped: verified runtime output, today's shape]`
 
 ```
@@ -181,23 +183,21 @@ _Review note: the budget contract has `timeMs`, `memoryMb` and `outputBytes`; wh
 
 ---
 
-## 5. A coding agent, with or without JSX
+## 5. A coding agent in a sandbox
 
-_Sections 5 and 6 merged: one tabbed code block, "React" and "Without JSX", each tab a real file in the public repo's `examples/coding-agent`, read from disk. Two sentences above, one note below._
+_A compiler-tabs block: React (`examples/coding-agent/src/react/coder.tsx`, read from disk) and Function ("Not available in this compiler yet" until the function compiler lands). One sentence above, one note below._
 
-**Heading:** A coding agent, with or without JSX. (The React tab is ~26 lines with expanded objects, so "in twelve lines" is not true.)
+**Heading:** A coding agent in a sandbox.
 
-**Above:**
+**Above:** Shell and file tools inside a jail, with the person approving anything outside the allow list.
 
-> Shell and file tools inside a jail, with the person approving anything outside the allow list. Every capability is a plain definition in the framework, and its components are thin wrappers over it, so the same agent works either way.
+**React tab:** `[Preview: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
 
-**React tab** (`src/react.tsx`): `[Preview: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
-
-**Without JSX tab** (`src/core.ts`): `[Shipped: sandbox option + tools]` `createApp(agent, { model, sandbox: defineSandbox({ allow }), tools: [Bash, ReadFile, WriteFile, EditFile] })`, the agent built with `createElement(System, …)`.
+**Function tab:** the same agent on the function compiler, with the `sandbox` option and the four tools, once that compiler lands. The earlier "Without JSX" tab (`createElement(System, …)` plus `sandbox:` and `tools:`) is retired: the function compiler replaces it.
 
 **Below:** Two `<Sandbox>` elements with the same `id` silently overwrite each other. On macOS the sandbox is a real OS jail, and it tells you when one isn't available.
 
-_Verified 2026-09-28 with the scripted model: both tabs, and `<Sandbox>` with `sandbox: {}` instead of `withSandbox()`, register the four tools and a `"primary"` sandbox; `<Sandbox>` with neither fails on first send._
+_Verified 2026-09-28 with the scripted model: the React tab, and `<Sandbox>` with `sandbox: {}` instead of `withSandbox()`, register the four tools and a `"primary"` sandbox; `<Sandbox>` with neither fails on first send._
 
 ---
 
