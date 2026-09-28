@@ -54,6 +54,8 @@ plans/
 !/docs/proposals/v2/**
 !/docs/archive/
 !/docs/archive/**
+!/docs/site/
+!/docs/site/**
 
 # Nested docs/ dirs (e.g., packages/mcp/docs/) stay ignored.
 packages/*/docs/
