@@ -40,6 +40,8 @@
 import { Effect } from "effect";
 import { BaseHarness, type BaseHarnessOptions, type Unsubscribe } from "@agentick/runtime";
 import type {
+  AgentContext,
+  AgentContextContributor,
   BranchCapable,
   BranchCtx,
   CheckpointCapable,
@@ -64,6 +66,7 @@ import type {
 import { HandlerError } from "@agentick/spec";
 import { type ChangeEvent } from "@agentick/pubsub";
 import { View } from "@agentick/store";
+import type { StateReader } from "./augment.js";
 import {
   createStateStore,
   stateScope,
@@ -95,7 +98,12 @@ export interface StateHarnessOptions extends BaseHarnessOptions<unknown, "state"
 
 export class StateHarness
   extends BaseHarness<"state">
-  implements StateHarnessProtocol, CheckpointCapable, BranchCapable, DropCapable
+  implements
+    StateHarnessProtocol,
+    CheckpointCapable,
+    BranchCapable,
+    DropCapable,
+    AgentContextContributor
 {
   /** The durable truth. Held alongside {@link view} because {@link branch} copies at the store layer. */
   private readonly store: StateStore;
@@ -216,6 +224,19 @@ export class StateHarness
       handler: () => Effect.sync(() => this.list()),
     });
   }
+
+  agentContext(): Pick<AgentContext, "state"> {
+    return { state: this.readState };
+  }
+
+  private readonly readState = ((key: string, initial: unknown) => {
+    if (this.has(key)) return this.get(key);
+    void this.set({
+      key,
+      value: initial,
+    });
+    return initial;
+  }) as StateReader;
 
   // ─────────── Sync surface ───────────
 

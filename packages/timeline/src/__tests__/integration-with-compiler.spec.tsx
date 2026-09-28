@@ -14,7 +14,7 @@ import * as blocks from "@agentick/spec/blocks";
 import { Message, CompilerHarness } from "@agentick/compiler-react";
 import { fakeBridges, fakeTimelineHarness } from "@agentick/compiler";
 import { Timeline } from "@agentick/timeline/react";
-import { compactEntries, getEntryTokens, type TokenBudgetInfo } from "@agentick/timeline/react";
+import { compactEntries, getEntryTokens, type TokenBudgetInfo } from "@agentick/timeline";
 
 type MessageTimelineEntry = Extract<TimelineEntry, { kind: "message" }>;
 
@@ -151,7 +151,7 @@ describe("<Timeline> — filtering", () => {
     expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
   });
 
-  it("limits to the newest N entries when `limit` is set", async () => {
+  it("keeps the newest N entries when `window` is set", async () => {
     const entries: MessageTimelineEntry[] = [];
     for (let i = 0; i < 5; i++) entries.push(userEntry(`e${i}`, `msg-${i}`));
     const timeline = fakeTimelineHarness(entries);
@@ -161,7 +161,7 @@ describe("<Timeline> — filtering", () => {
     await harness.mount({
       mountId: "m_lim",
       sessionId: "s",
-      element: React.createElement(Timeline, { limit: 2 }),
+      element: React.createElement(Timeline, { window: 2 }),
       bridges,
     });
     const { tree } = await harness.renderTree({ mountId: "m_lim", sessionId: "s" });
@@ -210,7 +210,7 @@ describe("<Timeline> — render prop", () => {
       sessionId: "s",
       element: (
         <Timeline>
-          {(entries, budget) => {
+          {({ entries, budget }) => {
             observed = { count: entries.length, budget };
             // `<text>` is omitted from the v2 JSX augmentation because
             // it collides with SVG's <text>. Adopters use `<Text>` (the
@@ -440,7 +440,7 @@ describe("<Timeline> — fine-grained rendering (README reference pattern)", () 
     function ReferenceTimeline() {
       const currentExecution = CUR; // in real use: useOnExecutionStart
       return React.createElement(Timeline, {
-        children: (entries: readonly MessageTimelineEntry[]) =>
+        children: ({ entries }: { entries: readonly MessageTimelineEntry[] }) =>
           entries.map(({ message }) => {
             if (
               message.role === "assistant" ||

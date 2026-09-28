@@ -106,6 +106,7 @@ import "@agentick/elicitation";
 
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
+import type { McpHookBridge } from "../bridge-types.js";
 import { McpClientHarness } from "../client/harness.js";
 import type { McpAuth } from "../client/auth.js";
 import { NoneAuth } from "../client/auth.js";
@@ -332,15 +333,6 @@ export interface WithMCPOptions {
  */
 function defaultCredentialKey(serverId: string, field: CredentialField): string {
   return `mcp:${serverId}:${field}`;
-}
-
-// ============================================================================
-// Bridge surface
-// ============================================================================
-
-export interface McpHookBridgeImpl {
-  readonly client: (serverId: string) => McpClientHarness | undefined;
-  readonly clients: ReadonlyArray<McpClientHarness>;
 }
 
 // ============================================================================
@@ -944,9 +936,19 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         });
       }
 
-      const bridge: McpHookBridgeImpl = {
+      const bridge: McpHookBridge = {
         client: (serverId) => clientsById.get(serverId),
         clients: harnesses,
+        placement: {
+          key: "mcpServers",
+          unplaced: () =>
+            harnesses.length === 0
+              ? undefined
+              : {
+                  message: `${harnesses.length} connected MCP servers are not in the model's context.`,
+                  count: harnesses.length,
+                },
+        },
       };
       installer.registerNamespace("mcp", bridge);
     },

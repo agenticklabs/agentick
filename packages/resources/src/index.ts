@@ -31,6 +31,8 @@ export {
   RESOURCE_READ,
 } from "./tools.js";
 export { compileUriTemplate, matchesTemplate } from "./uri-template.js";
+export { resourcesCatalog, type CatalogEntry, type ResourcesCatalog } from "./catalog.js";
+export { resources, type ResourcesOptions } from "./resources-node.js";
 
 // ── Mounting a keyed store as a browsable resource tree ──
 export {

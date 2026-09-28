@@ -10,14 +10,15 @@
  */
 
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { extractText } from "@agentick/spec";
 import type { HookBridges, LifecycleExecutionEnd, MessageEntry } from "@agentick/spec";
 
 import { CompilerHarness } from "@agentick/compiler-react";
-import { fakeBridges, fakeKnobsHarness } from "@agentick/compiler";
+import { fakeBridges } from "@agentick/compiler";
+import { stubKnobsHarness } from "@agentick/knobs/testing";
 import { useKnob } from "@agentick/knobs/react";
 import { Knobs } from "@agentick/knobs/react";
 import { flush } from "@agentick/compiler-react/testing";
@@ -54,7 +55,7 @@ const textOf = extractText;
 
 describe("useKnob — descriptor registration", () => {
   it("registers a descriptor with description + options + valueType", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -88,7 +89,7 @@ describe("useKnob — descriptor registration", () => {
   });
 
   it("infers valueType from initial when not explicit", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -114,7 +115,7 @@ describe("useKnob — descriptor registration", () => {
   });
 
   it("preserves an existing value on re-registration", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     await knobs.set({ id: "mood", value: "playful" }); // Set BEFORE useKnob renders.
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
@@ -136,9 +137,80 @@ describe("useKnob — descriptor registration", () => {
   });
 });
 
+describe("useKnob — types, setter, registration", () => {
+  it("reads a literal initial as its primitive type and keeps an explicit union", () => {
+    function Probe() {
+      const [verbose, setVerbose] = useKnob("verbose", false);
+      const [mode] = useKnob<"fast" | "careful">("mode", "fast");
+      expectTypeOf(verbose).toEqualTypeOf<boolean>();
+      expectTypeOf(setVerbose)
+        .parameter(0)
+        .toEqualTypeOf<boolean | ((previous: boolean) => boolean)>();
+      expectTypeOf(mode).toEqualTypeOf<"fast" | "careful">();
+      return null;
+    }
+    void Probe;
+  });
+
+  it("the setter accepts an updater of the previous value", async () => {
+    const knobs = stubKnobsHarness();
+    const bridges: HookBridges = { ...fakeBridges(), knobs };
+    const harness = await makeHarness();
+    let bump: (() => void) | undefined;
+
+    function App() {
+      const [count, setCount] = useKnob("count", 1);
+      bump = () => {
+        setCount((previous) => previous + 1);
+        setCount((previous) => previous * 10);
+      };
+      return React.createElement("message", { role: "user" }, `count=${count}`);
+    }
+
+    await harness.mount({
+      mountId: "m_upd",
+      sessionId: "s",
+      element: React.createElement(App),
+      bridges,
+    });
+    await harness.renderTree({ mountId: "m_upd", sessionId: "s" });
+    bump!();
+    await flush();
+    const { tree } = await harness.renderTree({ mountId: "m_upd", sessionId: "s" });
+
+    expect(knobs.get("count")).toBe(20);
+    expect(textOf((tree.context.entries[0] as MessageEntry).content)).toBe("count=20");
+  });
+
+  it("registers once, not on every render", async () => {
+    const knobs = stubKnobsHarness();
+    const register = vi.spyOn(knobs, "register");
+    const bridges: HookBridges = { ...fakeBridges(), knobs };
+    const harness = await makeHarness();
+
+    function App() {
+      const [verbose] = useKnob("verbose", false, { description: "Verbose output" });
+      return React.createElement("message", { role: "user" }, `verbose=${verbose}`);
+    }
+
+    await harness.mount({
+      mountId: "m_once",
+      sessionId: "s",
+      element: React.createElement(App),
+      bridges,
+    });
+    await harness.renderTree({ mountId: "m_once", sessionId: "s" });
+    await knobs.set({ id: "verbose", value: true });
+    const { tree } = await harness.renderTree({ mountId: "m_once", sessionId: "s" });
+
+    expect(textOf((tree.context.entries[0] as MessageEntry).content)).toBe("verbose=true");
+    expect(register).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("useKnob — momentary semantics", () => {
   it("resets value to initial at execution-end when momentary", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -174,7 +246,7 @@ describe("useKnob — momentary semantics", () => {
   });
 
   it("does NOT reset non-momentary knobs", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -207,7 +279,7 @@ describe("useKnob — momentary semantics", () => {
 
 describe("<Knobs /> — default rendering", () => {
   it("returns null when no knobs are registered", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -222,7 +294,7 @@ describe("<Knobs /> — default rendering", () => {
   });
 
   it("renders the knobs section + knob_set tool when knobs are registered", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -262,7 +334,7 @@ describe("<Knobs /> — default rendering", () => {
   });
 
   it("hides inline knobs from the section", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -289,14 +361,14 @@ describe("<Knobs /> — default rendering", () => {
 
 describe("<Knobs /> — render prop", () => {
   it("delegates section rendering to the children function", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
     function App() {
       useKnob<boolean>("verbose", false);
       return React.createElement(Knobs, {
-        children: (groups) =>
+        children: ({ groups }) =>
           React.createElement(
             "section" as never,
             { id: "custom-knobs", title: "Custom" },
@@ -323,7 +395,7 @@ describe("<Knobs /> — render prop", () => {
 
 describe("<Knobs /> — reactivity", () => {
   it("section reflects external knob mutations after subscribeAll fires", async () => {
-    const knobs = fakeKnobsHarness();
+    const knobs = stubKnobsHarness();
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 

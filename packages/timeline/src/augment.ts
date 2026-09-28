@@ -1,11 +1,13 @@
 /**
- * Module augmentation — adds the timeline slot to two spec interfaces:
+ * Module augmentation — adds the timeline slot to three spec interfaces:
  *
  *   1. `HookBridges.timeline`        → the full harness protocol, for
  *                                       internal bridge plumbing.
  *   2. `SessionHarnessProtocol.timeline` → the curated user-facing
  *                                          handle, exposed at the top
  *                                          of every session.
+ *   3. `AgentContext.history`        → read-only records, what a render
+ *                                       computes from.
  *
  * Per ADR 27 (modular built-ins): foundational and optional harness
  * packages register their slot via TypeScript module augmentation.
@@ -19,7 +21,7 @@
 
 import { registerNamespaceSlot } from "@agentick/runtime";
 import { omitUndefined } from "@agentick/utils";
-import type { TimelineHarnessProtocol } from "@agentick/spec";
+import type { TimelineEntry, TimelineHarnessProtocol } from "@agentick/spec";
 import type { TimelineHandle } from "./handle.js";
 import type { TimelineConfig } from "./extension.js";
 import { isTimelineHarnessInstance } from "./definition.js";
@@ -31,9 +33,24 @@ import { MemoryTimelineStore } from "./store.js";
 // server-bridge augmentations.
 import "./wire-augment.js";
 
+/**
+ * The timeline's records as they stand (the projection), read-only, to compute
+ * from: a count, the tool calls made so far, a list derived from them. Rendering records does not
+ * place the conversation; `timeline()` / `<Timeline>` is the only way it
+ * reaches the model.
+ */
+export interface AgentHistory {
+  readonly records: readonly TimelineEntry[];
+}
+
 declare module "@agentick/spec" {
   interface HookBridges {
     readonly timeline: TimelineHarnessProtocol;
+  }
+
+  interface AgentContext {
+    /** `useHistory()` in React. */
+    readonly history: AgentHistory;
   }
 
   /**

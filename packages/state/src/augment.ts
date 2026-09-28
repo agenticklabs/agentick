@@ -1,5 +1,5 @@
 /**
- * Module augmentation — adds the state slot to three spec interfaces:
+ * Module augmentation — adds the state slot to four spec interfaces:
  *
  *   1. `HookBridges.state`              → full `StateHarnessProtocol`,
  *                                          for internal bridge plumbing.
@@ -8,6 +8,8 @@
  *                                          session.
  *   3. `ToolHandlerCtxExtensions.state` → `HandlerState`, a tool
  *                                          handler's `ctx.state`.
+ *   4. `AgentContext.state`             → `StateReader`, a render's
+ *                                          `ctx.state`.
  *
  * Per ADR 27 (modular built-ins): each harness package augments the
  * spec's empty seeds with its own slot.
@@ -24,6 +26,19 @@ import type { StateHandle } from "./handle.js";
 import type { HandlerState } from "./handler-state.js";
 import { createStateStore, type StateDefinition } from "./store.js";
 
+/**
+ * `ctx.state(key, initial)`: seeds `initial` when the key is absent, then
+ * returns the value. Read-only; tool handlers write through their own
+ * `ctx.state`. A literal `initial` reads as its primitive type (`0` →
+ * `number`); name a type explicitly to narrow it.
+ */
+export interface StateReader {
+  (key: string, initial: boolean): boolean;
+  (key: string, initial: number): number;
+  (key: string, initial: string): string;
+  <T>(key: string, initial: T): T;
+}
+
 declare module "@agentick/spec" {
   interface HookBridges {
     readonly state: StateHarnessProtocol;
@@ -36,6 +51,11 @@ declare module "@agentick/spec" {
    */
   interface NamespaceSlots {
     readonly state?: StateDefinition;
+  }
+
+  interface AgentContext {
+    /** `useSessionState` in React. */
+    readonly state: StateReader;
   }
 
   interface ToolHandlerCtxExtensions {

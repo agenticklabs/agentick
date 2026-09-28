@@ -15,6 +15,19 @@
 import "./augment.js";
 
 export { TimelineHarness, type TimelineHarnessOptions } from "./harness.js";
+export type { AgentHistory } from "./augment.js";
+export { timeline, type PlacedConversation, type TimelineOptions } from "./timeline-node.js";
+export { placeTimeline, type PlacedTimeline, type TimelinePlacementOptions } from "./placement.js";
+export {
+  compactEntries,
+  getEntryTokens,
+  type CompactionStrategy,
+  type CompactionFunction,
+  type CompactionResult,
+  type CompactOptions,
+  type CompactResult,
+  type TokenBudgetInfo,
+} from "./token-budget.js";
 export type { TimelineHandle } from "./handle.js";
 // The `timeline:history` read contract — the shapes the command and its wire
 // projection (`timeline/history`) carry. Exported so an adopter typing a guard,

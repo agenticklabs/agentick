@@ -11,7 +11,7 @@
 // Side-effect import — registers the HookBridges.knobs slot.
 import "../augment.js";
 
-export { useKnob, type UseKnobOptions } from "./use-knob.js";
+export { useKnob, type KnobSetter, type UseKnobOptions } from "./use-knob.js";
 export {
   Knobs,
   useKnobsContext,
@@ -19,6 +19,4 @@ export {
   type KnobsProps,
   type KnobsRenderFn,
   type KnobsContextValue,
-  type KnobInfo,
-  type KnobGroup,
 } from "./knobs.js";

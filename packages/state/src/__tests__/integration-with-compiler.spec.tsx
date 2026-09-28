@@ -14,6 +14,8 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { extractText } from "@agentick/spec";
 
 import { fakeBridges } from "@agentick/compiler";
+import type { HookBridges } from "@agentick/spec";
+import { stubStateHarness } from "@agentick/state/testing";
 import { CompilerHarness } from "@agentick/compiler-react";
 import { useSessionState } from "@agentick/state/react";
 
@@ -25,10 +27,17 @@ async function makeHarness(id = "h_state") {
 
 const textOf = extractText;
 
+function bridgesWithState(): HookBridges {
+  return {
+    ...fakeBridges(),
+    state: stubStateHarness(),
+  };
+}
+
 describe("useSessionState — initial registration", () => {
   it("registers the initial value on first render", async () => {
     const harness = await makeHarness();
-    const bridges = fakeBridges();
+    const bridges = bridgesWithState();
 
     function Counter() {
       const [count] = useSessionState("count", 5);
@@ -56,7 +65,7 @@ describe("useSessionState — initial registration", () => {
 
   it("does NOT overwrite an existing value when re-mounting", async () => {
     const harness = await makeHarness();
-    const bridges = fakeBridges();
+    const bridges = bridgesWithState();
     await bridges.state.set({ key: "count", value: 99 });
 
     function Counter() {
@@ -83,7 +92,7 @@ describe("useSessionState — initial registration", () => {
 describe("useSessionState — persistence across mounts", () => {
   it("survives unmount → remount when the same bridge is reused", async () => {
     const harness = await makeHarness();
-    const bridges = fakeBridges();
+    const bridges = bridgesWithState();
 
     function Counter() {
       const [count, setCount] = useSessionState("count", 0);
@@ -125,7 +134,7 @@ describe("useSessionState — persistence across mounts", () => {
 describe("useSessionState — reactivity", () => {
   it("triggers re-renders when set() is called externally", async () => {
     const harness = await makeHarness();
-    const bridges = fakeBridges();
+    const bridges = bridgesWithState();
 
     function Counter() {
       const [count] = useSessionState("count", 0);
@@ -151,5 +160,38 @@ describe("useSessionState — reactivity", () => {
     const secondEntry = second.tree.context.entries[0]!;
     if (secondEntry.kind !== "message") throw new Error("expected message");
     expect(textOf(secondEntry.content)).toBe("count=7");
+  });
+});
+
+describe("useSessionState — setter", () => {
+  it("accepts an updater function of the previous value", async () => {
+    const harness = await makeHarness();
+    const bridges = bridgesWithState();
+    let increment: (() => void) | undefined;
+
+    function Counter() {
+      const [count, setCount] = useSessionState("count", 1);
+      increment = () => {
+        setCount((previous) => previous + 1);
+        setCount((previous) => previous * 10);
+      };
+      return React.createElement("message", { role: "user" }, `count=${count}`);
+    }
+
+    await harness.mount({
+      mountId: "m_u",
+      sessionId: "s",
+      element: React.createElement(Counter),
+      bridges,
+    });
+    await harness.renderTree({ mountId: "m_u", sessionId: "s" });
+    increment!();
+    await new Promise((r) => setImmediate(r));
+
+    const { tree } = await harness.renderTree({ mountId: "m_u", sessionId: "s" });
+    const entry = tree.context.entries[0]!;
+    if (entry.kind !== "message") throw new Error("expected message");
+    expect(textOf(entry.content)).toBe("count=20");
+    expect(bridges.state.get("count")).toBe(20);
   });
 });

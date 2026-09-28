@@ -553,7 +553,7 @@ const Extractor = () => (
 
 The IR is assembled from two kinds of contribution. **Content** — `<Section>` and `<Message>` written directly — appends to the entry stream in tree order. **Projections** — one per surfacing-capable capability — fold in something the tree didn't write out longhand.
 
-Projections ship **on and lazy**. Three run by default: `timeline` (the conversation), `tools` (the registered declarations), and `mcpServerInfo` (connected servers). Write nothing and an agent that renders only a `<System>` and a couple of tools still gets its conversation folded in and its tools advertised.
+Projections ship **on and lazy**. Three run by default: `timeline` (the conversation), `tools` (the registered declarations), and `mcpServers` (connected servers). Write nothing and an agent that renders only a `<System>` and a couple of tools still gets its conversation folded in and its tools advertised.
 
 `<Project>` overrides one:
 
@@ -702,7 +702,7 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 
 - `src/__tests__/semantic-html.spec.tsx` — the HTML markup surface end to end: coalescing into one text block, headings, lists, links, images, blockquote, and the markdown / XML / plain-text formatter outputs.
 - `src/__tests__/surfacing.spec.tsx` — default `timeline` and `tools` projections, lazy suppression by an override, empty-override suppression, `<Project>` tree position, and provenance staying index-aligned with the entries.
-- `src/__tests__/default-projections.spec.tsx` — the `mcpServerInfo` default and its override, including that a server cannot shadow another's alias.
+- `src/__tests__/default-projections.spec.tsx` — the `mcpServers` default and its override, including that a server cannot shadow another's alias.
 - `src/__tests__/lifecycle.spec.tsx` — every `useOn*` hook, catch-up on mid-tick mount, and unregister on unmount.
 - `src/__tests__/tree-interceptors.spec.tsx` — guard and transform registration, per-mount isolation, and unmount cleanup. The end-to-end veto, defer-to-elicitation, and transform-reaches-the-model paths are covered in [@agentick/session](../session).
 - `src/__tests__/use-context-info.spec.tsx` — the window / `usedTokens` / `utilization` merge across the two channels.

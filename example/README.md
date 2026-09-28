@@ -159,7 +159,9 @@ function TaskAssistantAgent() {
       </Section>
       <TodoListTool />
       <CalculatorTool />
-      <Timeline>{(history) => history.map((e, i) => <Message key={i} {...e.message} />)}</Timeline>
+      <Timeline>
+        {({ entries }) => entries.map((e) => <Message key={e.message.id} {...e.message} />)}
+      </Timeline>
     </>
   );
 }

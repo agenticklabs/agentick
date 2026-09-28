@@ -54,6 +54,8 @@ import {
   type Unsubscribe,
 } from "@agentick/runtime";
 import type {
+  AgentContext,
+  AgentContextContributor,
   BranchCapable,
   BranchCtx,
   CheckpointCapable,
@@ -77,6 +79,7 @@ import type {
   MessageInbox,
   OperationJournal,
   PersistCtx,
+  PlacementSource,
   Store,
   StoreCtx,
 } from "@agentick/spec";
@@ -86,6 +89,7 @@ import { generateId, type JsonPatchOp } from "@agentick/utils";
 import { View } from "@agentick/store";
 import type { ChannelSnapshotProvider } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
+import { knobRegistration, type KnobOptions, type KnobReader } from "./knob.js";
 import {
   KNOBS_STATE_CHANNEL,
   KNOBS_STATE_CHANNEL_FQN,
@@ -158,7 +162,9 @@ export class KnobsHarness
     ChannelSnapshotProvider,
     CheckpointCapable,
     BranchCapable,
-    DropCapable
+    DropCapable,
+    PlacementSource,
+    AgentContextContributor
 {
   /** The durable truth. Held alongside {@link view} because {@link branch} copies at the store layer. */
   private readonly store: Store<KnobEntry, KnobStoreQuery, CollectionMutation<KnobEntry>>;
@@ -292,6 +298,34 @@ export class KnobsHarness
   }
 
   // ─────────── Sync surface ───────────
+
+  readonly placement = {
+    key: "knobs",
+    unplaced: () => {
+      const ids = this.list()
+        .filter((knob) => knob.inline !== true)
+        .map((knob) => knob.id);
+      if (ids.length === 0) return undefined;
+      return {
+        message: `${ids.length} registered knobs (${ids.join(", ")}), but nothing places the knobs section, so the model can't see or set them.`,
+        count: ids.length,
+      };
+    },
+  };
+
+  agentContext(): Pick<AgentContext, "knob"> {
+    return { knob: this.knob };
+  }
+
+  private readonly knob = ((id: string, initial: KnobPrimitive, options?: KnobOptions) => {
+    if (!this.descriptors.has(id)) {
+      void this.register({
+        id,
+        descriptor: knobRegistration(initial, options),
+      });
+    }
+    return this.get(id) ?? initial;
+  }) as KnobReader;
 
   get(id: string): KnobPrimitive | undefined {
     // Self shadows parent; fall through only when self has no cell.

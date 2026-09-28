@@ -1,10 +1,10 @@
 /**
- * `mcpServerInfo` + `resources` default projections (ADR 63) — tested
+ * `mcpServers` + `resources` default projections (ADR 63) — tested
  * against the REAL `CompilerHarness` with STRUCTURAL fake bridges (no
  * `@agentick/mcp` / `@agentick/resources` import — the
  * projections duck-type their bridge, per ADR 27).
  *
- * The mcpServerInfo alias-trust test is ADVERSARIAL + DIFFERENTIAL: one
+ * The mcpServers alias-trust test is ADVERSARIAL + DIFFERENTIAL: one
  * server self-reports a name colliding with another server's alias. The
  * projection keys on the ADOPTER ALIAS (`serverInfo.serverId`), so both
  * servers surface as distinct entries and the spoofed name appears only
@@ -62,8 +62,8 @@ const mcpInfoEntry = (tree: { context: { entries: readonly MessageEntry[] } }) =
 const textOf = (entry: MessageEntry | undefined): string =>
   (entry?.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("");
 
-describe("mcpServerInfo default projection", () => {
-  it("surfaces connected servers keyed by alias, provenance default:mcpServerInfo", async () => {
+describe("mcpServers default projection", () => {
+  it("surfaces connected servers keyed by alias, provenance default:mcpServers", async () => {
     const bridges = bridgesWithMcp([
       {
         serverId: "docs",
@@ -85,7 +85,7 @@ describe("mcpServerInfo default projection", () => {
     expect(text).toContain("capabilities: tools, resources");
 
     const idx = tree.context.entries.indexOf(entry!);
-    expect(tree.provenance?.entries?.[idx]).toBe("default:mcpServerInfo");
+    expect(tree.provenance?.entries?.[idx]).toBe("default:mcpServers");
   });
 
   it("ADVERSARIAL: a server self-reporting another's alias as its name cannot shadow it", async () => {
@@ -121,7 +121,7 @@ describe("mcpServerInfo default projection", () => {
     expect(bLine).toContain("srv-a v9.9.9");
   });
 
-  it('a <Project projectionKey="mcpServerInfo"> override suppresses the default', async () => {
+  it('a <Project projectionKey="mcpServers"> override suppresses the default', async () => {
     const bridges = bridgesWithMcp([
       {
         serverId: "docs",
@@ -132,7 +132,7 @@ describe("mcpServerInfo default projection", () => {
     ]);
     const { tree } = await mountRender(
       "mcp3",
-      React.createElement(Project, { projectionKey: "mcpServerInfo" }),
+      React.createElement(Project, { projectionKey: "mcpServers" }),
       bridges,
     );
     expect(mcpInfoEntry(tree)).toBeUndefined();

@@ -126,6 +126,18 @@ function Todos() {
 
 `ctx.state` is optional on the handler ctx: an MCP-server dispatch has no session behind it. Under `createApp` it is always present.
 
+## A function root reads through `ctx.state`
+
+`ctx.state(key, initial)` is `useSessionState` without the setter: it seeds `initial` when the key is absent, then returns the value. It is read-only; writes go through a handler's `ctx.state` or `session.state`.
+
+```ts
+const Todos = component((_props, ctx) =>
+  section({ id: "todos" }, `Open: ${ctx.state<string[]>("todos", []).join(", ")}`),
+);
+```
+
+`useSessionState` reads its value through the same call and adds the subscription and a setter that, like `useState`'s, takes a value or `(previous) => next`. An updater runs as one `update`, so two in a row both land.
+
 ## Durable values
 
 Values are backed by a `Store` of `{ scope, key, value }` cells; the synchronous read surface is a cache over it, so reads never await. The store is the `state` slot of `createApp`, and it defaults to one in-memory store per app — the lifetime an evicted session needs to come back with its cells. Inject an adapter and state outlives the process too; `hydrate()` rebuilds the read cache from whichever it is.
@@ -181,6 +193,7 @@ state.close();
 | `createStateStore()`                                  | The bundled in-memory value store                          |
 | `StateHandle` (type)                                  | What `session.state` exposes                               |
 | `HandlerState` (type) / `createHandlerState(resolve)` | A tool handler's `ctx.state`, over a `StateHandle`         |
+| `StateReader` (type)                                  | A render's `ctx.state(key, initial)`                       |
 | `StateEntry` / `StateStoreQuery` (types)              | The stored `{ scope, key, value }` cell and its query      |
 | `StateStore` (type) / `stateStoreKey()`               | The `Store` seam at state's parameterization, and its key  |
 | `StateDefinition` (type)                              | The `createApp({ state })` slot — durability, nothing else |
@@ -203,9 +216,9 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 
 ### `@agentick/state/react`
 
-| Export                             | Purpose                        |
-| ---------------------------------- | ------------------------------ |
-| `useSessionState<T>(key, initial)` | `readonly [T, (v: T) => void]` |
+| Export                             | Purpose                                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `useSessionState<T>(key, initial)` | `readonly [T, SessionStateSetter<T>]`; the setter takes a value or `(previous) => next` |
 
 ### `@agentick/state/client`
 
@@ -243,8 +256,9 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 - `src/__tests__/harness.spec.ts` — `set` and `delete` emitting `requested → terminal` envelopes, inbox addressability for both verbs, and the conformance suite: the sync surface, set/subscribe, delete, the construction seed, the checkpoint section (persist → hydrate on a fresh instance sharing the store, replace semantics, scope partitioning, persist rejection) and branch section (copying the source scope, leaving the parent untouched, no-op into a non-empty scope, an empty source resolving inert).
 - `src/__tests__/store-backing.spec.ts` — every `set` / `delete` / `seed` reaching the store, upsert on re-set, `hydrate()` replacing the read cache and pinging subscribers without emitting deltas, a sibling scope's cells staying invisible, cells set on one harness reading back on a second sharing the store, `persist()` surfacing a failed store write, the construction seed upserting over a hydrated cell rather than wiping it, and the `undefined`-value round-trip staying a present key.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update on `set`, remove on `delete`, nothing for a no-op delete, the presence-based discriminator (`set(undefined)` then `set(value)` reads as add then update), unsubscribe, and multiple projections on one stream.
-- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` seeding on first render, not overwriting an existing value on remount, surviving unmount → remount, and re-rendering on an external `set`.
+- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` seeding on first render, not overwriting an existing value on remount, surviving unmount → remount, re-rendering on an external `set`, and two updater calls in a row both landing.
 - The conformance suite's update section — `update` writing `fn(current)`, receiving `undefined` for an absent key, and ten concurrent updates on one key all landing.
+- `packages/app/src/__tests__/render-rule-context.spec.tsx` — a handler's `ctx.state.update` read by a function root's `ctx.state` and by `useSessionState`, with identical requests in both compilers.
 - `packages/app/src/__tests__/handler-state.spec.tsx` — at `createApp`: a handler's `ctx.state.update` visible to the next step's `useSessionState`, two parallel tool calls updating one key both landing, and `session.state` reading what a handler wrote.
 - `src/client/__tests__/state-handle.spec.ts` + `session-state.spec.ts` — the eager `state/list` poll seeding `list()`/`get()`, each verb's request shape, fire-and-refetch after a mutation, `refresh()` resolving the fresh snapshot, the zero-arg `subscribe` contract, and `session.state` self-assembling on the client session handle.
 - `src/conformance.ts` — `runStateHarnessConformance`: the protocol battery, including `list()` returning `{ key, value }` entries.

@@ -12,22 +12,9 @@
 import "../augment.js";
 
 export { useTimeline } from "./use-timeline.js";
-export {
-  Timeline,
-  type TimelineProps,
-  type TimelineRenderFn,
-  type ConversationHistoryOptions,
-  type TimelineBudgetOptions,
-} from "./timeline.js";
-export { Transcript, type TranscriptProps } from "./transcript.js";
+export { useHistory } from "./use-history.js";
+export { Timeline, type TimelineProps, type TimelineRenderFn } from "./timeline.js";
 export { Compaction, type CompactionProps } from "./compaction.js";
-export {
-  compactEntries,
-  getEntryTokens,
-  type CompactionStrategy,
-  type CompactionFunction,
-  type CompactionResult,
-  type CompactOptions,
-  type CompactResult,
-  type TokenBudgetInfo,
-} from "./token-budget.js";
+// TODO(render-rule-meta): the metapackage imports these from here; they move to the root entry.
+export { compactEntries } from "../token-budget.js";
+export { Transcript, type TranscriptProps } from "./transcript.js";

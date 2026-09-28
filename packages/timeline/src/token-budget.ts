@@ -1,8 +1,9 @@
 /**
  * Token-budget compaction for timeline message entries.
  *
- * Pure functions. Used by `<Timeline maxTokens={…}>` to evict older
- * entries when the persisted history exceeds a configured budget.
+ * Pure functions. `placeTimeline` (behind `timeline({ maxTokens })` and
+ * `<Timeline maxTokens={…}>`) uses them to evict older entries when the
+ * history exceeds a configured budget.
  *
  * Token estimates come from `estimateBlocks` in `@agentick/model` — one
  * arithmetic, shared with the request estimator (ADR 97), so media is priced
@@ -14,20 +15,13 @@
  * @see packages/core/src/jsx/components/token-budget.ts (v1 origin)
  */
 
-import type { TimelineEntry } from "@agentick/spec";
+import type { MessageTimelineEntry } from "@agentick/spec";
 import { danglingToolIds, isDangling, isIntact, toolSpanEnd } from "@agentick/spec";
 import { estimateBlocks, type EstimateOptions } from "@agentick/model";
 
 // ============================================================================
 // Types
 // ============================================================================
-
-/**
- * Token-budget compaction operates on message-kind entries only. Other
- * timeline kinds (state-change records, subscription receipts) get
- * filtered out before reaching this layer.
- */
-type MessageTimelineEntry = Extract<TimelineEntry, { kind: "message" }>;
 
 /**
  * Compaction strategy for handling token-budget overflow.

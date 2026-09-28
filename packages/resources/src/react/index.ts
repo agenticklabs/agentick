@@ -23,4 +23,5 @@ export {
   type ResourceContentSource,
   type ResourceResolveFn,
 } from "./resource.js";
+export { Resources, type ResourcesProps } from "./resources.js";
 export { useResourceBridge } from "./use-resource-bridge.js";

@@ -164,9 +164,21 @@ resources.notifyUpdated("config://app.json"); // a provider signals its backing 
 
 `resource_list` enumerates the catalog — uri, name, description, mimeType — paginated by an opaque cursor, with templates folded into the first page. `resource_read` resolves one uri and returns first-class `resource` content blocks, so text and binary both round-trip. A failed read surfaces the typed error as a failed dispatch rather than a silent empty result, and with no registry mounted at all both degrade honestly instead of throwing.
 
-## The catalog reaches the model without being read
+## The catalog reaches the model where you place it
 
-`<Resource>` renders no host intrinsic. Instead the compiler folds the registry into a compact catalog section during the render pass — uris, names, and descriptions, never content, because resources are pulled on demand. It reads the bridge structurally, contributes nothing when the registry is empty, and a `<Project projectionKey="resources">` suppresses it entirely.
+`<Resource>` renders no host intrinsic. The catalog (uris, names, and one-line descriptions, never content, because resources are pulled on demand) reaches the model where the root places it: `resources()` in a function root, `<Resources />` in React. Both place nothing when the registry is empty.
+
+```ts
+import { resources } from "@agentick/resources";
+
+createApp((ctx) => [
+  system("You answer from the user's files."),
+  resources({ title: "Files" }),
+  timeline(),
+]);
+```
+
+`render` (or the React children callback) receives `{ catalog, resources }`, the default text and the entries behind it, and returns what to place instead; `() => null` places nothing. `resourcesCatalog(snapshot)` builds the same `{ catalog, resources }` outside a render. The harness is a placement source under the `resources` key, so a catalog nothing places is reported as `UNPLACED_CONTENT`.
 
 ## Mounting stores as a resource tree
 
@@ -295,6 +307,8 @@ One more `resources/*` row is reachable without any handle code: `await resource
 | `InMemoryResourceStore` / `matchesResourceQuery`     | The bundled default store and its query matcher              |
 | `fromArray` / `fromModule`                           | Loader factories for the durable source                      |
 | `compileUriTemplate` / `matchesTemplate`             | The URI-template matcher                                     |
+| `resources(options?)`                                | Place the catalog in a function root (`title`, `render`)     |
+| `resourcesCatalog(snapshot)`                         | The catalog text and its entries, `{ catalog, resources }`   |
 | `buildResourcesTools(sessionId)`                     | The `resource_*` registrations + handlers, for custom wiring |
 | `RESOURCE_LIST` / `RESOURCE_READ` / `EXTENSION_NAME` | Name constants                                               |
 | `ResourceLoader` / `ResourceLoaderItem` (types)      | The loader contract                                          |
@@ -325,10 +339,11 @@ Errors: `ResourceNotFound`, `ResourceAlreadyRegistered`, `ResourceResolverFailed
 
 ### `@agentick/resources/react`
 
-| Export                | Purpose                                          |
-| --------------------- | ------------------------------------------------ |
-| `<Resource>`          | Declare a fixed or templated binding in the tree |
-| `useResourceBridge()` | The bridge, for custom components                |
+| Export                | Purpose                                           |
+| --------------------- | ------------------------------------------------- |
+| `<Resource>`          | Declare a fixed or templated binding in the tree  |
+| `<Resources>`         | Place the catalog here (`title`, children render) |
+| `useResourceBridge()` | The bridge, for custom components                 |
 
 ### `@agentick/resources/client`
 
@@ -392,6 +407,8 @@ The resolver lives with the sandbox because it depends on the sandbox handle. Th
 - `src/__tests__/ctx-spine.spec.ts` — the invoking op's ctx reaching both a fixed and a template resolver, `fx.read` inheriting the ambient trunk (identity plus the enclosing op as parent) where the Promise facade deliberately does not, and `fx.list` / `fx.listTemplates` serving the same pages as their positional twins.
 - `src/__tests__/store-backing.spec.ts` — a loader feeding the store with a declaration and the sidecar with a resolver that never reaches the store, registrations staying out of the store entirely, `snapshot()` combining both sources, lookup-on-miss, and `hydrate()` surfacing declarations while `read()` waits for the resolver. Plus `runResourceStoreConformance` against `InMemoryResourceStore`.
 - `src/__tests__/tools.spec.ts` — `resource_list` enumerating fixed resources and templates, `resource_read` returning first-class resource blocks, a typed error surfaced rather than swallowed, honest degradation with no registry present, and `withResources` registering both tools by default and suppressing them under `registerModelTools: false`.
+- `src/__tests__/catalog.spec.ts` — descriptions glossed at a sentence or word boundary, the stem tree (a group of one inlined, every uri recoverable), echoing names and mime types dropped, and an empty registry placing nothing.
+- `src/__tests__/integration-with-compiler.spec.tsx` — `resources()` in the function compiler and `<Resources>` in React compile to the same context over a real `ResourcesHarness`, placed where written; both render callbacks receive the same `{ catalog, resources }`; a `null` render places nothing; and the harness reports an unplaced catalog through `placement`.
 - `src/react/__tests__/resource.spec.tsx` — `<Resource>` registering and reading through all three content sources, a template resolving the concrete matched uri, unmount unregistering, and the catalog projection folding a tagged section, contributing nothing when empty, and yielding to a `<Project>` override.
 - `src/client/__tests__/resources-handle.spec.ts` and `session-resources.spec.ts` — the eager seed notifying subscribers when it lands, a failed seed settling empty and recovering on `refresh()`, `list()` / `get()` reflecting the poll, `read` and `listTemplates` as pure RPC with no follow-up list, the zero-argument `subscribe` contract, and importing `/client` self-assembling `session.resources` over a transport.
 - `src/__tests__/mount.spec.ts` — the mount machinery through a real `ResourcesHarness`: `registerTree` wiring the root plus `{+path}` descent, a leaf and a directory reading back under home addresses, and no internal key surviving into the read. Then the address boundary directly: a parent traversal, a `.` segment, and an empty leading or interior segment each rejected as `ResourceNotFound` before the store is asked for a key; a trailing slash naming the same directory rather than an empty one; an unroutable path failing typed rather than as a bare crash; and a mount's `limit` plus a listing's own `nextPage` cursor both arriving at `listChildren` as a query. It also runs `runResourceMountConformance` (`src/mount-conformance.ts`) against `fakeMountStore`: get / list round-trip with a child's whole `meta` carried, the fail-closed drop of a non-projecting child **and** not-found on reading that child directly, id-elision over the whole serialized response including a `nextPage` built from a real cursor, longest-prefix routing with segment-aware boundary correctness, a computed tree rebuilt per read so no ctx serves another's tree, and the root merge listing each mount's description.

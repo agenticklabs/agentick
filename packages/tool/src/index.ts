@@ -13,6 +13,7 @@ export {
   type ToolMountSource,
   type ToolOverrides,
 } from "./mount-tool.js";
+export { tool, type ToolNodeOptions } from "./tool-node.js";
 export { createToolGroup, type ToolGroupMember, type ToolGroupSpec } from "./tool-group.js";
 export { permissiveValidator, fromStandardSchema } from "./validator.js";
 export {

@@ -1138,6 +1138,9 @@ importers:
 
   packages/mcp:
     dependencies:
+      '@agentick/compiler-react':
+        specifier: workspace:*
+        version: link:../compiler-react
       '@agentick/completions':
         specifier: workspace:*
         version: link:../completions

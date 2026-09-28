@@ -15,6 +15,18 @@
 import "./augment.js";
 
 export { KnobsHarness } from "./harness.js";
+export { knobs, type KnobsOptions } from "./knobs-node.js";
+export { knobRegistration, type KnobOptions, type KnobReader } from "./knob.js";
+export {
+  buildGroups,
+  formatKnobs,
+  knobSetSpec,
+  knobSetTool,
+  type KnobGroup,
+  type KnobGroups,
+  type KnobInfo,
+  type KnobSetDeps,
+} from "./section.js";
 export type { KnobsHandle } from "./handle.js";
 export {
   KNOBS_STATE_CHANNEL,

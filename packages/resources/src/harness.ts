@@ -74,6 +74,7 @@ import type {
   MessageHandlerError,
   MessageInbox,
   OperationJournal,
+  PlacementSource,
   ResourceContents,
   ResourceDeclarationRecord,
   ResourceDescriptor,
@@ -181,8 +182,22 @@ export interface ResourcesHarnessOptions extends BaseHarnessOptions<unknown, Res
 
 export class ResourcesHarness
   extends BaseHarness<ResourcesSurface>
-  implements ResourcesHarnessProtocol
+  implements ResourcesHarnessProtocol, PlacementSource
 {
+  readonly placement: PlacementSource["placement"] = {
+    key: "resources",
+    unplaced: () => {
+      const { resources, templates } = this.snapshot();
+      const count = resources.length + templates.length;
+      return count === 0
+        ? undefined
+        : {
+            message: `${count} registered resources are not in the model's context.`,
+            count,
+          };
+    },
+  };
+
   /**
    * Catalog projection — ONE pure-mirror {@link View} over the single
    * kind-discriminated store (data-layer plan §3.5 P5), keyed by
@@ -489,9 +504,8 @@ export class ResourcesHarness
 
   /**
    * Synchronous, unpaginated registry snapshot (sorted, cached). The sync-read
-   * counterpart to {@link list} / {@link listTemplates} used by the `resources`
-   * compiler-surfacing default projection — folds the combined durable+transient
-   * catalog into the IR during a render pass (ADR 63).
+   * counterpart to {@link list} / {@link listTemplates}; `resources()` and
+   * `<Resources>` place it as the catalog during a render pass.
    */
   snapshot(): ResourcesSnapshot {
     return {

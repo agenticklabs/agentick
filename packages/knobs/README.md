@@ -38,8 +38,30 @@ export function Agent() {
 
 `<Knobs />` renders both halves of the contract: a `<Section id="knobs">` listing every registered knob, and the `knob_set` tool declaration. The model reads the section, calls the tool, the cell changes, the component re-renders, and the next tick's context reflects the new value.
 
+A function root reads the same cell through `ctx.knob` and places the section with `knobs()`:
+
+```ts
+import { knobs } from "@agentick/knobs";
+
+const app = await createApp(
+  (ctx) => {
+    const verbose = ctx.knob("verbose", false, {
+      description: "Explain each step instead of answering in one line",
+    });
+    return [
+      system(verbose ? "Explain each step." : "Answer in one sentence."),
+      knobs(),
+      timeline(),
+    ];
+  },
+  { model },
+);
+```
+
+`ctx.knob` registers the knob the first time and returns its current value; a literal initial reads as its primitive type (`false` → `boolean`), and an explicit type argument narrows it (`ctx.knob<"fast" | "careful">("mode", "fast")`). `useKnob` reads its value through the same call, then adds the subscription, the setter, and `momentary`.
+
 > [!NOTE]
-> `<Knobs />` returns `null` when nothing is registered. Drop it from the tree and `useKnob` still gives you a live, subscribable cell — it just stops being model-visible and model-settable.
+> `<Knobs />` and `knobs()` render nothing when nothing is registered. Drop it from the tree and `useKnob` still gives you a live, subscribable cell — it just stops being model-visible and model-settable.
 
 ## What the model sees
 
@@ -234,19 +256,23 @@ knobs.close();
 
 ### `@agentick/knobs`
 
-| Export                                             | Purpose                                                   |
-| -------------------------------------------------- | --------------------------------------------------------- |
-| `withKnobs(options?)`                              | Session extension: `initial` seed values, `store` backing |
-| `KnobsHarness`                                     | The implementation, for direct construction; carries `fx` |
-| `createKnobStore()`                                | The bundled in-memory value store                         |
-| `knobsWireExtension`                               | Serves `knobs/set` over the gateway                       |
-| `KNOBS_STATE_CHANNEL` / `KNOBS_STATE_CHANNEL_FQN`  | `"knobs-state"` and its bus topic                         |
-| `knobPointer(id)` / `toWireDescriptor(descriptor)` | RFC 6901 pointer for a knob; strip `validate`/`schema`    |
-| `KnobsHandle` (type)                               | What `session.knobs` exposes                              |
-| `KnobsStateFrame` (type) + frame subtypes          | The `snapshot` \| `delta` union on the channel            |
-| `WireKnobDescriptor` (type)                        | `KnobDescriptor` minus `validate` and `schema`            |
-| `KnobEntry` / `KnobStoreQuery` (types)             | The stored `{ scope, id, value }` cell and its query      |
-| `KnobsDefinition` / `KnobStore` (types)            | The `createApp({ knobs })` slot, and its store seam       |
+| Export                                             | Purpose                                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `knobs(options?)`                                  | Place the knobs section and `knob_set` in a function root; `render({ groups })` |
+| `knobSetTool` / `knobSetSpec`                      | The `knob_set` definition (its handler takes `use.knobs`)                       |
+| `buildGroups` / `formatKnobs`                      | The grouping and section text `knobs()` and `<Knobs>` share                     |
+| `KnobReader` / `KnobOptions` (types)               | `ctx.knob` and its options                                                      |
+| `withKnobs(options?)`                              | Session extension: `initial` seed values, `store` backing                       |
+| `KnobsHarness`                                     | The implementation, for direct construction; carries `fx`                       |
+| `createKnobStore()`                                | The bundled in-memory value store                                               |
+| `knobsWireExtension`                               | Serves `knobs/set` over the gateway                                             |
+| `KNOBS_STATE_CHANNEL` / `KNOBS_STATE_CHANNEL_FQN`  | `"knobs-state"` and its bus topic                                               |
+| `knobPointer(id)` / `toWireDescriptor(descriptor)` | RFC 6901 pointer for a knob; strip `validate`/`schema`                          |
+| `KnobsHandle` (type)                               | What `session.knobs` exposes                                                    |
+| `KnobsStateFrame` (type) + frame subtypes          | The `snapshot` \| `delta` union on the channel                                  |
+| `WireKnobDescriptor` (type)                        | `KnobDescriptor` minus `validate` and `schema`                                  |
+| `KnobEntry` / `KnobStoreQuery` (types)             | The stored `{ scope, id, value }` cell and its query                            |
+| `KnobsDefinition` / `KnobStore` (types)            | The `createApp({ knobs })` slot, and its store seam                             |
 
 ### `session.knobs`
 
@@ -265,12 +291,12 @@ On a `KnobsHarness` instance, additionally: `fx` (the Effect twins), `onChange(f
 
 ### `@agentick/knobs/react`
 
-| Export                                            | Purpose                                          |
-| ------------------------------------------------- | ------------------------------------------------ |
-| `useKnob(id, initial, options?)`                  | `readonly [T, (v: T) => void]`                   |
-| `Knobs`                                           | Section + `knob_set` tool; render prop supported |
-| `Knobs.Provider` / `Knobs.Controls`               | Full custom rendering                            |
-| `useKnobsContext()` / `useKnobsContextOptional()` | The grouped view inside `<Knobs.Provider>`       |
+| Export                                            | Purpose                                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `useKnob(id, initial, options?)`                  | `readonly [T, KnobSetter<T>]`; the setter takes a value or `(previous) => next` |
+| `Knobs`                                           | Section + `knob_set` tool; render prop supported                                |
+| `Knobs.Provider` / `Knobs.Controls`               | Full custom rendering                                                           |
+| `useKnobsContext()` / `useKnobsContextOptional()` | The grouped view inside `<Knobs.Provider>`                                      |
 
 `UseKnobOptions`: `description`, `valueType`, `group`, `options`, `min`, `max`, `step`, `maxLength`, `pattern`, `required`, `momentary`, `inline`, `readOnly`, `validate`, `schema`.
 
@@ -278,7 +304,7 @@ Three rendering modes:
 
 ```tsx
 <Knobs />                                            {/* section + tool */}
-<Knobs>{(groups) => <MyKnobTable groups={groups} />}</Knobs>  {/* your section + tool */}
+<Knobs>{({ groups }) => <MyKnobTable groups={groups} />}</Knobs>  {/* your section + tool */}
 <Knobs.Provider>                                     {/* tool registers unconditionally */}
   <Knobs.Controls renderKnob={(k) => <MyKnob knob={k} />} />
 </Knobs.Provider>
@@ -324,7 +350,9 @@ Types: `KnobsState`, `KnobsClient`, `KnobsCommandClient`, `KnobsHandle`, `WireKn
 ## Verified by
 
 - `src/__tests__/harness.spec.ts` — operation envelopes for `set` / `register` / `dispatch`, inbox addressability over `knobs:{scopeId}`, the construction seed upserting rather than replacing, read-only enforcement by name and in group writes, and layered resolution over a parent (fall-through, self shadowing, self-only writes, a self-only state frame).
-- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: descriptor registration and `valueType` inference, value preservation on re-registration, momentary reset at execution end, `<Knobs />` default rendering (including the formatter output and the `knob_set` declaration), inline knobs hidden, the render prop suppressing the default section, and re-render on an external `set`.
+- `src/__tests__/placement.spec.ts` — the harness as a placement source (registered non-inline knobs nothing placed) and `ctx.knob` registering the first time, then returning the current value.
+- `knobs()` with `ctx.knob` and `<Knobs />` with `useKnob` send identical requests in both compilers, and a knob the model sets with `knob_set` changes the next step — [@agentick/app](../app) (`render-rule-context.spec.tsx`).
+- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: the literal-widening and updater types, the updater setter, one registration across renders, descriptor registration and `valueType` inference, value preservation on re-registration, momentary reset at execution end, `<Knobs />` default rendering (including the formatter output and the `knob_set` declaration), inline knobs hidden, the render prop suppressing the default section, and re-render on an external `set`.
 - `src/__tests__/state-channel.spec.ts` — `add` vs `replace` deltas, monotonic gap-free `version`, defaulted `register` emitting while descriptor-only does not, `hydrate` emitting a fresh snapshot frame, `stateSnapshotFrame()` not advancing the version, RFC 6901 id escaping, and a snapshot seed plus applied deltas reconstructing the live store.
 - `src/__tests__/descriptors-wire.spec.ts` — the snapshot frame carries declared metadata, strips `validate`/`schema`, and the channel-snapshot provider path returns the descriptor-carrying frame.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update, defaulted register, dispatch riding the same write path, unsubscribe, and multiple projections on one stream.

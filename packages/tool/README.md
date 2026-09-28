@@ -71,6 +71,18 @@ release(); // on unmount — removes this mount's ref and nothing else
 
 `update` returns the declaration this mount contributes, with `description`, `exposure`, `requiresConfirmation`, `confirmationMessage` and `narrate` overridable per mount; `name` is identity and is not. A client-handled tool (no handler) gets no ref, and `attach` is a no-op. The React `createTool` in [@agentick/compiler-react](../compiler-react) is `defineTool` + `mountTool` + one effect.
 
+## In a function root — `tool`
+
+`tool(definition, options?)` is `mountTool` for a function root. It keys itself `tool:<name>`, so the mount lives as long as the root keeps returning it: the handler registers after the first render that contains it and releases when a render leaves it out or the session closes. `use` is a value, re-read every render, and a definition whose handler takes `use` requires it.
+
+```ts
+createApp((ctx, props) => [
+  system("You report the weather."),
+  tool(getWeather, { use: { api }, description: "EU only." }),
+  timeline(),
+]);
+```
+
 ## Validation
 
 The schema does double duty: it validates dispatched input at runtime, and it's the source of the JSON Schema the model sees. Invalid input never reaches your handler — the executor rejects with a typed `ToolValidationError`.
@@ -436,6 +448,7 @@ composeTransforms(prefix("api_"), rename({ a: "b" })); // "a" → "api_a" (renam
 | `defineTool(spec)`                   | The factory. Returns a `ToolDefinition`                              |
 | `isToolDefinition(value)`            | Structural guard separating a definition from a raw declaration      |
 | `mountTool()`                        | Per-mount binding: own `handlerRef`, own `use`, register-once        |
+| `tool(definition, options?)`         | Mount a tool in a function root; `use` plus `ToolOverrides`          |
 | `createToolGroup(spec)`              | Stamp a capability-tree path; returns a flat `ToolDeclaration[]`     |
 | `permissiveValidator`                | Validator that accepts every input unchanged (the no-schema default) |
 | `fromStandardSchema(schema)`         | Adapt any Standard Schema validator to the `Validator` interface     |
@@ -469,6 +482,7 @@ Additional `ToolSpec` fields not covered above: `narrate` (opt this tool out of 
 ## Verified by
 
 - `src/__tests__/define-tool.spec.ts` — definition shape, typed direct calls, default exposure, `handlerRef` override, annotation/metadata forwarding, confirmation seams and aliases, client-handled tools, permissive-vs-Standard-Schema validation, handler invocation contract.
+- [@agentick/app](../app) `src/__tests__/tool-node.spec.tsx` — `tool(Weather)` and `<Weather />` send the same model input and the handler dispatches; two sessions dispatch with their own `use`; the handler reads the latest render's `use`; the handler registers only while the root returns the tool and releases on close.
 - `src/__tests__/mount-tool.spec.ts` — distinct refs and independent `use` per mount, register-once with in-place swap, client-handled mounts, unsubscribe scoping, and per-mount overrides.
 - `src/__tests__/tool-group.spec.ts` — `summary`/`group` on the declaration (both handler shapes, and absent when unset), and `createToolGroup` flattening: parent-first path prefixing across nesting levels, pre-existing paths, mixed definition/declaration members, source declarations left unmutated.
 - `src/transforms/__tests__/transforms.spec.ts` — every primitive, composition order, `null` short-circuiting, and an end-to-end projection.

@@ -18,6 +18,7 @@ document: **[`src/server/README.md`](src/server)**.
 | `@agentick/mcp`         | Client harness + the `withMCP` extension. Agentick → servers. |
 | `@agentick/mcp/server`  | Server harness. Remote clients → Agentick.                    |
 | `@agentick/mcp/oauth`   | OAuth 2.1 utilities, shared by both directions.               |
+| `@agentick/mcp/react`   | `<McpServers>` and `<McpServerLine>` for React roots.         |
 | `@agentick/mcp/testing` | `runMcpConformance` — the executable interop suite.           |
 
 The split is deliberate: a browser or edge bundle that only consumes the client
@@ -278,11 +279,14 @@ close.
 > that namespace — tools, resource URIs, and the server-info projection all key
 > off the trusted `serverId` alone.
 
-The compiler also surfaces a summary of connected servers into model context
-(`mcpServerInfo`), keyed by alias: display name and version, connection state,
-and an advertised-capability summary. It's lazy, overridable via
-`<Project projectionKey="mcpServerInfo">`, and reads the bridge structurally so
-the compiler carries no dependency on this package.
+A summary of connected servers reaches the model where the root places it:
+`mcpServers()` in a function root, `<McpServers />` from `@agentick/mcp/react`.
+One line per server, keyed by alias (display name and version, connection
+state, advertised capabilities), then each server's own `instructions` under
+its alias. `render` (or the React children callback) receives `{ servers }`;
+`mcpServerLine(server)` / `<McpServerLine server={…} />` is the default line, so
+you can restyle one server and keep the rest. The `bridges.mcp` slot is a
+placement source under the `mcpServers` key.
 
 ## A server's prompts, in your palette
 
@@ -355,7 +359,9 @@ identifier would be a bug rather than strictness. Absent or empty means no
 | -------------------------------------------------- | ----------------------------------------------------------- |
 | `withMCP(options)`                                 | The session extension. `McpServerConfig` / `WithMCPOptions` |
 | `McpClientHarness`                                 | One connection to one server                                |
-| `McpHookBridge`                                    | The `bridges.mcp` slot: `client(id)` and `clients`          |
+| `McpHookBridge`                                    | The `bridges.mcp` slot: `client(id)`, `clients`, placement  |
+| `mcpServers(options?)`                             | Place the server summary in a function root                 |
+| `mcpServersText(infos)` / `mcpServerLine(info)`    | The default summary, and one server's line                  |
 | `isTerminalStatus(status)`                         | Settled-vs-transitional predicate                           |
 | `BearerAuth`, `NoneAuth`, `McpAuth`                | Auth strategies (`NoneAuth` is the default)                 |
 | `McpLifecycle`                                     | The lifecycle state machine                                 |
@@ -496,9 +502,11 @@ Server-to-client sampling is a `describe.skip` seam, gated behind
   negotiation and per-call opt-in.
 - `src/__tests__/skeleton.spec.ts` — every public export resolves; error
   sanitization patterns; the completion-builder cap.
-- `@agentick/compiler-react`'s `default-projections.spec.tsx` — the
-  `mcpServerInfo` projection keyed by alias, with its provenance tag, override
-  suppression, and the server-info alias-trust differential.
+- `src/react/__tests__/mcp-servers.spec.tsx` — `mcpServers()` and
+  `<McpServers>` send the model the same input with a connected in-memory
+  server (alias line, demoted instructions under the alias), the render
+  callbacks over `{ servers }` with the default line do too, and the bridge
+  counts connected servers under the `mcpServers` placement key.
 
 Server-side verification is listed in
 [`src/server/README.md`](src/server).

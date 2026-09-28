@@ -1,49 +1,47 @@
 /**
- * `useSessionState` — session-internal reactive state.
+ * `useSessionState` — `ctx.state` as a hook, plus a setter.
  *
- * v2 analog of v1's `useComState`. Wraps the session's `StateHarness`
- * so component state survives across re-mounts / hibernate-resume.
- * Unlike `useKnob`, the values are NOT visible to the model — the
- * executor's `knob_set` tool does not reach here.
+ * The value comes from `useAgentContext().state(key, initial)`, which seeds
+ * `initial` when the key is absent. The subscription re-renders the caller
+ * when the key changes from anywhere (a tool handler's `ctx.state`,
+ * `session.state`, another component). Not model-visible.
  *
- * Per ADR 26, `set` is an async Operation on the StateHarness; this
- * hook fires it fire-and-forget so the React setter API stays sync.
- * The initial value is seeded via an async set fired in `useEffect`;
- * `getSnapshot` falls back to `initial` until that set's microtask
- * resolves and the subscriber fires.
- *
- * @see packages/spec/src/protocol/state-harness.ts
+ * @see ../augment.ts
  */
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { useBridges } from "@agentick/compiler-react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
+import { useAgentContext } from "@agentick/compiler-react";
 
-export function useSessionState<T>(key: string, initial: T): readonly [T, (value: T) => void] {
-  const { state } = useBridges();
+/** `useState`-compatible: a value, or a function of the previous value. */
+export type SessionStateSetter<T> = (next: T | ((previous: T) => T)) => void;
 
-  // Seed the initial value if no entry yet exists. Fire-and-forget the
-  // async Operation; subscribers fire on completion and useSyncExternal-
-  // Store re-reads the now-present value. Until then `getSnapshot`
-  // falls back to `initial`.
-  useEffect(() => {
-    if (!state.has(key)) {
-      void state.set({ key, value: initial });
-    }
-  }, [state, key, initial]);
-
+export function useSessionState<T>(key: string, initial: T): readonly [T, SessionStateSetter<T>] {
+  const ctx = useAgentContext();
+  const { state } = ctx.bridges;
   const subscribe = useCallback(
     (listener: () => void) => state.subscribe(key, listener),
     [state, key],
   );
-  const getSnapshot = useCallback(
-    () => (state.has(key) ? (state.get(key) as T) : initial),
-    [state, key, initial],
-  );
-  const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const read = useCallback(() => state.get(key), [state, key]);
+  useSyncExternalStore(subscribe, read, read);
+  const value = ctx.state(key, initial);
 
-  const set = useCallback(
-    (next: T) => {
-      void state.set({ key, value: next });
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
+  const set = useCallback<SessionStateSetter<T>>(
+    (next) => {
+      if (typeof next !== "function") {
+        void state.set({
+          key,
+          value: next,
+        });
+        return;
+      }
+      const updater = next as (previous: T) => T;
+      void state.update({
+        key,
+        fn: (current) => updater(state.has(key) ? (current as T) : initialRef.current),
+      });
     },
     [state, key],
   );

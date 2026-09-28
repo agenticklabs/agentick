@@ -1,133 +1,80 @@
 /**
- * `useKnob` — model-visible, reactive state managed by the harness.
+ * `useKnob` — `ctx.knob` as a hook, plus a setter and `momentary`.
  *
- * Registers a knob descriptor in `useEffect` (post-commit) via
- * fire-and-forget on the async register Operation. The first
- * `getSnapshot` falls back to `initial` because the harness may not
- * have the value yet; once register's Operation lands (microtask after
- * commit), the wildcard listener fires, useSyncExternalStore re-reads,
- * and renders converge on the harness-stored value.
+ * The value comes from `useAgentContext().knob(...)`, which registers the knob
+ * the first time and reads the harness. The subscription re-renders the caller
+ * when the value changes from anywhere (`knob_set`, `session.knobs`, another
+ * component). `momentary` resets the value to `initial` at execution end.
  *
- * Subsequent updates from anywhere (other components, external
- * `harness.set`, the `knob_set` tool dispatch, inbox mutations from
- * remote actors) trigger re-renders via the harness's per-id subscribe.
- *
- * Per ADR 26, `useBridges().knobs` is the session's `KnobsHarness` — a
- * full harness, not a "bridge". `set` / `register` are async Operations
- * that emit envelopes through the substrate. This hook fires them
- * fire-and-forget (`void`) — the React setter API stays sync; the
- * Operation completes in the background and the harness notifies
- * subscribers when the value lands.
- *
- * Momentary semantics: when `options.momentary` is true, the hook
- * registers a `useOnExecutionEnd` handler that resets the value to
- * `initial` after each execution completes. Matches v1: momentary =
- * one-shot trigger, auto-resets between executions, not between ticks.
- *
- * @see packages/spec/src/protocol/knobs-harness.ts
+ * @see ../knob.ts
  */
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import type {
-  KnobPrimitive,
-  KnobRegistration,
-  KnobValueType,
-  StandardSchemaV1,
-} from "@agentick/spec";
-import { useBridges } from "@agentick/compiler-react";
-import { useOnExecutionEnd } from "@agentick/compiler-react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
+import type { KnobPrimitive } from "@agentick/spec";
+import { useAgentContext, useOnExecutionEnd } from "@agentick/compiler-react";
 
-export interface UseKnobOptions {
-  readonly description?: string;
-  readonly valueType?: KnobValueType;
-  readonly group?: string;
-  readonly options?: readonly KnobPrimitive[];
-  readonly min?: number;
-  readonly max?: number;
-  readonly step?: number;
-  readonly maxLength?: number;
-  readonly pattern?: string;
-  readonly required?: boolean;
+import type { KnobOptions } from "../knob.js";
+
+export interface UseKnobOptions extends KnobOptions {
   readonly momentary?: boolean;
-  readonly inline?: boolean;
-  /**
-   * Model-visible but not model-settable — `knob_set` rejects writes;
-   * only application code mutates via the returned setter.
-   */
-  readonly readOnly?: boolean;
-  readonly validate?: (value: KnobPrimitive) => true | string;
-  readonly schema?: StandardSchemaV1;
 }
 
-function inferValueType(initial: KnobPrimitive): KnobValueType {
-  return typeof initial as KnobValueType;
-}
+/** `useState`-compatible: a value, or a function of the previous value. */
+export type KnobSetter<T> = (next: T | ((previous: T) => T)) => void;
 
+export function useKnob(
+  id: string,
+  initial: boolean,
+  options?: UseKnobOptions,
+): readonly [boolean, KnobSetter<boolean>];
+export function useKnob(
+  id: string,
+  initial: number,
+  options?: UseKnobOptions,
+): readonly [number, KnobSetter<number>];
+export function useKnob(
+  id: string,
+  initial: string,
+  options?: UseKnobOptions,
+): readonly [string, KnobSetter<string>];
 export function useKnob<T extends KnobPrimitive>(
   id: string,
   initial: T,
   options?: UseKnobOptions,
-): readonly [T, (value: T) => void] {
-  const { knobs } = useBridges();
-
-  // Register descriptor in useEffect (post-commit, no setState-in-render
-  // hazard). Fire-and-forget the async Operation; by the time it
-  // resolves, the harness has the descriptor + (if previously unset)
-  // value === defaultValue, wildcard listeners have fired, and any
-  // subscribed components re-render.
-  useEffect(() => {
-    void knobs.register({ id, descriptor: buildRegistration(initial, options) });
-  }, [knobs, id, initial, options]);
-
+): readonly [T, KnobSetter<T>];
+export function useKnob(
+  id: string,
+  initial: KnobPrimitive,
+  options?: UseKnobOptions,
+): readonly [KnobPrimitive, (next: never) => void] {
+  const ctx = useAgentContext();
+  const { knobs } = ctx.bridges;
   const subscribe = useCallback(
     (listener: () => void) => knobs.subscribe(id, listener),
     [knobs, id],
   );
-  // Fallback to `initial` while the register Operation is in flight —
-  // `getSnapshot` is referentially stable in primitives between renders.
-  const getSnapshot = useCallback(() => (knobs.get(id) ?? initial) as T, [knobs, id, initial]);
-  const value = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const read = useCallback(() => knobs.get(id), [knobs, id]);
+  useSyncExternalStore(subscribe, read, read);
+  const value = ctx.knob(id, initial, options);
 
-  const set = useCallback(
-    (next: T) => {
-      void knobs.set({ id, value: next });
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
+  const set = useCallback<KnobSetter<KnobPrimitive>>(
+    (next) => {
+      const resolved =
+        typeof next === "function" ? next(knobs.get(id) ?? initialRef.current) : next;
+      void knobs.set({
+        id,
+        value: resolved,
+      });
     },
     [knobs, id],
   );
 
-  // Momentary reset at execution-end. Conditional handler body so the
-  // cost is one lifecycle subscription per useKnob regardless of
-  // whether momentary is active.
   const momentary = options?.momentary === true;
-  const initialRef = useRef(initial);
-  initialRef.current = initial;
   useOnExecutionEnd(() => {
     if (momentary) void knobs.set({ id, value: initialRef.current });
   });
 
   return [value, set] as const;
-}
-
-function buildRegistration(
-  initial: KnobPrimitive,
-  options: UseKnobOptions | undefined,
-): KnobRegistration {
-  return {
-    defaultValue: initial,
-    valueType: options?.valueType ?? inferValueType(initial),
-    ...(options?.description !== undefined ? { description: options.description } : {}),
-    ...(options?.group !== undefined ? { group: options.group } : {}),
-    ...(options?.options !== undefined ? { options: options.options } : {}),
-    ...(options?.min !== undefined ? { min: options.min } : {}),
-    ...(options?.max !== undefined ? { max: options.max } : {}),
-    ...(options?.step !== undefined ? { step: options.step } : {}),
-    ...(options?.maxLength !== undefined ? { maxLength: options.maxLength } : {}),
-    ...(options?.pattern !== undefined ? { pattern: options.pattern } : {}),
-    ...(options?.required !== undefined ? { required: options.required } : {}),
-    ...(options?.momentary !== undefined ? { momentary: options.momentary } : {}),
-    ...(options?.inline !== undefined ? { inline: options.inline } : {}),
-    ...(options?.readOnly !== undefined ? { readOnly: options.readOnly } : {}),
-    ...(options?.validate !== undefined ? { validate: options.validate } : {}),
-    ...(options?.schema !== undefined ? { schema: options.schema } : {}),
-  };
 }

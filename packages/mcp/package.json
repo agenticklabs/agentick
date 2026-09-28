@@ -52,6 +52,11 @@
       "import": "./src/oauth/index.ts",
       "default": "./src/oauth/index.ts"
     },
+    "./react": {
+      "types": "./src/react/index.ts",
+      "import": "./src/react/index.ts",
+      "default": "./src/react/index.ts"
+    },
     "./server": {
       "types": "./src/server/index.ts",
       "import": "./src/server/index.ts",
@@ -79,6 +84,11 @@
         "import": "./dist/oauth/index.js",
         "default": "./dist/oauth/index.js"
       },
+      "./react": {
+        "types": "./dist/react/index.d.ts",
+        "import": "./dist/react/index.js",
+        "default": "./dist/react/index.js"
+      },
       "./server": {
         "types": "./dist/server/index.d.ts",
         "import": "./dist/server/index.js",
@@ -97,6 +107,9 @@
         "oauth": [
           "./dist/oauth/index.d.ts"
         ],
+        "react": [
+          "./dist/react/index.d.ts"
+        ],
         "server": [
           "./dist/server/index.d.ts"
         ],
@@ -114,6 +127,7 @@
     "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
   },
   "dependencies": {
+    "@agentick/compiler-react": "workspace:*",
     "@agentick/completions": "workspace:*",
     "@agentick/elicitation": "workspace:*",
     "@agentick/prompts": "workspace:*",
@@ -139,9 +153,13 @@
     "react": "^19.2.4"
   },
   "peerDependencies": {
+    "react": "^19.0.0",
     "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
     "vitest": {
       "optional": true
     }

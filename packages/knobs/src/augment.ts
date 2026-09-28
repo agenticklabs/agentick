@@ -1,11 +1,13 @@
 /**
- * Module augmentation — adds the knobs slot to two spec interfaces:
+ * Module augmentation — adds the knobs slot to three spec interfaces:
  *
  *   1. `HookBridges.knobs`              → full `KnobsHarnessProtocol`,
  *                                          for internal bridge plumbing.
  *   2. `SessionHarnessProtocol.knobs`   → curated user-facing handle,
  *                                          exposed at the top of every
  *                                          session.
+ *   3. `AgentContext.knob`              → register-and-read, what a
+ *                                          render calls.
  *
  * Per ADR 27 (modular built-ins): each harness package augments the
  * spec's empty seeds with its own slot.
@@ -19,6 +21,7 @@ import { registerNamespaceSlot } from "@agentick/runtime";
 import { omitUndefined } from "@agentick/utils";
 import type { KnobsHarnessProtocol } from "@agentick/spec";
 import type { KnobsHandle } from "./handle.js";
+import type { KnobReader } from "./knob.js";
 import { createKnobStore, type KnobsDefinition } from "./store.js";
 
 // The `WireMethods` rows (knobs/set, knobs/commands) live in their own file so
@@ -28,6 +31,11 @@ import "./wire-augment.js";
 declare module "@agentick/spec" {
   interface HookBridges {
     readonly knobs: KnobsHarnessProtocol;
+  }
+
+  interface AgentContext {
+    /** Registers the knob the first time, then returns its current value. `useKnob` in React. */
+    readonly knob: KnobReader;
   }
 
   /**

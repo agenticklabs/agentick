@@ -1,3 +1,6 @@
+// TODO(render-rule-step3): delete this file. Until then the resources and MCP text builders are
+// private copies of `resourcesCatalog` (@agentick/resources) and `mcpServersText` (@agentick/mcp),
+// which compiler-react cannot import (it depends on no harness package).
 /**
  * Compiler default surfacing projections (ADR 63).
  *
@@ -153,7 +156,7 @@ function readResourcesSnapshot(bridges: HookBridges): StructuralResourcesSnapsho
  * than the default — the failure mode that makes "override to reposition"
  * unusable in the first place.
  */
-export function resourcesCatalogText(bridges: HookBridges): string | undefined {
+function resourcesCatalogText(bridges: HookBridges): string | undefined {
   const snap = readResourcesSnapshot(bridges);
   if (!snap) return undefined;
   const entries: CatalogEntry[] = [];
@@ -293,7 +296,7 @@ function formatCatalogLine(entry: CatalogEntry, stem: string): string {
 // ============================================================================
 
 /** Minimal structural view of one `McpServerInfo` snapshot. */
-export interface StructuralServerInfo {
+interface StructuralServerInfo {
   readonly serverId?: string;
   readonly status?: { readonly kind?: string };
   readonly implementation?: { readonly name?: string; readonly version?: string } | null;
@@ -308,9 +311,7 @@ export interface StructuralServerInfo {
  * sync `serverInfo` snapshot. Returns `undefined` when no mcp bridge is
  * present. NO `@agentick/mcp` import — pure duck-typing (ADR 27).
  */
-export function readMcpServerInfos(
-  bridges: HookBridges,
-): readonly StructuralServerInfo[] | undefined {
+function readMcpServerInfos(bridges: HookBridges): readonly StructuralServerInfo[] | undefined {
   const mcp = (bridges as { mcp?: unknown }).mcp;
   if (mcp === null || mcp === undefined) return undefined;
   const clients = (mcp as { clients?: unknown }).clients;
@@ -326,7 +327,7 @@ export function readMcpServerInfos(
 /** Summarize a capability map to a comma list of advertised surfaces. */
 export function mcpServerInfoDefaultProjection(bridges: HookBridges): DefaultProjection {
   return {
-    key: "mcpServerInfo",
+    key: "mcpServers",
     project: () => {
       const text = mcpServersText(bridges);
       if (text === undefined) return {};
@@ -362,7 +363,7 @@ function summarizeCapabilities(caps: Readonly<Record<string, unknown>> | null | 
  * Shared with `<McpServers />` — see {@link resourcesCatalogText} on why this
  * is one implementation and not two.
  */
-export function mcpServersText(bridges: HookBridges): string | undefined {
+function mcpServersText(bridges: HookBridges): string | undefined {
   const infos = readMcpServerInfos(bridges);
   if (!infos || infos.length === 0) return undefined;
   const lines: string[] = [];
@@ -402,7 +403,7 @@ export function mcpServersText(bridges: HookBridges): string | undefined {
  * override ("customize one of twenty") is only possible if the default for the
  * other nineteen is reachable.
  */
-export function mcpServerLine(info: StructuralServerInfo): string {
+function mcpServerLine(info: StructuralServerInfo): string {
   const alias = typeof info.serverId === "string" ? info.serverId : "(unknown)";
   const state = info.status?.kind ?? "unknown";
   const impl =

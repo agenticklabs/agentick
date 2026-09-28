@@ -10,4 +10,4 @@
 // Side-effect import — registers the HookBridges.state slot.
 import "../augment.js";
 
-export { useSessionState } from "./use-session-state.js";
+export { useSessionState, type SessionStateSetter } from "./use-session-state.js";

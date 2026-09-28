@@ -40,7 +40,38 @@ function Agent() {
 > [!IMPORTANT]
 > Rendering `<Timeline/>` suppresses the default fold — the log is never folded twice. Omitting it doesn't drop the conversation; there is no way to silently forget the timeline.
 
+A function root places it with `timeline()`, which takes the same options. The function compiler has no default fold: a function root without `timeline()` sends no conversation.
+
+```ts
+import { timeline } from "@agentick/timeline";
+
+const app = await createApp(
+  () => [system("You are a helpful assistant."), timeline({ maxTokens: 100_000 })],
+  {
+    model,
+  },
+);
+```
+
 `<Transcript>` is the same component under a name that reads better in chat-shaped apps.
+
+### Computing from it — `ctx.history`
+
+`ctx.history.records` (`useHistory().records` in React) is the timeline's records as they stand, read-only (the projection: after a compaction, the summary replaces what it folded). They are data to compute from, such as a count or the tool calls made so far. Rendering records does not place the conversation; `timeline()` / `<Timeline>` is the only way it reaches the model.
+
+```ts
+const toolCalls = (records: readonly TimelineEntry[]) =>
+  records
+    .flatMap((record) => (record.kind === "message" ? record.message.content : []))
+    .filter((block) => block.type === "tool_use").length;
+
+const Progress = component((_props, ctx) =>
+  section(
+    { id: "progress", title: "Progress" },
+    `${toolCalls(ctx.history.records)} tool calls so far.`,
+  ),
+);
+```
 
 ## Two tiers, one truth
 
@@ -170,7 +201,7 @@ console.log(same === handle); // true — the running execution absorbed the cor
 
 ## Fine-grained rendering
 
-`<Timeline>` takes a render function over the kept entries — total control of what the model sees, per entry, per block. The pattern worth stealing: keep the current turn and all assistant output verbatim, collapse old heavy tool results into references the model can chase.
+`<Timeline>` and `timeline({ render })` take a render function over one object, `{ entries, budget, seqs }` — total control of what the model sees, per entry, per block. The pattern worth stealing: keep the current turn and all assistant output verbatim, collapse old heavy tool results into references the model can chase.
 
 ```tsx
 import { useState } from "react";
@@ -187,7 +218,7 @@ export function ReferenceTimeline() {
 
   return (
     <Timeline maxTokens={100_000} strategy="sliding-window" preserveRoles={["system", "user"]}>
-      {(entries) =>
+      {({ entries }) =>
         entries.map(({ message }) => {
           // Assistant output stays verbatim — summarizing it teaches the
           // model to produce summaries.
@@ -221,7 +252,7 @@ export function ReferenceTimeline() {
 }
 ```
 
-Three things compose there: the render prop with its `filter`/`roles`/`limit` pre-filters and `maxTokens`/`strategy`/`preserveRoles`/`headroom`/`onEvict` budget compaction; provenance stamps for exact turn detection; and block-level `metadata` as your decoration channel. Extracting heavy payloads to disk is a _tool_ concern — the timeline just renders what the blocks carry.
+Three things compose there: the render prop with its `roles`/`filter`/`window` pre-filters and `maxTokens`/`strategy`/`preserveRoles`/`headroom`/`onEvict` budget compaction; provenance stamps for exact turn detection; and block-level `metadata` as your decoration channel. Extracting heavy payloads to disk is a _tool_ concern — the timeline just renders what the blocks carry.
 
 > [!WARNING]
 > KV-cache discipline is yours to keep. Never rewrite old rendered entries between ticks — evict whole entries, which `sliding-window` does, so the prefix stays cache-stable.
@@ -635,20 +666,23 @@ Both splices are copy-on-write — a new array reference each time, satisfying t
 
 ### `@agentick/timeline`
 
-| Export                                            | Purpose                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| `defineTimeline(definition?)`                     | Name a timeline definition — identity + brand, inert until install |
-| `defineTimelineStore(verbs)`                      | Build a conforming `TimelineStore` from its log verbs              |
-| `hydrateFromStore()`                              | Genesis: the whole durable log (the default when a store is set)   |
-| `hydrateTail(n)`                                  | Genesis: the last `n` entries, without loading the log             |
-| `coldStart(entries, ttlMs)`                       | Index of the latest execution that began on a cold prefix cache    |
-| `lastReplyAt(entries)`                            | When the model last answered                                       |
-| `withTimeline(definition?)`                       | The same definition as a session extension, for `extensions: []`   |
-| `TimelineHarness`                                 | The implementation, for direct construction                        |
-| `MemoryTimelineStore`                             | Bundled in-memory log store                                        |
-| `TimelineDefinition` / `TimelineHydrator` (types) | The definition surface and the genesis seam's signature            |
-| `TimelineHandle` (type)                           | What `session.timeline` exposes                                    |
-| `TimelineStore` / `TimelineEntry` / `SeqTagged`   | Port and data types, re-exported from the shapes package           |
+| Export                                            | Purpose                                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `defineTimeline(definition?)`                     | Name a timeline definition — identity + brand, inert until install             |
+| `defineTimelineStore(verbs)`                      | Build a conforming `TimelineStore` from its log verbs                          |
+| `hydrateFromStore()`                              | Genesis: the whole durable log (the default when a store is set)               |
+| `hydrateTail(n)`                                  | Genesis: the last `n` entries, without loading the log                         |
+| `coldStart(entries, ttlMs)`                       | Index of the latest execution that began on a cold prefix cache                |
+| `lastReplyAt(entries)`                            | When the model last answered                                                   |
+| `withTimeline(definition?)`                       | The same definition as a session extension, for `extensions: []`               |
+| `timeline(options?)`                              | Place the conversation in a function root; `render({ entries, budget, seqs })` |
+| `placeTimeline(snapshot, options?)`               | The filters and token budget `timeline()` and `<Timeline>` share               |
+| `compactEntries` / `getEntryTokens`               | The budget primitives `placeTimeline` uses                                     |
+| `TimelineHarness`                                 | The implementation, for direct construction                                    |
+| `MemoryTimelineStore`                             | Bundled in-memory log store                                                    |
+| `TimelineDefinition` / `TimelineHydrator` (types) | The definition surface and the genesis seam's signature                        |
+| `TimelineHandle` (type)                           | What `session.timeline` exposes                                                |
+| `TimelineStore` / `TimelineEntry` / `SeqTagged`   | Port and data types, re-exported from the shapes package                       |
 
 Definition slots: `store` · `hydrate` · `compact` · `generate` · `writePolicy` · `turnBoundaries` · `hooks` · `guards`.
 
@@ -684,15 +718,15 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 
 ### `@agentick/timeline/react`
 
-| Export                              | Purpose                                                                    |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| `<Timeline>`                        | Override the default fold; filter, budget, or render-prop it               |
-| `<Transcript>`                      | The same component, chat-shaped name                                       |
-| `<Compaction strategy>`             | Declare the fold strategy from the tree; outranks `defineTimeline`         |
-| `useTimeline()`                     | Projection snapshot (+ `lastReplyAt`, `coldStart`); re-renders per version |
-| `compactEntries` / `getEntryTokens` | The budget primitives `<Timeline>` uses internally                         |
+| Export                  | Purpose                                                                    |
+| ----------------------- | -------------------------------------------------------------------------- |
+| `<Timeline>`            | Place the conversation; filter, budget, or render-prop it                  |
+| `<Transcript>`          | The same component, chat-shaped name                                       |
+| `<Compaction strategy>` | Declare the fold strategy from the tree; outranks `defineTimeline`         |
+| `useTimeline()`         | Projection snapshot (+ `lastReplyAt`, `coldStart`); re-renders per version |
+| `useHistory()`          | `ctx.history`: read-only records; re-renders when the timeline changes     |
 
-`<Timeline>` props: `roles`, `filter`, `limit` (pre-filters) · `maxTokens`, `strategy`, `preserveRoles`, `headroom`, `guidance`, `onEvict` (budget) · `children` as a render function or static JSX.
+`<Timeline>` props: `roles`, `filter`, `window` (pre-filters) · `maxTokens`, `strategy`, `preserveRoles`, `headroom`, `guidance`, `onEvict` (budget) · `children` as a render function of `{ entries, budget, seqs }` or static JSX. `onEvict` is React-only: a function root has no effect phase.
 
 `<Compaction>` takes one prop, `strategy`. It **declares** and never triggers — the session decides at tick end (see [Who decides when to fold](#who-decides-when-to-fold)). Reach for it when the strategy depends on something only the tree knows; otherwise `defineTimeline({ compact })` keeps the fold's configuration in one place.
 
@@ -747,7 +781,9 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 - `src/__tests__/genesis.spec.ts` — the seed law (genesis never reaches `append`, while a real append still does), typed `TimelineHydrateFailed` with nothing half-installed, the `ctx.store` facet carrying identity + the journal reader, the `compact(entries, ctx)` sugar in both dichotomy arms, the drop-layer `hooks:`/`guards:` bags, and the cascade order (app guards → definition guards → app before → definition before, afters unwinding reverse).
 - `src/__tests__/ctx-store.type.spec.ts` — compile-time pins on `ctx.store` inference from the `store` slot, its interplay with the derivation brand, and the variance that lets a definition specialized on a concrete adapter fit a port-typed slot.
 - The genesis lifecycle laws — the app-level `timeline` slot, ordering before first render, `createSession` failing on a throwing hydrator, and no genesis on fork or spawn — are covered in [@agentick/app](../app) (`genesis-lifecycle.spec.tsx`).
-- `src/__tests__/integration-with-compiler.spec.tsx` — `<Timeline/>` overriding the default fold, role/limit/predicate filtering, the render prop, budget eviction with `onEvict`, `preserveRoles`, the reference collapse pattern above, and `<Transcript>` identity.
+- `src/__tests__/placement.spec.ts` — `placeTimeline` never placing log-only entries and applying roles, filter, then `window`; the harness as a placement source (model-visible entries nothing placed) and `ctx.history` reading the current records.
+- `timeline()` and `<Timeline>` with a filter and a render callback send identical requests in both compilers; `ctx.history` and `useHistory()` derive the same list — [@agentick/app](../app) (`render-rule-context.spec.tsx`).
+- `src/__tests__/integration-with-compiler.spec.tsx` — `<Timeline/>` overriding the default fold, role/window/predicate filtering, the render prop, budget eviction with `onEvict`, `preserveRoles`, the reference collapse pattern above, and `<Transcript>` identity.
 - `src/__tests__/history-command.spec.ts` — `timeline:history` as a declared read: the `exposure: "wire"` declaration and its enumeration, payload validation + normalization (the lane's `sessionId` never steers the read, and every seq bound is a non-negative integer), the cursor semantics in both directions (`nextFromSeq` forward, `nextToSeq` for a bare-`limit` tail read, each iff the page filled its limit), the inclusive upper bound composing with the lower one, the flush before reading, the loud failure as an operation failure when the store has no cursored read, and the bus-only journal class (on the bus, absent from the journal, while `append` stays journaled) with an adopter policy layering over it.
 - `src/client/__tests__/timeline-view.spec.ts` + `timeline-handle.spec.ts` + `timeline-handle.conformance.spec.ts` + `timeline-fanout.spec.ts` — `initial` seeding, `fromCursor` threading with no double-count, visibility filtering, copy-on-write refs, the window splices, `history()` reading `timeline/history` (upper bound included) and splicing nothing, `loadOlder` opening on the tail and walking backward so page two lands above page one, its head latch, live appends surviving a scroll-back, and one shared subscription across minted views.
 - Steering and provenance stamps are covered in [@agentick/session](../session) (`extended-surface.spec.ts`); the grant tier in [@agentick/gateway](../gateway) (`timeline-history-grant.spec.ts`); and the full client scroll-back — a 25-entry log paged backward from its tail into log order by `loadOlder` alone, seq continuity in both directions, `MethodNotFound` on the unexposed write verb, `Forbidden` without a grant, and the cross-principal denial — in [@agentick/transport-in-process](../transport-in-process) (`timeline-history-e2e.spec.ts`).

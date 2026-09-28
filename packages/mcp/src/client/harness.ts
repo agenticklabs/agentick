@@ -228,8 +228,8 @@ export type McpListChangedEvent =
 /**
  * Synchronous snapshot of one connected server's identity + advertised
  * capabilities — keyed by the ADOPTER ALIAS (`serverId`, the config
- * `id`), NOT the server's self-reported name. Powers the `mcpServerInfo`
- * compiler-surfacing default projection (ADR 63) and adopter dashboards.
+ * `id`), NOT the server's self-reported name. Rendered by
+ * `mcpServers()` / `<McpServers>` and adopter dashboards.
  *
  * **Trust boundary.** `serverId` is adopter-assigned and trust-safe —
  * it governs every namespace (tool prefixes, surfaced resource aliases,
@@ -623,8 +623,8 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    * Synchronous {@link McpServerInfo} snapshot — identity + advertised
    * capabilities keyed by the adopter alias (`serverId`). See
    * {@link McpServerInfo} for the trust boundary (self-reported name is
-   * an untrusted display label). Read by the `mcpServerInfo` default
-   * projection + adopter status UIs.
+   * an untrusted display label). Read by `mcpServers()` /
+   * `<McpServers>` and adopter status UIs.
    */
   get serverInfo(): McpServerInfo {
     const impl = this.client?.getServerVersion();

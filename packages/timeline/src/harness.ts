@@ -58,6 +58,8 @@ import type {
   TimelineHydrator,
 } from "./definition.js";
 import type {
+  AgentContext,
+  AgentContextContributor,
   BranchCapable,
   BranchCtx,
   CheckpointCapable,
@@ -90,6 +92,7 @@ import type {
   TimelineReplaceProjectionInput,
   TimelineSnapshot,
   MessageTimelineEntry,
+  PlacementSource,
   ProtocolEvent,
   TurnBoundaryEntry,
   UsageStats,
@@ -255,7 +258,13 @@ const historyRequestSchema: StandardSchemaV1<TimelineHistoryInput> = {
 
 export class TimelineHarness
   extends BaseHarness<"timeline">
-  implements TimelineHarnessProtocol, CheckpointCapable, BranchCapable, DropCapable
+  implements
+    TimelineHarnessProtocol,
+    CheckpointCapable,
+    BranchCapable,
+    DropCapable,
+    PlacementSource,
+    AgentContextContributor
 {
   // ─── Storage (the LOG-archetype projection: two tiers + versions +
   // snapshot cache + render pings + the write-behind pump — ADR 49) ───
@@ -360,6 +369,31 @@ export class TimelineHarness
 
   get id(): string {
     return this.scopeId;
+  }
+
+  readonly placement = {
+    key: "timeline",
+    unplaced: () => {
+      const count = this.read().entries.filter(
+        (entry) => entry.kind === "message" && entry.visibility !== "log",
+      ).length;
+      if (count === 0) return undefined;
+      return {
+        message: `${count} conversation entries, but nothing places the timeline, so the model sees none of them.`,
+        count,
+      };
+    },
+  };
+
+  agentContext(): Pick<AgentContext, "history"> {
+    const read = () => this.read().entries;
+    return {
+      history: {
+        get records() {
+          return read();
+        },
+      },
+    };
   }
 
   constructor(

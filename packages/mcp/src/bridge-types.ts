@@ -15,9 +15,11 @@
  * enumerate (status dashboards, health UIs).
  */
 
+import type { PlacementSource } from "@agentick/spec";
+
 import type { McpClientHarness } from "./client/harness.js";
 
-export interface McpHookBridge {
+export interface McpHookBridge extends PlacementSource {
   /** Look up a client by server id. Returns undefined if not registered. */
   readonly client: (serverId: string) => McpClientHarness | undefined;
   /** All registered clients (snapshot — not reactive). */
