@@ -213,6 +213,14 @@ Source: `research/wire.md`
 | Clustering                                                           | Preview, **not scale-out** | Sessions stay on one node; the dynamic wire lane breaks at 2+ nodes (probe).                                                                |
 | Serverless / multi-replica HTTP                                      | Not supported              | Per-process CSRF token and in-memory session map; `node:crypto` import likely blocks Edge.                                                  |
 
+### Storage
+
+Source: `packages/{timeline,session,tasks,prompts,resources,skills}/src/*store-conformance.ts`
+
+| Capability      | Status  | Notes for the site                                                                                                      |
+| --------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Writing a store | Shipped | Timeline, session, task, prompt, resource and skill stores each ship a conformance suite to run against your own store. |
+
 ---
 
 ## Showcase candidates (verified today)
