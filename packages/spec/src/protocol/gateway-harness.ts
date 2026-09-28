@@ -140,7 +140,6 @@ export {
   GatewayError,
   type GatewayErrorChannel,
   GatewayLifecycleError,
-  GatewayNotStartedError,
 } from "../errors/lifecycle.js";
 
 /**
@@ -377,6 +376,14 @@ export interface GatewayHarnessProtocol {
   readonly authorizer?: import("../wire/authorizer.js").Authorizer;
 
   /**
+   * `false` when some app keeps session state in a store that outlives its
+   * session records: a session id with no record there may be one whose owner
+   * was lost, not one never created, and the dispatch gate reports it to the
+   * authorizer as `targetOwner: "lost"`. Absent reads as `true`.
+   */
+  readonly ownerRecordsComplete?: boolean;
+
+  /**
    * Client tool-output projection policy (ROADMAP A3) — STRICTLY OPT-IN.
    * When present, the wire dispatch boundary (`dispatchRequest` in
    * `@agentick/transport`) bounds oversized tool-result content on
@@ -469,9 +476,9 @@ export interface GatewayHarnessProtocol {
    * gate/feature-flag transports and `onAfterGatewayStart` can observe bound
    * addresses.
    *
-   * REQUIRED before app hosting (ADR 84 §1): `createApp` is gated on it and
-   * throws `GatewayNotStartedError` until `listen()` has run, so the
-   * `gateway:start` seam is guaranteed to fire before any app mounts.
+   * Rejects with `AuthorizerRequiredError` when a transport authenticates
+   * callers and no `authorizer` was configured. Apps may be created before or
+   * after it.
    *
    * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md
    */

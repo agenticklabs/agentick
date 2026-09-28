@@ -24,8 +24,8 @@
  * host slot that `transport.listen(host)` fills — the one thing only the
  * gateway can supply (ADR 84 §2: wire config binds at construction, the host
  * at listen). Requests that arrive before `listen()` or after `close()` get an
- * honest `503` (the gateway enforces `listen()`-before-`createApp`, so
- * pre-listen traffic is a host-app ordering bug, never a silent queue).
+ * honest `503` (pre-listen traffic is a host-app ordering bug, never a silent
+ * queue).
  *
  * It is the same pipeline as {@link httpServer} — {@link dispatchRequest},
  * {@link resolveWebSecurity}, the {@link BaseConnectionContext} fan-out, the
@@ -93,6 +93,14 @@ import { SERVER_DESCRIPTOR } from "./descriptor.js";
  */
 export type Identity = IngressIdentity;
 
+/**
+ * What an `identity` callback may add to the response its request gets (a
+ * refreshed session cookie). Not applied to a `Response` it returns itself.
+ */
+export interface IdentityReply {
+  readonly headers: Headers;
+}
+
 /** The web-standard handler {@link fetchServerTransport} returns. */
 export type FetchHandler = (req: Request) => Promise<Response>;
 
@@ -117,7 +125,10 @@ export interface FetchHandlerOptions extends WebSecurityOptions {
    * reaches dispatch. Omitted → every request is refused unless
    * {@link security} is `"host-managed"` (fail closed).
    */
-  readonly identity?: (req: Request) => Identity | Response | Promise<Identity | Response>;
+  readonly identity?: (
+    req: Request,
+    reply: IdentityReply,
+  ) => Identity | Response | Promise<Identity | Response>;
   /**
    * Security ownership. Default (omitted): AGENTICK owns the boundary —
    * `Host` / `Origin` / CSRF defenses run and an {@link identity} callback is
@@ -197,28 +208,38 @@ export function fetchServerTransport(options: FetchHandlerOptions = {}): FetchSe
 
     // ── Identity (ADR 61 embedded edge). A returned Response short-circuits;
     // absent callback fails closed unless host-managed (then: local pole).
+    const reply: IdentityReply = { headers: new Headers() };
     let identity: Identity | undefined;
     if (identityFn) {
-      const resolved = await identityFn(req);
+      const resolved = await identityFn(req, reply);
       if (resolved instanceof Response) return resolved;
       identity = resolved;
     } else if (!hostManaged) {
       return respond.refusal();
     }
 
-    const sessionIdHeader = req.headers.get(SESSION_ID_HEADER);
+    const response = await route(req, boundHost, identity, respond);
+    reply.headers.forEach((value, name) => response.headers.append(name, value));
+    return response;
+  };
 
+  const route = (
+    req: Request,
+    boundHost: DispatchHost,
+    identity: Identity | undefined,
+    respond: Responder,
+  ): Promise<Response> | Response => {
+    const sessionIdHeader = req.headers.get(SESSION_ID_HEADER);
     switch (req.method) {
       case "POST":
         return handlePost(req, sessions, sessionIdHeader, boundHost, identity, respond);
       case "GET": {
         const accept = req.headers.get("accept") ?? "";
         if (!accept.includes("text/event-stream")) return new Response(null, { status: 406 });
-        return handleGet(sessions, sessionIdHeader, boundHost, heartbeatMs, respond);
+        return handleGet(sessions, sessionIdHeader, boundHost, identity, heartbeatMs, respond);
       }
       case "DELETE":
-        handleDelete(sessions, sessionIdHeader);
-        return new Response(null, { status: 204, headers: respond.headers() });
+        return handleDelete(sessions, sessionIdHeader, identity, respond);
       default:
         return new Response(null, { status: 405 });
     }
@@ -226,6 +247,8 @@ export function fetchServerTransport(options: FetchHandlerOptions = {}): FetchSe
 
   const transport: ServerTransport = {
     id: "http:fetch",
+    authenticates: identityFn !== undefined,
+    handle: handler,
 
     // Fill the host slot (ADR 84 §2). Idempotent while bound: a second
     // `listen()` with the same or a different host is a safe no-op.
@@ -322,21 +345,24 @@ function makeResponder(
 /**
  * The web-standard twin of the Node server's `SessionConnection`. Holds ONLY
  * shared fan-out state (subscriptions, in-flight registry, notification
- * stream) — never an identity (each request stamps its own, no cross-request
- * bleed). Notifications route to the GET stream's `ReadableStream` controller
- * rather than a Node `ServerResponse`.
+ * stream) and the principal that opened it — never an identity (each request
+ * stamps its own, no cross-request bleed). Notifications route to the GET
+ * stream's `ReadableStream` controller rather than a Node `ServerResponse`.
  */
 class FetchSessionConnection extends BaseConnectionContext {
   readonly id: string;
+  readonly principal: string | undefined;
   private controller: ReadableStreamDefaultController<Uint8Array> | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private readonly encoder = new TextEncoder();
 
-  constructor(id: string, gateway: DispatchHost) {
+  constructor(id: string, gateway: DispatchHost, principal: string | undefined) {
     // Identity is PER REQUEST on HTTP, so the connection carries none; the
-    // serving transport is constant, so it does.
+    // serving transport is constant, so it does. The opener's principal is
+    // kept only to refuse the connection to anyone else.
     super(gateway, undefined, SERVER_DESCRIPTOR);
     this.id = id;
+    this.principal = principal;
   }
 
   attachStream(controller: ReadableStreamDefaultController<Uint8Array>, heartbeatMs: number): void {
@@ -413,8 +439,9 @@ async function handlePost(
     });
   }
 
-  const sessionId = sessionIdHeader ?? newSessionId();
-  const session = acquire(sessions, sessionId, gateway);
+  const sessionId = sessionIdHeader ?? crypto.randomUUID();
+  const session = acquire(sessions, sessionId, gateway, identity);
+  if (!session) return notFound();
 
   if (Array.isArray(parsed)) {
     const responses: JsonRpcResponse[] = [];
@@ -516,11 +543,13 @@ function handleGet(
   sessions: Map<string, FetchSessionConnection>,
   sessionIdHeader: string | null,
   gateway: DispatchHost,
+  identity: Identity | undefined,
   heartbeatMs: number,
   respond: Responder,
 ): Response {
-  const sessionId = sessionIdHeader ?? newSessionId();
-  const session = acquire(sessions, sessionId, gateway);
+  const sessionId = sessionIdHeader ?? crypto.randomUUID();
+  const session = acquire(sessions, sessionId, gateway, identity);
+  if (!session) return notFound();
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -544,26 +573,32 @@ function handleGet(
 function handleDelete(
   sessions: Map<string, FetchSessionConnection>,
   sessionId: string | null,
-): void {
-  if (!sessionId) return;
-  const session = sessions.get(sessionId);
-  if (!session) return;
-  void session.close();
-  sessions.delete(sessionId);
+  identity: Identity | undefined,
+  respond: Responder,
+): Response {
+  const session = sessionId ? sessions.get(sessionId) : undefined;
+  if (session) {
+    if (session.principal !== identity?.principal) return notFound();
+    void session.close();
+    sessions.delete(session.id);
+  }
+  return new Response(null, { status: 204, headers: respond.headers() });
 }
 
 // ============================================================================
 // helpers
 // ============================================================================
 
+/** The connection for `sessionId`, opened by this caller; `undefined` when another principal opened it. */
 function acquire(
   sessions: Map<string, FetchSessionConnection>,
   sessionId: string,
   gateway: DispatchHost,
-): FetchSessionConnection {
+  identity: Identity | undefined,
+): FetchSessionConnection | undefined {
   const existing = sessions.get(sessionId);
-  if (existing) return existing;
-  const created = new FetchSessionConnection(sessionId, gateway);
+  if (existing) return existing.principal === identity?.principal ? existing : undefined;
+  const created = new FetchSessionConnection(sessionId, gateway, identity?.principal);
   sessions.set(sessionId, created);
   return created;
 }
@@ -582,16 +617,17 @@ function toWebRequestLike(req: Request): WebRequestLike {
   return { method: req.method, headers };
 }
 
-function newSessionId(): string {
-  return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+/** Same answer as an unknown id: a foreign connection's existence is not confirmed. */
+function notFound(): Response {
+  return new Response(null, { status: 404 });
 }
 
 /**
  * The not-listening refusal (pre-`listen()` / post-`close()`). `503` at the
  * transport layer + a typed JSON-RPC error body — the same `InvalidRequest`
- * code the gateway's own `GatewayClosedError` / `GatewayNotStartedError` map to
- * on the wire (`agentickErrorToWireCode`), so a closed/not-yet-started gateway
- * reads identically whether the frame reached dispatch or was refused here.
+ * code the gateway's own `GatewayClosedError` maps to on the wire
+ * (`agentickErrorToWireCode`), so a closed gateway reads identically whether
+ * the frame reached dispatch or was refused here.
  */
 function notListening(): Response {
   const error = new WireRpcError(

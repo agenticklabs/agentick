@@ -1,14 +1,15 @@
 /**
  * Ingress-authentication conformance (ADR 61 slice 1) against the REAL
  * Streamable HTTP server. HTTP is stateless: it authenticates PER
- * REQUEST from each POST's own `Authorization` header, so two POSTs on
- * one `Mcp-Session-Id` must resolve to their OWN principals (no bleed).
+ * REQUEST from each POST's own `Authorization` header, and an
+ * `Mcp-Session-Id` belongs to the principal that opened it.
  *
  * Uses raw `fetch` (not the high-level client) so the test controls the
  * per-request bearer header and the shared session id directly.
  */
 
 import { createServer } from "node:http";
+import { describe, expect, it } from "vitest";
 import type { AddressInfo } from "node:net";
 import { createGateway } from "@agentick/gateway";
 import {
@@ -85,6 +86,7 @@ const factory: IngressAuthnFactory = {
         // Reuse the SAME transport session; authenticate independently.
         const second = await post(url, tokenB, first.sessionId);
         if (second.status === 401) throw new Error("http 401");
+        if (second.status === 404) return { first: spy.seen[i] };
         return { first: spy.seen[i], second: spy.seen[i + 1] };
       },
     };
@@ -101,3 +103,21 @@ const factory: IngressAuthnFactory = {
 };
 
 runIngressAuthnConformance(factory);
+
+describe("http server — connection ids (B-25)", () => {
+  it("connection ids are random UUIDs", async () => {
+    const gateway = await createGateway();
+    const node = createServer();
+    const server = httpServer({ httpServer: node, gateway, csrf: false });
+    await new Promise<void>((r) => node.listen(0, "127.0.0.1", () => r()));
+    const url = `http://127.0.0.1:${(node.address() as AddressInfo).port}/`;
+
+    const ids = [(await post(url, undefined)).sessionId, (await post(url, undefined)).sessionId];
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids[1]).not.toBe(ids[0]);
+
+    await server.close();
+    await new Promise<void>((res, rej) => node.close((e) => (e ? rej(e) : res())));
+    await gateway.close();
+  });
+});

@@ -11,6 +11,8 @@ export {
   httpServer,
   httpServerTransport,
   fetchServerTransport,
+  anonymousIdentity,
+  type AnonymousIdentityOptions,
   type HttpServerOptions,
   type HttpServerHandle,
   type HttpServerTransportConfig,
@@ -19,5 +21,6 @@ export {
   type FetchHandlerOptions,
   type FetchServerTransport,
   type Identity,
+  type IdentityReply,
   type DispatchHost,
 } from "./server/index.js";

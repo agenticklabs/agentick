@@ -34,7 +34,9 @@ import {
   type ProgressStreamWriter,
   type AppHarnessProtocol,
   type SessionHarnessProtocol,
+  type SessionRecord,
   type SubscriptionHandle,
+  type TargetOwner,
   type WireExtension,
   type WireMethod,
   type WireMethodAuth,
@@ -506,9 +508,12 @@ async function authorizeDispatch(
   // same-principal rule cannot defend. It is reachable, though: `session/send`
   // remounts it and `app/create_session` re-opens it by id. So when the live
   // walk misses, the owning principal comes from the durable record.
-  const targetPrincipal =
-    targetSession?.principal ??
-    (sessionId ? await findRecordPrincipal(host, sessionId) : undefined);
+  const record =
+    sessionId !== undefined && targetSession === undefined
+      ? await findRecord(host, sessionId)
+      : undefined;
+  const targetPrincipal = targetSession?.principal ?? record?.principal;
+  const targetOwner = targetOwnerOf(host, targetPrincipal, targetSession ?? record);
   // #199 — the target session's scope CEILING is structural (resource-
   // declared, like its principal) and checked BEFORE policy AND before
   // the no-authorizer short-circuit: no authorizer — including an
@@ -537,7 +542,12 @@ async function authorizeDispatch(
       : undefined;
   const authInput = (scope: string) => ({
     scope,
-    ...omitUndefined({ principal: identity?.principal, tokenScopes: identity?.scopes, target }),
+    ...omitUndefined({
+      principal: identity?.principal,
+      tokenScopes: identity?.scopes,
+      target,
+      targetOwner: target !== undefined ? targetOwner : undefined,
+    }),
   });
 
   // ADR 84 §5 — the POLICY calls route through `host.authorize(...)`, the
@@ -765,8 +775,8 @@ function findSessionOrUndef(
 }
 
 /**
- * The owning principal of a session no app holds live — read from the durable
- * records, which outlive the harness. The gate's fallback, so ownership is
+ * The durable record of a session no app holds live — its owner outlives the
+ * harness. The gate's fallback, so ownership is
  * enforced on a paged-out or historical session exactly as on a live one.
  *
  * TODO(dispatch-gate-ceiling-when-paged): the other half of a session's
@@ -776,13 +786,25 @@ function findSessionOrUndef(
  * request that did the remounting unchecked. Closing this means persisting the
  * ceiling on `SessionRecord` alongside `principal`.
  */
-async function findRecordPrincipal(
+function targetOwnerOf(
+  host: GatewayHarnessProtocol,
+  principal: string | undefined,
+  found: object | undefined,
+): TargetOwner {
+  if (principal !== undefined) return "owned";
+  if (found !== undefined) return "unowned";
+  // TODO(owner-record-probe): a record deleted out of band from a durable
+  // session store, with its history intact, reads as "new".
+  return host.ownerRecordsComplete === false ? "lost" : "new";
+}
+
+async function findRecord(
   host: GatewayHarnessProtocol,
   sessionId: string,
-): Promise<string | undefined> {
+): Promise<SessionRecord | undefined> {
   for (const app of host.apps()) {
     const record = await app.getSessionRecord?.(sessionId);
-    if (record) return record.principal;
+    if (record) return record;
   }
   return undefined;
 }

@@ -18,9 +18,12 @@ export {
   type HttpServerTransportPortConfig,
 } from "./transport.js";
 export {
+  anonymousIdentity,
   fetchServerTransport,
+  type AnonymousIdentityOptions,
   type FetchHandler,
   type FetchHandlerOptions,
   type FetchServerTransport,
   type Identity,
-} from "./fetch-handler.js";
+  type IdentityReply,
+} from "./fetch.js";

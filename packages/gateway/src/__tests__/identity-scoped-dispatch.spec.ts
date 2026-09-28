@@ -21,7 +21,7 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
 
-import { createGateway, permissiveAuthorizer } from "../index.js";
+import { createGateway, ownerOnly, staticGrants } from "../index.js";
 
 const NULL_ROOT = null as unknown;
 
@@ -60,7 +60,7 @@ const IDENTITY: IngressIdentity = {
 };
 
 async function mkGateway() {
-  const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+  const gateway = await createGateway({ authorizer: ownerOnly() });
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "classifier",
@@ -126,18 +126,35 @@ describe("gateway.as(identity) — the wire mechanism without the framing", () =
     await gateway.close();
   });
 
-  it("the default unconfigured authorizer denies an authenticated principal — same as the wire", async () => {
-    const gateway = await createGateway();
-    await gateway.listen();
+  it("an authorizer's denial refuses the crossing — same as the wire", async () => {
+    const gateway = await createGateway({ authorizer: staticGrants({ grants: {} }) });
     await gateway.createApp({
       appId: "classifier",
       rootElement: NULL_ROOT,
       options: mkAppOptions(),
     });
 
-    await expect(gateway.as(IDENTITY).app("classifier")!.createSession()).rejects.toThrow(
-      WireRpcError,
-    );
+    const refused = await gateway
+      .as(IDENTITY)
+      .app("classifier")!
+      .createSession()
+      .then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+    expect(refused).toBeInstanceOf(WireRpcError);
+    await gateway.close();
+  });
+
+  it("without an authorizer there is no policy: the principal is admitted and stamped", async () => {
+    const gateway = await createGateway();
+    await gateway.createApp({
+      appId: "classifier",
+      rootElement: NULL_ROOT,
+      options: mkAppOptions(),
+    });
+    const session = await gateway.as(IDENTITY).app("classifier")!.createSession();
+    expect(session.principal).toBe("tenant-1:user-9");
     await gateway.close();
   });
 

@@ -43,6 +43,8 @@ import type {
   AppHarnessProtocol,
   AuthorizeInput,
   AuthorizeResult,
+  CompilerFactory,
+  CompilerProtocol,
   ConnectionInfo,
   CreateAppInput,
   DestroySessionInput,
@@ -107,7 +109,6 @@ import {
   GatewayBridgeSlotOccupied,
   GatewayClosedError,
   GatewayLifecycleError,
-  GatewayNotStartedError,
   resolveTruncateToolResults,
   OFF_PATH_FACETS,
   sessionKeysetPage,
@@ -119,7 +120,7 @@ import { remoteTrace } from "./remote-trace.js";
 import { createWireExtensionRegistry } from "./wire-registry.js";
 import { ConnectorsHarness } from "@agentick/connector";
 import { CredentialsHarness, inMemoryCredentialProvider } from "@agentick/credentials";
-import { unconfiguredAuthorizer } from "./authorizers.js";
+import { AuthorizerRequiredError, PartialDurabilityError } from "./errors.js";
 import { createCommandsListHandler, createDynamicCommandResolver } from "./dynamic-commands.js";
 import {
   appWireExtension,
@@ -192,8 +193,10 @@ export interface CreateGatewayAppInput<P = unknown> extends Omit<CreateAppInput<
   /**
    * App construction options sans `rootElement` (supplied separately
    * on this input) and sans `appId` (supplied at the gateway level).
+   * `compiler` defaults to the gateway's.
    */
-  readonly options: Omit<AppHarnessOptions<P>, "rootElement" | "appId">;
+  readonly options?: Omit<AppHarnessOptions<P>, "rootElement" | "appId" | "compiler"> &
+    Partial<Pick<AppHarnessOptions<P>, "compiler">>;
 }
 
 export interface GatewayHarnessOptions extends BaseHarnessOptions<unknown, "gateway"> {
@@ -205,13 +208,14 @@ export interface GatewayHarnessOptions extends BaseHarnessOptions<unknown, "gate
    */
   readonly remoteParent?: import("@agentick/spec").RemoteParentPolicy;
   /**
-   * Identity-authorization policy for the dynamic command lane (ADR 51
-   * §4). Default: `unconfiguredAuthorizer` — unauthenticated callers
-   * (the local pole) pass; any authenticated principal is DENIED until
-   * a policy is configured (deny-by-default). Bundled:
-   * `staticAuthorizer({ grants })`, `permissiveAuthorizer()`.
+   * Identity-authorization policy (ADR 51 §4), consulted for every wire
+   * method. No default: without one every call is allowed, and `listen()`
+   * refuses a transport that authenticates. Bundled: `allowAll()`,
+   * `ownerOnly()`, `staticGrants({ grants })`, `claims()`.
    */
   readonly authorizer?: import("@agentick/spec").Authorizer;
+  /** The compiler for apps whose options name none. */
+  readonly compiler?: CompilerProtocol | CompilerFactory;
   /**
    * Truncate oversized tool results in the copy sent to CLIENTS over the
    * wire (ROADMAP A3) — STRICTLY OPT-IN. When enabled, bounds oversized
@@ -405,7 +409,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
   private readonly _apps = new Map<string, AppHarnessProtocol>();
   /** ADR 51 §4 — read by the wire dispatch choke point (every method,
    *  both lanes) and by commands/list's visibility filter. */
-  readonly authorizer!: import("@agentick/spec").Authorizer;
+  readonly authorizer: import("@agentick/spec").Authorizer | undefined;
   /** ROADMAP A3 — client tool-output projection, read by the wire dispatch
    *  boundary (`dispatchRequest`). `undefined` = OFF (opt-in; the boundary
    *  then skips projection — zero overhead). */
@@ -443,6 +447,8 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    * was omitted — the fan-out is then a clean no-op.
    */
   private readonly serverTransports: readonly ServerTransport[];
+  private readonly compilerDefault: CompilerProtocol | CompilerFactory | undefined;
+  private ownerRecordsIncomplete = false;
 
   /**
    * The built-in connectors harness (ADR 104) — always present, empty when
@@ -624,6 +630,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     // already bound inside each transport's factory; the gateway only needs to
     // hand them itself as the dispatch host at `listen()` time.
     this.serverTransports = options.transports ?? [];
+    this.compilerDefault = options.compiler;
 
     // Telemetry (ADR 78) — STRICTLY OPT-IN. Retain the raw setting for
     // substrate inheritance (createAppBody default-chains it), and build the
@@ -724,14 +731,12 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
       this._wireExtensions.register(ext);
     }
 
-    // ADR 51 slice 5 — the dynamic command lane. The resolver embeds
-    // the Authorizer gate (deny-by-default; it NEVER ships ungated,
-    // §4.3) and registers before seal. Explicit methods above shadow it
-    // mechanically. `commands/list` is the runtime discovery surface.
+    // ADR 51 slice 5 — the dynamic command lane. Authorization happens at the
+    // dispatch choke point; the lane reads the authorizer only to filter what
+    // `commands/list` shows. Explicit methods above shadow it mechanically.
     {
-      const authorizer = options.authorizer ?? unconfiguredAuthorizer();
-      this.authorizer = authorizer;
-      const lane = { inbox: this.inbox, authorizer };
+      this.authorizer = options.authorizer;
+      const lane = { inbox: this.inbox, authorizer: options.authorizer };
       this._wireExtensions.registerDynamicResolver(createDynamicCommandResolver(lane));
       this._wireExtensions.register({
         name: "@agentick/commands",
@@ -1241,11 +1246,13 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     // `methodScope`'s derivation (`app/create_session` → `app:create_session`)
     // — the ADR 51 §3.3 verb label, never relabeled.
     const verbScope = "app:create_session";
-    const verdict = await this.authorize({
-      scope: verbScope,
-      ...omitUndefined({ principal: identity.principal, tokenScopes: identity.scopes }),
-    });
-    if (!verdict.allowed) throw WireRpcError.forbidden(verbScope);
+    if (this.authorizer !== undefined) {
+      const verdict = await this.authorize({
+        scope: verbScope,
+        ...omitUndefined({ principal: identity.principal, tokenScopes: identity.scopes }),
+      });
+      if (!verdict.allowed) throw WireRpcError.forbidden(verbScope);
+    }
     return this.runWireDispatch(method, params, this.identityDispatchCtx(identity, app), (p) =>
       run(p as Record<string, unknown>),
     );
@@ -1393,15 +1400,10 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
             rootElement: rootOrInput as CreateGatewayAppInput<P>["rootElement"],
           } as CreateGatewayAppInput<P>);
 
-    // Lifecycle pre-gates (ADR 84 §1) — checked BEFORE the `gateway:create-app`
-    // op fires, so `onBeforeGatewayCreateApp` never runs on a closed or
-    // not-started gateway. Closed wins over not-started (a closed gateway is
-    // terminal regardless of whether it was ever started).
+    // Checked BEFORE the `gateway:create-app` op fires, so
+    // `onBeforeGatewayCreateApp` never runs on a closed gateway.
     if (this.gatewayClosed) {
       throw new GatewayClosedError();
-    }
-    if (!this.gatewayStarted) {
-      throw new GatewayNotStartedError();
     }
 
     // ADR 84 §4 — wrap the mount in the hookable `gateway:create-app` op via
@@ -1438,13 +1440,18 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    * The `appId` default, duplicate-id check, substrate inheritance,
    * tool/extension cascade, and app registration all live here so the
    * before-hook operates on the raw input and the after-hook observes the
-   * finished app. The closed/not-started lifecycle guards are pre-gates in
-   * {@link createApp} (before the op fires).
+   * finished app. The closed guard is a pre-gate in {@link createApp}.
    */
   private async createAppBody<P>(input: CreateGatewayAppInput<P>): Promise<AppHarnessProtocol<P>> {
+    await this.gatewayReady;
+    const options = input.options ?? {};
     const appId = input.appId ?? `app:${generateId()}`;
     if (this._apps.has(appId)) {
       throw new AppAlreadyExistsError({ appId });
+    }
+    const durableSlots = partialDurability(options);
+    if (durableSlots.length > 0 && this.serverTransports.some((t) => t.authenticates)) {
+      throw new PartialDurabilityError({ appId, durableSlots });
     }
 
     // Default substrate slots to Gateway's substrate (instance form —
@@ -1460,8 +1467,8 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     // position; both arrays carry their own bindings so merging is
     // just concatenation — precedence resolves at compileForTick).
     const inheritedTools: readonly ToolRegistration[] =
-      this.gatewayTools.length > 0 || (input.options.inheritedTools?.length ?? 0) > 0
-        ? [...this.gatewayTools, ...(input.options.inheritedTools ?? [])]
+      this.gatewayTools.length > 0 || (options.inheritedTools?.length ?? 0) > 0
+        ? [...this.gatewayTools, ...(options.inheritedTools ?? [])]
         : [];
 
     // Cascade gateway-level app/session extension parts (ADR 50) BEFORE
@@ -1469,33 +1476,42 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     // target and forwards `session` parts to each session it creates.
     const cascadedExtensions =
       this.cascadeExtensions.length > 0
-        ? [...this.cascadeExtensions, ...(input.options.extensions ?? [])]
-        : input.options.extensions;
+        ? [...this.cascadeExtensions, ...(options.extensions ?? [])]
+        : options.extensions;
 
+    const compiler = options.compiler ?? this.compilerDefault;
+    if (compiler === undefined) {
+      throw new Error(
+        `gateway.createApp("${appId}"): no compiler. Import createGateway from ` +
+          '"@agentick/gateway/react" for the React default, or pass `compiler` to ' +
+          "createGateway or to the app's options.",
+      );
+    }
     const appOptions: AppHarnessOptions<P> = {
-      ...input.options,
+      ...options,
       appId,
       rootElement: input.rootElement,
+      compiler,
       // Telemetry inheritance (ADR 78). The app-supplied `telemetry` (spread
-      // above via `...input.options`) always wins; only when the app omits it
+      // above via `...options`) always wins; only when the app omits it
       // AND the gateway ships one do we default-chain the gateway's setting
       // down, so a single gateway-level switch lights up telemetry across every
       // hosted app while a per-app override stays authoritative.
       // Model-family defaults (ADR 105), same rule: the app's own slot wins. A
       // `model` default applies only when the app names NEITHER model nor
       // modelExecutor — either is the app choosing.
-      ...(input.options.model === undefined &&
-      input.options.modelExecutor === undefined &&
+      ...(options.model === undefined &&
+      options.modelExecutor === undefined &&
       this.modelDefaults.model !== undefined
         ? { model: this.modelDefaults.model }
         : {}),
-      ...(input.options.images === undefined && this.modelDefaults.images !== undefined
+      ...(options.images === undefined && this.modelDefaults.images !== undefined
         ? { images: this.modelDefaults.images }
         : {}),
-      ...(input.options.embeddings === undefined && this.modelDefaults.embeddings !== undefined
+      ...(options.embeddings === undefined && this.modelDefaults.embeddings !== undefined
         ? { embeddings: this.modelDefaults.embeddings }
         : {}),
-      ...(input.options.telemetry === undefined && this.telemetrySetting !== undefined
+      ...(options.telemetry === undefined && this.telemetrySetting !== undefined
         ? { telemetry: this.telemetrySetting }
         : {}),
       // ADR 84 §3 — the CAPSTONE live link: the app registers as a live
@@ -1523,7 +1539,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
       // same principal attaches to. An app that names its own `sessionNode`
       // keeps it (capability, not opinion); an app on its OWN bus is left
       // topology-free, since the gateway's tree is rooted at the gateway's.
-      ...(input.options.sessionNode === undefined && bus === this.bus
+      ...(options.sessionNode === undefined && bus === this.bus
         ? {
             sessionNode: (ctx: SessionNodeContext) =>
               this.sessionNodeFor(omitUndefined({ principal: ctx.principal })),
@@ -1536,6 +1552,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     await app.appReady;
 
     this._apps.set(appId, app);
+    if (durableSlots.length > 0) this.ownerRecordsIncomplete = true;
 
     // Surface app construction on the gateway bus for observers.
     this.runDetached(
@@ -1570,9 +1587,34 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    *
    * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md
    */
+  get ownerRecordsComplete(): boolean {
+    return !this.ownerRecordsIncomplete;
+  }
+
+  /**
+   * Serve one web-standard request through the gateway's fetch-native transport
+   * (`fetchServerTransport`) — the entry a route handler calls.
+   */
+  handle(req: Request): Promise<Response> {
+    const fetchNative = this.serverTransports.filter((t) => t.handle !== undefined);
+    if (fetchNative.length !== 1) {
+      return Promise.reject(
+        new Error(
+          `gateway.handle needs exactly one fetch-native transport; found ${fetchNative.length}. ` +
+            "Pass fetchServerTransport(...).transport in createGateway({ transports }).",
+        ),
+      );
+    }
+    return fetchNative[0]!.handle!(req);
+  }
+
   listen(): Promise<void> {
     if (this.gatewayStarted) {
       return Promise.resolve();
+    }
+    const unauthorized = this.serverTransports.find((t) => t.authenticates);
+    if (unauthorized !== undefined && this.authorizer === undefined) {
+      return Promise.reject(new AuthorizerRequiredError({ transportId: unauthorized.id }));
     }
     this.gatewayStarted = true;
     const op: Operation<undefined, void, never> = {
@@ -1664,7 +1706,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     return this.runGatewayOp(
       this.runOperation(op, (i) =>
         Effect.tryPromise({
-          try: () => this.authorizer.authorize(i),
+          try: () => this.authorizer?.authorize(i) ?? Promise.resolve({ allowed: true }),
           catch: (cause): never => {
             throw cause;
           },
@@ -1684,9 +1726,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    *
    * Only a bound transport calls this, and a transport only accepts connections
    * after {@link listen} has bound it — so a live connection already implies a
-   * started gateway. No redundant started-gate is added here (unlike
-   * {@link createApp}, which an adopter can call directly on a not-started
-   * gateway).
+   * started gateway, and no started-gate is added here.
    */
   accept(info: ConnectionInfo): Promise<void> {
     const op: Operation<ConnectionInfo, void, never> = {
@@ -1969,4 +2009,20 @@ function wireJournalOverrides(
     }
   }
   return out;
+}
+
+/**
+ * The app-option slots whose `store` survives a restart, when the app's session
+ * records do not. Reads each slot's `store.backend` without naming a namespace.
+ */
+function partialDurability(
+  options: NonNullable<CreateGatewayAppInput["options"]>,
+): readonly string[] {
+  if ((options.sessions?.store?.backend ?? "memory") !== "memory") return [];
+  return Object.entries(options).flatMap(([slot, value]) => {
+    const backend = (value as { store?: { backend?: unknown } } | undefined)?.store?.backend;
+    return slot !== "sessions" && typeof backend === "string" && backend !== "memory"
+      ? [`${slot}: "${backend}"`]
+      : [];
+  });
 }

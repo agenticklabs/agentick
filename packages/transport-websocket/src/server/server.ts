@@ -94,8 +94,7 @@ export interface WebSocketServerOptions extends Omit<WebSecurityOptions, "csrf">
    * extracted from `Authorization: Bearer ...` (and, only when
    * `allowQueryToken` is set, `?token=`). Rejection destroys the socket
    * with a 401. Omitted = every connection is anonymous (the local
-   * pole; pair with the gateway's unconfigured/permissive Authorizer
-   * deliberately).
+   * pole). Set, the gateway requires an `authorizer` at `listen()`.
    */
   readonly authSource?: import("@agentick/spec").AuthSource;
   /**

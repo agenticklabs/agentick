@@ -1,0 +1,65 @@
+{
+  "name": "@agentick/session-store-postgres",
+  "version": "1.0.0-next.218",
+  "description": "postgresSessionStore — Postgres SessionStore adapter. Session records, owners included, survive an app restart: the owner record the gateway's target rule reads stays true beside a durable timeline. BYO pg.Pool; jsonb payloads; indexed keyset paging.",
+  "keywords": [
+    "agent",
+    "agentick",
+    "ai",
+    "postgres",
+    "sessions",
+    "store"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/session-store-postgres"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo.build"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "dependencies": {
+    "@agentick/spec": "workspace:*",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@agentick/session": "workspace:*",
+    "@agentick/store": "workspace:*",
+    "@types/pg": "^8.11.10"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

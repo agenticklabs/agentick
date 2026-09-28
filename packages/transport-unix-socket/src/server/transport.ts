@@ -36,6 +36,7 @@ export function unixSocketServerTransport(
 
   return {
     id,
+    authenticates: config.authSource !== undefined,
 
     async listen(host: GatewayHarnessProtocol): Promise<void> {
       if (handle) return; // idempotent — already bound

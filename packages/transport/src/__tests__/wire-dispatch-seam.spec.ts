@@ -21,7 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 import { defineWireExtension, type JsonRpcRequest, type WireExtension } from "@agentick/spec";
-import { GatewayHarness } from "@agentick/gateway";
+import { GatewayHarness, staticGrants } from "@agentick/gateway";
 
 import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
@@ -107,9 +107,10 @@ describe("dispatchRequest — wire dispatch through the gateway operation seam",
   });
 
   it("authorization stays the un-waivable pre-gate: unauthorized rejects BEFORE the seam", async () => {
-    // Default authorizer is `unconfiguredAuthorizer` — an authenticated
-    // principal against an unconfigured policy is DENIED (deny-by-default).
-    const gw = new GatewayHarness({ wireExtensions: [probeExt] });
+    const gw = new GatewayHarness({
+      wireExtensions: [probeExt],
+      authorizer: staticGrants({ grants: {} }),
+    });
     await gw.ready;
 
     const fired: string[] = [];
@@ -119,13 +120,9 @@ describe("dispatchRequest — wire dispatch through the gateway operation seam",
       },
     });
 
-    const resp = await dispatchRequest(
-      gw,
-      req("probe/run", { echo: "hi" }),
-      stubSink(),
-      // authenticated → denied by unconfigured policy
-      { identity: { principal: "alice", scopes: [] } },
-    );
+    const resp = await dispatchRequest(gw, req("probe/run", { echo: "hi" }), stubSink(), {
+      identity: { principal: "alice", scopes: [] },
+    });
 
     // Rejected with a JSON-RPC error (Forbidden), NOT a result.
     expect(resp).toMatchObject({ jsonrpc: "2.0", id: 1, error: expect.objectContaining({}) });

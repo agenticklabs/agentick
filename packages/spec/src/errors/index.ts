@@ -73,7 +73,6 @@ export {
   GatewayError,
   type GatewayErrorChannel,
   GatewayLifecycleError,
-  GatewayNotStartedError,
   KnobError,
   InvalidMediaSource,
   ModelExecutorBuilderMissingError,

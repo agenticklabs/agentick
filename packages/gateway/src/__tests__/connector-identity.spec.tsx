@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { reactCompiler } from "@agentick/compiler-react";
-import { createGateway, permissiveAuthorizer, type GatewayHarness } from "../index.js";
+import { createGateway, ownerOnly, type GatewayHarness } from "../index.js";
 import {
   SPEC_VERSION,
   type Authorizer,
@@ -63,7 +63,7 @@ async function buildStack(
   opts: { authorizer?: Authorizer } = {},
 ) {
   const gateway = await createGateway({
-    authorizer: opts.authorizer ?? permissiveAuthorizer(),
+    authorizer: opts.authorizer ?? ownerOnly(),
     connectors: [defineConnector({ name: "test", ...probe.spec, ...spec })],
   });
   gateways.push(gateway);

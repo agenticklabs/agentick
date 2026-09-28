@@ -15,10 +15,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  claimsAuthorizer,
+  claims,
   createGateway,
-  permissiveAuthorizer,
-  staticAuthorizer,
+  ownerOnly,
+  staticGrants,
   type GatewayHarness,
 } from "@agentick/gateway";
 import type { Authorizer } from "@agentick/spec";
@@ -154,7 +154,7 @@ describe("embedded fetch handler — fail-closed default + host-managed opt-out 
 describe("embedded fetch handler — scopes flow through authorizeDispatch (proof 4)", () => {
   it("in-scope method is allowed; out-of-scope method is DENIED by the existing choke point", async () => {
     // One gateway, two transports bound to it (each with a different scope set).
-    const gateway = await createGateway({ authorizer: claimsAuthorizer() });
+    const gateway = await createGateway({ authorizer: claims() });
 
     const inScope = fetchServerTransport({
       csrf: false,
@@ -184,7 +184,7 @@ describe("embedded fetch handler — scopes flow through authorizeDispatch (proo
 
 describe("embedded fetch handler — subscription over the handler surface (proof 5)", () => {
   it("GET SSE + sub/subscribe delivers at least one frame, then tears down on cancel", async () => {
-    const { gateway, handler, teardown } = await bound(permissiveAuthorizer(), {
+    const { gateway, handler, teardown } = await bound(ownerOnly(), {
       csrf: false,
       identity: () => ({ principal: "alice", scopes: ["*"] }),
     });
@@ -283,7 +283,7 @@ describe("embedded fetch handler — gateway.close() sweeps live sessions (proof
       identity: () => ({ principal: "alice", scopes: ["*"] }),
     });
     const gateway = await createGateway({
-      authorizer: permissiveAuthorizer(),
+      authorizer: ownerOnly(),
       transports: [transport],
     });
     await gateway.listen();
@@ -332,7 +332,7 @@ describe("embedded fetch handler — pre-listen / post-close refusal (proof 10)"
     expect(payload.error.data.reason).toBe("not-listening");
 
     // Bind, and the same request now dispatches.
-    const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+    const gateway = await createGateway({ authorizer: ownerOnly() });
     await transport.listen(gateway);
     const ok = await handler(rpc("gateway/list_apps"));
     expect(ok.status).toBe(200);
@@ -379,10 +379,109 @@ describe("embedded fetch handler — Hono-style mount typechecks (proof 6)", () 
 
     // …then the gateway owns it.
     const gateway = await createGateway({
-      authorizer: staticAuthorizer({ grants: {} }),
+      authorizer: staticGrants({ grants: {} }),
       transports: [transport],
     });
     await gateway.listen();
     await gateway.close();
+  });
+});
+
+describe("embedded fetch handler — a connection belongs to the principal that opened it (B-25)", () => {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  async function twoUsers() {
+    return bound(ownerOnly(), {
+      csrf: false,
+      identity: (req) => ({ principal: req.headers.get("x-user") ?? "anonymous" }),
+    });
+  }
+
+  function as(user: string, req: Request): Request {
+    const headers = new Headers(req.headers);
+    headers.set("x-user", user);
+    return new Request(req, { headers });
+  }
+
+  function stream(sessionId?: string): Request {
+    return new Request(URL_BASE, {
+      method: "GET",
+      headers: {
+        Accept: "text/event-stream",
+        Host: "127.0.0.1",
+        ...(sessionId !== undefined ? { "Mcp-Session-Id": sessionId } : {}),
+      },
+    });
+  }
+
+  it("connection ids are random UUIDs", async () => {
+    const { handler, teardown } = await twoUsers();
+    const first = await handler(as("alice", rpc("gateway/list_apps")));
+    const second = await handler(as("alice", rpc("gateway/list_apps")));
+    const ids = [first, second].map((r) => r.headers.get("Mcp-Session-Id"));
+    expect(ids[0]).toMatch(UUID);
+    expect(ids[1]).toMatch(UUID);
+    expect(ids[0]).not.toBe(ids[1]);
+    await teardown();
+  });
+
+  it("POST with another principal's Mcp-Session-Id is refused 404; the opener keeps it", async () => {
+    const { handler, teardown } = await twoUsers();
+    const opened = await handler(as("alice", rpc("gateway/list_apps")));
+    const sessionId = opened.headers.get("Mcp-Session-Id")!;
+
+    expect((await handler(as("bob", rpc("gateway/list_apps", {}, sessionId)))).status).toBe(404);
+    expect((await handler(as("alice", rpc("gateway/list_apps", {}, sessionId)))).status).toBe(200);
+    await teardown();
+  });
+
+  it("GET with another principal's Mcp-Session-Id is refused 404", async () => {
+    const { handler, teardown } = await twoUsers();
+    const opened = await handler(as("alice", stream()));
+    const sessionId = opened.headers.get("Mcp-Session-Id")!;
+
+    expect((await handler(as("bob", stream(sessionId)))).status).toBe(404);
+    await opened.body!.cancel();
+    await teardown();
+  });
+
+  it("DELETE with another principal's Mcp-Session-Id is refused 404 and leaves the stream open", async () => {
+    const { handler, teardown } = await twoUsers();
+    const opened = await handler(as("alice", stream()));
+    const sessionId = opened.headers.get("Mcp-Session-Id")!;
+    const reader = opened.body!.getReader();
+    await reader.read();
+
+    const refused = await handler(
+      as(
+        "bob",
+        new Request(URL_BASE, {
+          method: "DELETE",
+          headers: { Host: "127.0.0.1", "Mcp-Session-Id": sessionId },
+        }),
+      ),
+    );
+    expect(refused.status).toBe(404);
+    const stillOpen = await Promise.race([
+      reader.read().then(() => "frame"),
+      new Promise((resolve) => setTimeout(() => resolve("open"), 50)),
+    ]);
+    expect(stillOpen).toBe("open");
+    await reader.cancel();
+    await teardown();
+  });
+});
+
+describe("embedded fetch handler — what the gateway reads off the transport", () => {
+  it("reports authenticates exactly when an identity callback is configured", () => {
+    expect(
+      fetchServerTransport({ identity: () => ({ principal: "a" }) }).transport.authenticates,
+    ).toBe(true);
+    expect(fetchServerTransport({ security: "host-managed" }).transport.authenticates).toBe(false);
+  });
+
+  it("exposes the handler as transport.handle, the door gateway.handle(req) routes through", () => {
+    const { transport, handler } = fetchServerTransport({ security: "host-managed" });
+    expect(transport.handle).toBe(handler);
   });
 });

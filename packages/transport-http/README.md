@@ -121,12 +121,14 @@ const transport = httpServerTransport({
 
 ## Per-request authentication
 
-HTTP is request-oriented, so an `AuthSource` runs **per request**: each `POST` authenticates from its own `Authorization: Bearer` header, and that request's identity governs only that request's dispatch. Two `POST`s sharing one `Mcp-Session-Id` with different tokens resolve to their own principals — the per-session state deliberately caches no identity, so identity cannot bleed between requests.
+HTTP is request-oriented, so an `AuthSource` runs **per request**: each `POST` authenticates from its own `Authorization: Bearer` header, and that request's identity governs only that request's dispatch — the per-session state caches no identity, so identity cannot bleed between requests.
+
+**An `Mcp-Session-Id` belongs to the principal that opened it.** Ids come from `crypto.randomUUID()`, and a `POST`, `GET` or `DELETE` presenting another principal's id is answered `404` — the same answer as an unknown id, so the refusal does not confirm the connection exists. Without the binding, anyone holding a leaked id could read that connection's notification stream or release it.
 
 Every method that reaches the gateway is gated the same way: `POST`, the `GET` stream open, and `DELETE`. Session teardown is a mutation with a real blast radius — it releases the subscriptions, the in-flight registry, and the notification stream — so a refused `DELETE` answers `401` and leaves the session standing.
 
 ```ts
-import { createGateway } from "@agentick/gateway";
+import { createGateway, ownerOnly } from "@agentick/gateway";
 import { staticTokenAuthSource } from "@agentick/transport";
 import { httpServerTransport } from "@agentick/transport-http/server";
 
@@ -139,11 +141,12 @@ const gateway = await createGateway({
       authSource: staticTokenAuthSource({ tokens: { "tok-alice": "alice" } }),
     }),
   ],
+  authorizer: ownerOnly(), // required once callers are authenticated
 });
 await gateway.listen();
 ```
 
-Omitting `authSource` admits every request as the local pole — no principal, appropriate for a loopback bind behind your own process boundary. Configuring one makes the edge fail closed: a missing or unknown token is a `401`, never a silent downgrade to anonymous.
+Omitting `authSource` admits every request as the local pole — no principal, appropriate for a loopback bind behind your own process boundary. Configuring one makes the edge fail closed: a missing or unknown token is a `401`, never a silent downgrade to anonymous. It also makes the transport report `authenticates: true`, and the gateway then refuses to `listen()` without an `authorizer` — pick `ownerOnly()`, `allowAll()`, `staticGrants(...)`, `claims()` or your own (see [@agentick/gateway](../gateway)).
 
 A refused crossing publishes a `gateway:admission:failed` event carrying the failure class and transport kind, with the peer address the edge alone knows. Credential material never rides along — no token, no header bag, no `credential` key.
 
@@ -152,7 +155,7 @@ A refused crossing publishes a `gateway:admission:failed` event carrying the fai
 `fetchServerTransport` swaps the Node server for a web-standard handler you mount in your own route table. The gateway still owns the lifecycle: `gateway.listen()` binds it, `gateway.close()` sweeps every open SSE stream.
 
 ```ts
-import { createGateway } from "@agentick/gateway";
+import { createGateway, ownerOnly } from "@agentick/gateway";
 import { fetchServerTransport, type Identity } from "@agentick/transport-http/fetch";
 
 // Construct BEFORE the gateway exists, so the handler can be mounted at
@@ -172,9 +175,11 @@ const { transport, handler } = fetchServerTransport({
 
 app.all("/agentick/*", (c) => handler(c.req.raw)); // Hono; Nitro/Next are the same shape
 
-const gateway = await createGateway({ transports: [transport] });
+const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
 await gateway.listen();
 ```
+
+The handler is also `transport.handle`, so a route that holds the gateway can call `gateway.handle(req)` instead of keeping the handler around — the Next.js recipe in [@agentick/gateway](../gateway) does.
 
 `identity` is the only difference from the standalone server. Returning a `Response` short-circuits — the caller gets your 401 or redirect byte for byte and dispatch is never reached. Returning an `Identity` threads it into dispatch as the ingress identity, where the gateway's authorizer enforces `scopes` at the same choke point every other transport uses. Token material stays inside your callback.
 
@@ -183,7 +188,21 @@ await gateway.listen();
 
 Two things behave differently when embedded. `trustProxy` is inert — a web `Request` exposes no TCP peer, so your framework owns the network boundary. And the `Host` / `Origin` / CSRF gates still run against the request headers, which means serving under a real hostname requires `allowedHosts`. Security applies _more_ when embedded, not less.
 
-A request that arrives before `listen()` or after `close()` gets an honest `503` with a typed JSON-RPC body. There is no silent queue: the gateway requires `listen()` before apps exist, so pre-listen traffic is a host-app ordering bug and is surfaced as one.
+`identity` gets a second argument, `reply`, whose `headers` are appended to the response the request receives — the place to refresh your own session cookie. They are not applied to a `Response` the callback returns itself.
+
+### Anonymous visitors, for demos
+
+`anonymousIdentity()` is an `identity` callback that makes each browser its own principal: a random id in a signed, `HttpOnly`, `SameSite=Lax` cookie (`Secure` over https and whenever `NODE_ENV=production`), principal `anon:<id>`, `user: { anonymous: true }`. A tampered cookie is ignored and a new id minted.
+
+```ts
+import { anonymousIdentity, fetchServerTransport } from "@agentick/transport-http/fetch";
+
+const { transport } = fetchServerTransport({ identity: anonymousIdentity() }); // signs with AGENTICK_ANONYMOUS_SECRET
+```
+
+It refuses to start without a secret, and warns in production unless you pass `{ acknowledgeProduction: true }`: clearing cookies makes a browser someone else, and its sessions go with it. Real users need your own `identity`.
+
+A request that arrives before `listen()` or after `close()` gets an honest `503` with a typed JSON-RPC body. There is no silent queue: pre-listen traffic is a host-app ordering bug and is surfaced as one.
 
 ## Sharing a Node server
 
@@ -238,12 +257,14 @@ Security fields (shared, from [@agentick/transport](../transport)): `allowedOrig
 
 ### `@agentick/transport-http/fetch`
 
-| Export                          | Purpose                                                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `fetchServerTransport(options)` | Returns `{ transport, handler }` — the gateway owns one, you mount the other                        |
-| `FetchHandler` (type)           | `(req: Request) => Promise<Response>`                                                               |
-| `Identity` (type)               | `{ principal?, user?, scopes? }` — what your auth returns; the same shape every ingress edge stamps |
-| `FetchHandlerOptions` (type)    | `identity`, `security`, `path`, `heartbeatIntervalMs` + the security fields                         |
+| Export                          | Purpose                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `fetchServerTransport(options)` | Returns `{ transport, handler }` — the gateway owns one, you mount the other (`transport.handle` is the same handler) |
+| `anonymousIdentity(options?)`   | An `identity` callback: one signed-cookie principal per browser. `secret`, `cookie`, `acknowledgeProduction`          |
+| `FetchHandler` (type)           | `(req: Request) => Promise<Response>`                                                                                 |
+| `IdentityReply` (type)          | `{ headers }` — appended to the response of the request `identity` resolved                                           |
+| `Identity` (type)               | `{ principal?, user?, scopes? }` — what your auth returns; the same shape every ingress edge stamps                   |
+| `FetchHandlerOptions` (type)    | `identity`, `security`, `path`, `heartbeatIntervalMs` + the security fields                                           |
 
 Transport ids are stable and readable: `http:3000` for a port config, `http:attached` for an adopter-owned server, `http:fetch` for the embedded handler.
 
@@ -286,11 +307,13 @@ That is the client attaching _its_ credential. It is unrelated to `authSource`, 
 - `src/__tests__/smoke.spec.ts` — `POST` round-trip and `GET` channel against a real gateway, `listApps` reflecting `createApp`, concurrent RPCs on one client, a server error arriving typed (`_tag` preserved), clean close.
 - `src/__tests__/transport-conformance.spec.ts` (`runTransportConformance`) — state machine, RPC correlation, pre-connect rejection, `JsonRpcError` → `TransportError`, concurrent multiplexing, `notifications/cancelled` on abort, subscription routing plus `closed` and `evicted`, and progress frames reaching `progress(token)` through the streaming-response path. Exercises the SSE codec end to end.
 - `src/__tests__/security.spec.ts` — the CSRF bootstrap handshake, missing and forged token denial, `csrf: false`, cross-site `Origin`/`Sec-Fetch-Site` denial, same-origin admission, `Host` allow-list denial and the `allowedHosts` override, exact-origin CORS echo and disallowed-preflight denial, and a real client round-trip over the loopback bind default.
-- `src/__tests__/ingress-authn.spec.ts` (`runIngressAuthnConformance`) — valid bearer stamping a principal, missing and invalid and prototype-key tokens refused at the edge, local pole with no `authSource`, two `POST`s on one session resolving to their own principals, plus the admission-failure event: published on refusal, absent on admission, and carrying no credential material.
+- `src/__tests__/ingress-authn.spec.ts` (`runIngressAuthnConformance`) — valid bearer stamping a principal, missing and invalid and prototype-key tokens refused at the edge, local pole with no `authSource`, a second principal refused on the first's `Mcp-Session-Id`, UUID connection ids, plus the admission-failure event: published on refusal, absent on admission, and carrying no credential material.
 - `src/__tests__/client-204.spec.ts` — a `204 No Content` reply (the server's answer to the `notifications/cancelled` an abort produces) leaving its body unread — `json()` never called, `bodyUsed` still false — and the transport still open afterwards.
 - `src/__tests__/authn-timeout.spec.ts` — a never-answering `AuthSource` refused with `401` on `POST`, on the `GET` stream open, and on `DELETE` rather than hanging the request, and one that answers inside the ceiling still admitted.
 - `src/__tests__/delete-authn.spec.ts` — session teardown behind the same gate as the rest: an unauthenticated and an invalid-bearer `DELETE` each refused with `401` while an open `GET` stream on that session survives, the refusal publishing `gateway:admission:failed`, and an authenticated `DELETE` tearing the stream down.
 - `src/__tests__/server-transport.spec.ts` (`runServerTransportConformance`) — the lifecycle contract for both `httpServerTransport` and `fetchServerTransport` (stable id, bind, teardown, idempotent listen and close, re-listen), plus a real gateway-owned bind: `gateway.listen()` binds the port and a client pings through it, `gateway.close()` frees it.
-- `src/__tests__/embedded-fetch-handler.spec.ts` — identity round-trip through the authorizer, `Response` short-circuit reaching nothing, fail-closed default and the `host-managed` opt-out, out-of-scope denial at the dispatch choke point, `GET` SSE plus `sub/subscribe` delivering a frame then tearing down on cancel, cross-site rejection while embedded, a Hono-shaped mount, `gateway.close()` closing live streams, and the pre-listen / post-close `503`.
+- `src/__tests__/embedded-fetch-handler.spec.ts` — identity round-trip through the authorizer, `Response` short-circuit reaching nothing, fail-closed default and the `host-managed` opt-out, out-of-scope denial at the dispatch choke point, `GET` SSE plus `sub/subscribe` delivering a frame then tearing down on cancel, cross-site rejection while embedded, a Hono-shaped mount, `gateway.close()` closing live streams, the pre-listen / post-close `503`, UUID connection ids, a foreign principal's `Mcp-Session-Id` refused `404` on `POST`, `GET` and `DELETE` (the stream left open), and `authenticates` / `handle` on the transport.
+- `src/__tests__/anonymous-identity.spec.ts` — the signed cookie's attributes and round-trip, `Secure` over https, a forged id ignored, the missing-secret refusal, the production warning and its acknowledgment, and the cookie riding the handler's response through `IdentityReply`.
+- `src/__tests__/fetch-recipe.e2e.spec.tsx` — the route-handler recipe end to end: a `globalThis` singleton from `@agentick/gateway/react`, a `<Timeline />` app, a scripted model, and the framework client speaking through `gateway.handle(new Request(...))`. Under `ownerOnly()` the owner sends and reads its history; another principal is `Forbidden` on both; with no authorizer, `listen()` rejects naming the helpers.
 - Shared-server coexistence — one Node server carrying this transport, the WebSocket transport, a foreign `/health` handler, and a foreign upgrade listener — is verified in [@agentick/transport-websocket](../transport-websocket) (`src/__tests__/shared-server-coexistence.spec.ts`), which drives both transports at once.
 - The security policy's full allow/deny matrix and the full-jitter backoff distribution are verified upstream in [@agentick/transport](../transport).

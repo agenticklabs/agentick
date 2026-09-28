@@ -3,7 +3,7 @@
  * README's "grant a client read" recipe (ADR 93 §"The client read doors").
  *
  * A read reaching the wire is TWO independent admissions, and this file pins both
- * against the bundled `staticAuthorizer`:
+ * against the bundled `staticGrants`:
  *
  *   1. EXPOSURE (the harness author's curation) — the dynamic lane asks the
  *      surface what it declares. A verb that is not `exposure: "wire"` is
@@ -30,7 +30,7 @@ import { describe, expect, it } from "vitest";
 import { ErrorCode, WireRpcError, scopeCovers, type CommandInfo } from "@agentick/spec";
 import { stubInbox, type StubInboxCall } from "@agentick/runtime/testing";
 
-import { staticAuthorizer } from "../authorizers.js";
+import { staticGrants } from "../authorizers.js";
 import { createCommandsListHandler, createDynamicCommandResolver } from "../dynamic-commands.js";
 
 const TIMELINE_ADDR = "timeline:s1:timeline";
@@ -53,7 +53,7 @@ function lane(grants: Record<string, readonly string[]> = {}) {
       throw new Error(`unexpected ask: ${call.type}`);
     },
   });
-  const authorizer = staticAuthorizer({ grants });
+  const authorizer = staticGrants({ grants });
   return {
     authorizer,
     asks,

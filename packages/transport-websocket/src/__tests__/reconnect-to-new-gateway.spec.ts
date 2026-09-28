@@ -31,7 +31,7 @@ import { createServer, type Server as HttpServer } from "node:http";
 import { createServer as createTcpServer, type Server as TcpServer } from "node:net";
 import type { AddressInfo } from "node:net";
 
-import { createGateway, staticAuthorizer } from "@agentick/gateway";
+import { createGateway, staticGrants } from "@agentick/gateway";
 import { createClient } from "@agentick/client-core";
 import type {
   AppHarnessProtocol,
@@ -377,7 +377,7 @@ describe("(B) a backend that restarted under a connected client", () => {
       description: "client observed the drop",
     });
     await standServer(port, {
-      authorizer: staticAuthorizer({ grants: {}, anonymous: ["app:*", "session:*", "gateway:*"] }),
+      authorizer: staticGrants({ grants: {}, anonymous: ["app:*", "session:*", "gateway:*"] }),
     });
 
     await waitFor(() => client.state === "open", {

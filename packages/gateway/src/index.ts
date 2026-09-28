@@ -13,12 +13,13 @@ export {
 export { createGateway } from "./create-gateway.js";
 export { createWireExtensionRegistry } from "./wire-registry.js";
 export {
-  claimsAuthorizer,
-  permissiveAuthorizer,
-  staticAuthorizer,
-  unconfiguredAuthorizer,
-  type StaticAuthorizerOptions,
+  allowAll,
+  claims,
+  ownerOnly,
+  staticGrants,
+  type StaticGrantsOptions,
 } from "./authorizers.js";
+export { AuthorizerRequiredError, PartialDurabilityError } from "./errors.js";
 export {
   createCommandsListHandler,
   createDynamicCommandResolver,

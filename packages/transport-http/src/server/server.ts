@@ -239,14 +239,17 @@ export function httpServer(options: HttpServerOptions): HttpServerHandle {
 // bleed) — the invariant this transport must never violate.
 class SessionConnection extends BaseConnectionContext {
   readonly id: string;
+  readonly principal: string | undefined;
   private notificationStream: ServerResponse | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(id: string, gateway: DispatchHost) {
+  constructor(id: string, gateway: DispatchHost, principal: string | undefined) {
     // Identity is PER REQUEST on HTTP, so the connection carries none; the
-    // serving transport is constant, so it does.
+    // serving transport is constant, so it does. The opener's principal is
+    // kept only to refuse the connection to anyone else.
     super(gateway, undefined, SERVER_DESCRIPTOR);
     this.id = id;
+    this.principal = principal;
   }
 
   attachNotificationStream(res: ServerResponse, heartbeatMs: number): void {
@@ -361,10 +364,12 @@ async function handlePost(
     return;
   }
 
-  // Acquire / create session.
-  const sessionId = sessionIdHeader ?? newSessionId();
-  const session = sessions.get(sessionId) ?? new SessionConnection(sessionId, gateway);
-  if (!sessions.has(sessionId)) sessions.set(sessionId, session);
+  const sessionId = sessionIdHeader ?? crypto.randomUUID();
+  const session = acquire(sessions, sessionId, gateway, identity);
+  if (!session) {
+    writeNotFound(res);
+    return;
+  }
   res.setHeader("Mcp-Session-Id", sessionId);
 
   if (Array.isArray(parsed)) {
@@ -515,9 +520,12 @@ async function handleGet(
     return;
   }
 
-  const sessionId = sessionIdHeader ?? newSessionId();
-  const session = sessions.get(sessionId) ?? new SessionConnection(sessionId, gateway);
-  if (!sessions.has(sessionId)) sessions.set(sessionId, session);
+  const sessionId = sessionIdHeader ?? crypto.randomUUID();
+  const session = acquire(sessions, sessionId, gateway, authResult.identity);
+  if (!session) {
+    writeNotFound(res);
+    return;
+  }
 
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
@@ -561,12 +569,14 @@ async function handleDelete(
     return;
   }
 
-  if (sessionId) {
-    const session = sessions.get(sessionId);
-    if (session) {
-      void session.close();
-      sessions.delete(sessionId);
+  const session = sessionId ? sessions.get(sessionId) : undefined;
+  if (session) {
+    if (session.principal !== authResult.identity?.principal) {
+      writeNotFound(res);
+      return;
     }
+    void session.close();
+    sessions.delete(session.id);
   }
   res.statusCode = 204;
   res.end();
@@ -644,8 +654,24 @@ function writeJsonError(res: ServerResponse, id: JsonRpcId | null, error: JsonRp
   res.end(JSON.stringify({ jsonrpc: "2.0", id, error }));
 }
 
-function newSessionId(): string {
-  return `sess-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+/** The connection for `sessionId`, opened by this caller; `undefined` when another principal opened it. */
+function acquire(
+  sessions: Map<string, SessionConnection>,
+  sessionId: string,
+  gateway: DispatchHost,
+  identity: IngressIdentity | undefined,
+): SessionConnection | undefined {
+  const existing = sessions.get(sessionId);
+  if (existing) return existing.principal === identity?.principal ? existing : undefined;
+  const created = new SessionConnection(sessionId, gateway, identity?.principal);
+  sessions.set(sessionId, created);
+  return created;
+}
+
+/** Same answer as an unknown id: a foreign connection's existence is not confirmed. */
+function writeNotFound(res: ServerResponse): void {
+  res.statusCode = 404;
+  res.end();
 }
 
 export type { DispatchHost };

@@ -1,120 +1,101 @@
 /**
- * Bundled `Authorizer` implementations (ADR 51 §4.2).
+ * Bundled `Authorizer` policies (ADR 51 §4.2), conveniences over the port.
  *
- * The triad: enforcement point (wire dispatch) is the framework's
- * opinion; the `Authorizer` port is the protocol; the POLICY is the
- * adopter's. These two cover the poles:
- *
- *   - `staticAuthorizer({ grants })` — principal → scope-pattern list.
- *     Covers the local pole and most cloud deployments.
- *   - `permissiveAuthorizer()` — explicit opt-in for no-auth local
- *     deployments.
- *
- * Unconfigured gateways get `unconfiguredAuthorizer`: allow only when
- * `principal` is undefined (graceful two-pole degradation, §4.2) —
- * an authenticated principal against an unconfigured policy is DENIED
- * (deny-by-default, §4.3).
+ * The framework stamps the facts an authorizer reads — `principal`, `target`,
+ * `targetOwner` — and never installs a policy of its own: a gateway whose
+ * transports authenticate refuses to `listen()` until one is passed.
  */
 
 import type { AuthorizeInput, AuthorizeResult, Authorizer } from "@agentick/spec";
+import { scopeCovers } from "@agentick/spec";
 
-// ONE scope semantic — the shared matcher from spec (review finding:
-// local matchers drifted from the downscope/ceiling checks).
-import { scopeCovers as matchesScope } from "@agentick/spec";
+const ALLOW: AuthorizeResult = { allowed: true };
+const deny = (reason: string): AuthorizeResult => ({ allowed: false, reason });
 
 /**
- * Same-principal target rule (ADR 48 fusion rule): when the target
- * scope carries a principal, it must equal the caller's. Elevation is
- * a grant concern (`"*"` or an explicit cross-principal pattern is
- * still subject to this rule today; a dedicated elevation scope is a
- * follow-up).
+ * The ownership floor the grant-based policies share: a target owned by another
+ * principal is refused, and so is one whose owner was lost.
  */
-function sameTarget(input: AuthorizeInput): boolean {
-  const targetPrincipal = input.target?.principal;
-  if (targetPrincipal === undefined) return true;
-  return targetPrincipal === input.principal;
+function targetRefusal(input: AuthorizeInput): AuthorizeResult | undefined {
+  const owner = input.target?.principal;
+  if (owner !== undefined && owner !== input.principal) return deny("target-principal-mismatch");
+  if (input.targetOwner === "lost" && input.principal !== undefined) {
+    return deny("target-owner-lost");
+  }
+  return undefined;
 }
 
-export interface StaticAuthorizerOptions {
-  /** principal → allowed scope patterns. Deny-by-default for absent principals. */
+/**
+ * Every call allowed, other principals' sessions included. For single-tenant
+ * deployments where authentication decides who may connect at all.
+ */
+export function allowAll(): Authorizer {
+  return {
+    backend: "allow-all",
+    authorize: () => Promise.resolve(ALLOW),
+  };
+}
+
+/**
+ * A principal may call any wire-exposed method on sessions it owns, create new
+ * ones, and call methods that name no session (lists scope their rows to the
+ * caller). Refused: another principal's session, an unowned session, and a
+ * session whose owner record was lost. The local pole (no principal) keeps
+ * today's access to unowned sessions.
+ */
+export function ownerOnly(): Authorizer {
+  return {
+    backend: "owner-only",
+    authorize(input) {
+      const refused = targetRefusal(input);
+      if (refused !== undefined) return Promise.resolve(refused);
+      if (input.targetOwner === "unowned" && input.principal !== undefined) {
+        return Promise.resolve(deny("target-unowned"));
+      }
+      return Promise.resolve(ALLOW);
+    },
+  };
+}
+
+export interface StaticGrantsOptions {
+  /** principal → allowed scope patterns. Absent principals are denied. */
   readonly grants: Readonly<Record<string, readonly string[]>>;
-  /**
-   * Grants applied to UNAUTHENTICATED callers (`principal` undefined).
-   * Default: none — unauthenticated callers are denied everything.
-   */
+  /** Grants for unauthenticated callers (`principal` undefined). Default: none. */
   readonly anonymous?: readonly string[];
 }
 
-export function staticAuthorizer(options: StaticAuthorizerOptions): Authorizer {
+/** A principal → scope-pattern table, over the ownership floor. */
+export function staticGrants(options: StaticGrantsOptions): Authorizer {
   return {
     backend: "static",
-    authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
-      if (!sameTarget(input)) {
-        return Promise.resolve({ allowed: false, reason: "target-principal-mismatch" });
-      }
+    authorize(input) {
+      const refused = targetRefusal(input);
+      if (refused !== undefined) return Promise.resolve(refused);
       const patterns =
         input.principal !== undefined
           ? (options.grants[input.principal] ?? [])
           : (options.anonymous ?? []);
-      const allowed = patterns.some((p) => matchesScope(p, input.scope));
-      return Promise.resolve(allowed ? { allowed } : { allowed, reason: "no-grant" });
-    },
-  };
-}
-
-/** Allow everything. EXPLICIT opt-in for no-auth local deployments. */
-export function permissiveAuthorizer(): Authorizer {
-  return {
-    backend: "permissive",
-    authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
       return Promise.resolve(
-        sameTarget(input)
-          ? { allowed: true }
-          : { allowed: false, reason: "target-principal-mismatch" },
+        patterns.some((p) => scopeCovers(p, input.scope)) ? ALLOW : deny("no-grant"),
       );
     },
   };
 }
 
 /**
- * The default when no authorizer is configured: allow only
- * unauthenticated callers (the local pole); deny any authenticated
- * principal — auth without policy is a misconfiguration, and
- * deny-by-default is the posture (§4.3).
+ * Grants carried by the credential: allow iff a scope claim stamped at ingress
+ * (`IngressIdentity.scopes`) covers the requested scope. Same ownership floor.
  */
-export function unconfiguredAuthorizer(): Authorizer {
-  return {
-    backend: "unconfigured",
-    authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
-      if (input.principal !== undefined) {
-        return Promise.resolve({ allowed: false, reason: "authorizer-unconfigured" });
-      }
-      return Promise.resolve(
-        sameTarget(input)
-          ? { allowed: true }
-          : { allowed: false, reason: "target-principal-mismatch" },
-      );
-    },
-  };
-}
-
-/**
- * Credential-claims policy: allow iff the token's scope claims (stamped
- * at ingress by the AuthSource) match the requested scope. The
- * OAuth-shaped counterpart of `staticAuthorizer` — grants ride the
- * credential instead of a server-side table. Same-principal target
- * rule applies as everywhere.
- */
-export function claimsAuthorizer(): Authorizer {
+export function claims(): Authorizer {
   return {
     backend: "claims",
-    authorize(input: AuthorizeInput): Promise<AuthorizeResult> {
-      if (!sameTarget(input)) {
-        return Promise.resolve({ allowed: false, reason: "target-principal-mismatch" });
-      }
-      const claims = input.tokenScopes ?? [];
-      const allowed = claims.some((p) => matchesScope(p, input.scope));
-      return Promise.resolve(allowed ? { allowed } : { allowed, reason: "no-claim" });
+    authorize(input) {
+      const refused = targetRefusal(input);
+      if (refused !== undefined) return Promise.resolve(refused);
+      const held = input.tokenScopes ?? [];
+      return Promise.resolve(
+        held.some((p) => scopeCovers(p, input.scope)) ? ALLOW : deny("no-claim"),
+      );
     },
   };
 }

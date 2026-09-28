@@ -21,7 +21,8 @@
     "directory": "packages/transport-http"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",
@@ -46,9 +47,9 @@
       "default": "./src/server/index.ts"
     },
     "./fetch": {
-      "types": "./src/server/fetch-handler.ts",
-      "import": "./src/server/fetch-handler.ts",
-      "default": "./src/server/fetch-handler.ts"
+      "types": "./src/server/fetch.ts",
+      "import": "./src/server/fetch.ts",
+      "default": "./src/server/fetch.ts"
     }
   },
   "publishConfig": {
@@ -74,9 +75,9 @@
         "default": "./dist/server/index.js"
       },
       "./fetch": {
-        "types": "./dist/server/fetch-handler.d.ts",
-        "import": "./dist/server/fetch-handler.js",
-        "default": "./dist/server/fetch-handler.js"
+        "types": "./dist/server/fetch.d.ts",
+        "import": "./dist/server/fetch.js",
+        "default": "./dist/server/fetch.js"
       }
     },
     "main": "./dist/index.js",
@@ -90,7 +91,7 @@
           "./dist/server/index.d.ts"
         ],
         "fetch": [
-          "./dist/server/fetch-handler.d.ts"
+          "./dist/server/fetch.d.ts"
         ]
       }
     }
@@ -108,10 +109,15 @@
   },
   "devDependencies": {
     "@agentick/client-core": "workspace:*",
+    "@agentick/compiler-react": "workspace:*",
     "@agentick/gateway": "workspace:*",
+    "@agentick/model": "workspace:*",
     "@agentick/spec-conformance": "workspace:*",
+    "@agentick/timeline": "workspace:*",
     "@agentick/utils": "workspace:*",
+    "@types/react": "^19.2.5",
     "effect": "^3.22.0",
+    "react": "^19.0.0",
     "typescript": "^5.7.3",
     "vitest": "^4.0.18"
   },

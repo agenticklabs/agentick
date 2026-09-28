@@ -36,14 +36,26 @@ export interface AuthorizeInput {
    * fusion rule); elevation via grants.
    */
   readonly target?: EventScope;
+  /** What the gate established about the target session's owner. Set whenever {@link target} is. */
+  readonly targetOwner?: TargetOwner;
   /**
    * Scope claims carried by the caller's credential
    * (IngressIdentity.scopes) — grant-DERIVATION input. Bundled
-   * `claimsAuthorizer` consumes these; `staticAuthorizer` ignores them
+   * `claims()` consumes these; `staticGrants()` ignores them
    * (table-driven by design).
    */
   readonly tokenScopes?: readonly string[];
 }
+
+/**
+ * - `"owned"`: `target.principal` names the owner.
+ * - `"unowned"`: the session exists and no principal owns it.
+ * - `"lost"`: no owner record, and the session's state may have outlived it
+ *   (session records less durable than session state), so the owner cannot be
+ *   established. Never the same as `"unowned"`.
+ * - `"new"`: no such session; the call may create it.
+ */
+export type TargetOwner = "owned" | "unowned" | "lost" | "new";
 
 export interface AuthorizeResult {
   readonly allowed: boolean;
@@ -53,7 +65,7 @@ export interface AuthorizeResult {
 
 export interface Authorizer {
   authorize(input: AuthorizeInput): Promise<AuthorizeResult>;
-  /** Self-identifying label for observability (`"static"`, `"permissive"`). */
+  /** Self-identifying label for observability (`"static"`, `"owner-only"`). */
   readonly backend: string;
 }
 

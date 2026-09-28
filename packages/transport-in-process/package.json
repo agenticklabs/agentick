@@ -17,7 +17,8 @@
     "directory": "packages/transport-in-process"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",
@@ -63,6 +64,7 @@
     "@agentick/prompts": "workspace:*",
     "@agentick/resources": "workspace:*",
     "@agentick/runtime": "workspace:*",
+    "@agentick/session": "workspace:*",
     "@agentick/skills": "workspace:*",
     "@agentick/spec-conformance": "workspace:*",
     "@agentick/state": "workspace:*",

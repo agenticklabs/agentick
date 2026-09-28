@@ -64,3 +64,11 @@ describe("httpServerTransport — real bind through gateway ownership", () => {
     await new Promise<void>((resolve) => probe.close(() => resolve()));
   });
 });
+
+describe("httpServerTransport — authenticates", () => {
+  it("reports authenticates exactly when an authSource is configured", () => {
+    const authSource = { backend: "test", authenticate: async () => ({}) };
+    expect(httpServerTransport({ port: 0, authSource }).authenticates).toBe(true);
+    expect(httpServerTransport({ port: 0 }).authenticates).toBe(false);
+  });
+});

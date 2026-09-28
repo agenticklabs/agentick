@@ -27,7 +27,7 @@ import { Chunk, Effect, Stream } from "effect";
 
 import { completeDependent, completeFromList, defineCompletions } from "@agentick/completions";
 import { createClient } from "@agentick/client-core";
-import { createGateway } from "@agentick/gateway";
+import { allowAll, createGateway } from "@agentick/gateway";
 import { fakeCompiler } from "@agentick/compiler/testing";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { hydrateFrom as hydratePromptsFrom, withPrompts } from "@agentick/prompts";
@@ -67,7 +67,7 @@ async function makeStack() {
 
   // The gateway takes the SAME journal the assertions read, so the zero-append
   // claim below is measured on the journal the wire dispatch would write to.
-  const gateway = await createGateway({ journal });
+  const gateway = await createGateway({ journal, authorizer: allowAll() });
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "completions-app",

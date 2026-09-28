@@ -47,7 +47,7 @@ import {
   jsonSchema,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createGateway, permissiveAuthorizer } from "@agentick/gateway";
+import { createGateway, ownerOnly } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
@@ -146,7 +146,7 @@ function sessionIdOf(resp: JsonRpcResponse): string {
 
 describe("wire hook seam — per-request ingress identity", () => {
   it("(1) onBeforeWire hook reads ctx.identity and OVERRIDES a client-smuggled principal", async () => {
-    const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+    const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
 
@@ -177,7 +177,7 @@ describe("wire hook seam — per-request ingress identity", () => {
   });
 
   it("(2) unauthenticated dispatch → ctx.identity undefined; params pass through untouched", async () => {
-    const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+    const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
 
@@ -226,7 +226,7 @@ describe("wire hook seam — per-request ingress identity", () => {
     // the dispatch BEFORE the ctx the test inspects is even reached.
     const gateway = await createGateway({
       wireExtensions: [ext],
-      authorizer: permissiveAuthorizer(),
+      authorizer: ownerOnly(),
     });
     await gateway.listen();
 
@@ -249,7 +249,7 @@ describe("wire hook seam — per-request ingress identity", () => {
   });
 
   it("(4) a hook on a NON-wire op sees no identity (no leak into ordinary command ctx)", async () => {
-    const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+    const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
 

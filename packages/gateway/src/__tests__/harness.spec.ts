@@ -16,9 +16,16 @@ import { describe, expect, it } from "vitest";
 import { Effect, Stream } from "effect";
 import { LocalEventBus, MemoryJournal, LocalInbox } from "@agentick/runtime";
 import type { ProtocolEvent } from "@agentick/spec";
-import { AppAlreadyExistsError, GatewayClosedError, GatewayNotStartedError } from "@agentick/spec";
+import { AppAlreadyExistsError, GatewayClosedError } from "@agentick/spec";
+import { InMemorySessionStore } from "@agentick/session";
 
-import { createGateway } from "../index.js";
+import {
+  AuthorizerRequiredError,
+  createGateway,
+  ownerOnly,
+  PartialDurabilityError,
+} from "../index.js";
+import { spyServerTransport } from "../testing/index.js";
 
 /**
  * Minimal stub compiler + executor + loop for AppHarness construction.
@@ -238,36 +245,122 @@ describe("GatewayHarness — gateway:accept op (ADR 84 §4)", () => {
   });
 });
 
-describe("GatewayHarness — createApp lifecycle gate (ADR 84 §1)", () => {
-  it("throws GatewayNotStartedError before listen(); succeeds after listen()", async () => {
+describe("GatewayHarness — app creation and startup", () => {
+  it("createApp before listen() mounts the app; listen() afterwards serves it", async () => {
     const gateway = await createGateway();
-    // Enforcement: the gateway must be started before it hosts apps, so the
-    // `gateway:start` seam is guaranteed to fire.
-    await expect(
-      gateway.createApp({ rootElement: {} as unknown, options: makeAppOptions() as never }),
-    ).rejects.toBeInstanceOf(GatewayNotStartedError);
-    await gateway.listen();
     const app = await gateway.createApp({
       rootElement: {} as unknown,
       options: makeAppOptions() as never,
     });
+    await gateway.listen();
     expect(gateway.app(app.id)).toBe(app);
     await gateway.close();
   });
 
-  it("the not-started pre-gate fires BEFORE the create-app op — onBeforeGatewayCreateApp does not run", async () => {
+  it("createApp without a compiler uses the gateway's compiler", async () => {
+    const { compiler, ...options } = makeAppOptions();
+    const gateway = await createGateway({ compiler });
+    const app = await gateway.createApp({ rootElement: {} as unknown, options: options as never });
+    expect(gateway.app(app.id)).toBe(app);
+    await gateway.close();
+  });
+
+  it("createApp without a compiler on either side names the React entry", async () => {
+    const { compiler: _, ...options } = makeAppOptions();
     const gateway = await createGateway();
-    let beforeRan = 0;
-    gateway.hook({
-      onBeforeGatewayCreateApp: (input) => {
-        beforeRan++;
-        return input;
+    await expect(
+      gateway.createApp({ appId: "a", rootElement: {} as unknown, options: options as never }),
+    ).rejects.toThrow(/@agentick\/gateway\/react/);
+    await gateway.close();
+  });
+
+  it("listen() refuses an authenticating transport without an authorizer, naming the helpers", async () => {
+    const transport = Object.assign(spyServerTransport("http:fetch"), { authenticates: true });
+    const gateway = await createGateway({ transports: [transport] });
+    const refused = gateway.listen();
+    await expect(refused).rejects.toBeInstanceOf(AuthorizerRequiredError);
+    await expect(refused).rejects.toThrow(/allowAll\(\).*ownerOnly\(\).*staticGrants.*claims\(\)/);
+    expect(transport.listenCount).toBe(0);
+    await gateway.close();
+  });
+
+  it("listen() binds an authenticating transport once an authorizer is passed", async () => {
+    const transport = Object.assign(spyServerTransport("http:fetch"), { authenticates: true });
+    const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
+    await gateway.listen();
+    expect(transport.listenCount).toBe(1);
+    await gateway.close();
+  });
+});
+
+describe("GatewayHarness — partial durability (B-19)", () => {
+  const durable = { store: { backend: "postgres" } };
+
+  it("an authenticating gateway refuses an app with durable state over in-memory session records", async () => {
+    const gateway = await createGateway({
+      transports: [Object.assign(spyServerTransport(), { authenticates: true })],
+      authorizer: ownerOnly(),
+    });
+    const created = gateway.createApp({
+      appId: "chat",
+      rootElement: {} as unknown,
+      options: { ...makeAppOptions(), timeline: durable } as never,
+    });
+    await expect(created).rejects.toBeInstanceOf(PartialDurabilityError);
+    await expect(created).rejects.toThrow(/timeline: "postgres".*sessions: \{ store \}/);
+    await gateway.close();
+  });
+
+  it("a durable session store clears the refusal", async () => {
+    const gateway = await createGateway({
+      transports: [Object.assign(spyServerTransport(), { authenticates: true })],
+      authorizer: ownerOnly(),
+    });
+    await gateway.createApp({
+      rootElement: {} as unknown,
+      options: {
+        ...makeAppOptions(),
+        timeline: durable,
+        sessions: { store: Object.assign(new InMemorySessionStore(), { backend: "postgres" }) },
+      } as never,
+    });
+    expect(gateway.ownerRecordsComplete).toBe(true);
+    await gateway.close();
+  });
+
+  it("without an authenticating transport the app mounts and the gateway reports owner records incomplete", async () => {
+    const gateway = await createGateway();
+    expect(gateway.ownerRecordsComplete).toBe(true);
+    await gateway.createApp({
+      rootElement: {} as unknown,
+      options: { ...makeAppOptions(), timeline: durable } as never,
+    });
+    expect(gateway.ownerRecordsComplete).toBe(false);
+    await gateway.close();
+  });
+});
+
+describe("GatewayHarness — handle(req)", () => {
+  it("routes a web Request to the one fetch-native transport", async () => {
+    const seen: Request[] = [];
+    const transport = Object.assign(spyServerTransport(), {
+      handle: async (req: Request) => {
+        seen.push(req);
+        return new Response("ok");
       },
     });
-    await expect(
-      gateway.createApp({ rootElement: {} as unknown, options: makeAppOptions() as never }),
-    ).rejects.toBeInstanceOf(GatewayNotStartedError);
-    expect(beforeRan).toBe(0);
+    const gateway = await createGateway({ transports: [transport] });
+    const res = await gateway.handle(new Request("http://127.0.0.1/agentick"));
+    expect(await res.text()).toBe("ok");
+    expect(seen).toHaveLength(1);
+    await gateway.close();
+  });
+
+  it("rejects when no transport is fetch-native", async () => {
+    const gateway = await createGateway({ transports: [spyServerTransport()] });
+    await expect(gateway.handle(new Request("http://127.0.0.1/"))).rejects.toThrow(
+      /fetchServerTransport/,
+    );
     await gateway.close();
   });
 });

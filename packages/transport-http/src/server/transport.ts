@@ -55,6 +55,7 @@ export function httpServerTransport(config: HttpServerTransportConfig): ServerTr
 
   return {
     id: "httpServer" in config ? "http:attached" : `http:${config.port}`,
+    authenticates: config.authSource !== undefined,
 
     async listen(host: GatewayHarnessProtocol): Promise<void> {
       if (handle) return; // idempotent — already bound

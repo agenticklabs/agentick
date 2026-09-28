@@ -125,3 +125,11 @@ describe("webSocketServerTransport — per-connection admission (gateway:accept,
     await gateway.close();
   });
 });
+
+describe("webSocketServerTransport — authenticates", () => {
+  it("reports authenticates exactly when an authSource is configured", () => {
+    const authSource = { backend: "test", authenticate: async () => ({}) };
+    expect(webSocketServerTransport({ port: 0, authSource }).authenticates).toBe(true);
+    expect(webSocketServerTransport({ port: 0 }).authenticates).toBe(false);
+  });
+});

@@ -23,7 +23,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fakeCompiler } from "@agentick/compiler/testing";
-import { createGateway, staticAuthorizer } from "@agentick/gateway";
+import { createGateway, staticGrants } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import {
@@ -121,9 +121,7 @@ async function makeGateway(
   const bus = new LocalEventBus();
   const gateway = await createGateway({
     bus,
-    ...(authorized
-      ? { authorizer: staticAuthorizer({ grants: { alice: ["*"], bob: ["*"] } }) }
-      : {}),
+    ...(authorized ? { authorizer: staticGrants({ grants: { alice: ["*"], bob: ["*"] } }) } : {}),
   });
   await gateway.listen();
   const modelExecutor = withModel ? await scriptedExecutor(bus) : undefined;

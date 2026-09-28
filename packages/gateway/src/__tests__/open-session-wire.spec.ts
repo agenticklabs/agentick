@@ -28,7 +28,7 @@ import {
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
-import { permissiveAuthorizer } from "../authorizers.js";
+import { ownerOnly } from "../authorizers.js";
 import { createDynamicCommandResolver } from "../dynamic-commands.js";
 import { GatewayHarness } from "../harness.js";
 import { sessionWireExtension } from "../wire/session-extension.js";
@@ -230,9 +230,7 @@ describe("session/dispatch — work on a session that does not exist is an error
 
 describe("a session-addressed dynamic verb — reads resume, never create", () => {
   const history = (inbox: LocalInbox) =>
-    createDynamicCommandResolver({ inbox, authorizer: permissiveAuthorizer() })(
-      "timeline/history",
-    )!;
+    createDynamicCommandResolver({ inbox, authorizer: ownerOnly() })("timeline/history")!;
 
   it("timeline/history on an evicted session resumes it and serves the page", async () => {
     const { gateway, inbox, evicted, ops, ctx } = await gatewayRig();

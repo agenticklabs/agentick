@@ -10,21 +10,17 @@ That singularity is the bet. Because there is exactly one choke point, the secur
 npm install @agentick/gateway
 ```
 
-Subpaths: `/testing` (a call-recording `ServerTransport` double).
+Subpaths: `/react` (`createGateway` with `compiler: reactCompiler()` as every app's default), `/testing` (a call-recording `ServerTransport` double).
 
 ## Quick start
 
 ```ts
-import { createGateway } from "@agentick/gateway";
-import { reactCompiler } from "@agentick/compiler-react";
+import { createGateway } from "@agentick/gateway/react";
 
-const gateway = await createGateway();
-await gateway.listen(); // bind transports, flip ready — required before createApp
+const gateway = await createGateway({ model });
 
-const app = await gateway.createApp(<Agent />, {
-  appId: "support",
-  options: { compiler: reactCompiler(), model },
-});
+const app = await gateway.createApp(<Agent />, { appId: "support" });
+await gateway.listen(); // bind transports; apps may be created before or after
 
 const session = await app.createSession({});
 const handle = await session.send({ messages: [{ role: "user", content: "hello" }] });
@@ -33,8 +29,38 @@ await handle.result;
 await gateway.close(); // transports → apps → extensions → substrate
 ```
 
-> [!IMPORTANT]
-> `listen()` is required before `createApp`. Calling `createApp` first throws `GatewayNotStartedError` — the ordering guarantees the `gateway:start` seam has fired (and any extension has installed) before a single app mounts. `listen()` with zero transports is a clean no-op that just flips ready, so the rule costs an embedded deploy nothing.
+The root entry is compiler-agnostic: pass `compiler` to `createGateway` (a default for every app) or in an app's options. With neither, `createApp` throws naming the `/react` entry.
+
+## Serving from a route handler
+
+A fetch-native framework (Next.js App Router, Hono, Bun, Deno) mounts the gateway with `fetchServerTransport` and forwards each request to `gateway.handle(req)`. Build the gateway once per process and keep it on `globalThis`, so a dev server re-evaluating the module does not start a second one:
+
+```tsx
+// lib/agentick.tsx
+import { createGateway, ownerOnly, type GatewayHarness } from "@agentick/gateway/react";
+import { fetchServerTransport } from "@agentick/transport-http/fetch";
+
+const g = globalThis as { agentick?: Promise<GatewayHarness> };
+export const gateway = (g.agentick ??= (async () => {
+  const gateway = await createGateway({
+    transports: [fetchServerTransport({ identity: yourIdentity }).transport],
+    authorizer: ownerOnly(),
+    model,
+  });
+  await gateway.createApp(<TravelAgent />, { appId: "travel" });
+  await gateway.listen();
+  return gateway;
+})());
+
+// app/api/agentick/route.ts
+export const runtime = "nodejs";
+export async function POST(req: Request) {
+  return (await gateway).handle(req);
+}
+export { POST as GET, POST as DELETE };
+```
+
+`identity` is your own sign-in: it receives the `Request` and returns `{ principal, user? }`, or a `Response` to send as-is. For a demo without accounts, `anonymousIdentity()` from `@agentick/transport-http/fetch` makes each browser its own principal through a signed cookie. `gateway.handle` needs exactly one fetch-native transport and rejects otherwise.
 
 ## Hosting apps
 
@@ -42,7 +68,6 @@ await gateway.close(); // transports → apps → extensions → substrate
 
 ```ts
 const gateway = await createGateway();
-await gateway.listen();
 
 // Inherits the gateway substrate.
 const tenantA = await gateway.createApp({ appId: "tenant-a", rootElement: <AgentA />, options });
@@ -258,7 +283,7 @@ const authSource = staticTokenAuthSource({
 Two poles, deliberately:
 
 - **No** `AuthSource` → the local/trusted pole. No principal is stamped; only the anonymous path the authorizer permits passes.
-- `AuthSource` **configured** → **fail-closed**. A missing or invalid credential is rejected at ingress, before dispatch runs at all.
+- `AuthSource` **configured** → **fail-closed**. A missing or invalid credential is rejected at ingress, before dispatch runs at all. The transport reports `authenticates: true`, and `listen()` then requires an `authorizer` (below).
 
 ### Acting on who is calling
 
@@ -295,30 +320,37 @@ The same door reads ownership in the other direction too. `app/create_session` t
                      handler runs
 ```
 
-The framework owns the enforcement point. The `Authorizer` is the port. **The policy is yours.** Bundled implementations cover the poles:
+The framework stamps the facts; the `Authorizer` decides; **the policy is yours**. There is no default policy:
+
+- **No transport authenticates** (local dev, scripts): no principals arrive, and without an `authorizer` every call is allowed.
+- **A transport authenticates** (an `AuthSource` or `identity` callback is configured) **and no `authorizer` was passed**: `listen()` rejects with `AuthorizerRequiredError`, naming the helpers below. Principals without a policy is a misconfiguration surfaced at startup, not a lockout discovered in production.
 
 ```ts
-import { createGateway, staticAuthorizer } from "@agentick/gateway";
+import { createGateway, ownerOnly } from "@agentick/gateway";
 
-const gateway = await createGateway({
-  authorizer: staticAuthorizer({
-    grants: { alice: ["session:*", "knobs:set"], root: ["*"] },
-    // anonymous: [] (default) — unauthenticated callers are denied everything
-  }),
-});
+const gateway = await createGateway({ transports: [transport], authorizer: ownerOnly() });
 ```
 
-| Authorizer                   | Policy                                                                      |
-| ---------------------------- | --------------------------------------------------------------------------- |
-| `staticAuthorizer({grants})` | Server-side table: principal → scope patterns. Cover-aware (`session:*`).   |
-| `claimsAuthorizer()`         | Allow iff the credential's own scope claims cover the ask (OAuth-shaped).   |
-| `permissiveAuthorizer()`     | Allow everything. Explicit opt-in for no-auth local deploys.                |
-| `unconfiguredAuthorizer()`   | **The default.** Deny every authenticated principal; only anonymous passes. |
+| Authorizer                 | Policy                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `ownerOnly()`              | A principal may call any wire-exposed method on sessions it owns, create new ones, and call methods that name no session |
+| `allowAll()`               | Every call allowed, **other principals' sessions included**. Single-tenant deploys where sign-in is the whole gate       |
+| `staticGrants({ grants })` | Server-side table: principal → scope patterns. Cover-aware (`session:*`)                                                 |
+| `claims()`                 | Allow iff the credential's own scope claims cover the ask (OAuth-shaped)                                                 |
 
-> [!WARNING]
-> The default is deny-by-default on purpose: an authenticated principal against no policy is a misconfiguration, not an invitation. You never ship ungated by accident — but that also means adding an `AuthSource` without an `authorizer` locks everyone out.
+Or write your own: `{ backend, authorize(input) }`. What each call carries:
 
-Every authorizer enforces the same-principal target rule: a method aimed at a session owned by a different principal is denied.
+| `AuthorizeInput` field | Stamped by the gate                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `principal`            | The ingress identity; absent on the local pole                                                                           |
+| `scope`                | The verb label (`session/send` → `session:send`)                                                                         |
+| `target`               | The session the call names, with its owning `principal` when it has one                                                  |
+| `targetOwner`          | `"owned"`, `"unowned"` (exists, no owner), `"lost"` (owner record gone, state may survive), or `"new"` (no such session) |
+| `tokenScopes`          | The credential's scope claims                                                                                            |
+
+`ownerOnly()`, `staticGrants()` and `claims()` refuse a session owned by another principal and a session whose owner was lost. `ownerOnly()` also refuses an unowned session to an authenticated principal (the local pole keeps it). `allowAll()` refuses nothing.
+
+**The owner record must outlive the history.** An app whose session state is durable (a Postgres timeline, say) and whose session records are in memory keeps a conversation across a restart and forgets who owned it. On a gateway whose transports authenticate, `createApp` refuses that app with `PartialDurabilityError`; pass `sessions: { store }` with a durable store such as [@agentick/session-store-postgres](../session-store-postgres). Where the pairing is allowed (no authenticating transport), the gateway reports `ownerRecordsComplete: false` and the gate stamps a record-less target as `"lost"` rather than `"new"`.
 
 ### What scope a method requires
 
@@ -349,7 +381,7 @@ Reads are commands too, so exposing one to a browser is a grant — never a code
 
 ```ts
 const gateway = await createGateway({
-  authorizer: staticAuthorizer({
+  authorizer: staticGrants({
     grants: {
       // A chat UI: read the conversation back, nothing else on the surface.
       "acme/viewer": ["timeline:history"],
@@ -367,7 +399,7 @@ Then the client pages its own session's log — `client.session(id).timeline.his
 - **An ungranted principal** gets `Forbidden`; an unauthenticated one gets nothing (no `anonymous` grants by default).
 - **Any principal, calling `timeline/append`** gets `MethodNotFound`. The write verbs aren't wire-exposed, so no grant can reach them — exposure is the harness author's curation, and it comes first.
 
-**Tenancy needs no work: it is already structural.** A read names a session, so the choke point resolves that session's owning principal and the same-principal target rule denies a caller who is not it — even one holding `*`. Two callers with identical `*` grants cannot read each other's history. You do not write a per-read tenancy guard, and there is no timeline-specific check to forget.
+**Tenancy needs no work: it is already structural.** A read names a session, so the choke point resolves that session's owning principal and the grant policies' target rule denies a caller who is not it — even one holding `*`. Two callers with identical `*` grants cannot read each other's history. You do not write a per-read tenancy guard, and there is no timeline-specific check to forget.
 
 Write a guard only when your rule is **narrower** than "same principal" — a row-level policy, a page-size cap, a read window that closes after the tenant's retention period. That is the definition's `guards:` bag on the read verb, and it fires for in-process reads as well as wire ones:
 
@@ -394,7 +426,7 @@ A veto surfaces to the client as `Forbidden`, a `defer` as a rate-limit with `re
 
 ### The structural ceiling
 
-A session may carry `requiredScopes`. The choke point checks it **first**, and **no authorizer can waive it** — not an absent one, not `permissiveAuthorizer()`, not a `required: false` method, not a hook. Hold the ceiling scopes or you never reach the session.
+A session may carry `requiredScopes`. The choke point checks it **first**, and **no authorizer can waive it** — not an absent one, not `allowAll()`, not a `required: false` method, not a hook. Hold the ceiling scopes or you never reach the session.
 
 ### The contextual layer
 
@@ -798,17 +830,19 @@ Each is overridable — `allowedOrigins`, `allowedHosts`, `trustProxy`, `csrf`, 
 
 ### `@agentick/gateway`
 
-| Export                          | Purpose                                                   |
-| ------------------------------- | --------------------------------------------------------- |
-| `createGateway(options?)`       | The factory. Resolves after the gateway is ready.         |
-| `GatewayHarness`                | The implementation, for direct construction.              |
-| `staticAuthorizer(options)`     | Server-side principal → scope-pattern table.              |
-| `claimsAuthorizer()`            | Allow iff the credential's own claims cover the ask.      |
-| `permissiveAuthorizer()`        | Allow everything. Explicit local opt-in.                  |
-| `unconfiguredAuthorizer()`      | The deny-by-default default.                              |
-| `createWireExtensionRegistry()` | The registry, for embedding the dispatch model elsewhere. |
-| `createDynamicCommandResolver`  | The one generic `exposure: "wire"` fallthrough resolver.  |
-| `createCommandsListHandler`     | The `commands/list` discovery handler.                    |
+| Export                          | Purpose                                                    |
+| ------------------------------- | ---------------------------------------------------------- |
+| `createGateway(options?)`       | The factory. Resolves after the gateway is ready.          |
+| `GatewayHarness`                | The implementation, for direct construction.               |
+| `ownerOnly()`                   | Each principal reaches its own sessions.                   |
+| `allowAll()`                    | Everything, other principals' sessions included.           |
+| `staticGrants(options)`         | Server-side principal → scope-pattern table.               |
+| `claims()`                      | Allow iff the credential's own claims cover the ask.       |
+| `AuthorizerRequiredError`       | `listen()`: a transport authenticates, no authorizer.      |
+| `PartialDurabilityError`        | `createApp`: durable state over in-memory session records. |
+| `createWireExtensionRegistry()` | The registry, for embedding the dispatch model elsewhere.  |
+| `createDynamicCommandResolver`  | The one generic `exposure: "wire"` fallthrough resolver.   |
+| `createCommandsListHandler`     | The `commands/list` discovery handler.                     |
 
 ### `createGateway(options)`
 
@@ -818,7 +852,8 @@ Each is overridable — `allowedOrigins`, `allowedHosts`, `trustProxy`, `csrf`, 
 | `journal` `bus` `inbox` | instance or factory                   | Substrate the hosted apps inherit.                                                  |
 | `cluster`               | `ClusterFactory`                      | Wraps the substrate; every app inherits the wrap.                                   |
 | `transports`            | `ServerTransport[]`                   | Owned by `listen()` / `close()`.                                                    |
-| `authorizer`            | `Authorizer`                          | The authorization policy.                                                           |
+| `authorizer`            | `Authorizer`                          | The authorization policy. None by default; required when a transport authenticates. |
+| `compiler`              | `CompilerProtocol \| CompilerFactory` | Every app's compiler unless its options name one. `/react` defaults it.             |
 | `tools`                 | `ToolDeclaration[]`                   | Baseline tools for every session of every app.                                      |
 | `wireExtensions`        | `WireExtension[]`                     | Adopter JSON-RPC namespaces.                                                        |
 | `extensions`            | gateway/app/session ext or bundle     | Installs and cascades by scope.                                                     |
@@ -829,27 +864,29 @@ Each is overridable — `allowedOrigins`, `allowedHosts`, `trustProxy`, `csrf`, 
 
 ### `GatewayHarness`
 
-| Member                           | Returns                                                          |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `id`                             | The gateway id.                                                  |
-| `listen()`                       | Binds transports, flips ready. Idempotent.                       |
-| `close({ drain? })`              | The sole terminal verb. Drains by default.                       |
-| `createApp(element, input)`      | Mounts an app. Also takes one combined input object.             |
-| `app(id)` / `apps()`             | Read-side enumeration.                                           |
-| `appForSession(id)`              | Which mounted app owns a session — live registries, then stores. |
-| `destroySession(id, opts?)`      | Destroy a session without naming its app.                        |
-| `listSessions(query?, page?)`    | One page of every app's sessions; the mounted index, or a merge. |
-| `events(filter?, options?)`      | `AsyncIterable<ProtocolEvent>` fanned in from every app.         |
-| `authorize(input)`               | The hookable policy call.                                        |
-| `accept(info)`                   | The hookable per-connection admission.                           |
-| `wireExtensions()`               | The sealed registry.                                             |
-| `emitCapabilitiesChanged()`      | Signal subscribers to refetch capabilities.                      |
-| `emitAdmissionFailure(failure)`  | Record a refused ingress crossing on the bus.                    |
-| `sessionNodeFor(identity)`       | The caller's own scope node, with the default applied.           |
-| `attachableNodesFor(identity)`   | Every scope node the caller may attach to.                       |
-| `attachScopeNode(path)`          | Hold one node of the shared tree open for an attachment.         |
-| `hook(config)` / `hooks.onX(fn)` | Register interceptors; both fold live to every app beneath.      |
-| `guard(decide)`                  | Register a verdict-returning admission seam.                     |
+| Member                           | Returns                                                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                             | The gateway id.                                                                                                                                |
+| `listen()`                       | Binds transports, flips ready. Idempotent. Rejects with `AuthorizerRequiredError` when a transport authenticates and no authorizer was passed. |
+| `handle(req)`                    | Serves a web `Request` through the one fetch-native transport.                                                                                 |
+| `ownerRecordsComplete`           | `false` once an app keeps durable state over in-memory records.                                                                                |
+| `close({ drain? })`              | The sole terminal verb. Drains by default.                                                                                                     |
+| `createApp(element, input)`      | Mounts an app, before or after `listen()`. Also takes one combined input object.                                                               |
+| `app(id)` / `apps()`             | Read-side enumeration.                                                                                                                         |
+| `appForSession(id)`              | Which mounted app owns a session — live registries, then stores.                                                                               |
+| `destroySession(id, opts?)`      | Destroy a session without naming its app.                                                                                                      |
+| `listSessions(query?, page?)`    | One page of every app's sessions; the mounted index, or a merge.                                                                               |
+| `events(filter?, options?)`      | `AsyncIterable<ProtocolEvent>` fanned in from every app.                                                                                       |
+| `authorize(input)`               | The hookable policy call.                                                                                                                      |
+| `accept(info)`                   | The hookable per-connection admission.                                                                                                         |
+| `wireExtensions()`               | The sealed registry.                                                                                                                           |
+| `emitCapabilitiesChanged()`      | Signal subscribers to refetch capabilities.                                                                                                    |
+| `emitAdmissionFailure(failure)`  | Record a refused ingress crossing on the bus.                                                                                                  |
+| `sessionNodeFor(identity)`       | The caller's own scope node, with the default applied.                                                                                         |
+| `attachableNodesFor(identity)`   | Every scope node the caller may attach to.                                                                                                     |
+| `attachScopeNode(path)`          | Hold one node of the shared tree open for an attachment.                                                                                       |
+| `hook(config)` / `hooks.onX(fn)` | Register interceptors; both fold live to every app beneath.                                                                                    |
+| `guard(decide)`                  | Register a verdict-returning admission seam.                                                                                                   |
 
 ### `@agentick/gateway/testing`
 
@@ -904,17 +941,20 @@ This is the multi-app pattern to reach for. Apps that pass `cluster` independent
 - **An app on its own bus is left topology-free.** The gateway derives a hosted app's `sessionNode` from its own resolver and shares its registry — but only when the app also shares its bus, since the tree is rooted there and relocating an own-bus app's sessions into it would make `app.events()` blind to them. The mirror-image cost is that a subscriber does not see such an app's sessions: a node attachment has no edge to them, and a root-owning caller reads the GATEWAY's ring, which an own-bus app does not fan into. Closing it needs a tree per bus root, which no consumer has asked for. `TODO(scope-nodes-app-bus)`.
 - **The control-plane allowlist is host-owned and has one entry.** A node attachment additionally reads the root for `gateway:capabilities:changed` and nothing else; an extension cannot register a surface of its own onto it. Per ADR 102's resolved questions that waits for a third consumer.
 - **There is no scope kind for a LATERAL node.** `attachableNodes` can widen a caller's set to a tenant or room path, and the attachment machinery honors it — but the wire has no way to ASK for one: the four scope kinds name a gateway, an app, or a session. The ADR reserves a `node` scope carrying the path; until it ships, an operator or room view is reachable only by an adopter widening the default set, which applies to every subscription that caller opens. `TODO(gateway-scope-subscription)` marks the spot.
+- **`"lost"` is inferred from store labels, not probed.** The gate reports a record-less target as lost when some app keeps durable state (`store.backend !== "memory"`) over in-memory session records. A record deleted out of band from a durable session store, while the history survives, still reads as `"new"`; closing that needs a per-namespace "has state for this session" probe. `TODO(owner-record-probe)`.
+- **`handle(req)` needs exactly one fetch-native transport.** Two fetch transports on one gateway (two identity schemes) route through their own handlers, not `handle`.
 
 ## Verified by
 
 - `src/__tests__/scope-node-seams.spec.ts` — the node-resolution defaults (`[principal]`, `[]` for an unauthenticated caller, attachable set defaulting to the caller's own node), both configured seams overriding them independently, and the single-source rule: a gateway-mounted app's sessions landing on the node the gateway names, an app-level `sessionNode` still winning, and an app on its own bus left topology-free.
 - `src/__tests__/subscription-teardown.spec.ts` — cleanup releasing the bus subscriber without another event arriving, repeated subscribe/cleanup cycles not accumulating, an ATTACHMENT SET releasing every one of its iterators plus the node lease, and a `session` scope taking and releasing that same node lease for an id no session has ever had.
 - `@agentick/transport-in-process`'s `src/__tests__/subscription-principal-isolation.spec.ts` — the isolation guarantee as topology: two principals with identical total grants on disjoint node buses, neither seeing the other's status frames, channel publishes, or model deltas at `gateway` or `app` scope; a principal-less session on the root staying invisible to a node attachment; both principals still receiving the control plane, on one merged stream with their own node's frames; the unauthenticated pole seeing everything; and — stage 3 — a `session` subscription carrying a client-minted id from silence through the send that creates it, staying silent on another principal's existing session that its owner hears, going quiet across an eviction and flowing again when a send remounts it, and still reading the root for an unauthenticated caller.
-- `src/__tests__/harness.spec.ts` — construction and default substrate, the `listen`/`close`/`create-app`/`accept` operations and their hooks, `createApp` before `listen()` throwing `GatewayNotStartedError` (and the pre-gate firing before the operation), duplicate `appId` rejection, the `gateway:app:created` emit, close cascading into apps, and rejection after close.
+- `src/__tests__/harness.spec.ts` — construction and default substrate, the `listen`/`close`/`create-app`/`accept` operations and their hooks, `createApp` before `listen()`, the gateway compiler default and its missing-compiler error, `listen()` refusing an authenticating transport without an authorizer, `PartialDurabilityError` and `ownerRecordsComplete`, `handle(req)` routing, duplicate `appId` rejection, the `gateway:app:created` emit, close cascading into apps, and rejection after close.
 - `src/__tests__/server-transports.spec.ts` — `listen()` fanning out with the gateway as host, `close()` closing every owned transport, idempotent `listen()` not re-firing, the zero-transport no-op, and best-effort teardown when a transport's `close()` rejects.
 - `src/__tests__/wire-registry.spec.ts` + `wire-framework-extensions.spec.ts` — register, resolve, enumerate in insertion order, duplicate namespace and name rejection, sealing, and adopter attempts on all four framework namespaces failing.
 - `src/__tests__/create-session-from-guard.spec.ts` — ADR 100 law 4 at both create doors: a `from` naming another principal's session refused with nothing created, the source's own owner admitted, an absent source refused with the identical error, an unstamped source open to anyone (the `visibleTo` rule), and a create with no `from` untouched. Plus the address half — a branch with no `appId` landing in the source's app and only there, a mismatched `appId` refused with the same error an absent source gets, an agreeing one admitted, and a plain create still needing an app to name — and the `gateway.as(identity)` door refusing and admitting exactly as the wire does.
-- `src/__tests__/dynamic-commands.spec.ts` — the bundled authorizers including glob cover and the same-principal rule, exact-beats-dynamic resolution, single pre-seal registration, a non-`wire` verb being indistinguishable from an absent method, an exposed-and-granted verb dispatching with `origin: "wire"`, and `commands/list` showing a denied caller nothing.
+- `src/__tests__/authorizers.spec.ts` — `ownerOnly`, `allowAll`, `staticGrants` and `claims` over every `targetOwner`: another principal's session, an unowned one, a lost owner, a new id, and glob cover.
+- `src/__tests__/dynamic-commands.spec.ts` — exact-beats-dynamic resolution, single pre-seal registration, a non-`wire` verb being indistinguishable from an absent method, an exposed-and-granted verb dispatching with `origin: "wire"`, and `commands/list` showing a denied caller nothing.
 - `src/__tests__/gateway-extensions.spec.ts` — install during construction, the live installer host, async install awaited before ready, bridge-slot singleton enforcement, install failure rejecting `createGateway` without half-sealing the registry, bundle field distribution, bare app/session extensions cascading to every app and session, and LIFO `onClose` after apps close.
 - `@agentick/transport`'s `src/__tests__/list-sessions-wire.spec.ts` — `gateway/list_sessions` against a real gateway in BOTH modes: a mounted index answering with its own rows, its own ordering (deliberately not the canonical one, so a re-sort would fail the test) and its own cursor handed back verbatim, one query per page, and the caller's principal reaching it; and the fallback merge over two apps' stores in the framework's canonical order with the right `appId` on every row. Plus one cursor paging the union across the app boundary, the caller-scoping filter that is the verb's only defense (it names no session, so the dispatch gate has nothing to resolve), the graph filter and both ADR 100 dispositions reaching the stores rather than post-filtering a fetched page, and an empty gateway's page shape. (Home is transport because this package does not depend on it.)
 - `@agentick/transport`'s `src/__tests__/destroy-session-wire.spec.ts` — both destroy verbs against a real gateway and the real dispatch gate: `gateway/destroy_session` resolving the owner on a multi-app gateway, resolving a paged-out session through the session stores, denying another principal's thread on the record when no live target exists for the gate to read, and answering an unclaimed id with no `appId` instead of a fault. (Home is transport because this package does not depend on it.)

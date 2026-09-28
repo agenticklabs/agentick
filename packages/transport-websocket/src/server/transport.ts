@@ -64,6 +64,7 @@ export function webSocketServerTransport(config: WebSocketServerTransportConfig)
 
   return {
     id,
+    authenticates: config.authSource !== undefined,
 
     async listen(host: GatewayHarnessProtocol): Promise<void> {
       if (wsHandle) return; // idempotent — already bound

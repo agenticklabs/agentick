@@ -25,7 +25,7 @@ import {
   type JsonRpcRequest,
   type WireExtension,
 } from "@agentick/spec";
-import { claimsAuthorizer, createGateway } from "@agentick/gateway";
+import { claims, createGateway } from "@agentick/gateway";
 
 import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
@@ -83,9 +83,9 @@ function req(method: string, params: Record<string, unknown>, id = 1): JsonRpcRe
 
 describe("authorizeDispatch — the fine contextual auth layer (ADR 84 §5)", () => {
   it("onBeforeAuthorizerAuthorize grants a contextual scope, flipping a policy DENY to ALLOW; onAfter observes", async () => {
-    // claimsAuthorizer allows iff the caller's token scopes cover the asked
+    // claims allows iff the caller's token scopes cover the asked
     // scope. `alice` carries NO scopes → the verb `authz:probe` is denied.
-    const gw = await createGateway({ authorizer: claimsAuthorizer(), wireExtensions: [probeExt] });
+    const gw = await createGateway({ authorizer: claims(), wireExtensions: [probeExt] });
 
     // Baseline (no hook): the policy denies — Forbidden, no result.
     const denied = await dispatchRequest(gw, req("authz/probe", { echo: "x" }), sink(), {
@@ -122,7 +122,7 @@ describe("authorizeDispatch — the fine contextual auth layer (ADR 84 §5)", ()
   });
 
   it("the structural requiredScopes ceiling denies regardless of ANY authorize hook — the hook never fires (un-waivable)", async () => {
-    const gw = await createGateway({ authorizer: claimsAuthorizer(), wireExtensions: [probeExt] });
+    const gw = await createGateway({ authorizer: claims(), wireExtensions: [probeExt] });
     await gw.listen();
     const app = await gw.createApp({
       rootElement: {} as unknown,

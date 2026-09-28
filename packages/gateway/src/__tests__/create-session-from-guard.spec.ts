@@ -35,7 +35,7 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "@agentick/compiler-react";
 
-import { createGateway, permissiveAuthorizer } from "../index.js";
+import { createGateway, ownerOnly } from "../index.js";
 import { fakeWireCaller } from "../testing/index.js";
 
 const NULL_ROOT = null as unknown;
@@ -64,7 +64,7 @@ function mkAppOptions() {
  * question with a wrong answer, which is what address resolution can leak.
  */
 async function rig(principal?: string) {
-  const gateway = await createGateway({ authorizer: permissiveAuthorizer() });
+  const gateway = await createGateway({ authorizer: ownerOnly() });
   await gateway.listen();
   const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
   const elsewhere = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });

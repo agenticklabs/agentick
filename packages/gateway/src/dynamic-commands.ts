@@ -92,7 +92,7 @@ const isAddressNotFound = (err: unknown): boolean =>
 
 export interface DynamicCommandResolverOptions {
   readonly inbox: MessageInbox;
-  readonly authorizer: Authorizer;
+  readonly authorizer: Authorizer | undefined;
 }
 
 /** Marker extension identity for dynamically-resolved methods. */
@@ -265,11 +265,11 @@ export function createCommandsListHandler(options: DynamicCommandResolverOptions
       // Visibility filter (not a gate — the choke point gated
       // commands/list itself): discovery lists only surfaces whose
       // meta-verb scope this caller holds.
-      const visible = await options.authorizer.authorize({
+      const visible = await options.authorizer?.authorize({
         ...(ctx.principal !== undefined ? { principal: ctx.principal } : {}),
         scope: `${surface}:commands`,
       });
-      if (!visible.allowed) continue;
+      if (visible?.allowed === false) continue;
       const resolution = resolver(`${surface}/commands`);
       if (!resolution) continue;
       try {

@@ -117,3 +117,13 @@ describe("unixSocketServerTransport — per-connection admission (gateway:accept
     await gateway.close();
   });
 });
+
+describe("unixSocketServerTransport — authenticates", () => {
+  it("reports authenticates exactly when an authSource is configured", () => {
+    const authSource = { backend: "test", authenticate: async () => ({}) };
+    expect(unixSocketServerTransport({ path: "/tmp/unused.sock", authSource }).authenticates).toBe(
+      true,
+    );
+    expect(unixSocketServerTransport({ path: "/tmp/unused.sock" }).authenticates).toBe(false);
+  });
+});

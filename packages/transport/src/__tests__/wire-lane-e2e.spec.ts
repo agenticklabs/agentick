@@ -22,12 +22,7 @@ import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
 import { fromHandler } from "@agentick/timeline/strategies";
 
-import {
-  claimsAuthorizer,
-  createGateway,
-  staticAuthorizer,
-  type GatewayHarness,
-} from "@agentick/gateway";
+import { claims, createGateway, staticGrants, type GatewayHarness } from "@agentick/gateway";
 
 function makeAppOptions() {
   return {
@@ -75,7 +70,7 @@ describe("wire lane e2e — real gateway + session, ingress identity, Authorizer
 
   beforeAll(async () => {
     gateway = (await createGateway({
-      authorizer: staticAuthorizer({
+      authorizer: staticGrants({
         grants: { alice: ["timeline:*"] },
         anonymous: [],
       }),
@@ -210,7 +205,7 @@ describe("dispatch choke point — one gate, both lanes (review findings)", () =
   }
 
   it("PORCELAIN methods are gated: ungranted principal gets Forbidden on session/send", async () => {
-    const host = stubHost(staticAuthorizer({ grants: { alice: ["timeline:*"] } }));
+    const host = stubHost(staticGrants({ grants: { alice: ["timeline:*"] } }));
     const res = await dispatchRequest(
       host,
       { jsonrpc: "2.0", id: 1, method: "session/send", params: { sessionId: "s1" } },
@@ -222,7 +217,7 @@ describe("dispatch choke point — one gate, both lanes (review findings)", () =
   });
 
   it("porcelain scope label defaults to the verb: session:send grant admits session/send", async () => {
-    const host = stubHost(staticAuthorizer({ grants: { alice: ["session:send"] } }));
+    const host = stubHost(staticGrants({ grants: { alice: ["session:send"] } }));
     const res = await dispatchRequest(
       host,
       { jsonrpc: "2.0", id: 2, method: "session/send", params: { sessionId: "s1" } },
@@ -233,7 +228,7 @@ describe("dispatch choke point — one gate, both lanes (review findings)", () =
   });
 
   it("same-principal target rule has REAL input: alice cannot touch bob's session", async () => {
-    const host = stubHost(staticAuthorizer({ grants: { alice: ["*"] } }), "bob");
+    const host = stubHost(staticGrants({ grants: { alice: ["*"] } }), "bob");
     const res = await dispatchRequest(
       host,
       { jsonrpc: "2.0", id: 3, method: "session/send", params: { sessionId: "s1" } },
@@ -245,7 +240,7 @@ describe("dispatch choke point — one gate, both lanes (review findings)", () =
   });
 
   it("owner passes the target rule on their own session", async () => {
-    const host = stubHost(staticAuthorizer({ grants: { bob: ["session:send"] } }), "bob");
+    const host = stubHost(staticGrants({ grants: { bob: ["session:send"] } }), "bob");
     const res = await dispatchRequest(
       host,
       { jsonrpc: "2.0", id: 4, method: "session/send", params: { sessionId: "s1" } },
@@ -262,7 +257,7 @@ describe("scope refinement — downscoping (#198) + session ceiling (#199)", () 
     const host = (() => {
       const session = { id: "s1" } as never;
       const app = { getSession: (id: string) => (id === "s1" ? session : undefined) } as never;
-      const authorizer = claimsAuthorizer();
+      const authorizer = claims();
       return {
         authorizer,
         authorize: (i: AuthorizeInput) => authorizer.authorize(i),
@@ -329,7 +324,7 @@ describe("scope refinement — downscoping (#198) + session ceiling (#199)", () 
   it("session requiredScopes is a structural ceiling no grant can waive", async () => {
     const session = { id: "s1", requiredScopes: ["kyc:verified"] } as never;
     const app = { getSession: (id: string) => (id === "s1" ? session : undefined) } as never;
-    const authorizer = staticAuthorizer({ grants: { alice: ["*"] } }); // star grant!
+    const authorizer = staticGrants({ grants: { alice: ["*"] } }); // star grant!
     const host = {
       authorizer,
       authorize: (i: AuthorizeInput) => authorizer.authorize(i),
@@ -376,7 +371,7 @@ describe("scope refinement — review-fix coverage (glob semantics, structural c
   it("star/glob claims satisfy the ceiling (cover-aware)", async () => {
     const session = { id: "s1", requiredScopes: ["kyc:verified"] } as never;
     const app = { getSession: (id: string) => (id === "s1" ? session : undefined) } as never;
-    const authorizer = staticAuthorizer({ grants: { alice: ["*"] } });
+    const authorizer = staticGrants({ grants: { alice: ["*"] } });
     const host = {
       authorizer,
       authorize: (i: AuthorizeInput) => authorizer.authorize(i),

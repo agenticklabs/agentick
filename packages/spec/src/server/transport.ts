@@ -32,6 +32,19 @@ export interface ServerTransport {
   readonly id: string;
 
   /**
+   * `true` when callers arrive with an identity (an `AuthSource` or identity
+   * callback is configured). A gateway refuses to `listen()` with such a
+   * transport and no `authorizer`: principals without a policy.
+   */
+  readonly authenticates?: boolean;
+
+  /**
+   * Serve one web-standard request — present on fetch-native transports only.
+   * `gateway.handle(req)` routes here.
+   */
+  handle?(req: Request): Promise<Response>;
+
+  /**
    * Bind the wire and begin accepting connections, routing every inbound
    * frame through `dispatchRequest(host, …)`. The gateway injects itself as
    * the `host` at listen time — that is the one thing only the gateway can

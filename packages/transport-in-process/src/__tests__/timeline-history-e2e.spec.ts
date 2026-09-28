@@ -36,7 +36,7 @@ import { describe, expect, it } from "vitest";
 
 import { createClient } from "@agentick/client-core";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
-import { createGateway, staticAuthorizer } from "@agentick/gateway";
+import { createGateway, staticGrants } from "@agentick/gateway";
 import { fakeCompiler } from "@agentick/compiler/testing";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { dispatchRequest, type DispatchHost, type DispatchSink } from "@agentick/transport";
@@ -61,7 +61,7 @@ const idOf = (e: TimelineEntry): string => (e.kind === "message" ? e.message.id 
 /** `m0 … m{n-1}` — a log long enough that one page is never the whole thing. */
 const logOf = (n: number): TimelineEntry[] => Array.from({ length: n }, (_, i) => entry(`m${i}`));
 
-async function mkGateway(authorizer?: ReturnType<typeof staticAuthorizer>) {
+async function mkGateway(authorizer?: ReturnType<typeof staticGrants>) {
   const journal = new MemoryJournal();
   const bus = new LocalEventBus();
   const inbox = new LocalInbox();
@@ -271,7 +271,7 @@ describe("the read is admitted twice — exposure, then grant", () => {
 
   it("an ungranted principal is Forbidden on timeline:history; the granted one reads", async () => {
     const { gateway, app } = await mkGateway(
-      staticAuthorizer({ grants: { reader: ["timeline:history"] } }),
+      staticGrants({ grants: { reader: ["timeline:history"] } }),
     );
     // Deliberately UNOWNED: with no principal on the session the target rule is
     // inert, so the grant is the only thing that can decide. (Tenancy gets its
@@ -318,7 +318,7 @@ describe("tenancy — caller A cannot page caller B's history", () => {
     // remaining gate is the same-principal target rule reading the session's
     // stamped principal.
     const { gateway, app } = await mkGateway(
-      staticAuthorizer({ grants: { alice: ["*"], bob: ["*"] } }),
+      staticGrants({ grants: { alice: ["*"], bob: ["*"] } }),
     );
     const alicesSession = await app.createSession({
       sessionId: "alice-session",

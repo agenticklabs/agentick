@@ -144,8 +144,9 @@ export interface IngressAuthnServer {
   /**
    * Two crossings over ONE transport session, carrying `tokenA` then
    * `tokenB`. Per-connection transports return the connection identity
-   * for both (authenticate-once); per-request transports return each
-   * request's own identity (proving no cross-request bleed).
+   * for both (authenticate-once); per-request transports authenticate each
+   * request and refuse a session to any principal but its opener, so
+   * `second` is absent when the tokens name different principals.
    */
   twoCrossingsOneSession(
     tokenA: string,
@@ -233,12 +234,12 @@ export function runIngressAuthnConformance(factory: IngressAuthnFactory): void {
     );
 
     it.runIf(bearer && factory.crossingModel === "per-request")(
-      "authenticates PER REQUEST — two crossings on one session, no identity bleed",
+      "authenticates PER REQUEST — a second principal on the opener's session is refused",
       async () => {
         await factory.withServer({ authSource: ingressAuthnAuthSource() }, async (server) => {
           const { first, second } = await server.twoCrossingsOneSession(alice, bob);
           expect(first).toBe("alice");
-          expect(second).toBe("bob");
+          expect(second).toBeUndefined();
         });
       },
     );

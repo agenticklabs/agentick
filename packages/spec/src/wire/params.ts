@@ -777,7 +777,7 @@ export interface InitializeParams extends WireRequestParams {
    * (WebSocket today); HTTP/UDS connections are currently anonymous
    * (TODO(trail-http-per-request-auth)) so there is nothing to narrow.
    * Meaningful under claims-consuming authorizers; the grant-table
-   * staticAuthorizer ignores identity scopes by design.
+   * staticGrants() ignores identity scopes by design.
    */
   readonly scopes?: readonly string[];
 }

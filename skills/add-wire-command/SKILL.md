@@ -177,11 +177,11 @@ on `commands/list` discovery is not.
 
 ### 5. Authorization
 
-The verb needs a grant. The authorizer gates scope `foo:bar` at the dispatch
-choke point BEFORE your handler runs. Discovery (`foo/commands`) needs scope
-`foo:commands`. Wire the grants where the app configures its authorizer
-(`staticAuthorizer({ grants: { alice: ["foo:bar"] } })`, or a surface glob
-`foo:*`). Deny-by-default: no grant → `Forbidden`.
+The authorizer gates scope `foo:bar` at the dispatch choke point BEFORE your
+handler runs; discovery (`foo/commands`) is scope `foo:commands`. What passes is
+the gateway's policy: `ownerOnly()` admits the verb on the caller's own
+sessions, `staticGrants({ grants: { alice: ["foo:bar"] } })` (or a surface glob
+`foo:*`) admits it by grant, and a denied call is `Forbidden`.
 
 ### 6. Call it from the client — zero client code
 

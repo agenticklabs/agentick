@@ -25,7 +25,7 @@ import { waitFor } from "@agentick/utils/testing";
 
 import { fakeWireCtx } from "./fake-wire-ctx.js";
 
-import { permissiveAuthorizer, staticAuthorizer, unconfiguredAuthorizer } from "../authorizers.js";
+import { staticGrants } from "../authorizers.js";
 import { createCommandsListHandler, createDynamicCommandResolver } from "../dynamic-commands.js";
 import { createWireExtensionRegistry } from "../wire-registry.js";
 
@@ -65,51 +65,10 @@ function lane(grants: Record<string, readonly string[]> = {}, anonymous: readonl
   });
   const resolver = createDynamicCommandResolver({
     inbox,
-    authorizer: staticAuthorizer({ grants, anonymous }),
+    authorizer: staticGrants({ grants, anonymous }),
   });
   return { resolver, asks, inbox };
 }
-
-describe("authorizers", () => {
-  it("staticAuthorizer: exact, surface-glob, and star patterns; deny without grant", async () => {
-    const a = staticAuthorizer({
-      grants: { alice: ["timeline:compact", "knobs:*"], root: ["*"] },
-    });
-    expect((await a.authorize({ principal: "alice", scope: "timeline:compact" })).allowed).toBe(
-      true,
-    );
-    expect((await a.authorize({ principal: "alice", scope: "knobs:set" })).allowed).toBe(true);
-    expect((await a.authorize({ principal: "alice", scope: "skills:remove" })).allowed).toBe(false);
-    expect((await a.authorize({ principal: "root", scope: "anything:at-all" })).allowed).toBe(true);
-    expect((await a.authorize({ scope: "timeline:compact" })).allowed).toBe(false); // anonymous
-  });
-
-  it("same-principal target rule holds for static + permissive; unconfigured denies principals outright", async () => {
-    const target = { principal: "bob" };
-    for (const a of [staticAuthorizer({ grants: { alice: ["*"] } }), permissiveAuthorizer()]) {
-      const res = await a.authorize({ principal: "alice", scope: "x:y", target });
-      expect(res.allowed).toBe(false);
-      expect(res.reason).toBe("target-principal-mismatch");
-    }
-    // Unconfigured: the principal denial fires FIRST (no policy exists
-    // to elevate anyone); unauthenticated callers still hit the rule.
-    const unconfigured = unconfiguredAuthorizer();
-    expect(
-      (await unconfigured.authorize({ principal: "alice", scope: "x:y", target })).reason,
-    ).toBe("authorizer-unconfigured");
-    expect((await unconfigured.authorize({ scope: "x:y", target })).reason).toBe(
-      "target-principal-mismatch",
-    );
-  });
-
-  it("unconfiguredAuthorizer: local pole passes, any principal is denied", async () => {
-    const a = unconfiguredAuthorizer();
-    expect((await a.authorize({ scope: "timeline:compact" })).allowed).toBe(true);
-    expect((await a.authorize({ principal: "alice", scope: "timeline:compact" })).allowed).toBe(
-      false,
-    );
-  });
-});
 
 describe("registry — exact-beats-dynamic + sealing", () => {
   it("porcelain shadows the dynamic lane; dynamic serves the rest", () => {
@@ -196,7 +155,7 @@ describe("dynamic command lane — deny-by-default", () => {
     });
     const resolver = createDynamicCommandResolver({
       inbox,
-      authorizer: staticAuthorizer({ grants: { alice: ["sandbox:exec"] } }),
+      authorizer: staticGrants({ grants: { alice: ["sandbox:exec"] } }),
     });
     const result = await resolver("sandbox/exec")!.handler(
       { sessionId: "s1", cmd: "ls" },
@@ -293,7 +252,7 @@ describe("commands/list — discovery", () => {
     const { inbox } = lane();
     const handler = createCommandsListHandler({
       inbox,
-      authorizer: staticAuthorizer({ grants: { alice: ["*"] } }),
+      authorizer: staticGrants({ grants: { alice: ["*"] } }),
     });
     const reply = (await handler({ sessionId: "s1" }, { principal: "alice" })) as {
       commands: Array<{ method: string; command: CommandInfo }>;
@@ -308,7 +267,7 @@ describe("commands/list — discovery", () => {
     const { inbox } = lane();
     const handler = createCommandsListHandler({
       inbox,
-      authorizer: staticAuthorizer({ grants: {} }),
+      authorizer: staticGrants({ grants: {} }),
     });
     const reply = (await handler({ sessionId: "s1" }, { principal: "mallory" })) as {
       commands: unknown[];
