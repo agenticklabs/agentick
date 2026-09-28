@@ -64,14 +64,20 @@ These principles drive every package boundary and import in v2. **Read
 for the full reasoning. Summary:**
 
 - **Built-in extensions are not "built in." They are _bundled_.** Timeline,
-  knobs, state, gates are private workspace packages that follow the
-  same architectural pattern as optional extensions (sandbox, mcp). The
-  metapackage (`agentick`) bundles the built-ins; optionals are
-  separate npm installs. No code-level distinction between the two.
-- **`HookBridges` in `@agentick/spec` is an empty seed.** Every harness
-  package — built-in or optional — augments it via TypeScript module
-  augmentation (`declare module "@agentick/spec"`). Spec does NOT
-  hardcode foundational slots.
+  knobs, state, gates are workspace packages that follow the same
+  architectural pattern as optional extensions (sandbox, mcp). The
+  metapackage bundles the built-ins (`agentick` = the React-free framework,
+  `agentick/react` = the React surface, `agentick/server`, `/client`,
+  `/client/react`, `/stores`, `/testing`); optionals are separate installs.
+  No code-level distinction between the two.
+- **Harness slots on `HookBridges` come from module augmentation.** Every
+  harness package augments it (`declare module "@agentick/spec"`). Spec
+  keeps only the core bridges (`data`, `loop`, `session`, `tools`, `models`).
+- **Capability lives in the framework; compilers wrap it.** Every capability
+  is a compiler-agnostic primitive (`defineX()`, a `createApp` slot, a handler
+  `ctx` slot, a node builder). Compilers expose it through thin wrappers.
+  Review check: could a second compiler get this capability without copying
+  code from this diff?
 - **Per-harness package layout (the convention):**
   ```
   @agentick/<harness>/
@@ -99,8 +105,8 @@ for the full reasoning. Summary:**
   ITSELF, using protocol mocks where bridges are needed. Cross-harness
   integration tests live in `@agentick/session` (which depends on all
   the harnesses it integrates) or in the public metapackage.
-- **Shipping ≠ architecture.** Built-ins ship as private workspace
-  packages bundled into the `agentick` metapackage. Optional extensions
+- **Shipping ≠ architecture.** Built-ins ship bundled into the `agentick`
+  metapackage. Optional extensions
   ship as public packages installed separately. The pattern at the
   code level is identical between them.
 
@@ -133,70 +139,71 @@ When refactoring:
 
 README content: Purpose, Usage examples, API reference, Patterns.
 
+### Compilers
+
+An agent is a root the compiler renders before every model call. Three compilers,
+same capabilities, identical model requests (parity-tested):
+
+| Compiler     | Import           | Root                                            |
+| ------------ | ---------------- | ----------------------------------------------- |
+| React        | `agentick/react` | a React element: `createApp(<Agent />)`         |
+| agentick JSX | `agentick`       | JSX via `/** @jsxImportSource agentick */`      |
+| Function     | `agentick`       | `createApp((ctx) => [system("…"), timeline()])` |
+
+Function roots read state through `ctx` (`ctx.knob`, `ctx.state`, `ctx.history`,
+`ctx.model`, `ctx.session`); components are `component((props, ctx, position) => nodes)`.
+React hooks read the same assembled context (`useAgentContext`). Files that write
+lowercase agent tags in React opt in with `/** @jsxImportSource agentick/react */`.
+
+### The render rule
+
+**Only what you declare reaches the model.** Capabilities (tools, the model,
+generation settings, sandbox) count when declared anywhere: config or the tree.
+Content (instructions, the conversation, resources, MCP server info, knobs) reaches
+the model only where the root places it, in order. There is no implicit
+conversation: every agent places `<Timeline />` / `timeline()`. Registered but
+unplaced content logs `UNPLACED_CONTENT`. `defineTimeline()` configures storage,
+not placement. Order content by volatility: stable first, the conversation, then
+volatile state (`<Knobs />` last) for prompt-cache reuse. Narration (`_summary`)
+is opt-in (`narrate: true`).
+
 ### Primitives vs Patterns
 
 The framework provides **building blocks**, not opinions.
 
-| Primitive                      | Purpose                                                              |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `<Timeline>`                   | Conversation history (IS the conversation — filter/compact/render)   |
-| `<Tool>`                       | Function the model can call                                          |
-| `<Section>`                    | Content rendered to model context                                    |
-| `<Message>`                    | Message added to timeline                                            |
-| Signals/hooks                  | Reactive state management                                            |
-| Channels                       | Real-time sync between session and UI                                |
-| `knob()`                       | Config-level knob descriptor (detected by `isKnob()`)                |
-| `useKnob()`                    | Model-visible, model-settable reactive state                         |
-| `<Knobs />`                    | Knob section + set_knob tool (default, render prop, or provider)     |
-| `useTimeline()`                | Direct read/write access to session timeline                         |
-| `use()` on tools               | Bridge render-time context (React Context, hooks) into tool handlers |
-| `<MCP>`                        | Connect to MCP servers (tools + progressive resource discovery)      |
-| `<Sandbox>`                    | Sandboxed execution (provider-backed, tree-scoped tools)             |
-| `use` / `guard` / `hook`       | Interceptors on any operation — the v2 replacement for a runner bag  |
-| `exposure: ["dispatch"]` tools | Visibility: tool hidden from model, only reachable via dispatch      |
-| `dispatch()`                   | Invoke any tool by name/alias without model involvement (Procedure)  |
+| Primitive (React / function)                                   | Purpose                                                                             |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `<Timeline>` / `timeline({ render })`                          | Places the conversation (filter, window, token budget, compaction)                  |
+| `createTool` → `<Weather />`, `<Tool>` / `tool()`              | Function the model can call; mounted where it applies                               |
+| `defineTool`                                                   | Core tool definition; `<Tool definition={…} />`, `tool()`, `createApp({ tools })`   |
+| `<Section>` / `section()`                                      | Content rendered to model context                                                   |
+| `<Message>` / `messages()`                                     | Literal messages                                                                    |
+| `<Model>` / `model()`                                          | Model and generation settings from the tree, reactive per step                      |
+| `useKnob()` / `ctx.knob()`                                     | Model-visible, model-settable state                                                 |
+| `<Knobs />` / `knobs()`                                        | Places the knobs section + the `knob_set` tool                                      |
+| `useSessionState()` / `ctx.state()`                            | Session state the model never sees; handlers write via `ctx.state`                  |
+| `useHistory()` / `ctx.history`                                 | Read-only committed entries (compute from them; place via timeline)                 |
+| `<Resources>` / `resources()`, `<McpServers>` / `mcpServers()` | Place the resource catalog / connected MCP servers                                  |
+| `withMCP`                                                      | Connect MCP servers (tools, resources, prompts)                                     |
+| `<Sandbox>` / `defineSandbox`                                  | Sandboxed execution                                                                 |
+| `use` / `guard` / `hook`                                       | Interceptors on any operation; `model:resolve` and `tool:confirm` are interceptable |
+| `exposure: ["dispatch"]` tools                                 | Tool hidden from the model, reachable via dispatch                                  |
+| `dispatch()`                                                   | Invoke any tool by name without the model                                           |
+| Channels                                                       | Real-time sync between session and UI                                               |
 
-#### Semantic Components (`packages/compiler-react/src/react/components/semantic.tsx`)
+#### Components (`packages/compiler-react/src/react/components/`)
 
-Use these instead of raw markdown strings in JSX. They compile to renderer-appropriate output.
-
-| Component                           | Purpose                                                        |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `<H1>`–`<H3>`, `<Header level={n}>` | Headings                                                       |
-| `<Paragraph>`                       | Paragraph block                                                |
-| `<List>`                            | List container (`ordered`, `task` props)                       |
-| `<ListItem>`                        | List item (`checked` prop for task lists)                      |
-| `<Table>`                           | Table (`headers`/`rows` props, or `<Row>`/`<Column>` children) |
-| `<Row>`, `<Column>`                 | Table row and column                                           |
-
-#### Content Block Components (`packages/compiler-react/src/react/components/`)
-
-Typed content blocks for composing rich message content:
-
-| Component            | Purpose                              |
-| -------------------- | ------------------------------------ |
-| `<Text>`             | Text block (children or `text` prop) |
-| `<Image>`            | Image (`source: MediaSource`)        |
-| `<Code>`             | Code block (`language` prop)         |
-| `<Json>`             | JSON data block (`data` prop)        |
-| `<Document>`         | Document attachment                  |
-| `<Audio>`, `<Video>` | Media blocks                         |
-
-#### Message Role Components (`packages/compiler-react/src/react/components/semantic.tsx`)
-
-| Component     | Purpose                                |
-| ------------- | -------------------------------------- |
-| `<System>`    | System prompt message                  |
-| `<User>`      | User message                           |
-| `<Assistant>` | Assistant message                      |
-| `<Event>`     | Event entry — see event blocks below   |
-| `<Grounding>` | Semantic wrapper for grounding context |
+Plain HTML is the markup surface (`<h2>`, `<p>`, `<ul>`, `<strong>`). Also:
+`<H1>`–`<H3>`, `<Paragraph>`; content blocks `<Text>`, `<Image>`, `<Code>` (pass
+`text`), `<Audio>`, `<Video>`, `<ToolResult>`, and lowercase `<json data>`,
+`<document>`; roles `<System>`, `<User>`, `<Assistant>`, `<Grounding>`, `<Event>`,
+`<Message>`; `<Output schema>` for structured answers.
 
 #### Events
 
-The preferred authoring surface is the PascalCase components — position-aware
-(via `MessageScopeContext`): at the top level each forms its own `event`-role
-entry; inside any message it contributes just its block.
+The PascalCase components are position-aware (via `MessageScopeContext`): at the
+top level each forms its own `event`-role entry; inside any message it contributes
+just its block.
 
 | Component       | Shape                                        |
 | --------------- | -------------------------------------------- |
@@ -213,85 +220,87 @@ entry; inside any message it contributes just its block.
 </Event>
 ```
 
-Escape hatches: the underscored intrinsics (`<system_event>` etc. — the wire
-records the components lower to, 1:1, non-colliding by construction);
-`<Event key={entry.id} {...entry} />` for verbatim replay of a stored entry;
-and the `text` field, which replaces the formatter-derived body — authoring
-`text` by hand freezes a rendering into the durable timeline, so reach for it
-only to override.
+Escape hatches: the underscored intrinsics (`<system_event>` etc., the wire records
+the components lower to); `<Event key={entry.id} {...entry} />` to replay a stored
+entry; and the `text` field, which freezes a rendering into the durable timeline,
+so use it only to override.
 
 #### Application-defined tags
 
-Any lowercase JSX tag containing a hyphen is the application's semantic tag
-(the custom-elements rule): `<relevant-context source="rag">…</relevant-context>`
-typechecks with zero declaration and lowers to a `<custom>` block in every
-formatter. Single-word unknown tags stay reserved (typo safety +
-wrapper-component passthrough). Content blocks are parents, never children —
-a native block inside a custom tag's subtree drops with a `BLOCK_NOT_NESTABLE`
-diagnostic; place it as a sibling.
+Any lowercase JSX tag containing a hyphen is the application's semantic tag:
+`<relevant-context source="rag">…</relevant-context>` lowers to a `<custom>` block
+in every formatter. It typechecks with zero declaration in files on the `agentick`
+or `agentick/react` JSX source. Single-word unknown tags stay reserved. Content
+blocks are parents, never children: a native block inside a custom tag's subtree
+drops with `BLOCK_NOT_NESTABLE`; place it as a sibling.
 
 #### Model selection
 
-The model is a `createApp({ model })` option, overridable per send and per
-tick via tree-declared model registrations (`useModelRegistration`, the
-`<model-declaration>` intrinsic — ADR 56). Precedence: tick IR > send >
-session. There are NO model JSX components: the `<Model>` sugar is deferred
-(ADR 56 slice 1) and per-provider components (`<OpenAIModel>`, …) were
-explicitly rejected.
+An adapter is accepted everywhere a model is set: `createApp({ model })`,
+`createSession({ model })`, `send({ model })`, `session.model.setModel()`, and
+`<Model model={…} />` / `model()` in the tree. Resolution is the interceptable
+`model:resolve` command; its default precedence is tree > send > session > app.
+The resolved model is the only model anything sees for that step.
 
 **See `packages/compiler-react/README.md` for the complete JSX reference.**
 
-Patterns (todos, artifacts, memory) are **state parallel to the timeline** - built by users from primitives.
+Patterns (todos, artifacts, memory) are **state parallel to the timeline**, built from primitives.
 
 ### Stateful Tool Pattern
 
-Recommended for managed collections. A tool has NO `render` option in v2 —
-the handler mutates state (`ctx.setState` or a service), and a separate
-component in the agent tree renders the model-visible view:
+A tool has NO `render` option. The handler writes state (`ctx.state` or a service),
+and a component renders the model-visible view:
 
 ```tsx
-export const MyStatefulTool = createTool({
-  name: "my_tool",
-  description: "...",
-  input: schema,
-  handler: async (input, { ctx }) => {
-    const result = MyService.doAction(input);
-    ctx.setState("lastResult", result);
-    return [{ type: "text", text: "Done" }];
+export const AddTodo = createTool({
+  name: "add_todo",
+  description: "Add a todo",
+  inputSchema: z.object({
+    text: z.string(),
+  }),
+  handler: async ({ text }, { ctx }) => {
+    ctx.state!.update("todos", (todos: string[] = []) => [...todos, text]);
+    return "Added.";
   },
 });
 
-export function MyStateSection() {
+export function Todos() {
+  const [todos] = useSessionState<string[]>("todos", []);
   return (
-    <Section id="my-state">
-      <H2>Current State</H2>
-      <Json data={MyService.getState()} />
+    <Section id="todos" title="Todos">
+      <ul>
+        {todos.map((todo) => (
+          <li key={todo}>{todo}</li>
+        ))}
+      </ul>
     </Section>
   );
 }
 ```
 
-### Dependency Injection into Tool Handlers (ADR 66)
+### Dependency Injection into Tool Handlers
 
 Tool handlers run at **dispatch** time, separate from render. Two ways to reach what they need:
 
-**`ctx` — dispatch-resolved (the default).** Session/app-scoped harnesses are typed slots on the handler `ctx`, resolved fresh at dispatch from the live bridge: `ctx.elicit`, `ctx.tasks`, `ctx.resource`, `ctx.tools` (dispatch sibling tools — same door and exposure gate as `session.tools`), `ctx.log`, `ctx.progress`, `ctx.sandbox`. Optional slots (sandbox, etc.) are contributed by their packages via module augmentation of `ToolHandlerCtxExtensions` — guard with `?`:
+**`ctx` — dispatch-resolved (the default).** Session/app-scoped capabilities are typed slots on the handler `ctx`, resolved at dispatch: `ctx.elicit`, `ctx.tasks`, `ctx.resource`, `ctx.state`, `ctx.tools`, `ctx.log`, `ctx.progress`, `ctx.sandbox`, `ctx.delegation`. Optional slots are contributed by module augmentation of `ToolHandlerCtxExtensions`; guard with `?`:
 
 ```typescript
-const ShellTool = createTool({
+const Shell = createTool({
   name: "shell",
   description: "Execute a command in the sandbox",
-  input: z.object({ command: z.string() }),
+  inputSchema: z.object({
+    command: z.string(),
+  }),
   handler: async ({ command }, { ctx }) => {
-    const sandbox = ctx.sandbox?.get("primary"); // dispatch-resolved from the live bridge
-    if (!sandbox) return [{ type: "text", text: "no sandbox mounted" }];
-    const result = await sandbox.exec(command);
-    return [{ type: "text", text: result.stdout }];
+    const sandbox = ctx.sandbox?.get("primary");
+    if (!sandbox) return "no sandbox mounted";
+    const result = await sandbox.exec({ command });
+    return result.stdout;
   },
 });
 ```
 
-**`use()` — render-captured (the escape hatch).** For genuinely _tree-positional_ context — a value set by an ancestor provider, reachable only during render (a custom React Context). `use()` runs at render, captures from the component tree, and passes the result to the handler as `deps` (merged with `{ ctx }`). Reserve it for tree-positional context; session/app harnesses belong on `ctx`. Direct `.run()` calls get `undefined` deps.
+**`use()` — render-captured (the escape hatch).** For tree-positional context (a value from an ancestor provider, reachable only during render). `use()` runs at render and its result reaches the handler as `use`, bound per mount and per session. Reserve it for tree-positional context; session/app capabilities belong on `ctx`. `Weather.handler(input, { ctx, use })` can be called directly in tests.
 
 The workspace is the v2 package tree under **`packages/`**. v1 lives on and
 versions from `master`; this branch (`feat/v2`) is the v2 line.
