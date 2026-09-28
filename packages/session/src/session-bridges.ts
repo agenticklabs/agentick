@@ -32,6 +32,7 @@ import type {
   EventBus,
   HookBridges,
   LoopBridge,
+  ModelRealizer,
   MessageInbox,
   OperationJournal,
   ProtocolEvent,
@@ -129,17 +130,14 @@ export interface SessionHookBridges extends HookBridges {
    */
   readonly loop: RecordingLoopBridge;
   readonly data: InMemoryDataBridge;
-  /**
-   * Model registration bridge (ADR 56). The session builds one per
-   * mount; `useModelRegistration` registers tree-declared models on it
-   * and the loop's `resolveModel` closes over it. Non-optional here (the
-   * session always wires it) even though `HookBridges.models` is optional.
-   */
+  /** Where `<Model>` registers; always wired by the session (ADR 56). */
   readonly models: InMemoryModelBridge;
 }
 
 export interface BuildSessionBridgesOptions {
   readonly toolBridge?: ToolBridge;
+  /** Realizes the adapters `<Model>` registers. */
+  readonly realizeModel?: ModelRealizer;
   /**
    * Extension-provided bridges. Merged into the bundle by name —
    * adopters install extensions (`@agentick/sandbox`, etc.) via
@@ -341,7 +339,7 @@ export function buildSessionBridges(
     tasks,
     resources,
     data: new InMemoryDataBridge(),
-    models: new InMemoryModelBridge(),
+    models: new InMemoryModelBridge(omitUndefined({ realize: options.realizeModel })),
     loop: recordingLoopBridge(),
     session: sessionBridgeFor(store),
     ...omitUndefined({ tools: options.toolBridge }),

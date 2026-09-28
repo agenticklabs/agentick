@@ -77,10 +77,8 @@ export interface RenderContext {
    * with zero model-layer coupling — the same choice `contextInfo` made
    * for the window. Enables *rendering for the model you'll call*
    * (per-model tool descriptions / formatting / reasoning scaffolds).
-   *
-   * Today the model is construction-bound (`session.target`), so this is
-   * stable across ticks. TODO(trail-per-tick-model): under #169 it's
-   * IR-derived per tick and a change re-resolves this slot.
+   * It is the step's resolved model: a render that assumed another is
+   * re-rendered once with this one.
    */
   readonly activeModel?: Pick<ExecutionTarget, "provider" | "modelId" | "capabilities">;
   /**

@@ -7,7 +7,7 @@
  * (`if (session.model.current)`) must WORK on a session built without a model;
  * the no-op handle stands for exactly that case.
  *
- * The mutation half keeps rejecting: `setModel` / `setTarget` on a callback
+ * The mutation half keeps rejecting: `setModel` on a callback
  * session have nowhere to write, and that IS a configuration error. Reads
  * degrade, writes complain — the same split `noopKnobsHandle` /
  * `noopStateHandle` / `noopGatesHandle` already follow in this module.
@@ -65,12 +65,9 @@ describe("defineSession — model-less session's model handle", () => {
     expect(modelId).toBe("none");
   });
 
-  it("the MUTATION paths still reject with a configuration message", async () => {
+  it("setModel still rejects with a configuration message", async () => {
     const session = modellessSession("modelless-3");
     await expect(session.model.setModel({} as RegisteredModel)).rejects.toThrow(/not configured/);
-    await expect(
-      session.model.setTarget({ kind: "language-model", provider: "p", modelId: "m" }),
-    ).rejects.toThrow(/not configured/);
   });
 
   it("interceptor registration is inert but returns a callable unsubscribe", () => {

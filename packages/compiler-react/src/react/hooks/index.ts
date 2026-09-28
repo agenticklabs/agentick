@@ -1,6 +1,6 @@
 export { useData } from "./use-data.js";
 export { useLoopControl } from "./use-loop-control.js";
-export { useSession } from "./use-session.js";
+export { useSessionInfo } from "./use-session-info.js";
 export { useOnTickStart } from "./use-on-tick-start.js";
 export { useOnTickEnd } from "./use-on-tick-end.js";
 export { useOnExecutionStart } from "./use-on-execution-start.js";

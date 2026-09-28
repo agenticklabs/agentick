@@ -185,11 +185,11 @@ That bag lands on the adapter's own `target.providerOptions`, which is what the 
 
 | Layer                                                        | Wins over        |
 | ------------------------------------------------------------ | ---------------- |
-| `<model providerOptions={…}>` in the tree — this render only | everything below |
+| `<Model providerOptions={…}>` in the tree — this render only | everything below |
 | `anthropic(model, { providerOptions })` — this adapter       | the target's bag |
 | `anthropic(model, { target })` — the target you declared     | —                |
 
-The fold is per provider namespace, one level deep, the more specific bag winning key by key — so a tree-level `thinking` **replaces** the factory's whole object rather than merging into it. The bag is opaque: nothing in it is read or validated. A per-call `SendInput.target` is the exception, replacing the target outright, bag included.
+The fold is per provider namespace, one level deep, the more specific bag winning key by key — so a tree-level `thinking` **replaces** the factory's whole object rather than merging into it. The bag is opaque: nothing in it is read or validated.
 
 ## Provider-executed tools
 

@@ -261,7 +261,7 @@ async function runCosted(setup: RunSetup): Promise<RunOutcome> {
     stateApplicator: applicator,
     maxTicks: setup.maxTicks ?? 5,
     ...(setup.costResolver !== undefined ? { costResolver: setup.costResolver } : {}),
-    resolveModel: (ref) => registered.get(ref),
+    resolveModelRef: (ref) => registered.get(ref),
   };
 
   const events: LoopExecutionEvent[] = [];

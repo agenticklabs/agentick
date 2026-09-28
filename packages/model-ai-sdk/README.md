@@ -172,7 +172,7 @@ It lands on the adapter's own `target.providerOptions`, which is what the app an
 | `aisdk(model, { providerOptions })` — this adapter           | the target's bag |
 | `aisdk(model, { target })` — the target you declared         | —                |
 
-The fold is per provider namespace, one level deep, the more specific bag winning key by key — so a tree-level object-valued knob **replaces** the factory's whole object rather than merging into it. The bag is opaque: nothing in it is read or validated. A per-call `SendInput.target` is the exception, replacing the target outright, bag included.
+The fold is per provider namespace, one level deep, the more specific bag winning key by key — so a tree-level object-valued knob **replaces** the factory's whole object rather than merging into it. The bag is opaque: nothing in it is read or validated.
 
 ## The honest gaps
 

@@ -168,8 +168,8 @@ export interface DefineSessionInput<P = unknown> {
    * Model selection / swap facade for the augmented
    * `SessionHarnessProtocol.model` slot (ADR 89 §2). Omit to get a no-op stub
    * whose `current` reads `undefined` (a callback session owns no model
-   * default, which the handle's contract calls legal) and whose `setModel` /
-   * `setTarget` reject with "not configured". Supply a real
+   * default, which the handle's contract calls legal) and whose `setModel`
+   * rejects with "not configured". Supply a real
    * {@link ModelSelectionHandle} to expose model swap/interception.
    */
   readonly model?: ModelSelectionHandle;
@@ -544,8 +544,8 @@ function noopGatesHandle(): GatesHandle {
  * types it `RegisteredModel | undefined` precisely because a model-less session
  * is legal (the model is enforced at execution time), so
  * `if (session.model.current)` is the documented read and must not blow up.
- * `setModel` / `setTarget` have nowhere to write, which IS a configuration
- * error, so they keep rejecting.
+ * `setModel` has nowhere to write, which IS a configuration error, so it
+ * rejects.
  */
 function noopModelHandle(): ModelSelectionHandle {
   const message =
@@ -556,7 +556,6 @@ function noopModelHandle(): ModelSelectionHandle {
       return undefined;
     },
     setModel: () => Promise.reject(new Error(message)),
-    setTarget: () => Promise.reject(new Error(message)),
     use: () => unsubscribe,
     guard: () => unsubscribe,
   };

@@ -1,22 +1,16 @@
 /**
- * `session.model.setModel(adapter)` — the ergonomic-parity overload (ADR 89
- * §2). `createApp({ model: openai("gpt-4o") })` wraps an adapter at
- * construction; `setModel` accepts the SAME adapter sugar at runtime by way of
- * the app-injected `buildModelExecutor` builder. A BYO-executor app injects no
- * builder, so the adapter overload throws `ModelExecutorBuilderMissingError`.
+ * `session.model.setModel` and `send({ model })` accept the same adapter
+ * `createApp({ model })` does: every app injects a realizer, BYO-executor
+ * apps included.
  */
 
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FakeLanguageModelExecutor, LanguageModelExecutor } from "@agentick/model-executor";
 import { scriptedAdapter } from "@agentick/model/testing";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
-import {
-  ModelExecutorBuilderMissingError,
-  type ExecutionTarget,
-  type RegisteredModel,
-} from "@agentick/spec";
+import type { ExecutionTarget, RegisteredModel } from "@agentick/spec";
 
 import { createApp } from "../react.js";
 
@@ -73,7 +67,7 @@ describe("session.model.setModel(adapter) — ergonomic-parity overload (ADR 89 
     await app.closeApp();
   });
 
-  it("BYO-executor app: setModel(adapter) throws; setModel(RegisteredModel) still works", async () => {
+  it("BYO-executor app: setModel accepts an adapter and a RegisteredModel", async () => {
     const a = replyExec("from-A");
     await a.ready;
     const app = await createApp(React.createElement(MinimalAgent), { modelExecutor: a, target });
@@ -83,10 +77,10 @@ describe("session.model.setModel(adapter) — ergonomic-parity overload (ADR 89 
       (await (await session.send({ messages: [{ role: "user", content: "hi" }] })).result).response,
     ).toBe("from-A");
 
-    // No builder was injected (BYO-executor) — the adapter overload throws.
-    await expect(session.model.setModel(scriptedAdapter("nope"))).rejects.toBeInstanceOf(
-      ModelExecutorBuilderMissingError,
-    );
+    await session.model.setModel(scriptedAdapter("from-adapter"));
+    expect(
+      (await (await session.send({ messages: [{ role: "user", content: "hi" }] })).result).response,
+    ).toBe("from-adapter");
 
     // The RegisteredModel form is unchanged — a hand-built executor swaps in.
     const built = new LanguageModelExecutor(
@@ -131,20 +125,61 @@ describe("model-less app (no model / modelExecutor at construction)", () => {
     await app.closeApp();
   });
 
-  it("a per-send modelExecutor override runs on an otherwise model-less app", async () => {
+  it("send({ model }) runs one send on that adapter and releases it", async () => {
     const app = await createApp(React.createElement(MinimalAgent), {});
     const session = await app.createSession();
-    const exec = replyExec("from-per-send");
-    await exec.ready;
+    const close = vi.spyOn(LanguageModelExecutor.prototype, "close");
 
     const res = await (
       await session.send({
         messages: [{ role: "user", content: "hi" }],
-        modelExecutor: exec,
-        target,
+        model: scriptedAdapter("from-per-send"),
       })
     ).result;
     expect(res.response).toBe("from-per-send");
+    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    await expect(
+      session.send({ messages: [{ role: "user", content: "again" }] }).then((h) => h.result),
+    ).rejects.toMatchObject({ _tag: "NoModelForExecutionError" });
+
+    await app.closeApp();
+  });
+
+  it("send({ model }) with a RegisteredModel runs as-is and is never released", async () => {
+    const app = await createApp(React.createElement(MinimalAgent), {});
+    const session = await app.createSession();
+    const exec = replyExec("from-registered");
+    await exec.ready;
+    const close = vi.spyOn(exec, "close");
+
+    const res = await (
+      await session.send({
+        messages: [{ role: "user", content: "hi" }],
+        model: { modelExecutor: exec, target },
+      })
+    ).result;
+    expect(res.response).toBe("from-registered");
+    expect(close).not.toHaveBeenCalled();
+
+    await app.closeApp();
+  });
+
+  it("createSession({ model }) sets the session default", async () => {
+    const app = await createApp(React.createElement(MinimalAgent), {
+      model: scriptedAdapter("from-app", { provider: "prov-app" }),
+    });
+    const session = await app.createSession({
+      model: scriptedAdapter("from-session", { provider: "prov-session" }),
+    });
+    expect(session.model.current!.target.provider).toBe("prov-session");
+    const res = await (await session.send({ messages: [{ role: "user", content: "hi" }] })).result;
+    expect(res.response).toBe("from-session");
+
+    const other = await app.createSession();
+    const otherRes = await (
+      await other.send({ messages: [{ role: "user", content: "hi" }] })
+    ).result;
+    expect(otherRes.response).toBe("from-app");
 
     await app.closeApp();
   });

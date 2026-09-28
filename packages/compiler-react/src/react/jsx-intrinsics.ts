@@ -59,6 +59,7 @@ import type {
   ResponseFormat,
   SessionMessageRole,
   ToolAnnotations,
+  ToolChoice,
   ToolExposure,
 } from "@agentick/spec";
 
@@ -151,15 +152,13 @@ declare module "react" {
       };
 
       /**
-       * Model selection + per-call provider options. Compiles to
-       * `RenderedTree.config` + `RenderedTree.providerOptions`.
+       * The host element `<Model>` renders: the step's model (`modelRef`, a
+       * ref on the mount's model bridge) and its generation settings.
        */
       model: {
-        /** Model selection — `by-id`. Mutually exclusive with `ref`. */
-        readonly id?: string;
-        /** Model selection — `by-ref` (registry ref). */
-        readonly ref?: string;
+        readonly modelRef?: string;
         readonly responseFormat?: ResponseFormat;
+        readonly toolChoice?: ToolChoice;
         readonly temperature?: number;
         readonly maxOutputTokens?: number;
         readonly topP?: number;
@@ -168,19 +167,6 @@ declare module "react" {
         readonly stopSequences?: readonly string[];
         readonly providerOptions?: ProviderOptions;
         readonly metadata?: Record<string, unknown>;
-        readonly key?: ReactKey;
-      };
-
-      /**
-       * Tree-declared per-tick model (ADR 56). Compiles to
-       * `RenderedTree.declarations.model`. Distinct from `<model>` above,
-       * which drives `RenderedTree.config` (model selection + generation
-       * knobs). `useModelRegistration` renders this — adopters use the
-       * (deferred) `<Model>` sugar rather than the lowercase form.
-       */
-      "model-declaration": {
-        readonly modelRef: string;
-        readonly parameters?: Readonly<Record<string, unknown>>;
         readonly key?: ReactKey;
       };
 

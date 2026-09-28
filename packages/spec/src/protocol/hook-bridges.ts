@@ -77,21 +77,8 @@ export interface HookBridges {
    */
   readonly tools?: ToolBridge;
   /**
-   * Model registration bridge — the live side of ADR 56's tree-declared
-   * per-tick model. Mirrors {@link tools} exactly: the IR carries a
-   * serializable `RuntimeDeclarations.model` (`{ modelRef, parameters }`)
-   * while the run-ready {@link RegisteredModel} (executor + target)
-   * registers here under that `modelRef`. The loop resolves the ref per
-   * tick and runs the resolved model, taking precedence over the send
-   * override and the session/app default.
-   *
-   * Exposed when the session wires a `ModelBridge` into the mount
-   * (reference impl `InMemoryModelBridge` in `@agentick/compiler`).
-   * `compiler-react`'s `useModelRegistration` registers through it at
-   * render time; whoever owns the adapter (the session default, the
-   * deferred `<Model>` sugar) constructs the `RegisteredModel`.
-   *
-   * @see docs/proposals/v2/blueprint/56-tree-declared-model-per-tick.md
+   * Where `<Model>` registers the model its IR declaration names (ADR 56).
+   * Reference impl `InMemoryModelBridge` in `@agentick/compiler`.
    */
   readonly models?: ModelBridge;
   // Foundational and optional harness slots (timeline, knobs, state,
@@ -554,36 +541,55 @@ export interface ToolBridge {
 // ============================================================================
 
 /**
- * The resolved, run-ready model a `modelRef` maps to. Both fields are
- * already spec types, so the loop executor and `compiler-react` thread
- * a `RegisteredModel` WITHOUT importing `@agentick/model` — the spec
- * firewall holds. Post-ADR-52 there is ONE executor that consumes an
- * adapter, so a "per-model executor" is just that one executor
- * constructed with that model's adapter; whoever owns the adapter builds
- * the `RegisteredModel` and registers it.
- *
- * @see docs/proposals/v2/blueprint/56-tree-declared-model-per-tick.md
+ * A run-ready model: the executor and the target it calls. Spec types only, so
+ * the loop and `compiler-react` handle models without importing `@agentick/model`.
  */
 export interface RegisteredModel {
   readonly modelExecutor: ExecutorProtocol<unknown, unknown, LanguageModelExecutionResult>;
   readonly target: ExecutionTarget;
 }
 
+/** Seed. Model packages add their adapter type: `@agentick/model` adds `language`. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface ModelSources {}
+
+/** Anything a seam accepts as "the model": a run-ready model or an adapter. */
+export type ModelSource = RegisteredModel | ModelSources[keyof ModelSources];
+
+export function isRegisteredModel(source: unknown): source is RegisteredModel {
+  return (
+    typeof source === "object" && source !== null && "modelExecutor" in source && "target" in source
+  );
+}
+
+/** A model realized from an adapter, plus the release its owner calls when it is superseded. */
+export interface RealizedModel extends RegisteredModel {
+  release(): Promise<void>;
+}
+
+/** Turns an adapter into an executor on the app's substrate, with the app's interceptors and telemetry. */
+export type ModelRealizer = (source: Exclude<ModelSource, RegisteredModel>) => RealizedModel;
+
 /**
- * The live side of ADR 56 — the exact analogue of {@link ToolBridge}
- * (`handlerRef` in the IR ↔ live handler on the bridge). Maps a
- * serializable `modelRef` (carried in `RuntimeDeclarations.model`) to a
- * live {@link RegisteredModel}. The loop's `resolveModel` closes over an
- * instance and looks the ref up per tick.
- *
- * Implementations MAY accept re-registration on the same `modelRef`
- * (last-writer wins) — needed when a component re-renders with a new
- * captured model value.
- *
- * @see docs/proposals/v2/blueprint/56-tree-declared-model-per-tick.md
+ * Maps the `modelRef` a render declares to the live model behind it (ADR 56).
+ * Registering an adapter defers realization to the first `resolve`; the
+ * returned `Unsubscribe` retires the entry.
  */
 export interface ModelBridge {
-  register(modelRef: string, model: RegisteredModel): Unsubscribe;
-  unregister(modelRef: string): void;
+  register(modelRef: string, source: ModelSource): Unsubscribe;
   resolve(modelRef: string): RegisteredModel | undefined;
+}
+
+/**
+ * The `model:resolve` command input: every layer's candidate for one step.
+ * The default answer is `tree ?? send ?? session`; the session layer holds
+ * the app default unless the session set its own.
+ */
+export interface ModelResolveInput {
+  readonly sessionId: string;
+  readonly executionId?: string;
+  readonly tickId?: string;
+  readonly tree?: RegisteredModel;
+  readonly send?: RegisteredModel;
+  readonly session?: RegisteredModel;
 }

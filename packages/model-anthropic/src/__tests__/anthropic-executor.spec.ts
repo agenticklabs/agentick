@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import type { LanguageModelToolChoice, RenderedTree } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
+import { messagePartFromBlock } from "@agentick/model";
 import type {
   Message as AnthropicMessage,
   MessageCreateParams,
@@ -31,6 +32,7 @@ import {
   mkTarget,
   mkTextDelta,
   mkThinkingDelta,
+  mkSignatureDelta,
   mkInputJsonDelta,
   mkContentBlockStop,
   mkMessageDelta,
@@ -616,6 +618,49 @@ describe("anthropic() adapter — reasoning (G3 native thinking blocks)", () => 
     expect(seen).toContain("reasoning-end");
     expect(seen).toContain("reasoning");
     expect(seen).toContain("content-delta");
+  });
+
+  it("streamed thinking keeps its signature through reconstructRaw", async () => {
+    const stub = new StubAnthropicClient([
+      {
+        kind: "streaming",
+        events: [
+          mkMessageStartEvent({ inputTokens: 4 }),
+          mkContentBlockStartThinking(0),
+          mkThinkingDelta(0, "step "),
+          mkThinkingDelta(0, "by step"),
+          mkSignatureDelta(0, "sig-"),
+          mkSignatureDelta(0, "streamed"),
+          mkContentBlockStop(0),
+          mkContentBlockStartText(1),
+          mkTextDelta(1, "answer"),
+          mkContentBlockStop(1),
+          mkMessageDelta("end_turn", 2),
+          mkMessageStop(),
+        ],
+      },
+    ]);
+    const { exec } = await makeExecutor(stub, { stream: true });
+    const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
+    if (t.outcome !== "succeeded") throw new Error("expected success");
+    const reasoning = t.result.output.find((b) => b.type === "reasoning");
+    expect(reasoning).toMatchObject({
+      type: "reasoning",
+      text: "step by step",
+      providerMetadata: { anthropic: { signature: "sig-streamed" } },
+    });
+
+    const params = anthropic("claude-sonnet-4").prepareRequest({
+      targetInput: {
+        messages: [{ role: "assistant", content: [messagePartFromBlock(reasoning!)!] }],
+      },
+      target: mkTarget(),
+    }) as MessageCreateParams;
+    expect(params.messages[0]!.content).toContainEqual({
+      type: "thinking",
+      thinking: "step by step",
+      signature: "sig-streamed",
+    });
   });
 });
 

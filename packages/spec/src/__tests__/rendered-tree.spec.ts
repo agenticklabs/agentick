@@ -18,7 +18,6 @@ import type {
   LanguageModelTarget,
   MCPDeclaration,
   MessageEntry,
-  ModelSelection,
   OutputDeclaration,
   RenderedTree,
   ResourceDeclaration,
@@ -26,7 +25,6 @@ import type {
   RuntimeDeclarations,
   SemanticMetadata,
   SemanticNode,
-  SpecConfig,
   TextBlock,
   ToolBlock,
   ToolCall,
@@ -216,14 +214,6 @@ describe("@agentick/spec — compiler-facing types", () => {
         renderedWith: { id: "md" },
       };
       expect(tree.text).toBe("free-root");
-    });
-
-    it("SpecConfig allows ModelSelection variants", () => {
-      const byId: ModelSelection = { kind: "by-id", id: "gpt-4o" };
-      const byRef: ModelSelection = { kind: "by-ref", ref: "default" };
-      const cfg: SpecConfig = { model: byId, responseFormat: { type: "text" } };
-      expect(cfg.model).toEqual(byId);
-      expect(byRef.kind).toBe("by-ref");
     });
   });
 

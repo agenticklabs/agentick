@@ -96,9 +96,7 @@ export type { OutputProps } from "./collect/contributors/output.js";
 export { mcpContributor } from "./collect/contributors/mcp.js";
 export type { MCPProps } from "./collect/contributors/mcp.js";
 export { modelContributor } from "./collect/contributors/model.js";
-export type { ModelProps } from "./collect/contributors/model.js";
-export { modelDeclarationContributor } from "./collect/contributors/model-declaration.js";
-export type { ModelDeclarationProps } from "./collect/contributors/model-declaration.js";
+export type { GenerationSettings, ModelProps } from "./collect/contributors/model.js";
 export {
   imageContributor,
   documentContributor,

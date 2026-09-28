@@ -101,9 +101,8 @@ export interface AISDKAdapterOptions {
    * The bag is OPAQUE: never validated or interpreted, forwarded verbatim
    * as the AI SDK's own `providerOptions`. Folded by the canonical
    * `mergeProviderOptions` (per-namespace, one level deep, patch wins), so
-   * precedence reads `<model providerOptions>` (tree) > this >
-   * `target.providerOptions`. A per-call `SendInput.target` REPLACES the
-   * target, bag included.
+   * precedence reads `<Model providerOptions>` (tree) > this >
+   * `target.providerOptions`.
    *
    * @example
    * ```ts
@@ -184,7 +183,7 @@ function getAISDKState(accum: StreamAccumulatorView): AISDKStreamState {
 
 /**
  * Wrap an AI SDK `LanguageModel` as a `LanguageModelAdapter`. Pass it
- * wherever an adapter is accepted — the app's `modelExecutor:` slot,
+ * wherever an adapter is accepted — the app's `model:` slot,
  * `generate({ model: aisdk(openai("gpt-4o")), ... })`, or a
  * hand-constructed `LanguageModelExecutor`.
  *

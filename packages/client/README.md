@@ -105,8 +105,8 @@ over the seed catalog **server-side**, so a client resolving from the seed alone
 would compute a different answer than the server actually used.
 
 **Use the session verb for anything about the current conversation.** It reads
-the session's LIVE target, so it follows a runtime model change — `setModel` /
-`setTarget`, a spawn override, a per-tick `<Model>` — and it answers before the
+the session's LIVE target, so it follows a runtime model change — `setModel`,
+a spawn override, a tree `<Model>` — and it answers before the
 first turn, where message provenance cannot.
 
 ```ts
@@ -263,7 +263,7 @@ server, reachable through `session.timeline.loadOlder()`.
   longest-prefix on a dated model id, `null` for an unknown model, the adopter
   registry beating the seed (the reason the client asks rather than derives),
   the `tokenEstimator` function never crossing the wire — and the session verb
-  following a runtime `setTarget` swap that the app-scoped lookup cannot see.
+  following a runtime `setModel` swap that the app-scoped lookup cannot see.
 - `src/__tests__/bundle.spec.ts` — importing the bundle registers all eleven
   built-in slots, and a session handle self-assembles every one of them with no
   per-capability imports (each asserted down to its read and write members).

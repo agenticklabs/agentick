@@ -32,6 +32,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type {
   ExecutionTarget,
   LanguageModelExecutor,
+  RegisteredModel,
   SessionExecutionHandle,
   SessionHarnessProtocol,
   ToolHandler,
@@ -141,6 +142,11 @@ async function mkExec(name: string, scripted: unknown): Promise<LanguageModelExe
   return exec as unknown as LanguageModelExecutor;
 }
 
+async function mkModel(name: string, scripted: unknown): Promise<RegisteredModel> {
+  const modelExecutor = await mkExec(name, scripted);
+  return { modelExecutor, target: modelExecutor.target };
+}
+
 /** Narrow the spawn() union: no `send` supplied → a `SessionHarnessProtocol`. */
 function asSession(x: SessionExecutionHandle | SessionHarnessProtocol): SessionHarnessProtocol {
   return x as SessionHarnessProtocol;
@@ -191,7 +197,7 @@ async function mkApp() {
           originCallId: ctx.toolCallId,
           send: {
             messages: [{ role: "user", content: "work" }],
-            modelExecutor: await mkExec(`hold-${childId}`, holdScript(`tc-${childId}-gate`)),
+            model: await mkModel(`hold-${childId}`, holdScript(`tc-${childId}-gate`)),
           },
         });
         return [blocks.text(`spawned ${childId}`)];
@@ -225,7 +231,7 @@ async function sendParked(
 ): Promise<SessionExecutionHandle> {
   const handle = await session.send({
     messages: [{ role: "user", content: "go" }],
-    modelExecutor: await mkExec(`hold-${name}`, holdScript(`tc-${name}-gate`)),
+    model: await mkModel(`hold-${name}`, holdScript(`tc-${name}-gate`)),
   });
   // Tests that only assert this stays pending never consume it.
   handle.result.catch(() => undefined);
@@ -296,7 +302,7 @@ describe("session.abort — the cascade option", () => {
     // execution, it did not refuse the next one.
     const again = await root.send({
       messages: [{ role: "user", content: "again" }],
-      modelExecutor: await mkExec("root-again", [endTick("BACK-TO-WORK")]),
+      model: await mkModel("root-again", [endTick("BACK-TO-WORK")]),
     });
     expect((await again.result).response).toContain("BACK-TO-WORK");
 
@@ -341,7 +347,7 @@ describe("execution-scoped cascade", () => {
     // Tick 1 spawns `kid1`; tick 2 parks. Both the turn and its child are live.
     const rootHandle = await root.send({
       messages: [{ role: "user", content: "go" }],
-      modelExecutor: await mkExec("root-spawn-hold", spawnThenHoldScript("tc-a")),
+      model: await mkModel("root-spawn-hold", spawnThenHoldScript("tc-a")),
     });
     await waitFor(() => fixture.entered.includes("kid1") && fixture.entered.includes("root"), {
       description: "turn + child parked",
@@ -363,7 +369,7 @@ describe("execution-scoped cascade", () => {
     const root = asSession(await app.createSession({ sessionId: "root" }));
     const rootHandle = await root.send({
       messages: [{ role: "user", content: "go" }],
-      modelExecutor: await mkExec("root-spawn-end", spawnThenEndScript("tc-a")),
+      model: await mkModel("root-spawn-end", spawnThenEndScript("tc-a")),
     });
     expect((await rootHandle.result).response).toContain("TURN-DONE");
 
@@ -393,13 +399,13 @@ describe("app.abortExecutionTree", () => {
     // Turn A — spawns `kid1`, then ends.
     const turnA = await root.send({
       messages: [{ role: "user", content: "A" }],
-      modelExecutor: await mkExec("turn-a", spawnThenEndScript("tc-a")),
+      model: await mkModel("turn-a", spawnThenEndScript("tc-a")),
     });
     await turnA.result;
     // Turn B — spawns `kid2`, then ends. Its fan-out is not A's business.
     const turnB = await root.send({
       messages: [{ role: "user", content: "B" }],
-      modelExecutor: await mkExec("turn-b", spawnThenEndScript("tc-b")),
+      model: await mkModel("turn-b", spawnThenEndScript("tc-b")),
     });
     await turnB.result;
     await waitFor(() => fixture.entered.includes("kid1") && fixture.entered.includes("kid2"), {
@@ -463,12 +469,12 @@ describe("app.executionTreeContains", () => {
 
     const turnA = await root.send({
       messages: [{ role: "user", content: "A" }],
-      modelExecutor: await mkExec("turn-a", spawnThenEndScript("tc-a")),
+      model: await mkModel("turn-a", spawnThenEndScript("tc-a")),
     });
     await turnA.result;
     const turnB = await root.send({
       messages: [{ role: "user", content: "B" }],
-      modelExecutor: await mkExec("turn-b", spawnThenEndScript("tc-b")),
+      model: await mkModel("turn-b", spawnThenEndScript("tc-b")),
     });
     await turnB.result;
     await waitFor(() => fixture.entered.includes("kid1") && fixture.entered.includes("kid2"), {
@@ -515,12 +521,12 @@ describe("app.sessionTreeContains + app.sessionTree", () => {
 
     const turnA = await root.send({
       messages: [{ role: "user", content: "A" }],
-      modelExecutor: await mkExec("turn-a", spawnThenEndScript("tc-a")),
+      model: await mkModel("turn-a", spawnThenEndScript("tc-a")),
     });
     await turnA.result;
     const turnB = await root.send({
       messages: [{ role: "user", content: "B" }],
-      modelExecutor: await mkExec("turn-b", spawnThenEndScript("tc-b")),
+      model: await mkModel("turn-b", spawnThenEndScript("tc-b")),
     });
     await turnB.result;
     await waitFor(() => fixture.entered.includes("kid1") && fixture.entered.includes("kid2"), {

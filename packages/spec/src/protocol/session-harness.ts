@@ -332,28 +332,19 @@ export interface SendInput<P = unknown, T = unknown> {
    */
   readonly internal?: boolean;
   /**
-   * Per-call model-executor override. The session uses this
-   * model-executor for this single send instead of the app-supplied
-   * default. Typed `LanguageModelExecutor` (factory-form is resolved at
-   * App construction; per-call switching needs an already-constructed
-   * instance).
+   * This send's model. A tree `<Model model>` still wins; an adapter is
+   * realized for this send and released when it settles. Never crosses the wire.
    */
-  readonly modelExecutor?: import("./executor.js").LanguageModelExecutor;
-  /**
-   * Per-call execution target override. Useful when reusing a single
-   * executor across multiple modelIds (e.g., switching to gpt-4o-mini
-   * for cheap intermediate steps) without rebuilding the executor.
-   */
-  readonly target?: import("../data/execution-target.js").ExecutionTarget;
+  readonly model?: import("./hook-bridges.js").ModelSource;
   /**
    * Per-call streaming flag. Overrides session + app defaults.
    *
    * Cascade resolution (most specific wins):
    *   SendInput.stream  >  CreateSessionInput.streaming
    *                     >  AppHarnessOptions.streaming
-   *                     >  capability default (true when
-   *                        `executor.executeStream` exists AND
-   *                        `target.capabilities.supportsStreaming` ≠ false)
+   *                     >  true, per step: the step's model streams when its
+   *                        executor has `executeStream` and its target does
+   *                        not set `supportsStreaming: false`
    *
    * When `true`: the loop uses `executor.executeStream` (if available);
    * the handle iterator yields delta-level `StreamEvent`s as they arrive.

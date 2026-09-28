@@ -38,6 +38,7 @@ const miniRun: EvalResult = {
     { name: "write_file", input: {}, outcome: "succeeded", at: 3 },
     { name: "run_shell", input: {}, outcome: "failed", at: 4 },
   ],
+  models: [],
 };
 
 const fullRun: EvalResult = {
@@ -57,6 +58,7 @@ const fullRun: EvalResult = {
     { name: "write_file", input: {}, outcome: "succeeded", at: 2 },
     { name: "run_shell", input: {}, outcome: "succeeded", at: 3 },
   ],
+  models: [],
 };
 
 const matrix: MatrixResult<{ model: string }> = {

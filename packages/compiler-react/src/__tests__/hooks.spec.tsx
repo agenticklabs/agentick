@@ -9,7 +9,7 @@ import { useData } from "../react/hooks/use-data.js";
 // useKnob's integration coverage lives in
 // packages/knobs/src/__tests__/integration-with-compiler.spec.tsx.
 import { useLoopControl } from "../react/hooks/use-loop-control.js";
-import { useSession } from "../react/hooks/use-session.js";
+import { useSessionInfo } from "../react/hooks/use-session-info.js";
 import { extractText } from "@agentick/spec";
 import type { HookBridges } from "@agentick/spec";
 
@@ -194,13 +194,13 @@ describe("useLoopControl", () => {
   });
 });
 
-describe("useSession", () => {
+describe("useSessionInfo", () => {
   it("returns the session bridge snapshot", async () => {
     const bridges = fakeBridges({ sessionId: "s_42" });
     const harness = await makeHarness();
 
     function App() {
-      const s = useSession();
+      const s = useSessionInfo();
       return React.createElement("message", { role: "user" }, `sid=${s.id}`);
     }
 

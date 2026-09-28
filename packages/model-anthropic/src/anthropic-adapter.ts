@@ -183,8 +183,7 @@ export interface AnthropicAdapterOptions {
    * The bag is OPAQUE: never validated or interpreted, spread last onto
    * the request. Folded by the canonical `mergeProviderOptions`
    * (per-namespace, one level deep, patch wins), so precedence reads
-   * `<model providerOptions>` (tree) > this > `target.providerOptions`.
-   * A per-call `SendInput.target` REPLACES the target, bag included.
+   * `<Model providerOptions>` (tree) > this > `target.providerOptions`.
    *
    * @example
    * ```ts
@@ -219,13 +218,15 @@ const DEFAULT_MODEL = "claude-3-5-sonnet-latest";
  * Anthropic. Tracks per-block kind (so `content_block_stop` can
  * dispatch to the right finalize action), tool callIds keyed by
  * Anthropic's block index (so `input_json_delta` knows which callId
- * to use), and the redacted-thinking opaque data blob.
+ * to use), the thinking signature accumulated from `signature_delta`,
+ * and the redacted-thinking opaque data blob.
  */
 interface AnthropicStreamState {
   id: string;
   stopSequence: string | null;
   blockKind: Map<number, "text" | "thinking" | "tool_use" | "redacted_thinking">;
   toolCallIdByBlock: Map<number, string>;
+  signatureByBlock: Map<number, string>;
   redactedData: Map<number, string>;
 }
 
@@ -237,6 +238,7 @@ function getAnthropicState(accum: StreamAccumulatorView): AnthropicStreamState {
       stopSequence: null,
       blockKind: new Map(),
       toolCallIdByBlock: new Map(),
+      signatureByBlock: new Map(),
       redactedData: new Map(),
     };
     accum.providerExtra = s;
@@ -246,7 +248,7 @@ function getAnthropicState(accum: StreamAccumulatorView): AnthropicStreamState {
 
 /**
  * Construct the Anthropic `LanguageModelAdapter`. Pass it wherever an
- * adapter is accepted — the app's `modelExecutor:` slot (wrapped in the ONE
+ * adapter is accepted — the app's `model:` slot (wrapped in the ONE
  * `LanguageModelExecutor`), `generate({ model:
  * anthropic("claude-sonnet-5"), ... })`, or a hand-constructed
  * executor.
@@ -425,8 +427,13 @@ export function anthropic(
             });
           } else if (delta.type === "thinking_delta") {
             out.push({ type: "reasoning-delta", blockIndex: idx, delta: delta.thinking });
+          } else if (delta.type === "signature_delta") {
+            state.signatureByBlock.set(
+              idx,
+              (state.signatureByBlock.get(idx) ?? "") + delta.signature,
+            );
           }
-          // signature_delta + citations_delta: ignored (G3 §10.4/§10.5).
+          // citations_delta: ignored (G3 §10.5).
           break;
         }
         case "content_block_stop": {
@@ -530,7 +537,7 @@ export function anthropic(
           content.push({
             type: "thinking",
             thinking: accum.reasoningByBlock.get(idx) ?? "",
-            signature: "",
+            signature: state.signatureByBlock.get(idx) ?? "",
           } as AnthropicThinkingBlock);
           continue;
         }
@@ -902,21 +909,20 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
           break;
         }
         case "reasoning": {
-          // Round-trip signed thinking verbatim (CB-BLOCKER-1). A
-          // redacted block replays its opaque `data`; a normal block
-          // replays `thinking` + `signature`. Anthropic requires the
-          // signed block replayed unchanged on the next turn.
+          // Anthropic requires signed thinking replayed verbatim (CB-BLOCKER-1);
+          // reasoning with no Anthropic signature is another dialect's and drops.
           const redactedData = reasoningRedactedData(part);
+          const signature = reasoningSignature(part);
           if (redactedData !== undefined) {
             content.push({
               type: "redacted_thinking",
               data: redactedData,
             } as RedactedThinkingBlockParam);
-          } else {
+          } else if (signature !== undefined) {
             content.push({
               type: "thinking",
               thinking: part.text,
-              signature: reasoningSignature(part) ?? "",
+              signature,
             } as ThinkingBlockParam);
           }
           break;

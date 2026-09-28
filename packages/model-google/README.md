@@ -221,13 +221,11 @@ Three layers can set the same namespace, most specific winning:
 
 | Layer                                                        | Wins over        |
 | ------------------------------------------------------------ | ---------------- |
-| `<model providerOptions={…}>` in the tree — this render only | everything below |
+| `<Model providerOptions={…}>` in the tree — this render only | everything below |
 | `google(model, { providerOptions })` — this adapter          | the target's bag |
 | `google(model, { target })` — the target you declared        | —                |
 
 The fold is `mergeProviderOptions`: per provider namespace, one level deep, the more specific bag winning key by key. A tree-level `{ google: { seed } }` therefore overrides the factory's `seed` and leaves its `thinkingConfig` alone — but a tree-level `thinkingConfig` **replaces** the factory's whole object rather than merging into it. The bag is opaque: nothing in it is read or validated, it is spread onto the request last.
-
-A per-call `SendInput.target` is the exception — it replaces the target outright, bag included, because it replaces the whole target.
 
 ### Prompt caching is a deliberate no-op here
 

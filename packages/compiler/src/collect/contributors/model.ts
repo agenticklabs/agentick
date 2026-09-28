@@ -1,35 +1,23 @@
 /**
- * Model contributor — `<model>` intrinsic.
- *
- * Produces a partial `SpecConfig` (model selection + generation knobs)
- * and optionally a partial `ProviderOptions` payload. Adapter-specific
- * model components (`<openai>`, `<google>`, …) may register their own
- * contributors that include provider namespaces in `providerOptions`.
- *
- * Props derive from {@link SpecConfig} (minus the transformed `model`
- * selection, which the contributor builds from the `id`/`ref` props) plus
- * a `providerOptions` escape. Every other generation knob — `topP`,
- * `frequencyPenalty`, `presencePenalty`, `stopSequences`, … — forwards by
- * spread, so a new `SpecConfig` field flows through by default; the
- * {@link _conformance} assertion fails `tsc` until it is partitioned.
+ * Model contributor — the `<model>` host element `<Model>` renders. A
+ * `modelRef` declares the step's model (ADR 56); every other prop is a
+ * generation setting, forwarded by spread so a new `SpecConfig` field flows
+ * through — the {@link _conformance} assertion fails `tsc` until it is
+ * partitioned.
  */
 
-import type { ProviderOptions, ModelSelection, SpecConfig } from "@agentick/spec";
+import type { ProviderOptions, SpecConfig } from "@agentick/spec";
 import type { ElementInstance } from "../../host/host-instance.js";
 import type { CollectContext, Contributor } from "../contributor.js";
 import type { IRFragment } from "../fragments.js";
 import { omitUndefined } from "@agentick/utils";
 import type { Exhausted, UnhandledSpecKeys } from "./spec-conformance.js";
 
-/**
- * `<model>` props, derived from {@link SpecConfig}. Deltas: the `model`
- * selection is not authored directly — the contributor builds it from
- * the `id` (`by-id`) / `ref` (`by-ref`) props; `providerOptions` is a
- * per-call provider escape emitted as a separate IR fragment.
- */
-export type ModelProps = Omit<SpecConfig, "model"> & {
-  readonly id?: string;
-  readonly ref?: string;
+/** Generation settings a `<Model>` tunes — the whole of {@link SpecConfig}. */
+export type GenerationSettings = SpecConfig;
+
+export type ModelProps = GenerationSettings & {
+  readonly modelRef?: string;
   readonly providerOptions?: ProviderOptions;
 };
 
@@ -43,31 +31,18 @@ type ModelForwarded =
   | "presencePenalty"
   | "stopSequences"
   | "metadata";
-type ModelSupplied = "model";
-type _conformance = Exhausted<UnhandledSpecKeys<SpecConfig, ModelForwarded, ModelSupplied>>;
+type _conformance = Exhausted<UnhandledSpecKeys<SpecConfig, ModelForwarded, never>>;
 
 export const modelContributor: Contributor = {
   type: "model",
-  contribute(instance: ElementInstance, _ctx: CollectContext): readonly IRFragment[] {
-    const props = instance.props as unknown as ModelProps;
-    const { id, ref, providerOptions, ...specFields } = props;
-
-    const model: ModelSelection | undefined =
-      id !== undefined
-        ? { kind: "by-id", id }
-        : ref !== undefined
-          ? { kind: "by-ref", ref }
-          : undefined;
-
-    // Spread every authored SpecConfig knob (undefined stripped), then
-    // overlay the transformed model selection. New SpecConfig fields ride
-    // the spread; the conformance assertion keeps the partition total.
-    const partial: Partial<SpecConfig> = omitUndefined({
-      ...specFields,
-      ...(model ? { model } : {}),
-    });
+  contribute(instance: ElementInstance, ctx: CollectContext): readonly IRFragment[] {
+    const { modelRef, providerOptions, ...settings } = instance.props as unknown as ModelProps;
+    const partial: Partial<SpecConfig> = omitUndefined(settings);
 
     const out: IRFragment[] = [];
+    if (modelRef !== undefined) {
+      out.push({ kind: "model-declaration", model: { modelRef }, path: ctx.scope.path });
+    }
     if (Object.keys(partial).length > 0) out.push({ kind: "spec-config", partial });
     if (providerOptions && Object.keys(providerOptions).length > 0) {
       out.push({ kind: "provider-options", partial: providerOptions });

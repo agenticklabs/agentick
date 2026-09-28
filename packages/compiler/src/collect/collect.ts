@@ -126,6 +126,21 @@ const duplicateToolName = (name: string): FormatDiagnostic => ({
   metadata: { name },
 });
 
+const multipleModelDeclarations = (
+  first: readonly string[],
+  last: readonly string[],
+): FormatDiagnostic => ({
+  severity: "warning",
+  code: "MULTIPLE_MODEL_DECLARATIONS",
+  message:
+    `Two <Model model> render in one step (${first.join("/") || "root"} and ` +
+    `${last.join("/") || "root"}); the last in tree order answers.`,
+  metadata: {
+    first,
+    last,
+  },
+});
+
 const MID_STREAM_SYSTEM: FormatDiagnostic = {
   severity: "warning",
   code: "MID_STREAM_SYSTEM",
@@ -405,10 +420,9 @@ function foldFragments(
   // Pass D: provider-EXECUTED tools. Concatenated in walk order; the
   // executor's `project` phase dedupes by provider + resolved name.
   const providerTools: ProviderToolDeclaration[] = [];
-  // ADR 56: single tree-declared model per tick. Last-wins in walk order
-  // (depth-first pre-order) → nearest-scope / last-wins when a tree nests
-  // several `<model-declaration>`s.
+  // ADR 56: one model per step, last wins in walk order.
   let model: ModelDeclaration | undefined;
+  let modelPath: readonly string[] = [];
   const freeRootBlocks: ContentBlock[] = [];
   const diagnostics: FormatDiagnostic[] = [];
   const metadata: Record<string, unknown> = {};
@@ -502,7 +516,9 @@ function foldFragments(
         providerTools.push(frag.providerTool);
         break;
       case "model-declaration":
+        if (model !== undefined) diagnostics.push(multipleModelDeclarations(modelPath, frag.path));
         model = frag.model;
+        modelPath = frag.path;
         break;
       case "resource-declaration":
         resources.push(frag.resource);

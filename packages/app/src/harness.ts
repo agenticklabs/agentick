@@ -159,7 +159,7 @@ import type {
   CredentialProvider,
   CredentialsHarnessProtocol,
   IngressIdentity,
-  RegisteredModel,
+  ModelRealizer,
   RunOnceInput,
   RunOnceResult,
   SendInput,
@@ -296,7 +296,8 @@ export type SessionDefaults<P = unknown> = Omit<
   | "compiler"
   | "loop"
   | "modelExecutor"
-  | "buildModelExecutor"
+  | "realizeModel"
+  | "model"
   | "toolExecutor"
   | "target"
   // ADR 93 — namespace configuration is a TOP-LEVEL slot
@@ -373,8 +374,8 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    * At MOST one of `model` / `modelExecutor` — passing both throws. Passing
    * NEITHER is legal: a model-less app is fully valid (dispatch,
    * snapshot/restore, and wire plumbing all work without a model). The model
-   * requirement is enforced at execution time — a `send` whose effective-model
-   * cascade (`per-tick <Model>` > `per-send` > `session default`) is empty
+   * requirement is enforced per step — tree `<Model>` > `send({ model })` >
+   * session > app, answered by the `model:resolve` command; a step with none
    * fails with `NoModelForExecutionError`. `model` = what to call;
    * `modelExecutor` = how to execute (BYO engine).
    */
@@ -1004,17 +1005,11 @@ export class AppHarness<P = unknown>
   readonly credentials: CredentialsHarnessProtocol;
   private readonly target: ExecutionTarget | undefined;
   /**
-   * Adapter→executor builder threaded into every session (ADR 89 §2 ergonomic
-   * parity), so `session.model.setModel(openai("gpt-4o"))` wraps the adapter in
-   * the ONE `LanguageModelExecutor` on the app substrate — the runtime twin of
-   * the construction-time `model` slot. `undefined` for a BYO-executor app
-   * (constructed with `modelExecutor`, not `model`): that app opted out of the
-   * app's adapter-wrapping machinery, so a runtime adapter swap has no builder
-   * and the facade throws `ModelExecutorBuilderMissingError`.
+   * Realizes a model adapter into an executor on this app's substrate, with
+   * the app's interceptors and telemetry — for `<Model>`, `send({ model })`,
+   * `createSession({ model })` and `session.model.setModel`.
    */
-  private readonly buildModelExecutor:
-    | ((adapter: LanguageModelAdapter) => RegisteredModel)
-    | undefined;
+  private readonly realizeModel: ModelRealizer;
 
   // Per-session defaults resolved from the cascade
   // (session-longhand > shorthand > built-in).
@@ -1451,42 +1446,30 @@ export class AppHarness<P = unknown>
               interceptorParent: this,
             })
           : options.decisions;
-    // ADR 89 §2 — the adapter→executor builder threaded into every session so
-    // `session.model.setModel(adapter)` matches construction's `model` sugar.
-    // Injected UNLESS the app supplied a BYO `modelExecutor` (that app opted out
-    // of the adapter-wrapping machinery — the facade throws on an adapter
-    // overload). A model-less app STILL gets the builder, so
-    // `setModel(openai("gpt-4o"))` on a model-less app works. Mirrors the
-    // construction wrap above: one executor on the app substrate, target read
-    // from the executor.
-    this.buildModelExecutor =
-      options.modelExecutor === undefined
-        ? (adapter: LanguageModelAdapter): RegisteredModel => {
-            const modelExecutor = new TheLanguageModelExecutor(
-              `${appId}:executor:${generateId()}`,
-              this.journal,
-              this.bus,
-              this.inbox,
-              {
-                adapter,
-                // Live app-resolved interceptor snapshot at swap time + a LIVE
-                // parent link, exactly like the construction-time executor —
-                // so app/gateway hooks reach the swapped-in executor too.
-                inheritedInterceptors: this.resolvedInterceptors(),
-                interceptorParent: this,
-              },
-            );
-            // ADR 64/78 — a `setModel` swap happens at RUNTIME, after telemetry
-            // resolved, so bind the resolved provider onto the freshly-minted
-            // executor immediately (the ctor-time spine late-bind already ran and
-            // won't see this one). `undefined` when telemetry is off — no-op.
-            modelExecutor.adoptTelemetry(
-              this.telemetryProvider,
-              this.appName !== undefined ? { app: this.appName } : undefined,
-            );
-            return { modelExecutor, target: modelExecutor.target };
-          }
-        : undefined;
+    this.realizeModel = (adapter) => {
+      const modelExecutor = new TheLanguageModelExecutor(
+        `${appId}:executor:${generateId()}`,
+        this.journal,
+        this.bus,
+        this.inbox,
+        {
+          adapter,
+          inheritedInterceptors: this.resolvedInterceptors(),
+          interceptorParent: this,
+        },
+      );
+      // Realized at runtime, after telemetry resolved: bind it now (the
+      // ctor-time spine late-bind already ran). No-op when telemetry is off.
+      modelExecutor.adoptTelemetry(
+        this.telemetryProvider,
+        this.appName !== undefined ? { app: this.appName } : undefined,
+      );
+      return {
+        modelExecutor,
+        target: modelExecutor.target,
+        release: () => modelExecutor.close(),
+      };
+    };
     // Telemetry switch (rung 1) — STRICTLY OPT-IN. Normalize the three forms
     // (`true` | Layer | `{ serviceName?, attributes?, layer? }`) into: an
     // exporter runtime (built ONCE from the Layer, when present) and the
@@ -1699,8 +1682,8 @@ export class AppHarness<P = unknown>
     // session) gets. `adoptTelemetry` lights `ctx.metrics` on THEIR interceptor
     // ctx with the same app-identity label. Feature-detected — a BYO
     // loop/compiler that isn't a `BaseHarness` silently opts out. Skipped when
-    // telemetry is off (nothing to bind). Swapped-in executors (`setModel`) are
-    // bound at build time in `buildModelExecutor`.
+    // telemetry is off (nothing to bind). Realized executors are bound in
+    // `realizeModel`.
     if (this.telemetryProvider !== undefined) this.adoptSpineTelemetry();
   }
 
@@ -3082,11 +3065,8 @@ export class AppHarness<P = unknown>
       compiler: this.compiler,
       loop: this.loop,
       modelExecutor: this.modelExecutor,
-      // ADR 89 §2 — adapter→executor builder for `session.model.setModel(adapter)`.
-      // Present only for adapter-constructed apps (undefined → BYO-executor).
-      ...(this.buildModelExecutor !== undefined
-        ? { buildModelExecutor: this.buildModelExecutor }
-        : {}),
+      realizeModel: this.realizeModel,
+      ...omitUndefined({ model: input.model }),
       toolExecutor: tools,
       elicitation,
       tasks,
@@ -3159,7 +3139,7 @@ export class AppHarness<P = unknown>
       ...(this.costResolver !== undefined ? { costResolver: this.costResolver } : {}),
       // Streaming cascade: per-session input.streaming > app-level
       // streamingDefault (sessionDefaults.defaultStreaming) > undefined
-      // (executor-capability default resolved per-send in SessionHarness).
+      // (each step streams when its resolved model can).
       ...(input.streaming !== undefined
         ? { defaultStreaming: input.streaming }
         : this.sessionDefaults.defaultStreaming !== undefined

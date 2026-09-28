@@ -216,22 +216,18 @@ await session.send({
 
 ## Choosing and swapping the model
 
-`session.model` is the model-selection surface. `setModel` swaps the runner and its target; `setTarget` swaps only the target, keeping the runner. Both are journaled and hookable, and both take effect on the **next** send — never mid-execution.
+`session.model` holds the session default. `setModel` replaces it; the swap is journaled and hookable and takes effect on the **next** send — never mid-execution.
 
 ```ts
 import { openai } from "@agentick/model-openai";
 
 session.model.current; // the session default in effect right now
 
-await session.model.setModel(openai("gpt-4o")); // adapter sugar, same as construction
-await session.model.setTarget({
-  kind: "language-model",
-  provider: "openai",
-  modelId: "gpt-4o-mini",
-});
+await session.model.setModel(openai("gpt-4o-mini")); // an adapter, or a { modelExecutor, target } pair
+await session.send({ messages, model: openai("gpt-4o") }); // this send only
 ```
 
-The adapter form is wrapped into an executor for you. An app built with a BYO `modelExecutor` opted out of that machinery, so passing a bare adapter there throws `ModelExecutorBuilderMissingError` — pass a `{ modelExecutor, target }` pair instead. Either form normalizes before the command fires, so a policy hook sees identical input:
+An adapter is realized into an executor on the app's substrate, with the app's interceptors and telemetry; the session releases it once it is replaced. A session built with `defineSession` outside an app has no realizer and throws `ModelRealizerMissingError` for an adapter. Both forms normalize before the command fires, so a policy hook sees identical input:
 
 ```ts
 session.hook({
@@ -260,7 +256,17 @@ const offGuard = session.model.guard((_input, ctx) =>
 );
 ```
 
-Effective-model precedence is unchanged by any of this: a per-tick `<Model model={…}>` beats a per-send `send({ modelExecutor, target })`, which beats the session default. `setModel` moves only the default.
+### Which model answers a step
+
+Every step resolves its model through one internal command, `model:resolve`. Its default answer is tree `<Model model>` > `send({ model })` > session default (which the app seeds). `onAfterModelResolve` may answer anything — pin an eval cell, route by cost, narrow to an allow-list — and its answer is final:
+
+```ts
+createApp(<Agent />, {
+  hooks: { onAfterModelResolve: (resolved) => (overBudget() ? cheap : resolved) },
+});
+```
+
+The resolved model is the only model the step sees. When it differs from the model the render assumed, the tree re-renders once with it active, so `useActiveModel`, `useContextInfo` and a window-derived `<Timeline maxTokens>` read the model that will answer; projection, cache and media screening, structured-output strategy, compaction and cost stamping all read it too. A tree that declares something else again after that re-render logs `MODEL_RESOLUTION_UNSTABLE` and the step runs the resolved model. A tree model that shadows an explicit `send({ model })` logs `MODEL_SHADOWED` once per session.
 
 ## Branching a conversation — fork, reply, spawn
 
@@ -676,17 +682,18 @@ The async form severs the fiber; `session.fx.use` is the in-fiber twin. Because 
 
 Every public verb routes through the operation runner, so each one mints a typed before/after hook pair:
 
-| Verb                            | Hooks                                                |
-| ------------------------------- | ---------------------------------------------------- |
-| `send`                          | `onBeforeSessionSend` / `onAfterSessionSend`         |
-| `appendEntry`                   | `onBeforeSessionAppend` / `onAfterSessionAppend`     |
-| `applyExecutorResult`           | `onBeforeSessionApplyExecutorResult` / `onAfter…`    |
-| `applyToolResults`              | `onBeforeSessionApplyToolResults` / `onAfter…`       |
-| `model.setModel` / `.setTarget` | `onBeforeSessionSetModel` / `onAfterSessionSetModel` |
-| `snapshot`                      | `onBeforeSessionSnapshot` / `onAfterSessionSnapshot` |
-| `restore`                       | `onBeforeSessionRestore` / `onAfterSessionRestore`   |
-| `spawn` (and `fork`)            | `onBeforeSessionSpawn` / `onAfterSessionSpawn`       |
-| `close`                         | `onBeforeSessionClose` / `onAfterSessionClose`       |
+| Verb                  | Hooks                                                |
+| --------------------- | ---------------------------------------------------- |
+| `send`                | `onBeforeSessionSend` / `onAfterSessionSend`         |
+| `appendEntry`         | `onBeforeSessionAppend` / `onAfterSessionAppend`     |
+| `applyExecutorResult` | `onBeforeSessionApplyExecutorResult` / `onAfter…`    |
+| `applyToolResults`    | `onBeforeSessionApplyToolResults` / `onAfter…`       |
+| `model.setModel`      | `onBeforeSessionSetModel` / `onAfterSessionSetModel` |
+| a step's model        | `onBeforeModelResolve` / `onAfterModelResolve`       |
+| `snapshot`            | `onBeforeSessionSnapshot` / `onAfterSessionSnapshot` |
+| `restore`             | `onBeforeSessionRestore` / `onAfterSessionRestore`   |
+| `spawn` (and `fork`)  | `onBeforeSessionSpawn` / `onAfterSessionSpawn`       |
+| `close`               | `onBeforeSessionClose` / `onAfterSessionClose`       |
 
 ```ts
 // Declarative — returns an Unsubscribe.
@@ -854,7 +861,7 @@ const session = new SessionHarness(journal, bus, inbox, {
 });
 ```
 
-For a session whose orchestration is fundamentally different — a test double, an alternative topology — `defineSession` builds a conforming session from callbacks. `send` and the state-applicator triple the loop calls are required; every other verb defaults to throwing "not configured" (`snapshot` is the exception — omit it and the flush is a no-op, since a callback session may have nothing to drain), and `timeline` / `knobs` / `state` default to no-op handles. One deliberate exception: `model.current` READS as `undefined` on a model-less callback session — a model-less session is legal, so the documented `if (session.model.current)` guard runs instead of crashing; only `setModel` / `setTarget` reject.
+For a session whose orchestration is fundamentally different — a test double, an alternative topology — `defineSession` builds a conforming session from callbacks. `send` and the state-applicator triple the loop calls are required; every other verb defaults to throwing "not configured" (`snapshot` is the exception — omit it and the flush is a no-op, since a callback session may have nothing to drain), and `timeline` / `knobs` / `state` default to no-op handles. One deliberate exception: `model.current` READS as `undefined` on a model-less callback session — a model-less session is legal, so the documented `if (session.model.current)` guard runs instead of crashing; only `setModel` rejects.
 
 ```ts
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
@@ -888,7 +895,7 @@ const session = factory({
 | `SessionHarness` / `SessionHarnessOptions`             | The reference implementation and its construction options      |
 | `defineSession` / `DefineSessionInput`                 | Callback-built session for custom or test topologies           |
 | `SessionModelFacade` / `ModelSelectionHandle`          | What `session.model` is, and its type                          |
-| `SetModelInput`                                        | The input a `setModel` / `setTarget` hook sees                 |
+| `SetModelInput`                                        | The input a `setModel` hook sees                               |
 | `SessionRuntime`                                       | Per-session status / tick / usage projection (advanced)        |
 | `InMemorySessionStore`                                 | The bundled in-memory session registry                         |
 | `SessionRecord` / `SessionStore` / `SessionStoreQuery` | The durable record, its port, and its query — re-exported      |
@@ -975,7 +982,7 @@ const session = factory({
 - `src/__tests__/structured-output.spec.ts` — terminal-tool injection and tail ordering, capability-aware strategy resolution (no native `json_schema` → the tool; neither tools nor `json_schema` → `responseFormat`), detection/stop/validated `data`, prose and a typed result in one tick, sibling tools dispatching first, timeline pairing letting the next send succeed, a tree-only `<Output>` producing validated `data` and `output_delivered`, the forced wrap-up tick, steer-proof stop, and the typed failures — `StructuredOutputIncomplete`, `ResponseValidationError`, `TerminalToolNameCollision` — plus send-beats-tree precedence and the explicit-steer conflict.
 - `src/__tests__/structured-send.spec.ts` — `responseFormat` threaded to the executor over a tree declaration, retained when no send-level directive is given, applied on every tick of a multi-tick run, and the explicit-steer rejection whose `onBusy: "queue"` twin runs.
 - `src/__tests__/tool-restriction.spec.ts` — only allowlisted tools reach the model, the unrestricted control, the dispatch door unaffected, additivity with `tools`, the terminal tool's exemption, and an empty allowlist resolving strategy as if no tools were mounted.
-- `src/__tests__/model-facade.spec.ts` — `setModel` swapping the default (the next send uses the new executor), `setTarget` swapping only the target, `onBeforeSessionSetModel` vetoing, a `use` transform and a `guard` veto registered once still applying across an executor swap, the adapter overload via the injected builder, `ModelExecutorBuilderMissingError` without one, identical veto input for both overload forms, and per-send override precedence.
+- `src/__tests__/model-facade.spec.ts` — `setModel` swapping the default (the next send uses the new executor), `onBeforeSessionSetModel` vetoing, a `use` transform and a `guard` veto registered once still applying across an executor swap, the adapter form via the injected realizer (and the replaced realization released), `ModelRealizerMissingError` without one, identical veto input for both forms, and `send({ model })` precedence.
 - `src/__tests__/session-hooks.spec.ts` — hook-name derivation agreement, `onBeforeSessionSend` and `onBeforeSessionAppend` firing on their verbs, and `onAfterSessionSend` seeing the handle.
 - `src/__tests__/snapshot-command.spec.tsx` — the hook quartet: derived names, before/after firing in order around a void `snapshot()`, the before-hook vetoing the capture, and the restore pair firing around `restore()`.
 - `src/__tests__/timeline-durability.spec.ts` — hydration from an injected store before the first render, the flush barrier at execution end, and a buffered write failure rejecting the send with `TimelineWriteFailed` and landing `status: "failed"`.

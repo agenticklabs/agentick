@@ -159,6 +159,28 @@ describe("anthropic() adapter — ADR 57 multimodal projection", () => {
     expect((params as { stop_sequences?: string[] }).stop_sequences).toEqual(["STOP"]);
   });
 
+  it("a reasoning part without an anthropic signature is dropped, not sent as unsigned thinking", () => {
+    const params = adapter.prepareRequest({
+      targetInput: {
+        messages: [
+          {
+            role: "assistant",
+            content: [
+              {
+                type: "reasoning",
+                text: "openai reasoning summary",
+                providerOptions: { openai: { itemId: "rs_1", encryptedContent: "enc" } },
+              },
+              { type: "text", text: "done" },
+            ],
+          },
+        ],
+      } as LanguageModelInput,
+      target,
+    });
+    expect(assistantContent(params)).toEqual([{ type: "text", text: "done" }]);
+  });
+
   it("round-trips redacted_thinking opaque data through normalize → wire", () => {
     const raw = {
       type: "message",

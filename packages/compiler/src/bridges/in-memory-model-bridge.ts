@@ -1,43 +1,75 @@
 /**
- * InMemoryModelBridge — reference `ModelBridge` implementation (ADR 56).
- *
- * The live side of tree-declared per-tick model selection. A plain
- * `Map<modelRef, RegisteredModel>`:
- *   - `register(ref, model)` — stores the run-ready model, returns an
- *     unsubscribe that deletes it (last-writer-wins on the same ref).
- *   - `unregister(ref)` — drops the entry.
- *   - `resolve(ref)` — reads the entry (or `undefined`).
- *
- * The exact structural analogue of the tool `HandlerResolver`: the IR
- * carries a serializable `modelRef`, this bridge maps it to the live
- * executor + target. `compiler-react`'s `useModelRegistration`
- * registers here at render time; the loop's `resolveModel` closes over
- * an instance and looks refs up per tick.
- *
- * @see docs/proposals/v2/blueprint/56-tree-declared-model-per-tick.md
- * @see packages/spec/src/protocol/hook-bridges.ts (ModelBridge)
+ * InMemoryModelBridge — reference `ModelBridge` (ADR 56). Owns what it
+ * realizes: an adapter becomes an executor on its first `resolve`, and the
+ * executor is released once its entry is replaced or unregistered.
  */
 
-import type { ModelBridge, RegisteredModel, Unsubscribe } from "@agentick/spec";
+import {
+  isRegisteredModel,
+  ModelRealizerMissingError,
+  type ModelBridge,
+  type ModelRealizer,
+  type ModelSource,
+  type RealizedModel,
+  type RegisteredModel,
+  type Unsubscribe,
+} from "@agentick/spec";
+
+interface Entry {
+  readonly source: ModelSource;
+  realized?: RealizedModel;
+}
 
 export class InMemoryModelBridge implements ModelBridge {
-  private readonly models = new Map<string, RegisteredModel>();
+  private readonly entries = new Map<string, Entry>();
+  private readonly retired: Entry[] = [];
+  private readonly realize: ModelRealizer | undefined;
 
-  register(modelRef: string, model: RegisteredModel): Unsubscribe {
-    this.models.set(modelRef, model);
-    return () => {
-      // Only delete if this exact registration is still the live one —
-      // a later re-register on the same ref (last-writer-wins) must not
-      // be clobbered by a stale unsubscribe.
-      if (this.models.get(modelRef) === model) this.models.delete(modelRef);
-    };
+  constructor(options: { readonly realize?: ModelRealizer } = {}) {
+    this.realize = options.realize;
   }
 
-  unregister(modelRef: string): void {
-    this.models.delete(modelRef);
+  register(modelRef: string, source: ModelSource): Unsubscribe {
+    const previous = this.entries.get(modelRef);
+    if (previous?.source === source) return () => this.retire(modelRef, previous);
+    if (previous !== undefined) this.retired.push(previous);
+    const entry: Entry = { source };
+    this.entries.set(modelRef, entry);
+    return () => this.retire(modelRef, entry);
   }
 
   resolve(modelRef: string): RegisteredModel | undefined {
-    return this.models.get(modelRef);
+    const entry = this.entries.get(modelRef);
+    return entry === undefined ? undefined : this.realized(entry);
+  }
+
+  /** The most recently registered live entry: the model the tree declared last. */
+  current(): RegisteredModel | undefined {
+    const last = [...this.entries.values()].at(-1);
+    return last === undefined ? undefined : this.realized(last);
+  }
+
+  async releaseRetired(): Promise<void> {
+    const retired = this.retired.splice(0);
+    await Promise.all(retired.map((entry) => entry.realized?.release()));
+  }
+
+  async close(): Promise<void> {
+    this.retired.push(...this.entries.values());
+    this.entries.clear();
+    await this.releaseRetired();
+  }
+
+  private realized(entry: Entry): RegisteredModel {
+    if (isRegisteredModel(entry.source)) return entry.source;
+    if (this.realize === undefined) throw new ModelRealizerMissingError();
+    entry.realized ??= this.realize(entry.source);
+    return entry.realized;
+  }
+
+  private retire(modelRef: string, entry: Entry): void {
+    if (this.entries.get(modelRef) !== entry) return;
+    this.entries.delete(modelRef);
+    this.retired.push(entry);
   }
 }

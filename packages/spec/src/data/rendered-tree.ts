@@ -37,16 +37,6 @@ export type ResponseFormat =
     };
 
 /**
- * Identifies a model — either a concrete id understood by the executor or
- * a reference resolved against a runtime registry.
- *
- * `[PLACEHOLDER]` — sign-off pending.
- */
-export type ModelSelection =
-  | { readonly kind: "by-id"; readonly id: string }
-  | { readonly kind: "by-ref"; readonly ref: string };
-
-/**
  * Canonical tool-choice directive — how the model MUST treat the tool set.
  * Mirrors `LanguageModelToolChoice` on the executor's canonical parameters
  * (the wire-facing twin); the compiler lifts `SpecConfig.toolChoice` into
@@ -71,7 +61,6 @@ export type ToolChoice = "auto" | "none" | "required" | { readonly tool: string 
  * {@link ProviderOptions}.
  */
 export interface SpecConfig {
-  readonly model?: ModelSelection;
   readonly responseFormat?: ResponseFormat;
   /**
    * Canonical tool-choice directive — see {@link ToolChoice}. Authorable via

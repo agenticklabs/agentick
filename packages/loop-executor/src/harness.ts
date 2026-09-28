@@ -79,6 +79,7 @@ import {
 } from "@agentick/runtime";
 import type {
   ReconcileDiagnostic,
+  RegisteredModel,
   TerminalEvent,
   ContentBlock,
   ExecutionRunResult,
@@ -118,6 +119,8 @@ import {
   ExecutionError,
   HandlerError,
   MultipleStructuredOutputs,
+  DeclaredModelUnresolvedError,
+  ModelRealizerMissingError,
   NoModelForExecutionError,
   NormalizationFailed,
   ProjectionFailed,
@@ -187,6 +190,8 @@ interface InFlightEntry {
    */
   readonly timer?: ReturnType<typeof setTimeout>;
   abortReason?: string;
+  /** The last step's resolved model — what the next step's first render assumes. */
+  model?: RegisteredModel;
 }
 
 interface TickAccumulator {
@@ -554,6 +559,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           stateApplicator: input.stateApplicator,
           signal: execSignal,
           resolveRenderContext: input.resolveRenderContext,
+          resolveModelRef: input.resolveModelRef,
           resolveModel: input.resolveModel,
           stream: input.stream,
           ...(input.responseFormat !== undefined ? { responseFormat: input.responseFormat } : {}),
@@ -841,6 +847,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           stateApplicator: input.stateApplicator,
           signal: execSignal,
           resolveRenderContext: input.resolveRenderContext,
+          resolveModelRef: input.resolveModelRef,
           resolveModel: input.resolveModel,
           stream: input.stream,
           ...(input.responseFormat !== undefined ? { responseFormat: input.responseFormat } : {}),
@@ -1001,6 +1008,8 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           Effect.fail(
             cause instanceof ExecutionError ||
               cause instanceof NoModelForExecutionError ||
+              cause instanceof DeclaredModelUnresolvedError ||
+              cause instanceof ModelRealizerMissingError ||
               cause instanceof TerminalToolNameCollision ||
               cause instanceof StructuredOutputIncomplete ||
               cause instanceof MultipleStructuredOutputs ||
@@ -1059,6 +1068,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
       principal: input.principal,
       actor: input.actor,
     });
+    const inFlight = this.inFlight;
     const logRenderDiagnostics = (diagnostics: readonly ReconcileDiagnostic[]) => {
       for (const d of diagnostics) {
         void Effect.runFork(
@@ -1079,33 +1089,20 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         ...(precedingFailures > 0 ? { retryOfTick: tickIndex - 1 } : {}),
       });
 
-      // Resolve THIS render's RenderContext envelope (ADR 55) — the
-      // session's per-render fact producer (window today via
-      // effectiveModelInfo; future: active model, budget, principal).
-      // The loop is a dumb conduit — it threads the whole envelope into
-      // renderTree below with no per-fact knowledge.
-      const renderContext = input.resolveRenderContext?.();
-
-      // 1. Render. The RenderContext envelope rides render-context
-      // (ADR 54 / 55) so useContextInfo / useRenderContext read it
-      // SYNCHRONOUSLY during this render — adaptive-compaction components
-      // react before the IR freezes. Composed in-fiber via `.fx`.
-      // The catalog a render sees is whatever the registry holds BEFORE the
-      // tree's own `<tool>` declarations land, so a tree that renders its
-      // catalog is one pass stale. Render, sync, and re-render once when the
-      // model-exposed set changed — tick 1 pays one extra pass; steady-state
-      // ticks pay none.
+      // 1. Render. The catalog a render sees is whatever the registry holds
+      // BEFORE the tree's own `<tool>` declarations land, so a tree that
+      // renders its catalog is one pass stale: render, sync, and re-render
+      // once when the model-exposed set changed.
       const listModelTools = (): readonly ToolInfo[] =>
         input.toolExecutor.tools.list({ exposure: "model" });
-      // Group prose rides beside the catalog — same registry, same freshness.
       const toolGroups = input.toolExecutor.groups?.list() ?? [];
-      const renderWith = (tools: readonly ToolInfo[]) =>
+      const renderWith = (model: RegisteredModel | undefined, tools: readonly ToolInfo[]) =>
         input.compiler.fx.renderTree({
           mountId: input.mountId,
           sessionId: input.sessionId,
           executionId,
           renderContext: {
-            ...renderContext,
+            ...input.resolveRenderContext?.(model),
             tools,
             ...(toolGroups.length > 0 ? { toolGroups } : {}),
           },
@@ -1118,50 +1115,56 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
             toRegistration(d, compilerBinding),
           ),
         });
-      const toolsSeenByRender = listModelTools();
-      let renderResult = yield* renderWith(toolsSeenByRender);
-      yield* syncCompilerTools(renderResult.tree);
-      const toolsAfterSync = listModelTools();
-      if (!sameToolNames(toolsSeenByRender, toolsAfterSync)) {
-        renderResult = yield* renderWith(toolsAfterSync);
-        yield* syncCompilerTools(renderResult.tree);
+      const renderSynced = (model: RegisteredModel | undefined) =>
+        Effect.gen(function* () {
+          const toolsSeenByRender = listModelTools();
+          let rendered = yield* renderWith(model, toolsSeenByRender);
+          yield* syncCompilerTools(rendered.tree);
+          const toolsAfterSync = listModelTools();
+          if (!sameToolNames(toolsSeenByRender, toolsAfterSync)) {
+            rendered = yield* renderWith(model, toolsAfterSync);
+            yield* syncCompilerTools(rendered.tree);
+          }
+          return rendered;
+        });
+      const treeModel = (tree: RenderedTree) =>
+        Effect.suspend(() => {
+          const ref = tree.declarations?.model?.modelRef;
+          if (ref === undefined) return Effect.succeed(undefined);
+          const model = input.resolveModelRef?.(ref);
+          return model === undefined
+            ? Effect.fail(new DeclaredModelUnresolvedError({ modelRef: ref }))
+            : Effect.succeed(model);
+        });
+
+      // 2. Resolve the step's model (`model:resolve`). The resolved model is
+      // the only model anything after this point sees: when it differs from
+      // the one the render assumed, re-render once with it active. The answer
+      // is final; a tree that declares something else again is reported.
+      const assumed = inFlight.get(executionId)?.model ?? registeredOf(input);
+      let renderResult = yield* renderSynced(assumed);
+      const declared = yield* treeModel(renderResult.tree);
+      const stepModel: RegisteredModel = input.resolveModel
+        ? yield* input.resolveModel(declared, { executionId, tickId })
+        : (declared ?? registeredOf(input) ?? (yield* Effect.fail(new NoModelForExecutionError())));
+      if (!sameModel(stepModel, assumed)) {
+        const settled = yield* renderSynced(stepModel);
+        const redeclared = yield* treeModel(settled.tree);
+        if (!sameModel(redeclared, declared)) {
+          renderResult = {
+            ...settled,
+            diagnostics: [...settled.diagnostics, unstableModelDiagnostic],
+          };
+        } else {
+          renderResult = settled;
+        }
       }
+      const stepEntry = inFlight.get(executionId);
+      if (stepEntry !== undefined) stepEntry.model = stepModel;
       // TODO(render-diagnostics-dedup): logged every tick; dedupe per code+path per session.
       logRenderDiagnostics(renderResult.diagnostics);
-
-      // ADR 56 — tree-declared per-tick model. If THIS render's IR
-      // declared a model, resolve its ref (via the session-supplied
-      // `resolveModel`, closing over the mount's ModelBridge) to the
-      // run-ready RegisteredModel and run THAT model-executor + target for
-      // this tick INSTEAD of input.modelExecutor/input.target. Absent, or a
-      // ref that doesn't resolve, falls back to input.modelExecutor/target —
-      // today's behavior, untouched. This IS the precedence: tick-IR >
-      // send > session.
-      //
-      // TODO(adr-56-slice-1: adapter <Model> sugar) — the adopter face
-      // (`<Model model={adapter}>` deriving {modelExecutor,target} from a
-      // live `@agentick/model` adapter, then calling useModelRegistration)
-      // lands in a binding package that deps BOTH compiler-react +
-      // `@agentick/model`. Until then the ref is registered directly on the
-      // ModelBridge. See ADR 56 §Deferred (1).
-      // TODO(adr-56-slice-2: force-render activeModel) — reflecting the
-      // IR-declared model back into the render-context `activeModel`
-      // (ADR 55) needs render → resolve → re-render convergence. This
-      // per-tick EXECUTION model resolves post-render (no chicken-and-
-      // egg), so it is orthogonal to that slice. See ADR 56 §Deferred (2).
-      const modelDecl = renderResult.tree.declarations?.model;
-      const resolvedModel = modelDecl ? input.resolveModel?.(modelDecl.modelRef) : undefined;
-      const tickModelExecutor = resolvedModel?.modelExecutor ?? input.modelExecutor;
-      const tickTarget = resolvedModel?.target ?? input.target;
-      // Execution-time model enforcement (the ONLY place a missing model is an
-      // error). Model-less apps/sessions are legal — dispatch, snapshot, wire
-      // plumbing all work without one. But a TICK must call a model: with the
-      // full cascade (`per-tick <Model>` > `per-send` > `session default`)
-      // resolved to nothing, THIS execution fails with a typed, unwrapped
-      // `NoModelForExecutionError`. The app + session stay valid.
-      if (tickModelExecutor === undefined || tickTarget === undefined) {
-        return yield* Effect.fail(new NoModelForExecutionError());
-      }
+      const tickModelExecutor = stepModel.modelExecutor;
+      const tickTarget = stepModel.target;
       // 2. Layered-tools compile (#138).
       //
       // The compiler emitted tool declarations in `renderResult.tree
@@ -1254,19 +1257,13 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         return delta;
       };
 
-      // Per-tick config overlay. Layers fold OVER the render's `config`,
-      // innermost-wins:
-      //   1. `modelDecl.parameters` — a per-tick `<Model>`-declared
-      //      generation-knob patch (temperature, maxOutputTokens, …), the
-      //      same knobs RenderedTree.config carries and the executor reads
-      //      via buildParameters.
-      //   2. `input.responseFormat` — the SEND-level declarative directive
-      //      (trail-response-format-send) OR (3) the `responseFormat`-strategy
+      // Per-tick config overlay, folded OVER the render's `config`:
+      //   1. `input.responseFormat` — the SEND-level declarative directive
+      //      (trail-response-format-send) OR (2) the `responseFormat`-strategy
       //      directive synthesized from `input.outputSpec` above. Spread LAST
-      //      so an explicit send-level directive wins over tree/model config.
-      //   4. `input.toolChoice` — the forced wrap-up tick's `{ tool }` (§B2).
+      //      so an explicit send-level directive wins over tree config.
+      //   3. `input.toolChoice` — the forced wrap-up tick's `{ tool }` (§B2).
       const configOverlay: Partial<SpecConfig> = {
-        ...modelDecl?.parameters,
         ...(input.responseFormat !== undefined ? { responseFormat: input.responseFormat } : {}),
         ...(structuredResponseFormat !== undefined
           ? { responseFormat: structuredResponseFormat }
@@ -1886,6 +1883,27 @@ function failedTickResult(
       executorTerminal.outcome === "failed" ? (input.consecutiveFailures ?? 0) + 1 : 0,
   };
 }
+
+function registeredOf(input: TickInput): RegisteredModel | undefined {
+  return input.modelExecutor !== undefined && input.target !== undefined
+    ? {
+        modelExecutor: input.modelExecutor,
+        target: input.target,
+      }
+    : undefined;
+}
+
+function sameModel(a: RegisteredModel | undefined, b: RegisteredModel | undefined): boolean {
+  return a?.modelExecutor === b?.modelExecutor && a?.target === b?.target;
+}
+
+const unstableModelDiagnostic: ReconcileDiagnostic = {
+  severity: "warning",
+  code: "MODEL_RESOLUTION_UNSTABLE",
+  message:
+    "The tree declared a different model after re-rendering with the resolved one; " +
+    "the step runs the resolved model. Derive <Model model> from state, not from useActiveModel.",
+};
 
 function sameToolNames(a: readonly ToolInfo[], b: readonly ToolInfo[]): boolean {
   if (a.length !== b.length) return false;

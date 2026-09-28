@@ -13,7 +13,7 @@
  * @see docs/proposals/v2/blueprint/37-eval-package-sketch.md
  */
 
-import type { CreateAppOptions } from "@agentick/app";
+import type { AppHarness, CreateAppOptions } from "@agentick/app";
 import type { AppHarnessProtocol, SendResult } from "@agentick/spec";
 
 // ============================================================================
@@ -39,7 +39,7 @@ export type DefaultAppOverrides = Partial<CreateAppOptions> & {
  */
 export type AppFactory<O = DefaultAppOverrides, P = unknown> = (
   overrides?: O,
-) => Promise<AppHarnessProtocol<P>>;
+) => Promise<AppHarness<P>>;
 
 // ============================================================================
 // Definition + invocation
@@ -271,6 +271,8 @@ export interface EvalResult {
   readonly scores: ReadonlyArray<ScoreResult>;
   /** Every tool call observed during this invocation. */
   readonly toolCalls: ReadonlyArray<ObservedToolCall>;
+  /** The model each step ran, in order — a `model` override pins every step to it. */
+  readonly models: ReadonlyArray<ResolvedModelIdentity>;
   /** Wall-clock duration (ms). */
   readonly elapsedMs: number;
   /**
@@ -279,6 +281,11 @@ export interface EvalResult {
    * eval-construction errors.
    */
   readonly error?: { readonly name: string; readonly message: string };
+}
+
+export interface ResolvedModelIdentity {
+  readonly provider?: string;
+  readonly modelId?: string;
 }
 
 export interface ObservedToolCall {

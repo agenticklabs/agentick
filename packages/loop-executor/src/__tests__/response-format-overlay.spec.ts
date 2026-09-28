@@ -3,10 +3,8 @@
  *
  * `RunExecutionInput.responseFormat` (the send-level structured directive)
  * overlays each tick's compiled `config.responseFormat`, spread LAST so it
- * wins over BOTH the tree-level `<config responseFormat>` AND a per-tick
- * `<Model>`-declared `parameters.responseFormat` (explicit send-level beats
- * ambient tree/model). Absent, today's precedence (model-decl over tree) is
- * untouched.
+ * wins over the tree's `<Model responseFormat>` (explicit send-level beats
+ * ambient tree config).
  *
  * Observes via `FakeLanguageModelExecutor.seenRuns` — the canonical ledger,
  * recorded at the `project` command so it fills on the streaming path the loop
@@ -24,7 +22,6 @@ import type {
   RenderedTree,
   ResponseFormat,
   StateApplicator,
-  ModelDeclaration,
   SpecConfig,
   ToolExecutorProtocol,
 } from "@agentick/spec";
@@ -36,12 +33,11 @@ function mkSubstrate() {
   return { journal: new MemoryJournal(), bus: new LocalEventBus(), inbox: new LocalInbox() };
 }
 
-function mkCompiler(config?: SpecConfig, model?: ModelDeclaration): CompilerProtocol {
+function mkCompiler(config?: SpecConfig): CompilerProtocol {
   const mkTree = (): RenderedTree => ({
     specVersion: SPEC_VERSION,
     context: { entries: [] },
     ...(config !== undefined ? { config } : {}),
-    ...(model !== undefined ? { declarations: { model } } : {}),
   });
   const render = () => ({ tree: mkTree(), diagnostics: [], iterations: 1 });
   return {
@@ -83,15 +79,12 @@ function seenName(tree: RenderedTree): string | undefined {
 }
 
 describe("LoopExecutorHarness — responseFormat overlay (trail-response-format-send)", () => {
-  it("send-level responseFormat wins over BOTH tree config and model-decl parameters", async () => {
+  it("send-level responseFormat wins over tree config", async () => {
     const sub = mkSubstrate();
     const loop = new LoopExecutorHarness("rf_1", sub.journal, sub.bus, sub.inbox);
     await loop.ready;
 
-    const compiler = mkCompiler(
-      { responseFormat: rf("from-tree") },
-      { modelRef: "m", parameters: { responseFormat: rf("from-model") } },
-    );
+    const compiler = mkCompiler({ responseFormat: rf("from-tree") });
     const executor = new FakeLanguageModelExecutor("rf_exec", sub.journal, sub.bus, sub.inbox);
 
     await loop.runExecution({
@@ -111,33 +104,7 @@ describe("LoopExecutorHarness — responseFormat overlay (trail-response-format-
     expect(seenName(seen(executor)[0]!)).toBe("from-send");
   });
 
-  it("without a send-level responseFormat, model-decl parameters win over tree config (unchanged)", async () => {
-    const sub = mkSubstrate();
-    const loop = new LoopExecutorHarness("rf_2", sub.journal, sub.bus, sub.inbox);
-    await loop.ready;
-
-    const compiler = mkCompiler(
-      { responseFormat: rf("from-tree") },
-      { modelRef: "m", parameters: { responseFormat: rf("from-model") } },
-    );
-    const executor = new FakeLanguageModelExecutor("rf_exec", sub.journal, sub.bus, sub.inbox);
-
-    await loop.runExecution({
-      sessionId: "s_2",
-      mountId: "rf-mount",
-      compiler,
-      modelExecutor: executor,
-      toolExecutor: mkFakeToolExecutor(),
-      target: executor.target,
-      stateApplicator: noopApplicator(),
-      executionId: "exec_2",
-      maxTicks: 1,
-    });
-
-    expect(seenName(seen(executor)[0]!)).toBe("from-model");
-  });
-
-  it("with neither model-decl nor send-level, the tree config responseFormat is preserved", async () => {
+  it("without a send-level directive, the tree config responseFormat is preserved", async () => {
     const sub = mkSubstrate();
     const loop = new LoopExecutorHarness("rf_3", sub.journal, sub.bus, sub.inbox);
     await loop.ready;

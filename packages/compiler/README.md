@@ -251,7 +251,7 @@ data.invalidate("user:1");
 
 React's `useData` peeks, throws the pending promise when there's nothing cached, and starts the fetch. The render-until-stable loop uses three methods beyond the protocol — `hasPending()` and `pending()` to decide whether to await and retry, and `fetchCount()` to detect a Suspense boundary swallowing the throw. A synchronous fetcher settles in a microtask, so by the time the loop checks `pending()` the count is already zero; the cumulative `fetchCount()` delta is the only reliable signal.
 
-`InMemoryModelBridge` is the live side of tree-declared per-tick model selection — a map from a serializable `modelRef` to a run-ready model, structurally the same move as the tool handler resolver. `register` returns an unsubscribe that only deletes if that exact registration is still live, so a re-register on the same ref isn't clobbered by a stale cleanup.
+`InMemoryModelBridge` is the live side of `<Model>` — a map from a serializable `modelRef` to a model, structurally the same move as the tool handler resolver. It accepts an adapter or a run-ready model; an adapter is realized through the injected `realize` on its first `resolve`, and the bridge releases what it realized once the entry is replaced or unsubscribed (`releaseRetired`, `close`). A caller's own `RegisteredModel` is never released. `register` returns an unsubscribe that only retires the entry if that exact registration is still live, so a re-register on the same ref isn't clobbered by a stale cleanup. `current()` is the latest live registration — what a render assumes before its step resolves.
 
 ## Lifecycle and interception
 

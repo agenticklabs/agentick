@@ -748,7 +748,7 @@ describe("steering — send() during a running execution (ADR 53)", () => {
 
     const handle1 = await session.send({
       messages: [{ role: "user", content: "original ask" }],
-      modelExecutor: exec,
+      model: { modelExecutor: exec, target: exec.target },
     });
     // Steering: a second send while tick 1 is in flight JOINS.
     const handle2 = await session.send({
@@ -925,7 +925,7 @@ describe("onBusy: steer vs queue", () => {
 
     const h1 = await session.send({
       messages: [{ role: "user", content: "original ask" }],
-      modelExecutor: exec,
+      model: { modelExecutor: exec, target: exec.target },
     });
     // Steer while generation 1 is gated — default onBusy.
     const h2 = await session.send({
@@ -989,7 +989,7 @@ describe("onBusy: steer vs queue", () => {
 
     const hA = await session.send({
       messages: [{ role: "user", content: "A-ASK" }],
-      modelExecutor: exec,
+      model: { modelExecutor: exec, target: exec.target },
     });
 
     // queue send while A is gated — must NOT join A.
@@ -1034,7 +1034,7 @@ describe("onBusy: steer vs queue", () => {
 
     const hA = await session.send({
       messages: [{ role: "user", content: "A-ASK" }],
-      modelExecutor: exec,
+      model: { modelExecutor: exec, target: exec.target },
       stream: false, // run-path — clean scripted-canceled short-circuit
     });
     // Steer while generation 1 is gated — enqueued, NOT yet drained.
@@ -1086,7 +1086,7 @@ describe("SessionHarness — cancellation parity", () => {
 
     const h = await session.send({
       messages: [{ role: "user", content: "ABORT-ME" }],
-      modelExecutor: exec,
+      model: { modelExecutor: exec, target: exec.target },
       stream: false,
     });
     await h.abort("user stop");

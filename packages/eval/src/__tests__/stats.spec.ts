@@ -57,6 +57,7 @@ describe("cellStats", () => {
     assertions: [],
     scores: [{ label: "quality", value: quality }],
     toolCalls: [],
+    models: [],
   });
 
   it("collapses trials into pass rate, pass@k, and per-score aggregates", () => {

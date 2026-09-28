@@ -2,10 +2,10 @@
  * ADR 56 — tree-declared per-tick model, END TO END through a REAL stack.
  *
  * Proves the crux with the production `FakeLanguageModelExecutor` double
- * (Meszaros fake, reused — NOT hand-rolled): a component calls
- * `useModelRegistration("m1", { executor: fakeM1, target })`; a real
- * loop run resolves `m1` off the mount's `ModelBridge` and runs the
- * fake M1 executor for the tick — NOT the session's default executor.
+ * (Meszaros fake, reused — NOT hand-rolled): a component renders
+ * `<Model model={fakeM1}>`; a real loop run resolves its ref off the
+ * mount's `ModelBridge` and runs the fake M1 executor for the tick — NOT
+ * the session's default executor.
  *
  * Precedence: with an IR-declared model, tick-IR wins over the
  * send/session executor; with NO declaration, the loop falls back to the
@@ -23,7 +23,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { ElicitationHarness } from "@agentick/elicitation";
 import { InMemoryHandlerResolver, ToolExecutorHarness } from "@agentick/tool-executor";
 import { LoopExecutorHarness } from "@agentick/loop-executor";
-import { CompilerHarness, System, useModelRegistration } from "@agentick/compiler-react";
+import { CompilerHarness, Model, System } from "@agentick/compiler-react";
 import type { ExecutionTarget, RegisteredModel } from "@agentick/spec";
 
 import { SessionHarness } from "../harness.js";
@@ -117,12 +117,11 @@ describe("tree-declared per-tick model — real loop resolves the ModelBridge (A
     await m1.modelExecutor.ready;
 
     function Agent() {
-      const decl = useModelRegistration("m1", m1);
       return React.createElement(
         React.Fragment,
         null,
         React.createElement(System, null, "you are helpful"),
-        decl,
+        React.createElement(Model, { model: m1 }),
       );
     }
 
@@ -147,6 +146,26 @@ describe("tree-declared per-tick model — real loop resolves the ModelBridge (A
     const result = await handle.result;
 
     expect(result.response).toBe("SESSION-DEFAULT");
+
+    await rig.close();
+  });
+
+  it("a declared <Model> with no bridge fails with DeclaredModelUnresolvedError", async () => {
+    function Agent() {
+      return React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(System, null, "you are helpful"),
+        React.createElement("model", { modelRef: "never-registered" }),
+      );
+    }
+
+    const rig = await makeRig(React.createElement(Agent), replyExec("SESSION-DEFAULT"));
+    const handle = await rig.session.send({ messages: [{ role: "user", content: "hi" }] });
+    await expect(handle.result).rejects.toMatchObject({
+      _tag: "DeclaredModelUnresolvedError",
+      modelRef: "never-registered",
+    });
 
     await rig.close();
   });

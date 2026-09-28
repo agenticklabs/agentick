@@ -62,6 +62,8 @@ export interface CreateSessionInput<P = unknown> {
   readonly sessionId?: string;
   /** Scope ceiling for the session (#199) — construction-bound. */
   readonly requiredScopes?: readonly string[];
+  /** The session's default model, over the app's. A tree `<Model model>` and `send({ model })` still win. */
+  readonly model?: import("./hook-bridges.js").ModelSource;
   /**
    * Declare the whole session INTERNAL (backlog F — see internal-visibility.md):
    * every execution, message, and block it produces is stamped `internal` and
@@ -124,8 +126,8 @@ export interface CreateSessionInput<P = unknown> {
   readonly maxTicks?: number;
   /**
    * Session-level streaming default. Overridden per-call by
-   * `SendInput.stream`. Falls through to the app default + executor
-   * capability default when unset.
+   * `SendInput.stream`. Falls through to the app default when unset, then
+   * to each step's model capability.
    */
   readonly streaming?: boolean;
   /**

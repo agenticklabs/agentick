@@ -123,24 +123,46 @@ describe("provider-tool contributor — Pass D sugar (new)", () => {
   });
 });
 
-describe("model contributor — generation-knob gap fixed", () => {
-  it("forwards topP / frequencyPenalty / presencePenalty / stopSequences", () => {
-    const { tree } = run(
+describe("model contributor", () => {
+  it("the model contributor emits model-declaration, spec-config and provider-options from one element", () => {
+    const { tree, diagnostics } = run(
       el("model", {
-        id: "gpt-4o",
+        modelRef: "m1",
         temperature: 0.5,
         topP: 0.9,
         frequencyPenalty: 0.1,
         presencePenalty: 0.2,
         stopSequences: ["STOP"],
+        providerOptions: { openai: { user: "u" } },
       }),
     );
-    expect(tree.config?.model).toEqual({ kind: "by-id", id: "gpt-4o" });
-    expect(tree.config?.temperature).toBe(0.5);
-    expect(tree.config?.topP).toBe(0.9);
-    expect(tree.config?.frequencyPenalty).toBe(0.1);
-    expect(tree.config?.presencePenalty).toBe(0.2);
-    expect(tree.config?.stopSequences).toEqual(["STOP"]);
+    expect(tree.declarations?.model).toEqual({ modelRef: "m1" });
+    expect(tree.config).toEqual({
+      temperature: 0.5,
+      topP: 0.9,
+      frequencyPenalty: 0.1,
+      presencePenalty: 0.2,
+      stopSequences: ["STOP"],
+    });
+    expect(tree.providerOptions).toEqual({ openai: { user: "u" } });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("settings without a modelRef declare no model", () => {
+    const { tree } = run(el("model", { temperature: 0 }));
+    expect(tree.declarations?.model).toBeUndefined();
+    expect(tree.config).toEqual({ temperature: 0 });
+  });
+
+  it("two model declarations: the last wins with a MULTIPLE_MODEL_DECLARATIONS warning", () => {
+    const { tree, diagnostics } = run(
+      el("model", { modelRef: "first" }),
+      el("model", { modelRef: "second" }),
+    );
+    expect(tree.declarations?.model).toEqual({ modelRef: "second" });
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ severity: "warning", code: "MULTIPLE_MODEL_DECLARATIONS" }),
+    ]);
   });
 });
 

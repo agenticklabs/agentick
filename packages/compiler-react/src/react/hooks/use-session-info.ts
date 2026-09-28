@@ -1,5 +1,5 @@
 /**
- * `useSession` — current session identity / status.
+ * `useSessionInfo` — current session identity / status.
  *
  * Read-only snapshot of the `SessionBridge`. Status changes are not
  * reactive on this hook today (the bridge does not expose a
@@ -12,6 +12,6 @@
 import type { SessionBridge } from "@agentick/spec";
 import { useBridges } from "../bridge-context.js";
 
-export function useSession(): SessionBridge {
+export function useSessionInfo(): SessionBridge {
   return useBridges().session;
 }

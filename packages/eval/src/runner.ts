@@ -21,8 +21,15 @@
  * `result.passed` and decide whether to continue.
  */
 
-import type { AppHarnessProtocol, EventQuery, ProtocolEvent, SendResult } from "@agentick/spec";
-import { isEqual } from "@agentick/utils";
+import type { AppHarness } from "@agentick/app";
+import type {
+  AppHarnessProtocol,
+  EventQuery,
+  ModelSource,
+  ProtocolEvent,
+  SendResult,
+} from "@agentick/spec";
+import { isEqual, omitUndefined } from "@agentick/utils";
 import { waitFor } from "@agentick/utils/testing";
 
 import { registeredEvalPlugins } from "./plugins.js";
@@ -35,6 +42,7 @@ import type {
   EvalResult,
   EvalRunContext,
   ObservedToolCall,
+  ResolvedModelIdentity,
   ScoreResult,
 } from "./types.js";
 
@@ -57,7 +65,8 @@ export async function runEval<O, P>(
   // option resolution — the runner just passes overrides straight
   // through. Each invocation gets its OWN app; @agentick/eval owns the
   // close, but NOT the construction.
-  const app: AppHarnessProtocol<P> = await definition.app(overrides);
+  const app = await definition.app(overrides);
+  const models = recordModels(app, overrides);
 
   // Subscribe to tool:command:dispatch events on a background task.
   // Pushes into `toolCalls`. Aborts when the eval is done so the
@@ -239,12 +248,44 @@ export async function runEval<O, P>(
     assertions,
     scores,
     toolCalls,
+    models,
     elapsedMs: Date.now() - started,
     ...(evalError ? { error: evalError } : {}),
   };
 }
 
 // ────────── Internal helpers ──────────
+
+/**
+ * Record the model every step resolves; a `model` override pins it over
+ * whatever the agent's tree declares, so any agent is evaluable unmodified.
+ */
+function recordModels<P>(app: AppHarness<P>, overrides: unknown): ResolvedModelIdentity[] {
+  const models: ResolvedModelIdentity[] = [];
+  const pinned = modelOverride(overrides);
+  app.hook({
+    onAfterModelResolve: (resolved) => {
+      const model = pinned ?? resolved;
+      if (model !== undefined) {
+        models.push(
+          omitUndefined({
+            provider: model.target.provider,
+            modelId: model.target.modelId,
+          }),
+        );
+      }
+      return model;
+    },
+  });
+  return models;
+}
+
+function modelOverride(overrides: unknown): ModelSource | undefined {
+  const model = (overrides as { model?: unknown } | undefined)?.model;
+  return typeof model === "object" && model !== null && "target" in model
+    ? (model as ModelSource)
+    : undefined;
+}
 
 async function consumeEvents<P>(
   app: AppHarnessProtocol<P>,

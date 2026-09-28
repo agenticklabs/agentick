@@ -202,10 +202,13 @@ function mkTools(
           originCallId: ctx.toolCallId,
           send: {
             messages: [{ role: "user", content: "work" }],
-            modelExecutor: await mkExec(childId, [
-              callTick(inner === "spawn" ? "spawn" : inner, `${childId}-c1`, innerInput),
-              endTick("child done"),
-            ]),
+            model: {
+              modelExecutor: await mkExec(childId, [
+                callTick(inner === "spawn" ? "spawn" : inner, `${childId}-c1`, innerInput),
+                endTick("child done"),
+              ]),
+              target,
+            },
           },
         })) as SessionExecutionHandle;
         if (wait === true) await handle.result;

@@ -15,7 +15,6 @@ import type { ToolInfo } from "../protocol/tool-executor.js";
 import type { ToolResultInput } from "../data/tool-result.js";
 import type { EventQuery } from "../data/events.js";
 import type { ExecutionResult } from "../data/execution-result.js";
-import type { ExecutionTarget } from "../data/execution-target.js";
 import type { ModelFacts } from "../data/model-facts.js";
 import type { ResponseFormat } from "../data/rendered-tree.js";
 import type { DestroySessionResult, SessionEntry, SessionFilter } from "../protocol/app-harness.js";
@@ -289,8 +288,8 @@ export interface AppListSessionsResult {
 
 /**
  * App-level one-shot send. Mirrors the in-process `RunOnceInput` shape
- * (`SendInput` minus non-wire fields like `signal`, `executor` reference,
- * `target` reference — those are server-side concerns).
+ * (`SendInput` minus non-wire fields like `signal` and `model` — a model
+ * carries credentials and stays server-side).
  */
 export interface AppRunOnceParams extends WireRequestParams {
   readonly appId: string;
@@ -299,10 +298,6 @@ export interface AppRunOnceParams extends WireRequestParams {
   readonly metadata?: Readonly<Record<string, unknown>>;
   readonly maxTicks?: number;
   readonly stream?: boolean;
-  /** Per-call execution target by reference. Targets are JSON-shaped
-   *  (model id + capabilities + provider options) so they cross the wire
-   *  cleanly. */
-  readonly target?: ExecutionTarget;
 }
 
 export interface AppRunOnceResult {
@@ -362,7 +357,6 @@ export interface SessionSendParams extends WireRequestParams {
   readonly metadata?: Readonly<Record<string, unknown>>;
   readonly maxTicks?: number;
   readonly stream?: boolean;
-  readonly target?: ExecutionTarget;
   /**
    * Behavior for a send that races an in-flight execution. `"steer"`
    * injects into the running turn at the next tick boundary; `"queue"`

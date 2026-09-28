@@ -1,14 +1,8 @@
 /**
- * ADR 56 — `useModelRegistration` (the tool pattern, for models).
- *
- * Isolates THE crux: a render-time hook contributes
- * `declarations.model` to the synchronous IR via the SAME path
- * `declarations.tools` uses (a rendered host intrinsic the collector
- * walks) AND registers the run-ready `RegisteredModel` on the
- * `ModelBridge`. No loop, no adapter — this proves the emission +
- * registration mechanism in isolation. The real-loop resolution +
- * precedence is proven end-to-end in
- * `@agentick/session`'s `model-bridge.spec.tsx`.
+ * `<Model>` at the compiler: the IR declares a per-instance ref and the
+ * mount's model bridge holds the model behind it. Loop resolution and
+ * precedence are proven at the adopter level in
+ * `@agentick/app`'s `model-component.spec.tsx`.
  */
 
 import React from "react";
@@ -18,18 +12,17 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { InMemoryModelBridge, fakeBridges } from "@agentick/compiler";
 import type { HookBridges, RegisteredModel } from "@agentick/spec";
 
-import { useModelRegistration } from "../react/hooks/use-model-registration.js";
+import { Model } from "../react/components/model.js";
 import { CompilerHarness } from "../harness/compiler-harness.js";
 
-// Inert `RegisteredModel` — the model-executor is NEVER invoked in this
-// test (no loop runs). We only assert the ref reaches the bridge and the
-// IR. The session integration test uses the real `FakeLanguageModelExecutor`.
-const inertModel: RegisteredModel = {
+const modelNamed = (modelId: string): RegisteredModel => ({
   modelExecutor: {} as RegisteredModel["modelExecutor"],
-  target: { kind: "language-model", provider: "mock", modelId: "m1-model" },
-};
+  target: { kind: "language-model", provider: "mock", modelId },
+});
+const fast = modelNamed("fast");
+const deep = modelNamed("deep");
 
-async function makeHarness() {
+async function mountWith(element: React.ReactElement, bridges: HookBridges) {
   const harness = new CompilerHarness(
     "h_model_reg",
     new MemoryJournal(),
@@ -37,88 +30,75 @@ async function makeHarness() {
     new LocalInbox(),
   );
   await harness.ready;
+  await harness.mount({ mountId: "m", sessionId: "s", element, bridges });
   return harness;
 }
 
-describe("compiler-react useModelRegistration — render-time wiring (ADR 56)", () => {
-  it("contributes declarations.model AND registers on the ModelBridge", async () => {
+function externalFlag() {
+  let value = false;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set: (next: boolean) => {
+      value = next;
+      for (const l of listeners) l();
+    },
+    subscribe: (l: () => void) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+  };
+}
+
+const render = (harness: CompilerHarness) => harness.renderTree({ mountId: "m", sessionId: "s" });
+
+describe("<Model> — render-time wiring (ADR 56)", () => {
+  it("declares a ref in the IR and registers the model under it", async () => {
     const models = new InMemoryModelBridge();
-    const bridges: HookBridges = { ...fakeBridges(), models };
-
-    function Agent() {
-      return useModelRegistration("m1", inertModel);
-    }
-
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m1",
-      sessionId: "s1",
-      element: React.createElement(Agent),
-      bridges,
+    const harness = await mountWith(<Model model={fast} temperature={0.2} />, {
+      ...fakeBridges(),
+      models,
     });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m1",
-      sessionId: "s1",
-    });
-
-    // IR side — same mechanism as declarations.tools (host intrinsic →
-    // contributor → fold).
-    expect(diagnostics).toEqual([]);
-    expect(tree.declarations?.model?.modelRef).toBe("m1");
-
-    // Live side — the effect registered the run-ready model on the bridge.
-    expect(models.resolve("m1")).toBe(inertModel);
-  });
-
-  it("still emits declarations.model when no ModelBridge is wired", async () => {
-    // Drop the `models` slot — the hook's registration effect no-ops, but
-    // the IR contribution (a rendered host intrinsic) is independent of
-    // the bridge, exactly like the <tool> declaration.
-    const { models: _dropped, ...rest } = fakeBridges() as HookBridges & {
-      models?: unknown;
-    };
-    const bridges = rest as HookBridges;
-
-    function Agent() {
-      return useModelRegistration("m2", inertModel);
-    }
-
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m2",
-      sessionId: "s2",
-      element: React.createElement(Agent),
-      bridges,
-    });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m2",
-      sessionId: "s2",
-    });
+    const { tree, diagnostics } = await render(harness);
 
     expect(diagnostics).toEqual([]);
-    expect(tree.declarations?.model?.modelRef).toBe("m2");
+    const modelRef = tree.declarations?.model?.modelRef;
+    expect(modelRef).toEqual(expect.any(String));
+    expect(models.resolve(modelRef!)).toBe(fast);
+    expect(tree.config).toEqual({ temperature: 0.2 });
   });
 
-  it("warns when modelRef is empty (contributor diagnostic)", async () => {
-    const bridges: HookBridges = { ...fakeBridges(), models: new InMemoryModelBridge() };
-
+  it("a swapped value keeps the ref and re-registers the new model", async () => {
+    const models = new InMemoryModelBridge();
+    const hard = externalFlag();
     function Agent() {
-      return useModelRegistration("", inertModel);
+      return <Model model={React.useSyncExternalStore(hard.subscribe, hard.get) ? deep : fast} />;
     }
+    const harness = await mountWith(<Agent />, { ...fakeBridges(), models });
+    const before = (await render(harness)).tree.declarations?.model?.modelRef;
+    hard.set(true);
+    const after = (await render(harness)).tree.declarations?.model?.modelRef;
 
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m3",
-      sessionId: "s3",
-      element: React.createElement(Agent),
-      bridges,
-    });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m3",
-      sessionId: "s3",
-    });
+    expect(after).toBe(before);
+    expect(models.resolve(after!)).toBe(deep);
+  });
 
+  it("still declares the ref when no model bridge is wired", async () => {
+    const { models: _dropped, ...bridges } = fakeBridges() as HookBridges & { models?: unknown };
+    const harness = await mountWith(<Model model={fast} />, bridges as HookBridges);
+    const { tree } = await render(harness);
+    expect(tree.declarations?.model?.modelRef).toEqual(expect.any(String));
+  });
+
+  it("settings without a model tune the step and declare no model", async () => {
+    const models = new InMemoryModelBridge();
+    const harness = await mountWith(<Model temperature={0} maxOutputTokens={64} />, {
+      ...fakeBridges(),
+      models,
+    });
+    const { tree } = await render(harness);
     expect(tree.declarations?.model).toBeUndefined();
-    expect(diagnostics.some((d) => d.code === "MISSING_MODEL_REF")).toBe(true);
+    expect(tree.config).toEqual({ temperature: 0, maxOutputTokens: 64 });
+    expect(models.current()).toBeUndefined();
   });
 });

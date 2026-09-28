@@ -66,7 +66,7 @@ export type { InterceptorProviderProps } from "./react/interceptor-context.js";
 export {
   useData,
   useLoopControl,
-  useSession,
+  useSessionInfo,
   useOnTickStart,
   useOnTickEnd,
   useOnExecutionStart,
@@ -124,6 +124,8 @@ export { Section } from "./react/components/index.js";
 export type { SectionProps } from "./react/components/index.js";
 export { Project } from "./react/components/index.js";
 export type { ProjectProps } from "./react/components/index.js";
+export { Model } from "./react/components/index.js";
+export type { GenerationSettings, ModelProps } from "./react/components/index.js";
 export { ProviderTool } from "./react/components/index.js";
 export type { ProviderToolProps } from "./react/components/index.js";
 export { Output } from "./react/components/index.js";

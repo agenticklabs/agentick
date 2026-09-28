@@ -210,8 +210,7 @@ export interface OpenAIAdapterOptions {
    * The bag is OPAQUE: never validated or interpreted, spread last onto
    * the request. Folded by the canonical `mergeProviderOptions`
    * (per-namespace, one level deep, patch wins), so precedence reads
-   * `<model providerOptions>` (tree) > this > `target.providerOptions`.
-   * A per-call `SendInput.target` REPLACES the target, bag included.
+   * `<Model providerOptions>` (tree) > this > `target.providerOptions`.
    *
    * @example
    * ```ts
@@ -259,7 +258,7 @@ const RESERVED_REASONING_BLOCK_INDEX = -1; // OpenAI emits reasoning BEFORE text
 
 /**
  * Construct the OpenAI `LanguageModelAdapter`. Pass it wherever an
- * adapter is accepted — the app's `modelExecutor:` slot (wrapped in the ONE
+ * adapter is accepted — the app's `model:` slot (wrapped in the ONE
  * `LanguageModelExecutor`), `generate({ model: openai("gpt-4o"), ... })`,
  * or a hand-constructed executor:
  *

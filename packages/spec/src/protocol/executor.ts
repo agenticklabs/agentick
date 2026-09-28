@@ -748,8 +748,8 @@ export interface LanguageModelExecutor extends ExecutorProtocol<
    * Self-described execution target. The executor knows its own
    * provider + modelId + capabilities — this property is read by the
    * app/session/loop so callers don't have to declare the target
-   * redundantly at every layer. Per-call overrides still flow via
-   * `RunInput.target` / `SendInput.target`.
+   * redundantly at every layer. A per-call override flows via
+   * `RunInput.target`.
    */
   readonly target: ExecutionTarget;
 }

@@ -183,7 +183,6 @@ export function makeAppHandle(client: InternalClient, appId: string): AppHandle 
         metadata: input.metadata,
         maxTicks: input.maxTicks,
         stream: input.stream,
-        target: input.target,
       });
     },
     async close() {
@@ -502,7 +501,6 @@ function createSessionExecutionHandle<P>(
       metadata: input.metadata,
       maxTicks: input.maxTicks,
       stream: input.stream,
-      target: input.target,
       // 4b — busy-send behavior (steer/queue) rides the send params (JSON enum).
       onBusy: input.onBusy,
       // Telemetry rung 2 — per-call functionId + metadata (JSON-clean bag).

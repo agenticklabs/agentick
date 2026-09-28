@@ -123,17 +123,20 @@ describe("session/model_info — the session is the ground truth", () => {
   });
 
   it("follows a RUNTIME model swap — which the app-scoped lookup cannot", async () => {
-    // The reason this verb exists. `setTarget` swaps the session default
+    // The reason this verb exists. `setModel` swaps the session default
     // through `session:set-model`; the app still reports its own configured
     // model, and message provenance still names the OLD one until another turn
     // runs. Only the session knows what is actually bound right now.
     const { client, session, cleanup } = await makeStack();
 
-    await session.model.setTarget({
-      kind: "language-model",
-      provider: "google",
-      modelId: "gemini-3.5-flash-lite",
-    } as never);
+    await session.model.setModel({
+      modelExecutor: session.model.current!.modelExecutor,
+      target: {
+        kind: "language-model",
+        provider: "google",
+        modelId: "gemini-3.5-flash-lite",
+      },
+    });
 
     const res = await client.session("mi-session").modelInfo();
     expect(res?.modelId).toBe("gemini-3.5-flash-lite");

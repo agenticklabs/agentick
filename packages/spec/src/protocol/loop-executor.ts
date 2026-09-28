@@ -149,6 +149,13 @@ export interface LoopToolResult {
 // Inputs / outputs
 // ============================================================================
 
+export type ModelRenderContext = (model: RegisteredModel | undefined) => RenderContext | undefined;
+
+export type StepModelResolver = (
+  tree: RegisteredModel | undefined,
+  scope: { readonly executionId: string; readonly tickId: string },
+) => Effect.Effect<RegisteredModel, unknown, never>;
+
 export interface RunExecutionInput {
   readonly executionId: string;
   readonly sessionId: string;
@@ -186,45 +193,24 @@ export interface RunExecutionInput {
   /** Compiler harness whose `mountId` the loop will render each tick. */
   readonly compiler: CompilerProtocol;
   /**
-   * Resolve the whole {@link RenderContext} envelope for the CURRENT
-   * render (ADR 55) — the session's per-render fact producer. It owns
-   * `target` + the injected `models` registry (window today via
-   * `effectiveModelInfo`) and later folds further slots (active model,
-   * budget, principal) into the returned envelope. Called per tick BEFORE
-   * render; the loop threads the result straight into
-   * `renderTree({ renderContext })` so `useContextInfo` (and future
-   * per-slot readers) see it SYNCHRONOUSLY while producing the IR. The
-   * loop stays a dumb conduit — no per-fact knowledge.
-   * // TODO(trail-per-tick-model): under #169 the active model is
-   * // IR-derived (post-render); a model change then forces a re-render
-   * // via the stabilization loop. Today the model is construction-bound
-   * // (session.target) so this is stable across ticks.
+   * The render facts (ADR 55) for a render that assumes `model` is the one
+   * answering. The loop threads the result into `renderTree({ renderContext })`
+   * and calls it again with the resolved model when a step re-renders.
    */
-  readonly resolveRenderContext?: () => RenderContext | undefined;
+  readonly resolveRenderContext?: ModelRenderContext;
   readonly mountId: string;
-
+  /** Look up the live model behind a tree-declared ref (ADR 56) — the mount's `ModelBridge`. */
+  readonly resolveModelRef?: (modelRef: string) => RegisteredModel | undefined;
   /**
-   * Resolve a tree-declared model ref to its run-ready
-   * {@link RegisteredModel} (ADR 56) — symmetric with
-   * {@link resolveRenderContext}. The session supplies it, closing over
-   * the mount's {@link import("./hook-bridges.js").ModelBridge}. When a
-   * tick's IR carries `declarations.model`, the loop resolves
-   * `modelRef → RegisteredModel` and runs THAT executor + target for the
-   * tick (precedence: tick-IR > send > session). Undefined, or a ref that
-   * resolves to `undefined`, falls back to {@link modelExecutor} / {@link target}.
+   * The `model:resolve` command: the step's model, given the tree's candidate.
+   * Absent, the step runs `tree ?? { modelExecutor, target }`.
    */
-  readonly resolveModel?: (modelRef: string) => RegisteredModel | undefined;
-
+  readonly resolveModel?: StepModelResolver;
   /**
-   * Model-executor harness for the model run — the session default (or the
-   * per-send override the session already folded in). Optional: a model-less
-   * app/session threads `undefined`, and a tick's IR-declared `<Model>`
-   * (resolved via {@link resolveModel}) can still supply the model. When BOTH
-   * this and the per-tick resolution are absent, the loop fails the execution
-   * with `NoModelForExecutionError`.
+   * The model the first render assumes and, without {@link resolveModel}, the
+   * fallback under a tree declaration. Optional (model-less).
    */
   readonly modelExecutor?: ExecutorProtocol<unknown, unknown, LanguageModelExecutionResult>;
-  /** Fallback execution target paired with {@link modelExecutor}. Optional (model-less). */
   readonly target?: ExecutionTarget;
   /**
    * App-level pricing seam, threaded from `AppHarnessOptions`. Consulted
@@ -345,10 +331,8 @@ export interface RunExecutionInput {
   /**
    * Send-level structured-output directive (trail-response-format-send).
    * When present, it overlays each tick's compiled `config.responseFormat`
-   * — spread LAST, so it wins over both the tree-level
-   * `<model responseFormat>` and a per-tick `<Model>`-declared
-   * `parameters.responseFormat` (explicit send-level beats ambient
-   * tree/model). Threaded straight from `SendInput.responseFormat`; the loop
+   * — spread LAST, so it wins over the tree's `<Model responseFormat>`
+   * (explicit send-level beats ambient tree config). Threaded straight from `SendInput.responseFormat`; the loop
    * stays a dumb conduit — a generation-time directive only, no parse/validate.
    *
    * @see docs/proposals/v2/three-audiences-plan.md §B
@@ -651,13 +635,8 @@ export interface TickInput {
 
   /** Compiler harness whose `mountId` this tick renders. */
   readonly compiler: CompilerProtocol;
-  /**
-   * Fallback model-executor when the tick's IR declares no `<Model>`.
-   * Optional: absent for a model-less session. When neither this nor the
-   * tick's `<Model>` resolves, the tick fails with `NoModelForExecutionError`.
-   */
+  /** See {@link RunExecutionInput.modelExecutor}. */
   readonly modelExecutor?: ExecutorProtocol<unknown, unknown, LanguageModelExecutionResult>;
-  /** Fallback execution target paired with {@link modelExecutor}. Optional (model-less). */
   readonly target?: ExecutionTarget;
   /**
    * App-level pricing seam, forwarded from {@link ExecutionRunInput}. It
@@ -673,10 +652,9 @@ export interface TickInput {
   /** Where the tick writes results back (session `apply*` commands). */
   readonly stateApplicator: StateApplicator;
 
-  /** Per-render fact producer (ADR 55) — called BEFORE render. */
-  readonly resolveRenderContext?: () => RenderContext | undefined;
-  /** Resolve a tree-declared model ref to its {@link RegisteredModel} (ADR 56). */
-  readonly resolveModel?: (modelRef: string) => RegisteredModel | undefined;
+  readonly resolveRenderContext?: ModelRenderContext;
+  readonly resolveModelRef?: (modelRef: string) => RegisteredModel | undefined;
+  readonly resolveModel?: StepModelResolver;
 
   /**
    * The per-execution MERGED abort signal (caller `input.signal` ∪ the

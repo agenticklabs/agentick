@@ -80,6 +80,10 @@ import type {
   OperationJournalFactory,
   PersistCtx,
   ProtocolEvent,
+  ModelRealizer,
+  ModelResolveInput,
+  ModelSource,
+  RealizedModel,
   RegisteredModel,
   OutputSpec,
   RenderContext,
@@ -141,6 +145,9 @@ import {
   isCheckpointCapable,
   isDropCapable,
   isExecuteError,
+  isRegisteredModel,
+  DeclaredModelUnresolvedError,
+  ModelRealizerMissingError,
   NoModelForExecutionError,
   SESSION_STATUS_CHANNEL,
   SteerCannotCarryStructuredOutput,
@@ -155,12 +162,7 @@ import * as blocks from "@agentick/spec/blocks";
 import { mergeAbortSignals, mergeLayered, omitUndefined, pick } from "@agentick/utils";
 import { buildSessionElicit, ELICITATION_ELICIT_COMMAND } from "@agentick/elicitation";
 import { withScope, TOOL_CLIENT_CALL_COMMAND } from "@agentick/tool-executor";
-import {
-  effectiveModelInfo,
-  modelFactsOf,
-  type LanguageModelAdapter,
-  type ModelRegistry,
-} from "@agentick/model";
+import { effectiveModelInfo, modelFactsOf, type ModelRegistry } from "@agentick/model";
 import type { KnobsDefinition, KnobsHandle } from "@agentick/knobs";
 import type { GateHandle, GatesHandle } from "@agentick/gates";
 import type { StateDefinition, StateHandle } from "@agentick/state";
@@ -206,10 +208,12 @@ declare module "@agentick/runtime" {
     "session:append": { input: AppendEntryInput; output: ApplyResult };
     "session:apply-executor-result": { input: ApplyExecutorResultInput; output: ApplyResult };
     "session:apply-tool-results": { input: ApplyToolResultsInput; output: ApplyResult };
-    // ADR 89 §2 — the `session.model.setModel` / `setTarget` swap. Declared
-    // as a session command so a model swap is journaled + hookable
+    // ADR 89 §2 — the `session.model.setModel` swap, journaled + vetoable
     // (`onBeforeSessionSetModel` — "this session may not switch to model X").
     "session:set-model": { input: SetModelInput; output: void };
+    // The step's model. The body answers `tree ?? send ?? session`;
+    // `onAfterModelResolve` pins, routes or narrows it.
+    "model:resolve": { input: ModelResolveInput; output: ModelSource | undefined };
     // Recovery pass #1 — checkpoint/rehydrate ARE commands. `session:snapshot`
     // mints `onBeforeSessionSnapshot` (veto — the pin seam) +
     // `onAfterSessionSnapshot`; `session:restore` mints
@@ -400,19 +404,16 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly modelExecutor?: ExecutorProtocol<unknown, unknown, LanguageModelExecutionResult>;
   /**
-   * Adapter→executor builder, INJECTED by the app (ADR 89 §2 ergonomic
-   * parity). The app owns the adapter→executor build + the substrate it needs
-   * (see `AppHarness.createSessionBody`), so it passes this closure down; the
-   * `session.model` facade calls it to normalize the `setModel(adapter)`
-   * overload into a `RegisteredModel`. Omitted for a BYO-executor app (one that
-   * supplied its own `modelExecutor` rather than a `model` adapter) — the
-   * adapter overload then throws `ModelExecutorBuilderMissingError`. Keeps the
-   * session adapter-agnostic: it never imports executor-construction machinery.
+   * Realizes model adapters on the app's substrate — injected by the app so
+   * the session never constructs executors. Without it only a
+   * `RegisteredModel` is accepted (`ModelRealizerMissingError`).
    */
-  readonly buildModelExecutor?: (adapter: LanguageModelAdapter) => RegisteredModel;
+  readonly realizeModel?: ModelRealizer;
+  /** The session's own default model, over {@link modelExecutor}; realized and owned by the session. */
+  readonly model?: ModelSource;
   /** Tool executor harness for tool dispatch. */
   readonly toolExecutor: ToolExecutorProtocol;
-  /** Default execution target — overridable per send (later). Optional (model-less). */
+  /** Default execution target, paired with {@link modelExecutor}. Optional (model-less). */
   readonly target?: ExecutionTarget;
   /** Default per-execution max tick bound. Default: 8. */
   readonly defaultMaxTicks?: number;
@@ -433,9 +434,7 @@ export interface SessionHarnessOptions<P = unknown> {
   readonly tickFailurePolicy?: TickFailurePolicy;
   /**
    * Session-level streaming default. Overridden by `SendInput.stream`
-   * per-call. Falls through to the executor-capability default when
-   * unset (streaming on when `executor.executeStream` exists AND
-   * `target.capabilities.supportsStreaming` ≠ false).
+   * per-call. Unset, each step streams when its resolved model can.
    */
   readonly defaultStreaming?: boolean;
   /**
@@ -740,16 +739,19 @@ export class SessionHarness<P = unknown>
   private readonly mountId: string;
   private readonly compiler: CompilerProtocol;
   private readonly loop: LoopExecutorProtocol;
-  /**
-   * The session-DEFAULT model-executor. Construction-bound, but MUTABLE:
-   * `session.model.setModel(...)` (ADR 89 §2) swaps it via the
-   * `session:set-model` command. A per-send `input.modelExecutor` still
-   * overrides it, and a per-tick `<Model>` (`resolveModel`) still overrides
-   * that — `setModel` changes only this default, effective on the NEXT send.
-   */
+  /** The session-default model-executor; `session.model.setModel` replaces it (ADR 89 §2). */
   private modelExecutor: SessionHarnessOptions<P>["modelExecutor"];
-  /** The session model selection / swap facade (ADR 89 §2). */
   private readonly modelFacade: SessionModelFacade;
+  private readonly realizeModel: ModelRealizer | undefined;
+  /** The session default when the session realized it, released once replaced. */
+  private ownedDefault: RealizedModel | undefined;
+  /** Realized models waiting for the in-flight execution to settle before release. */
+  private readonly retiredModels: RealizedModel[] = [];
+  /** Adapters a `model:resolve` hook answered with, realized once each. */
+  private readonly resolvedAnswers = new Map<object, RealizedModel>();
+  /** The model the latest step ran — what compaction and the turn boundary read. */
+  private stepModel: RegisteredModel | undefined;
+  private shadowLogged = false;
   /**
    * Per-session tool executor. PUBLIC (not the `private` sibling of `loop` /
    * `modelExecutor`) because it is the seam the gateway wire routes
@@ -783,11 +785,6 @@ export class SessionHarness<P = unknown>
    * mount's id and pulls only THIS mount's registry).
    */
   private readonly treeInterceptorForwarder: Middleware<unknown, unknown, unknown> | undefined;
-  /**
-   * The session-DEFAULT execution target. MUTABLE for the same reason as
-   * {@link modelExecutor}: `session.model.setModel` / `setTarget` swap it
-   * via the `session:set-model` command (ADR 89 §2).
-   */
   private target: ExecutionTarget | undefined;
   private readonly spawnContext: SpawnContext<P> | undefined;
   /**
@@ -1123,6 +1120,7 @@ export class SessionHarness<P = unknown>
       {
         ...omitUndefined({
           toolBridge: options.toolBridge,
+          realizeModel: options.realizeModel,
           extensionBridges: options.extensionBridges,
           elicitation: options.elicitation,
           tasks: options.tasks,
@@ -1192,24 +1190,23 @@ export class SessionHarness<P = unknown>
 
     this.compiler = options.compiler;
     this.loop = options.loop;
-    this.modelExecutor = options.modelExecutor;
     this.toolExecutor = options.toolExecutor;
-    this.target = options.target;
-    // ADR 89 §2 — the `session.model` facade over the session-default
-    // model. `getDefault` reads the live default (so `current` reflects a
-    // prior swap); `applySetModel` routes the swap through the journaled +
-    // hookable `session:set-model` command. Its `use`/`guard` interceptors
-    // ride the tier-4 seam in `sendBody`, so they persist across swaps.
+    this.realizeModel = options.realizeModel;
+    const ownDefault = options.model === undefined ? undefined : this.realize(options.model);
+    if (options.model !== undefined && !isRegisteredModel(options.model)) {
+      this.ownedDefault = ownDefault as RealizedModel;
+    }
+    this.modelExecutor = ownDefault?.modelExecutor ?? options.modelExecutor;
+    this.target = ownDefault?.target ?? options.target;
     this.modelFacade = new SessionModelFacade({
       getDefault: () =>
         this.modelExecutor !== undefined && this.target !== undefined
-          ? { modelExecutor: this.modelExecutor, target: this.target }
+          ? {
+              modelExecutor: this.modelExecutor,
+              target: this.target,
+            }
           : undefined,
-      applySetModel: (input) => this.runSetModel(input),
-      // ADR 89 §2 — the app-injected adapter→executor builder, so
-      // `session.model.setModel(openai("gpt-4o"))` matches construction sugar.
-      // Absent for a BYO-executor app; the facade throws on an adapter then.
-      ...omitUndefined({ buildModelExecutor: options.buildModelExecutor }),
+      setDefault: (model) => this.setDefaultModel(model),
     });
     this.spawnContext = options.spawnContext;
     this.agentRoot = options.agent;
@@ -1636,20 +1633,7 @@ export class SessionHarness<P = unknown>
     return this.toolExecutor.tools;
   }
 
-  /**
-   * The session's model selection / swap facade (ADR 89 §2) — NOT a
-   * harness, a thin projection of the session-default model the session
-   * already owns.
-   *
-   *   - `session.model.setModel(model)` / `setTarget(target)` — swap the
-   *     session-default `RegisteredModel` (journaled + hookable via the
-   *     `session:set-model` command). Effective on the NEXT send.
-   *   - `session.model.use(...)` / `.guard(...)` — session-scoped
-   *     interceptors on the `model:generate[_stream]` commands that
-   *     PERSIST across `setModel` swaps (they ride the tier-4 call
-   *     middleware seam threaded in {@link sendBody}, not any executor
-   *     instance).
-   */
+  /** The session default and the session-scoped model-call interceptors (ADR 89 §2). */
   get model(): ModelSelectionHandle {
     return this.modelFacade;
   }
@@ -1710,7 +1694,7 @@ export class SessionHarness<P = unknown>
    * conversation, not a move within it.
    */
   async reflect<T = unknown>(input: ReflectInput<T>): Promise<ReflectResult<T>> {
-    const model = this.modelFacade.current;
+    const { tree, model } = await this.compileResolved();
     if (!model) throw new NoModelForExecutionError();
     const executor = model.modelExecutor;
     const scope = { sessionId: this.id };
@@ -1718,7 +1702,7 @@ export class SessionHarness<P = unknown>
     // The executor's own three phases, run by hand. `run` projects internally,
     // so it has no seam to append an instruction through — which is the one
     // thing this needs.
-    const projected = await this.project(undefined, tools);
+    const projected = await this.projectWith(model, tree, tools);
     const executeInput = {
       targetInput: withInstruction(projected, input.instructions, parameters),
       target: model.target,
@@ -1749,37 +1733,156 @@ export class SessionHarness<P = unknown>
 
   /** Rung 1 — render the tree to IR. Needs no model. */
   async compile(): Promise<RenderedTree> {
+    return (await this.compileResolved()).tree;
+  }
+
+  /**
+   * An out-of-tick compile that resolves the model exactly as a step does:
+   * render, `model:resolve`, and re-render once when the answer differs.
+   */
+  private async compileResolved(): Promise<{
+    readonly tree: RenderedTree;
+    readonly model: RegisteredModel | undefined;
+  }> {
+    const assumed = this.effectiveModel();
+    const rendered = await this.renderPreview(assumed);
+    const model = await runHarnessProtocol(
+      this.resolveModelFx({
+        sessionId: this.id,
+        ...omitUndefined({
+          tree: this.treeModelOf(rendered),
+          session: this.modelFacade.current,
+        }),
+      }).pipe(Effect.catchIf(isNoModel, () => Effect.succeed(undefined))),
+    );
+    this.previewModel = model;
+    return {
+      tree: sameModel(model, assumed) ? rendered : await this.renderPreview(model),
+      model,
+    };
+  }
+
+  private async renderPreview(model: RegisteredModel | undefined): Promise<RenderedTree> {
+    const toolGroups = this.toolExecutor.groups?.list() ?? [];
     const { tree } = await this.compiler.renderTree({
       mountId: this.mountId,
       sessionId: this.id,
       // Not a tick: this render is a read of current state, and saying so keeps
       // it out of anything that counts ticks or fires tick lifecycle.
       purpose: "free-root",
-      renderContext: this.previewRenderContext(),
+      renderContext: {
+        tools: this.toolExecutor.tools.list({ exposure: "model" }),
+        ...(toolGroups.length > 0 ? { toolGroups } : {}),
+        ...this.modelFacts(model),
+      },
     });
     return tree;
   }
 
-  /** What a tick's render sees, reproduced for an out-of-tick compile. */
-  private previewRenderContext(): RenderContext {
-    const target = this.modelFacade.current?.target;
-    const contextWindow =
-      target !== undefined ? effectiveModelInfo(target, this.models)?.contextWindow : undefined;
-    const toolGroups = this.toolExecutor.groups?.list() ?? [];
+  /** What a render knows about the model it assumes: identity and window (ADR 55). */
+  private modelFacts(model: RegisteredModel | undefined): RenderContext {
+    if (model === undefined) return {};
+    const { target } = model;
+    const contextWindow = effectiveModelInfo(target, this.models)?.contextWindow;
     return {
-      tools: this.toolExecutor.tools.list({ exposure: "model" }),
-      ...(toolGroups.length > 0 ? { toolGroups } : {}),
       ...(contextWindow !== undefined ? { contextInfo: { contextWindow } } : {}),
-      ...(target !== undefined
-        ? {
-            activeModel: {
-              provider: target.provider,
-              modelId: target.modelId,
-              capabilities: target.capabilities,
-            },
-          }
-        : {}),
+      activeModel: {
+        provider: target.provider,
+        modelId: target.modelId,
+        capabilities: target.capabilities,
+      },
     };
+  }
+
+  /** The tree's declared model, or `undefined` when it declares none. */
+  private treeModelOf(tree: RenderedTree): RegisteredModel | undefined {
+    const modelRef = tree.declarations?.model?.modelRef;
+    if (modelRef === undefined) return undefined;
+    const model = this.bridges.models.resolve(modelRef);
+    if (model === undefined) throw new DeclaredModelUnresolvedError({ modelRef });
+    return model;
+  }
+
+  /** The model a render should assume before its step resolves: tree, then send, then session. */
+  private effectiveModel(send?: RegisteredModel): RegisteredModel | undefined {
+    return this.bridges.models.current() ?? send ?? this.modelFacade.current;
+  }
+
+  /**
+   * `model:resolve` — the step's model. The body answers `tree ?? send ??
+   * session`; hooks may answer anything, including an adapter, which is
+   * realized once and kept for the session's life.
+   */
+  private resolveModelFx(input: ModelResolveInput): Effect.Effect<RegisteredModel, unknown> {
+    const op: Operation<ModelResolveInput, ModelSource | undefined, never> = {
+      opId: `model:resolve:${generateId()}`,
+      surface: "session",
+      name: "model:command:resolve",
+      scope: omitUndefined({
+        executionId: input.executionId,
+        tickId: input.tickId,
+      }),
+      input,
+    };
+    return this.runOperation(op, (i) =>
+      Effect.sync(() => {
+        if (i.tree !== undefined && i.send !== undefined) this.logShadowedSendModel(i.send);
+        return i.tree ?? i.send ?? i.session;
+      }),
+    ).pipe(
+      Effect.flatMap((answer) =>
+        answer === undefined
+          ? Effect.fail(new NoModelForExecutionError())
+          : Effect.try({
+              try: () => this.answeredModel(answer),
+              catch: (cause) => cause,
+            }),
+      ),
+    );
+  }
+
+  private answeredModel(answer: ModelSource): RegisteredModel {
+    if (isRegisteredModel(answer)) return answer;
+    const key = answer as object;
+    let realized = this.resolvedAnswers.get(key);
+    if (realized === undefined) {
+      realized = this.realize(answer) as RealizedModel;
+      this.resolvedAnswers.set(key, realized);
+    }
+    return realized;
+  }
+
+  private logShadowedSendModel(send: RegisteredModel): void {
+    if (this.shadowLogged) return;
+    this.shadowLogged = true;
+    void Effect.runFork(
+      this.emitLog({ sessionId: this.id }, "warning", {
+        code: "MODEL_SHADOWED",
+        message:
+          "A tree <Model model> shadows send({ model }); pass the model to the agent as a prop to let callers choose.",
+        send: omitUndefined({
+          provider: send.target.provider,
+          modelId: send.target.modelId,
+        }),
+      }),
+    );
+  }
+
+  private realize(source: ModelSource): RegisteredModel {
+    if (isRegisteredModel(source)) return source;
+    if (this.realizeModel === undefined) throw new ModelRealizerMissingError();
+    return this.realizeModel(source);
+  }
+
+  /** Release now when idle; otherwise when the in-flight execution settles. */
+  private retireModel(model: RealizedModel): void {
+    this.retiredModels.push(model);
+    if (this._currentExecution === null) void this.releaseRetiredModels();
+  }
+
+  private async releaseRetiredModels(): Promise<void> {
+    const retired = this.retiredModels.splice(0);
+    await Promise.all([...retired.map((m) => m.release()), this.bridges.models.releaseRetired()]);
   }
 
   /**
@@ -1795,9 +1898,22 @@ export class SessionHarness<P = unknown>
     tree?: RenderedTree,
     tools?: readonly ToolDeclaration[],
   ): Promise<LanguageModelInput> {
-    const model = this.modelFacade.current;
-    if (!model) throw new NoModelForExecutionError();
-    const compiled = tree ?? (await this.compile());
+    const compiled =
+      tree === undefined
+        ? await this.compileResolved()
+        : {
+            tree,
+            model: this.previewModel ?? this.effectiveModel(),
+          };
+    if (!compiled.model) throw new NoModelForExecutionError();
+    return this.projectWith(compiled.model, compiled.tree, tools);
+  }
+
+  private async projectWith(
+    model: RegisteredModel,
+    compiled: RenderedTree,
+    tools?: readonly ToolDeclaration[],
+  ): Promise<LanguageModelInput> {
     return model.modelExecutor.project({
       compiled,
       target: model.target,
@@ -1807,15 +1923,17 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Rung 3 — the provider-native request. `undefined` when the executor
-   * exposes no `prepareRequest` (no adapter behind it).
+   * Rung 3 — the provider-native request, on the model the last compile
+   * resolved. `undefined` when the executor exposes no `prepareRequest`.
    */
   prepareRequest(input: LanguageModelInput): unknown {
-    const model = this.modelFacade.current;
+    const model = this.previewModel ?? this.effectiveModel();
     if (!model) throw new NoModelForExecutionError();
-    const executor = model.modelExecutor;
-    return executor.prepareRequest?.({ targetInput: input, target: model.target });
+    return model.modelExecutor.prepareRequest?.({ targetInput: input, target: model.target });
   }
+
+  /** The model the last out-of-tick compile resolved. */
+  private previewModel: RegisteredModel | undefined;
 
   /**
    * `session:persist` — commit this session to the durable registry NOW.
@@ -2115,6 +2233,10 @@ export class SessionHarness<P = unknown>
         );
       }
     }
+    for (const owned of [this.ownedDefault, ...this.resolvedAnswers.values()]) {
+      if (owned !== undefined) this.retiredModels.push(owned);
+    }
+    closes.push(this.releaseRetiredModels().catch(() => undefined));
     await Promise.all(closes);
   }
 
@@ -2321,7 +2443,7 @@ export class SessionHarness<P = unknown>
 
       if (this._compactRefusedThisExecution) return;
 
-      const target = this.modelFacade.current?.target ?? this.target;
+      const target = this.stepModel?.target;
       const contextWindow = target
         ? effectiveModelInfo(target, this.models)?.contextWindow
         : undefined;
@@ -2560,21 +2682,13 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * The model this session is about to call, and what is known about it.
-   *
-   * Reads the LIVE target — `modelFacade.current`, not the construction-bound
-   * one — so a runtime swap (`session:set-model`, a spawn override) is
-   * reflected immediately rather than after the next turn lands its
-   * provenance. That is the whole reason this exists alongside the app-scoped
-   * lookup: the app knows its default, the session knows what is actually
-   * bound.
-   *
-   * Same fold the render path uses for `contextInfo` — `effectiveModelInfo`
-   * against the session's registry — so the number a client sees is the number
-   * the tree saw.
+   * The model this session is about to call, and what is known about it:
+   * the tree's declared model, else the session default. Same fold the render
+   * uses for `contextInfo`, so the number a client sees is the number the
+   * tree saw.
    */
   modelInfo(): ModelInfoResult | undefined {
-    const target = this.modelFacade.current?.target ?? this.target;
+    const target = this.effectiveModel()?.target;
     if (target?.provider === undefined || target.modelId === undefined) return undefined;
     const info = effectiveModelInfo(target, this.models);
     return {
@@ -3227,37 +3341,40 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Run the `session:set-model` command (ADR 89 §2) — the journaled +
-   * hookable swap of the session-default model. Routes through
-   * {@link sessionOp} exactly like `send` / `append`, so
-   * `onBeforeSessionSetModel` (policy veto) + journaling fire around it.
-   * The body is a pure sync mutation of {@link modelExecutor} /
-   * {@link target}; a closed session rejects with `SessionClosedError`
-   * (via `Effect.suspend` so the guard is a rejection, not a sync throw).
+   * `session.model.setModel` — realize, run the journaled + vetoable
+   * `session:set-model`, then retire whatever the session owned and no
+   * longer uses (the replaced default, or a realization a veto discarded).
    */
-  private runSetModel(input: SetModelInput): Promise<void> {
-    return runHarnessProtocol(
-      this.sessionOp("set-model", input, (i) =>
-        Effect.suspend((): Effect.Effect<void, SessionError, never> => {
-          if (this._closed) {
-            return Effect.fail(new SessionClosedError({ attemptedCommand: "set-model" }));
-          }
-          this.applySetModelBody(i);
-          return Effect.void;
-        }),
-      ),
-    );
-  }
-
-  /**
-   * Apply a `session:set-model` swap to the session default (ADR 89 §2).
-   * `setModel` supplies `modelExecutor` + `target`; `setTarget` supplies
-   * only `target` (keep the current runner). Effective on the next send —
-   * `sendBody` reads `input.modelExecutor ?? this.modelExecutor` fresh.
-   */
-  private applySetModelBody(input: SetModelInput): void {
-    if (input.modelExecutor !== undefined) this.modelExecutor = input.modelExecutor;
-    this.target = input.target;
+  private async setDefaultModel(source: ModelSource): Promise<void> {
+    const next = this.realize(source);
+    const owned = isRegisteredModel(source) ? undefined : (next as RealizedModel);
+    try {
+      await runHarnessProtocol(
+        this.sessionOp(
+          "set-model",
+          {
+            modelExecutor: next.modelExecutor,
+            target: next.target,
+          },
+          (i) =>
+            Effect.suspend((): Effect.Effect<void, SessionError, never> => {
+              if (this._closed) {
+                return Effect.fail(new SessionClosedError({ attemptedCommand: "set-model" }));
+              }
+              this.modelExecutor = i.modelExecutor;
+              this.target = i.target;
+              return Effect.void;
+            }),
+        ),
+      );
+    } catch (error) {
+      if (owned !== undefined) this.retireModel(owned);
+      throw error;
+    }
+    const replaced = this.ownedDefault;
+    this.ownedDefault = owned?.modelExecutor === this.modelExecutor ? owned : undefined;
+    if (replaced !== undefined && replaced !== this.ownedDefault) this.retireModel(replaced);
+    if (owned !== undefined && owned !== this.ownedDefault) this.retireModel(owned);
   }
 
   /**
@@ -3414,6 +3531,7 @@ export class SessionHarness<P = unknown>
     outputSpec: OutputSpec | undefined,
     resume?: { readonly executionId: string; readonly seedTickIndex: number },
   ): Promise<SessionExecutionHandle> {
+    const sendModel = input.model === undefined ? undefined : this.realize(input.model);
     // SYNCHRONOUS reservation — no await between here and the guard
     // above having passed.
     let reserveResolve!: (h: import("@agentick/spec").SessionExecutionHandle) => void;
@@ -3485,6 +3603,10 @@ export class SessionHarness<P = unknown>
         reject(error);
       };
     }).finally(() => {
+      if (input.model !== undefined && !isRegisteredModel(input.model)) {
+        this.retiredModels.push(sendModel as RealizedModel);
+      }
+      void this.releaseRetiredModels();
       this._currentExecution = null;
       this._currentHandle = null;
       this._currentEmit = null;
@@ -3573,27 +3695,10 @@ export class SessionHarness<P = unknown>
       this.earnRecord();
       this.runtime.setStatus("running");
 
-      // Per-call overrides — model-executor + target — fall through from
-      // SendInput. The app-level model-executor/target is the default;
-      // this send swaps in caller-supplied alternatives without changing
-      // session state.
-      const modelExecutorForCall = input.modelExecutor ?? this.modelExecutor;
-      const targetForCall = input.target ?? this.target;
-
-      // Resolve streaming preference. Cascade:
-      //   SendInput.stream  >  session-level streaming default
-      //                     >  executor capability default
-      // The capability default is true when both:
-      //   - the executor exposes `executeStream`
-      //   - target.capabilities.supportsStreaming is not explicitly false
-      // Both slots may be undefined on a model-less session — the loop enforces
-      // the presence of a model at the per-tick resolution point (respecting the
-      // per-tick `<Model>` cascade), so here we only compute a capability default
-      // when a model-executor + target are actually present.
-      const capabilityStreamDefault =
-        typeof modelExecutorForCall?.executeStream === "function" &&
-        (targetForCall?.capabilities?.supportsStreaming ?? true);
-      const streamForCall = input.stream ?? this.defaultStreaming ?? capabilityStreamDefault;
+      // What the first render assumes; each step resolves its own model.
+      const assumedModel = this.effectiveModel(sendModel);
+      this.stepModel = undefined;
+      const streamForCall = input.stream ?? this.defaultStreaming;
 
       const { handle, emit, close } = createSessionExecutionHandle({
         sessionId: this.runtime.id,
@@ -3694,8 +3799,10 @@ export class SessionHarness<P = unknown>
                   ...omitUndefined({ actor: this.actorOf(input) }),
                   compiler: this.compiler,
                   mountId: this.mountId,
-                  modelExecutor: modelExecutorForCall,
-                  target: targetForCall,
+                  ...omitUndefined({
+                    modelExecutor: assumedModel?.modelExecutor,
+                    target: assumedModel?.target,
+                  }),
                   // The app-level pricing seam, forwarded verbatim. The loop
                   // consults it per tick at settlement, where it beats the
                   // resolved target's declared `rates`.
@@ -3714,51 +3821,23 @@ export class SessionHarness<P = unknown>
                     appendEntry: (i) => this.appendEntry(i).then(() => undefined),
                   },
                   notifyTickEnd: (i) => this.notifyLifecycleFx(i),
-                  // ADR 55 — the session is the per-render fact producer. It folds
-                  // every RenderContext slot it can supply: the active model's
-                  // window (via effectiveModelInfo) into `contextInfo`, and the
-                  // active model itself (a projection of the target) into
-                  // `activeModel`. Future slots (budget, caller) add a field here.
-                  // Today the model is construction-bound (this.target); TODO(trail-
-                  // per-tick-model): under #169 it's IR-derived per tick and this
-                  // re-resolves per render.
-                  resolveRenderContext: () => {
-                    // The send's bound output shape is model-independent, so it
-                    // survives the model-less branch below.
-                    const bound: RenderContext = {
-                      ...(effectiveResponseFormat !== undefined
-                        ? { responseFormat: effectiveResponseFormat }
-                        : {}),
-                      // The whole model-exposed registry, allowlist or not —
-                      // see RenderContext.tools.
-                    };
-                    // Model-less send: no fallback target to project. The tree may
-                    // still declare a per-tick `<Model>`, but that resolves
-                    // POST-render (chicken-and-egg, see the loop's ADR-56 notes),
-                    // so `activeModel`/`contextInfo` are simply absent this render.
-                    if (targetForCall === undefined) return bound;
-                    const contextWindow = effectiveModelInfo(
-                      targetForCall,
-                      this.models,
-                    )?.contextWindow;
-                    const rc: RenderContext = {
-                      ...bound,
-                      ...(contextWindow !== undefined ? { contextInfo: { contextWindow } } : {}),
-                      activeModel: {
-                        provider: targetForCall.provider,
-                        modelId: targetForCall.modelId,
-                        capabilities: targetForCall.capabilities,
-                      },
-                    };
-                    return rc;
-                  },
-                  // ADR 56 — resolve tree-declared per-tick model refs against the
-                  // mount's ModelBridge. `useModelRegistration` registers models
-                  // here at render time; the loop looks up `declarations.model
-                  // .modelRef` per tick. No default registration — the loop's
-                  // fallback (this.modelExecutor/target via modelExecutorForCall/
-                  // targetForCall) covers the undeclared case.
-                  resolveModel: (ref) => this.bridges.models.resolve(ref),
+                  resolveRenderContext: (model) => ({
+                    ...(effectiveResponseFormat !== undefined
+                      ? { responseFormat: effectiveResponseFormat }
+                      : {}),
+                    ...this.modelFacts(model),
+                  }),
+                  resolveModelRef: (ref) => this.bridges.models.resolve(ref),
+                  resolveModel: (tree, scope) =>
+                    this.resolveModelFx({
+                      sessionId: this.id,
+                      ...scope,
+                      ...omitUndefined({
+                        tree,
+                        send: sendModel,
+                        session: this.modelFacade.current,
+                      }),
+                    }).pipe(Effect.tap((model) => Effect.sync(() => (this.stepModel = model)))),
                   maxTicks: input.maxTicks ?? this.defaultMaxTicks,
                   // Resume seed — ticks continue past the last committed tick;
                   // maxTicks above stays the execution's TOTAL budget.
@@ -3910,7 +3989,7 @@ export class SessionHarness<P = unknown>
                 // entry it carried was projectable — but only for this target, so a reader
                 // narrowing suspects to "entries since the last success" can tell a
                 // comparable success from one across a failover or a model swap.
-                target: boundaryTarget(targetForCall),
+                target: boundaryTarget(this.stepModel?.target),
               }),
             })
             .catch(() => {});
@@ -4013,7 +4092,7 @@ export class SessionHarness<P = unknown>
                 usage: this._executionRollup?.usage,
                 byModel: this._executionRollup?.byModel,
                 cost: this._executionRollup?.cost,
-                target: boundaryTarget(targetForCall),
+                target: boundaryTarget(this.stepModel?.target),
               }),
             })
             .catch(() => {});
@@ -4514,6 +4593,14 @@ function buildTreeInterceptorForwarder(
  * with the turn, and would bloat every entry in a durable log to say something a reader
  * can look up. Identity is what a "is this success comparable to that one" question needs.
  */
+function sameModel(a: RegisteredModel | undefined, b: RegisteredModel | undefined): boolean {
+  return a?.modelExecutor === b?.modelExecutor && a?.target === b?.target;
+}
+
+function isNoModel(cause: unknown): cause is NoModelForExecutionError {
+  return cause instanceof NoModelForExecutionError;
+}
+
 function boundaryTarget(
   target: ExecutionTarget | undefined,
 ): { readonly provider?: string; readonly modelId?: string } | undefined {

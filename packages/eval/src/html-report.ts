@@ -15,6 +15,7 @@
  */
 
 import type { EvalResult, MatrixCell, MatrixResult, ObservedToolCall, ScoreAgg } from "./types.js";
+import { modelsRan } from "./report.js";
 
 export interface HtmlReportOptions {
   readonly title?: string;
@@ -219,6 +220,7 @@ function runDetails<O>(cell: MatrixCell<O>): string {
     <summary><span class="dot ${mk}"></span>${esc(axesLabel(cell.axes))}<span class="ms">${rate}${atK}</span></summary>
     <div class="run-body">
       ${st.trials > 1 ? `<div class="muted repnote">trajectory shown for trial 1 of ${st.trials}</div>` : ""}
+      ${rep?.models.length ? `<div class="muted">models: ${esc(modelsRan(rep))}</div>` : ""}
       ${rep ? trace(rep.toolCalls) : ""}
       <div class="cols">
         <ul class="asserts">${asserts || '<li class="muted">no assertions</li>'}</ul>

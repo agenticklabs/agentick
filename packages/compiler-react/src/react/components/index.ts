@@ -19,6 +19,8 @@ export type { ProjectProps } from "./project.js";
 export { Resources, McpServers, McpServerLine } from "./surfacing.js";
 export type { ResourcesProps, McpServersProps, McpServerLineProps } from "./surfacing.js";
 
+export { Model } from "./model.js";
+export type { GenerationSettings, ModelProps } from "./model.js";
 export { ProviderTool } from "./provider-tool.js";
 export type { ProviderToolProps } from "./provider-tool.js";
 export { Output } from "./output.js";

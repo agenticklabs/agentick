@@ -75,7 +75,7 @@ Steps 1–5 are the body of the `loop:tick` command. Its terminal is the tick ba
 > [!IMPORTANT]
 > Step 5 precedes the decision by construction, which is what makes a dangling `tool_use` impossible. Even a hard stop at the `maxTicks` cap on a `tool_use` tick has already persisted that tick's `tool_result`s.
 
-Model resolution is per tick, in precedence order **tree-declared `<Model>` > send-level > session default**. When the tree's IR carries a model declaration, the loop resolves it through the caller-supplied `resolveModel` and runs that executor and target for the tick; `decl.parameters` overlay the compiled tree's generation config. A tick that resolves no model at all fails the execution with `NoModelForExecutionError` — model-less sessions are legal, model-less _ticks_ are not.
+Model resolution is per tick. The loop looks the tree's declared ref up through `resolveModelRef` (a declared ref that is not registered fails with `DeclaredModelUnresolvedError`, never a silent fallback), then asks the caller's `resolveModel` — the session's `model:resolve` command — for the step's model. When the answer differs from the model the render assumed, the loop re-renders once with it active and uses that tree; a tree that declares something else again logs `MODEL_RESOLUTION_UNSTABLE`. Everything after — projection, output strategy, streaming, cost stamping — reads that one model. A step that resolves no model fails the execution with `NoModelForExecutionError` — model-less sessions are legal, model-less _ticks_ are not.
 
 ### Starting partway through — `startTickIndex`
 
@@ -254,7 +254,7 @@ A mid-flight abort tears the provider call down immediately, not at the next tic
 
 When the run carries an `outputSpec` — or the rendered tree declares one — the loop is the delivery and validation authority. Per tick it resolves the strategy (`"tool"` injects a synthetic terminal tool at the tail of the model-facing list; `"responseFormat"` folds a `json_schema` directive into the tick's config; `"auto"` picks between them from the tick's tool count and the target's capabilities), captures the terminal call's raw input, validates it against the resolved schema, and surfaces the validated value on `ExecutionRunResult.data`. A schema miss fails the execution with `ResponseValidationError`; a required terminal tool that went uncalled gets one forced wrap-up tick with `toolChoice: { tool }` before failing with `StructuredOutputIncomplete`.
 
-The overlay precedence for the generation directive is explicit-beats-ambient: a send-level `responseFormat` wins over a per-tick `<Model>` parameter patch, which wins over the tree's own config.
+The overlay precedence for the generation directive is explicit-beats-ambient: a send-level `responseFormat` wins over the tree's own config.
 
 ## What a run cost
 
@@ -427,7 +427,6 @@ Every apply call is a no-op, on both the Promise facade and the `fx` twins. Noth
 
 - **Inbox dispatch is not wired.** `handleMessage` rejects with `HandlerError` on both `LoopExecutorHarness` and the `defineLoop` wrapper. Loop-addressed messages (external halt, replay control) are unbuilt.
 - **`defineLoop` cannot stream events.** The callback returns a terminal, so the `runExecution` sink it is handed has nothing to drain. Subclass `LoopExecutorHarness` if you need the event stream from custom orchestration.
-- **The tree-declared model is resolved post-render.** A `<Model>` in the IR selects the executor for _that_ tick, but the render that declared it did not see it in its own render context. Closing that needs render → resolve → re-render convergence.
 - **`ExecutionRunResult.outputs`** is threaded through the type and never populated.
 - **A cost rollup carries one currency.** A tick priced in a second currency counts toward `unpricedTicks` rather than being summed in — it stays fully priced in its own `byModel` bucket. Per-currency buckets are unbuilt; summing across currencies is the same class of lie as summing unpriced ticks as zero.
 - **No `maxCost` bound.** `maxTicks` caps a run by count, not by spend. The stamped per-tick `Cost` is the input such a bound needs, so it is a small addition rather than a subsystem — but it is not here.
@@ -445,7 +444,7 @@ Every apply call is a no-op, on both the Promise facade and the `fx` twins. Noth
 - `src/__tests__/run-execution-chunk-hook.spec.ts` — `onLoopRunExecutionChunk` seeing the run's events in order on the drain-only path, and unsubscribing.
 - `src/__tests__/fx-run-execution.spec.ts` — `fx.runExecution` is an un-run `Effect`; the Promise method is its facade; both produce the same terminal.
 - `src/__tests__/fx-state-applicator.spec.ts` — `NoopStateApplicator`'s twins are composable Effects that nest in one `Effect.gen`.
-- `src/__tests__/response-format-overlay.spec.ts` — send-level `responseFormat` beating both the tree config and a per-tick `<Model>` parameter patch.
+- `src/__tests__/response-format-overlay.spec.ts` — send-level `responseFormat` beating the tree config.
 - `src/__tests__/cost-stamping.spec.ts` — the resolver beating declared rates, `undefined` falling through to them, and a returned `Cost` used verbatim; `rateRef` on every priced tick and de-duplicated in the run's `rateRefs`; the stamp reaching `applyExecutorResult` and both tick events; an unpriced run rolling up `partial` rather than a zero `complete`; a mixed run whose `amountMicros` is only the priced subset; a run with no usage having no cost at all; a two-model run partitioning into two `byModel` keys whose usage sums to the flat total.
 - `src/__tests__/define-loop.spec.ts` — the factory marker, callback delegation, default and custom abort routing, and envelopes reaching the supplied bus.
 - `src/__tests__/telemetry-parity.spec.ts` — an interceptor on `loop:run-execution` emitting metrics that reach a late-bound meter with the ambient labels.

@@ -20,6 +20,8 @@
  * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
+import "./augment.js";
+
 export {
   defaultFinalizeStream,
   defaultIsAbortError,

@@ -12,6 +12,12 @@ function scoreLine(s: ScoreResult): string {
   return `      ~ ${s.label}: ${s.value.toFixed(2)}`;
 }
 
+/** The distinct models a run's steps ran on, in first-seen order. */
+export function modelsRan(result: EvalResult): string {
+  const ids = result.models.map((m) => [m.provider, m.modelId].filter(Boolean).join("/"));
+  return [...new Set(ids)].join(", ");
+}
+
 /** A one-eval scorecard: pass/fail per assertion, scores, tool calls, timing. */
 export function formatResult(result: EvalResult): string {
   const lines: string[] = [];
@@ -21,6 +27,7 @@ export function formatResult(result: EvalResult): string {
     lines.push(`    ${mark(a.passed)} ${name}${a.passed ? "" : ` — ${a.message}`}`);
   }
   for (const s of result.scores) lines.push(scoreLine(s));
+  if (result.models.length) lines.push(`      · models: ${modelsRan(result)}`);
   if (result.toolCalls.length) {
     lines.push(`      · tools: ${result.toolCalls.map((c) => c.name).join(", ")}`);
   }

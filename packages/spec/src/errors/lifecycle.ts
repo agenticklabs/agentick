@@ -251,28 +251,17 @@ export class ExecutionFailed extends SessionError {
 registerAgentickError("ExecutionFailed", ExecutionFailed);
 
 /**
- * An execution reached the model-call boundary with NO model resolved. Model
- * apps and sessions are fully legal to construct WITHOUT a model — dispatch,
- * snapshot/restore, and all wire plumbing work model-less. The requirement is
- * enforced at the ONLY place it matters: execution time. When the loop resolves
- * the effective model for a tick — the cascade `per-tick <Model>` > `per-send
- * override` > `session default` — and every tier is empty, THAT execution fails
- * with this error; the app and session stay valid (a later `send` that supplies
- * a model succeeds).
- *
- * Raised by the loop at the per-tick resolution point and surfaced unwrapped to
- * the failing `send`/`run` — it is a member of {@link SessionErrorChannel}.
+ * A step reached the model call with no model: nothing in the tree, the send,
+ * the session or the app declared one, and no `model:resolve` hook supplied
+ * one. The app and session stay valid; a later send that supplies a model runs.
  */
 export class NoModelForExecutionError extends SessionError {
   readonly _tag = "NoModelForExecutionError" as const;
   constructor(args?: { readonly cause?: unknown }) {
     super(
-      "no model is configured for this execution — the session default, the " +
-        "per-send override, and the rendered tree (`<Model>`) all resolved to " +
-        "none. Supply a model one of these ways: `createApp({ model })` / " +
-        "`createSession({ model })` (or `modelExecutor` for a BYO engine), " +
-        "`session.model.setModel(...)`, a per-send `send({ modelExecutor })`, " +
-        "or a per-tick `<Model>` in the agent tree.",
+      "no model for this step: declare one with `<Model model={…}>` in the tree, " +
+        "`send({ model })`, `createSession({ model })` / `session.model.setModel(…)`, " +
+        "or `createApp({ model })`.",
       { cause: args?.cause },
     );
   }
@@ -280,31 +269,40 @@ export class NoModelForExecutionError extends SessionError {
 registerAgentickError("NoModelForExecutionError", NoModelForExecutionError);
 
 /**
- * `session.model.setModel` received a bare `LanguageModelAdapter`, but the
- * session was constructed WITHOUT a `buildModelExecutor` closure — so it has
- * no way to wrap the adapter in an executor (the adapter→executor build needs
- * the app's substrate, which the adapter-agnostic session never imports). This
- * is the BYO-executor path: an app that supplied its own `modelExecutor`
- * (rather than a `model` adapter) injects no builder, so a runtime adapter swap
- * has nothing to build with. Pass a `RegisteredModel` (`{ modelExecutor,
- * target }`) instead.
- *
- * Thrown synchronously by the facade BEFORE the `session:set-model` command —
- * it never reaches the command's Effect channel, so it is not a member of
- * {@link SessionErrorChannel}.
+ * The tree declared a `<Model>` whose ref is not registered on the mount's
+ * model bridge (a mount without one, or a stale ref). Never a silent fallback
+ * to the send/session/app model.
  */
-export class ModelExecutorBuilderMissingError extends SessionError {
-  readonly _tag = "ModelExecutorBuilderMissingError" as const;
+export class DeclaredModelUnresolvedError extends SessionError {
+  readonly _tag = "DeclaredModelUnresolvedError" as const;
+  readonly modelRef: string;
+  constructor(args: { readonly modelRef: string; readonly cause?: unknown }) {
+    super(
+      `the tree declared a <Model> (ref "${args.modelRef}") that is not registered ` +
+        "on this mount's model bridge.",
+      { cause: args.cause },
+    );
+    this.modelRef = args.modelRef;
+  }
+}
+registerAgentickError("DeclaredModelUnresolvedError", DeclaredModelUnresolvedError);
+
+/**
+ * A model adapter reached a seam that has no `ModelRealizer` to turn it
+ * into an executor — a session built with `defineSession` outside an app.
+ * Pass a `RegisteredModel` (`{ modelExecutor, target }`) there instead.
+ */
+export class ModelRealizerMissingError extends SessionError {
+  readonly _tag = "ModelRealizerMissingError" as const;
   constructor(args?: { readonly cause?: unknown }) {
     super(
-      "session.model.setModel: a LanguageModelAdapter was passed, but this " +
-        "session has no injected model-executor builder (BYO-executor app). " +
-        "Pass a RegisteredModel ({ modelExecutor, target }) instead.",
+      "a model adapter was supplied, but this session has no model realizer " +
+        "(it was built outside an app). Pass a RegisteredModel ({ modelExecutor, target }) instead.",
       { cause: args?.cause },
     );
   }
 }
-registerAgentickError("ModelExecutorBuilderMissingError", ModelExecutorBuilderMissingError);
+registerAgentickError("ModelRealizerMissingError", ModelRealizerMissingError);
 
 /**
  * `session.spawn(...)` was refused because the parent's spawn lineage is
@@ -314,9 +312,9 @@ registerAgentickError("ModelExecutorBuilderMissingError", ModelExecutorBuilderMi
  * child; the bound fails CLOSED, so an agent that recursively spawns itself
  * crashes with a typed error instead of exhausting the stack (SP4).
  *
- * Thrown synchronously by `spawn()` BEFORE the child is constructed — like
- * {@link ModelExecutorBuilderMissingError}, it never reaches an Effect
- * command channel, so it is NOT a member of {@link SessionErrorChannel}.
+ * Thrown synchronously by `spawn()` BEFORE the child is constructed; it never
+ * reaches an Effect command channel, so it is NOT a member of
+ * {@link SessionErrorChannel}.
  */
 export class SpawnDepthExceededError extends SessionError {
   readonly _tag = "SpawnDepthExceededError" as const;
@@ -365,6 +363,8 @@ export type SessionErrorChannel =
   | ChannelError
   | ExecutionFailed
   | NoModelForExecutionError
+  | DeclaredModelUnresolvedError
+  | ModelRealizerMissingError
   | BranchSourceEntryNotFoundError;
 
 // ============================================================================

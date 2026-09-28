@@ -202,10 +202,9 @@ describe("collect — declarations", () => {
 });
 
 describe("collect — model + provider options", () => {
-  it("captures model selection and provider options", () => {
+  it("captures generation settings and provider options", () => {
     const { tree } = renderAndCollect(
       React.createElement("model", {
-        id: "gpt-4o",
         temperature: 0.7,
         maxOutputTokens: 1024,
         // ProviderOptions is an empty seed; the "openai" slot exists
@@ -215,7 +214,6 @@ describe("collect — model + provider options", () => {
         providerOptions: { openai: { user: "abc" } } as unknown as Record<string, unknown>,
       }),
     );
-    expect(tree.config?.model).toEqual({ kind: "by-id", id: "gpt-4o" });
     expect(tree.config?.temperature).toBe(0.7);
     expect((tree.providerOptions as Record<string, unknown> | undefined)?.openai).toEqual({
       user: "abc",

@@ -29,6 +29,7 @@ export {
   Video,
   ToolResult,
   Output,
+  Model,
   ProviderTool,
   Project,
   ToolGate,
@@ -41,7 +42,7 @@ export {
   Tool,
   reactCompiler,
   useData,
-  useSession,
+  useSessionInfo,
   useLoopControl,
   useContextInfo,
   useActiveModel,
@@ -65,6 +66,8 @@ export {
   type SectionProps,
   type GroundingProps,
   type OutputProps,
+  type ModelProps,
+  type GenerationSettings,
 } from "@agentick/compiler-react";
 
 export {

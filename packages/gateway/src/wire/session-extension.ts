@@ -131,7 +131,6 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
         metadata: params.metadata,
         maxTicks: params.maxTicks,
         stream: params.stream,
-        target: params.target,
         // 4b — busy-send behavior (steer/queue). A JSON-clean string enum
         // threads straight through; the session owns the semantics.
         ...(params.onBusy !== undefined ? { onBusy: params.onBusy } : {}),

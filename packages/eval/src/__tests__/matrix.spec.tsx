@@ -14,7 +14,8 @@ import React from "react";
 import { createApp } from "@agentick/app/react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
-import type { ExecutionTarget } from "@agentick/spec";
+import { Model } from "@agentick/compiler-react";
+import type { ExecutionTarget, RegisteredModel } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { describe, expect, it } from "vitest";
 
@@ -181,5 +182,39 @@ describe("CallableEval.matrix", () => {
     // Smoke: all four cells ran successfully under cap.
     expect(matrix.cells).toHaveLength(4);
     expect(matrix.passed).toBe(true);
+  });
+
+  it("a model axis pins every step over a tree <Model>, and each result records the model that ran", async () => {
+    const registered = (label: string): RegisteredModel => {
+      const modelExecutor = mkOkExecutor(label);
+      return { modelExecutor, target: { ...mkTarget(), modelId: `${label}-v1` } };
+    };
+    const tree = registered("tree");
+    function TreeAgent() {
+      return <Model model={tree} />;
+    }
+    const pinnedEval = defineEval<{ model?: RegisteredModel }>({
+      description: "model axis",
+      app: (o) =>
+        createApp(
+          <TreeAgent />,
+          o?.model !== undefined
+            ? {
+                modelExecutor: o.model.modelExecutor as FakeLanguageModelExecutor,
+                target: o.model.target,
+              }
+            : {},
+        ),
+      async test(t) {
+        t.expect("answered by the axis model", (await t.send("hi")) !== "ok-tree");
+      },
+    });
+
+    const matrix = await pinnedEval.matrix({ model: [registered("a"), registered("b")] });
+    expect(matrix.passed).toBe(true);
+    expect(matrix.cells.map((c) => c.trials[0]!.models.map((m) => m.modelId))).toEqual([
+      ["a-v1"],
+      ["b-v1"],
+    ]);
   });
 });

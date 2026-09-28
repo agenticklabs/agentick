@@ -280,7 +280,7 @@ These hooks are synchronous reads of the render envelope — facts about _this_ 
 | `useActiveModel()`    | `ActiveModel \| undefined` — `{ provider?, modelId?, capabilities? }` |
 | `useResponseFormat()` | `ResponseFormat \| undefined` — the shape THIS send is bound to       |
 | `useRenderContext()`  | the full envelope (`{}` outside a run)                                |
-| `useSession()`        | `{ id, status, currentTick?, executionId? }` — read-only              |
+| `useSessionInfo()`    | `{ id, status, currentTick?, executionId? }` — read-only              |
 
 `useResponseFormat()` is an **exposure, not a mechanism**. It hands you the send's `responseFormat` so you can render the bound schema at the BOTTOM of context — where a per-send shape belongs, because the tools block above it is a cache prefix that must stay byte-stable. The framework validates nothing against it and ships no output-contract component; that is application code. Its dispatch-time twin is `ctx.responseFormat` on a tool handler.
 
@@ -504,6 +504,29 @@ import { ProviderTool } from "@agentick/compiler-react";
 const Search = () => <ProviderTool provider="openai" type="web_search_preview" />;
 ```
 
+## Choosing the model
+
+`<Model>` names the model that answers the step being rendered, and its generation settings. It is a leaf; render it anywhere. A model is state like anything else, so a knob or a prop can swap it between steps:
+
+```tsx
+import { anthropic } from "@agentick/model-anthropic";
+import { openai } from "@agentick/model-openai";
+import { Model } from "@agentick/compiler-react";
+import { useKnob } from "@agentick/knobs/react";
+
+const fast = openai("gpt-4o-mini");
+const deep = anthropic("claude-opus-5-5");
+
+function Agent() {
+  const [hard] = useKnob("hard_problem", false);
+  return <Model model={hard ? deep : fast} temperature={0.2} />;
+}
+```
+
+Without `model` it tunes whichever model answers (`<Model temperature={0} />`). Several `<Model model>` in one render: the last in tree order wins, with a `MULTIPLE_MODEL_DECLARATIONS` warning. A tree model beats `send({ model })`, the session default and the app's; `onAfterModelResolve` has the final word (see [@agentick/session](../session#which-model-answers-a-step)). Define adapters at module scope or in `useMemo`: each distinct value is realized into its own executor, released once it is swapped out.
+
+Without JSX, a compiler registers the value on the model bridge and emits one host element: `bridges.models.register(ref, model)` and `<model modelRef={ref} temperature={0.2} />`.
+
 ## Declaring the answer shape
 
 `<Output>` declares the structured shape every execution of this agent produces. The loop delivers it through a synthetic terminal tool whose input schema _is_ your schema, or as a response-format directive on a bare send.
@@ -602,26 +625,27 @@ Anything that needs the live session — tool dispatch, hibernate and resume, ch
 | `<FormatScope>` `<Markdown>` `<XML>` `<PlainText>` | Per-subtree formatter framing                                                                                                                                                     |
 | `<Project projectionKey>`                          | Override a capability's projection; suppresses that key's default                                                                                                                 |
 | `<Output schema name? description? strategy?>`     | Declare the shape every execution of this agent produces                                                                                                                          |
+| `<Model model? …settings>`                         | The step's model and generation settings; see [Choosing the model](#choosing-the-model)                                                                                           |
 | `<ProviderTool provider type name? config?>`       | Declare a provider-executed tool; bypasses the tool executor                                                                                                                      |
 | `<ToolGate tool? confirm>`                         | Gate the model's tool calls behind a confirm flow                                                                                                                                 |
 
 ### Hooks
 
-| Hook                                       | Returns / signature                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------- |
-| `useData<T>(key, fetcher, opts?)`          | `T` — blocking async resolve                                          |
-| `useSession()`                             | `{ id, status, currentTick?, executionId? }`                          |
-| `useLoopControl()`                         | `{ continueAfterTick(reason?), stopAfterTick(reason?) }`              |
-| `useContextInfo()`                         | `{ contextWindow?, usedTokens, utilization? }`                        |
-| `useActiveModel()`                         | `ActiveModel \| undefined`                                            |
-| `useRenderContext()`                       | the full render envelope                                              |
-| `useBridges()`                             | the live bridge record (`timeline`, `elicitation`, …)                 |
-| `useToolBridge()` / `useModelBridge()`     | registration bridges, `undefined` when absent                         |
-| `useModelRegistration(modelRef, resolved)` | `ReactElement` — **the caller renders it**                            |
-| the `useOn*` family                        | lifecycle observers — see [Observing the run](#observing-the-run)     |
-| the guard / transform family               | in-path interceptors — see [Participating](#participating-in-the-run) |
+| Hook                                      | Returns / signature                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| `useData<T>(key, fetcher, opts?)`         | `T` — blocking async resolve                                          |
+| `useSessionInfo()`                        | `{ id, status, currentTick?, executionId? }`                          |
+| `useLoopControl()`                        | `{ continueAfterTick(reason?), stopAfterTick(reason?) }`              |
+| `useContextInfo()`                        | `{ contextWindow?, usedTokens, utilization? }`                        |
+| `useActiveModel()`                        | `ActiveModel \| undefined`                                            |
+| `useRenderContext()`                      | the full render envelope                                              |
+| `useBridges()`                            | the live bridge record (`timeline`, `elicitation`, …)                 |
+| `useToolBridge()` / `useModelBridge()`    | registration bridges, `undefined` when absent                         |
+| `useModelRegistration(model?, settings?)` | `ReactElement` — **the caller renders it**                            |
+| the `useOn*` family                       | lifecycle observers — see [Observing the run](#observing-the-run)     |
+| the guard / transform family              | in-path interceptors — see [Participating](#participating-in-the-run) |
 
-`useModelRegistration` mirrors a `createTool` component: it registers the run-ready model on the bridge and returns the declaration element for you to render. It returns an element rather than nothing because declarations enter the IR through exactly one path — the walker traversing the committed tree — and a `void` hook cannot contribute to it.
+`useModelRegistration` is `<Model>` as a hook: it registers the model on the bridge under a per-instance ref and returns the `<model>` element for you to render. It returns an element rather than nothing because declarations enter the IR through exactly one path — the walker traversing the committed tree — and a `void` hook cannot contribute to it.
 
 ### Compiler, factory, contexts
 
@@ -669,10 +693,9 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 ## Roadmap & known gaps
 
 - **No uppercase content-block wrappers.** `<Code>`, `<Text>`, `<Image>`, `<Audio>`, `<Video>` are referenced in source comments but not exported. Blocks whose names collide with HTML need `React.createElement` today.
-- **`<Model model={adapter}>` sugar.** `useModelRegistration` ships and takes a spec-typed registration. The component that derives it from a live adapter is deferred.
-- **`useActiveModel` is construction-bound.** It reads the session's target, so it's stable across ticks rather than reflecting a per-tick model swap.
+- **No reasoning knob.** `<Model reasoning={{ effort }}>` (translated per adapter) is a follow-up; reach for `providerOptions` today.
 - **`ActiveModel.capabilities` is provisional.** The capability set is carried over from v1 and not yet frozen — don't build hard branches on its exact shape.
-- **`useSession()` status is not reactive.** The bridge exposes no subscription; subscribe to bus events if you need status changes.
+- **`useSessionInfo()` status is not reactive.** The bridge exposes no subscription; subscribe to bus events if you need status changes.
 - **Renaming the colliding intrinsics** (`code` → `code-block`, and friends) would let them be declared in the JSX namespace cleanly. Open design question.
 
 ## Verified by
@@ -691,7 +714,7 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 - `src/__tests__/positional-sections.spec.tsx` — the container/position law, and the island rule on top of it: an xml island inside a markdown `<System>` and a markdown island inside an xml one (both embedded verbatim, `&` escaped exactly once by the island's own dialect), same-dialect nesting unchanged, and `<FormatScope purpose="section">` actually taking effect on a nested section.
 - `src/__tests__/collect.spec.tsx` — `<Output>` forwarding `name` / `description` / `strategy` / `schema` to the declaration.
 - `src/__tests__/template.spec.tsx` — `compileTemplate` and `renderTemplate`, the stability loop, and the diagnostics.
-- `src/__tests__/hooks.spec.tsx` — `useData` returning a cached value synchronously, blocking the loop until resolve, honoring `awaitTimeoutMs`, and propagating a rejection as a render error; `useSession`; `useLoopControl`.
+- `src/__tests__/hooks.spec.tsx` — `useData` returning a cached value synchronously, blocking the loop until resolve, honoring `awaitTimeoutMs`, and propagating a rejection as a render error; `useSessionInfo`; `useLoopControl`.
 - `src/__tests__/boundary-diagnostics.spec.tsx` — the once-per-mount `<Suspense>` warning (including nested inside an intrinsic), the error-boundary info diagnostic and its at-most-once rule, and a clean render emitting nothing.
 - `src/__tests__/compiler-harness.spec.tsx` + `conformance.spec.tsx` — the phase contract and protocol conformance.
 - `src/__tests__/factory.spec.tsx` — the `reactCompiler()` factory: the compiler marker, shared-substrate envelopes landing on the parent bus, dep-less construction mounting end to end on a local substrate, and distinct scopes across dep-less calls.

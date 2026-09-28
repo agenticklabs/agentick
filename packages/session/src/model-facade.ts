@@ -1,39 +1,8 @@
 /**
- * `session.model` — the model selection / swap FACADE (ADR 89 §2).
- *
- * NOT a new harness. A thin facade over state the SESSION already owns:
- * the construction-bound default `RegisteredModel` (`this.modelExecutor`
- * + `this.target`), which `setModel` / `setTarget` swap, and a
- * session-scoped interceptor list that rides the ADR-76 tier-4
- * call-scoped middleware seam so it PERSISTS across those swaps.
- *
- * ## Why a facade, not a harness
- *
- * A model swap can swap the whole executor (a different adapter), so the
- * one thing command-ifying the executor (§1) does NOT give you is
- * interceptors that survive a `setModel` swap (a cost-guard registered on
- * executor-A is gone once you swap to executor-B). The session is the
- * stable layer that already owns the default + the per-tick
- * `resolveModel` + the `input.modelExecutor ?? this.modelExecutor`
- * override, so cross-swap concerns live HERE, exposed as this facade —
- * not a whole new harness sibling. The escape hatch (promote to a real
- * `BaseHarness` if the model layer ever needs its own identity /
- * inbox-addressability / lifecycle FSM) is documented in ADR 89 §2.
- *
- * ## How cross-swap persistence works
- *
- * `use` / `guard` register interceptors op-scoped to the
- * `model:generate[_stream]` commands (ADR 89 §1). They are NOT registered
- * on any executor instance — the loop may run a per-tick `<Model>`-swapped
- * executor (ADR 56), and `setModel` swaps the session default, so an
- * executor-instance registration would evaporate. Instead they ride the
- * SAME seam the §4 lifecycle projection uses: the session threads
- * `model.callMiddleware()` into `withCallMiddleware(...)` around each
- * `loop.fx.runExecution`, and the ADR-77 one-fiber spine propagates it to
- * WHICHEVER executor issues this send's model calls. Registered once, they
- * apply across every subsequent swap — the §2 payoff.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §2
+ * `session.model` — the session's default model and the session-scoped
+ * interceptors on the model call (ADR 89 §2). The interceptors ride the
+ * tier-4 call-middleware seam around every send, not an executor instance,
+ * so they reach whichever model answers a step and survive every swap.
  */
 
 import { Effect } from "effect";
@@ -49,91 +18,40 @@ import {
   type RuntimeContext,
   type Unsubscribe,
 } from "@agentick/runtime";
-import { isLanguageModelAdapter, type LanguageModelAdapter } from "@agentick/model";
-import {
-  ModelExecutorBuilderMissingError,
-  type ExecutionTarget,
-  type ExecutorProtocol,
-  type HandlerVerdict,
-  type LanguageModelExecutionResult,
-  type RegisteredModel,
+import type {
+  ExecutionTarget,
+  ExecutorProtocol,
+  HandlerVerdict,
+  LanguageModelExecutionResult,
+  ModelSource,
+  RegisteredModel,
 } from "@agentick/spec";
 
-// The concrete model-executor slot type the session default holds — the
-// same shape `SessionHarnessOptions.modelExecutor` and `RegisteredModel`
-// use. Re-aliased for the facade's construction surface.
 type ModelExecutor = ExecutorProtocol<unknown, unknown, LanguageModelExecutionResult>;
 
-/**
- * The `session:set-model` command input (ADR 89 §2). Both `setModel` and
- * `setTarget` route through the one command so a swap is journaled +
- * hookable (`onBeforeSessionSetModel` policy — "this session may not
- * switch to model X"). `target` is always present; `modelExecutor` is
- * omitted by `setTarget` (keep the current runner, change only the LLM
- * target it points at).
- */
+/** The `session:set-model` command input: the new session default, already realized. */
 export interface SetModelInput {
-  readonly modelExecutor?: ModelExecutor;
+  readonly modelExecutor: ModelExecutor;
   readonly target: ExecutionTarget;
 }
 
-/**
- * `session.model` — the model selection / swap facade (ADR 89 §2).
- *
- * `setModel` / `setTarget` replace the session-default `RegisteredModel`;
- * `use` / `guard` register session-scoped interceptors on the model call
- * that persist across those swaps.
- */
 export interface ModelSelectionHandle {
-  /**
-   * The session-default {@link RegisteredModel} in effect right now, or
-   * `undefined` on a model-less session (no `model`/`modelExecutor` at
-   * construction and no `setModel` since). A model-less session is legal — the
-   * model is enforced at execution time, not construction.
-   */
+  /** The session default, or `undefined` on a model-less session. */
   readonly current: RegisteredModel | undefined;
   /**
-   * Swap the session-default model — the runner AND its target. Replaces
-   * the construction-bound default the session holds; takes effect on the
-   * NEXT send (never mid-execution). Journaled + hookable via the
-   * `session:set-model` command (`onBeforeSessionSetModel` may veto).
-   *
-   * Accepts either overload form — the ergonomic parity with construction
-   * (`createApp({ model: openai("gpt-4o") })`):
-   *
-   *   - A {@link RegisteredModel} (`{ modelExecutor, target }`) — BYO
-   *     executor, used as-is.
-   *   - A `LanguageModelAdapter` (`openai("gpt-4o")`, `anthropic(...)`, …) —
-   *     wrapped in an executor for you by the session's injected
-   *     `buildModelExecutor`. Throws {@link ModelExecutorBuilderMissingError}
-   *     when the session was constructed without a builder (a BYO-executor
-   *     app); pass a `RegisteredModel` there instead.
-   *
-   * Both forms normalize to a `RegisteredModel` BEFORE the `session:set-model`
-   * command, so the veto path (`onBeforeSessionSetModel`) sees identical input.
+   * Replace the session default from the next send on. An adapter is realized
+   * on the app's substrate; the replaced one is released. Journaled and
+   * vetoable through `session:set-model` (`onBeforeSessionSetModel`).
    */
-  setModel(model: RegisteredModel | LanguageModelAdapter): Promise<void>;
+  setModel(model: ModelSource): Promise<void>;
   /**
-   * Swap ONLY the session-default target (keep the current runner) — e.g.
-   * switch modelId to a cheaper model on the same adapter. Journaled +
-   * hookable exactly like {@link setModel}.
-   */
-  setTarget(target: ExecutionTarget): Promise<void>;
-  /**
-   * Register a session-scoped `transform` interceptor on the
-   * `model:generate[_stream]` commands. PERSISTS across `setModel` swaps —
-   * it rides the tier-4 call middleware seam, not any executor instance.
-   * The ergonomic pure-async surface (`async (input, next) => { … }`).
-   * Returns an {@link Unsubscribe}.
+   * A session-scoped `transform` on `model:generate[_stream]`, whichever
+   * model answers. Returns an {@link Unsubscribe}.
    */
   use(mw: AsyncMiddleware): Unsubscribe;
   /**
-   * Register a session-scoped `guard` on the `model:generate[_stream]`
-   * commands — admission control for the model call (cost ceiling, safety
-   * veto, replay/mock `replace`). The decider returns a
-   * {@link HandlerVerdict} (`proceed | veto | replace | defer`) or `void`
-   * (≡ proceed). PERSISTS across `setModel` swaps. Returns an
-   * {@link Unsubscribe}.
+   * A session-scoped `guard` on `model:generate[_stream]` — a cost ceiling,
+   * a safety veto, a replay `replace`. Returns an {@link Unsubscribe}.
    */
   guard<I = unknown, R = unknown>(
     decide: (
@@ -143,28 +61,9 @@ export interface ModelSelectionHandle {
   ): Unsubscribe;
 }
 
-/**
- * The session's dependency on itself, injected into the facade so the
- * facade stays a thin projection: `setModel` / `setTarget` route back
- * through the session's `session:set-model` command, and `current` reads
- * the live default off the session.
- */
 export interface ModelFacadeHost {
-  /** The session-default `RegisteredModel` in effect right now, or `undefined` (model-less). */
   readonly getDefault: () => RegisteredModel | undefined;
-  /** Run the journaled + hookable `session:set-model` command. */
-  readonly applySetModel: (input: SetModelInput) => Promise<void>;
-  /**
-   * Adapter→executor builder INJECTED by the app (which owns the
-   * adapter→executor build + the substrate it needs — see
-   * `AppHarness.createSessionBody`). The facade calls it to normalize the
-   * `setModel(adapter)` overload into a {@link RegisteredModel} before the
-   * command. `undefined` for a BYO-executor app (no `model` adapter at
-   * construction) — the adapter overload then throws
-   * {@link ModelExecutorBuilderMissingError}. Keeps the session
-   * adapter-agnostic: it never imports executor-construction machinery.
-   */
-  readonly buildModelExecutor?: (adapter: LanguageModelAdapter) => RegisteredModel;
+  readonly setDefault: (model: ModelSource) => Promise<void>;
 }
 
 // ── op-scoping ──────────────────────────────────────────────────────
@@ -193,14 +92,6 @@ function isThenable(value: unknown): value is Promise<unknown> {
 
 export class SessionModelFacade implements ModelSelectionHandle {
   private readonly host: ModelFacadeHost;
-  /**
-   * The session-scoped model interceptors (ADR 89 §2), in registration
-   * order. The session snapshots this via {@link callMiddleware} into the
-   * tier-4 `withCallMiddleware(...)` list around every `loop.fx
-   * .runExecution`, so they reach whichever executor issues the model
-   * call — and survive `setModel` swaps because they live HERE, not on an
-   * executor instance.
-   */
   private readonly interceptors: Middleware<unknown, unknown, unknown>[] = [];
 
   constructor(host: ModelFacadeHost) {
@@ -211,36 +102,8 @@ export class SessionModelFacade implements ModelSelectionHandle {
     return this.host.getDefault();
   }
 
-  // `async` so a bad-adapter throw (no injected builder) surfaces as a REJECTED
-  // promise, uniform with the RegisteredModel path — never a synchronous throw.
-  async setModel(model: RegisteredModel | LanguageModelAdapter): Promise<void> {
-    // Normalize BOTH overload forms to a RegisteredModel BEFORE the command,
-    // so the veto path (`onBeforeSessionSetModel`) sees identical input. A bare
-    // adapter is wrapped via the app-injected builder; a RegisteredModel is
-    // used as-is. `isLanguageModelAdapter` is the canonical guard (shared with
-    // the app's construction slot) — a RegisteredModel has no `buildParams`
-    // and its `modelExecutor` carries `run`/`execute`, so it never matches.
-    const registered = isLanguageModelAdapter(model) ? this.buildFromAdapter(model) : model;
-    await this.host.applySetModel({
-      modelExecutor: registered.modelExecutor,
-      target: registered.target,
-    });
-  }
-
-  /**
-   * Wrap a bare `LanguageModelAdapter` in a `RegisteredModel` via the
-   * app-injected {@link ModelFacadeHost.buildModelExecutor}. Throws
-   * {@link ModelExecutorBuilderMissingError} when no builder was injected (a
-   * BYO-executor app) — the session itself never constructs executors.
-   */
-  private buildFromAdapter(adapter: LanguageModelAdapter): RegisteredModel {
-    const build = this.host.buildModelExecutor;
-    if (build === undefined) throw new ModelExecutorBuilderMissingError();
-    return build(adapter);
-  }
-
-  setTarget(target: ExecutionTarget): Promise<void> {
-    return this.host.applySetModel({ target });
+  setModel(model: ModelSource): Promise<void> {
+    return this.host.setDefault(model);
   }
 
   use(mw: AsyncMiddleware): Unsubscribe {
@@ -305,12 +168,7 @@ export class SessionModelFacade implements ModelSelectionHandle {
 declare module "@agentick/spec" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface SessionHarnessProtocol<P> {
-    /**
-     * The session's model selection / swap facade (ADR 89 §2) —
-     * `setModel` / `setTarget` swap the session-default model;
-     * `use` / `guard` register session-scoped interceptors on the model
-     * call that persist across those swaps.
-     */
+    /** The session's default model and model-call interceptors (ADR 89 §2). */
     readonly model: ModelSelectionHandle;
   }
 }

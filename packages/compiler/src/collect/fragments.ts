@@ -73,7 +73,11 @@ export type IRFragment =
    * contributor.
    */
   | { readonly kind: "provider-tool-declaration"; readonly providerTool: ProviderToolDeclaration }
-  | { readonly kind: "model-declaration"; readonly model: ModelDeclaration }
+  | {
+      readonly kind: "model-declaration";
+      readonly model: ModelDeclaration;
+      readonly path: readonly string[];
+    }
   | { readonly kind: "resource-declaration"; readonly resource: ResourceDeclaration }
   | { readonly kind: "output-declaration"; readonly output: OutputDeclaration }
   | { readonly kind: "mcp-declaration"; readonly mcp: MCPDeclaration }

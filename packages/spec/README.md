@@ -519,9 +519,8 @@ Both shapes derive from one underlying run: iterating does not change the summar
 
 ## Roadmap & known gaps
 
-- **`RenderContext.activeModel` is construction-bound.** The model comes from the session's target, so the slot is stable across ticks rather than re-resolved per tick from the tree. Marked in-source with a `TODO`.
 - **`ClientCapabilities.ext` has no runtime population.** The `ClientCapabilityExtensions` type slot is ready, but the gateway does not yet include per-extension metadata in its extension listing, so `ext` is empty at runtime.
-- **`ModelSelection` and `SpecFeatureName` are provisional.** Both are marked `[PLACEHOLDER]` in source: the feature registry is an initial, extensible set and the selection shape is unsigned-off.
+- **`SpecFeatureName` is provisional.** It is marked `[PLACEHOLDER]` in source: the feature registry is an initial, extensible set.
 - **`ErrorData` covers only the codes that needed structured payloads.** Most error codes carry no typed `data`; add a row when yours does.
 - **Nothing enforces the "no runtime logic" rule mechanically.** It is a review constraint, not a lint. The zero-import property of the emitted JavaScript is the practical check.
 - **The shadow-trap footgun has no automated guard.** A missing `export {}` in an augmentation file fails loudly but in the _wrong_ package. Nothing warns at authoring time.

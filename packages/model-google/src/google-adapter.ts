@@ -173,8 +173,7 @@ export interface GoogleAdapterOptions {
    * The bag is OPAQUE: never validated or interpreted, spread last onto
    * the request. Folded by the canonical `mergeProviderOptions`
    * (per-namespace, one level deep, patch wins), so precedence reads
-   * `<model providerOptions>` (tree) > this > `target.providerOptions`.
-   * A per-call `SendInput.target` REPLACES the target, bag included.
+   * `<Model providerOptions>` (tree) > this > `target.providerOptions`.
    *
    * @example
    * ```ts
@@ -232,7 +231,7 @@ function getGoogleState(accum: StreamAccumulatorView): GoogleStreamState {
 
 /**
  * Construct the Gemini `LanguageModelAdapter`. Pass it wherever an
- * adapter is accepted — the app's `modelExecutor:` slot (wrapped in the ONE
+ * adapter is accepted — the app's `model:` slot (wrapped in the ONE
  * `LanguageModelExecutor`), `generate({ model: google("gemini-2.5-pro"),
  * ... })`, or a hand-constructed executor.
  *

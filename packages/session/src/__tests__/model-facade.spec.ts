@@ -13,8 +13,8 @@
  *      `session.model.guard` veto, registered ONCE, still apply to the
  *      model call ACROSS a `setModel` executor swap (they ride the tier-4
  *      call middleware seam, not any executor instance).
- *   4. Effective-model precedence — a per-send `input.modelExecutor`
- *      override still beats the swapped session default.
+ *   4. Effective-model precedence — a per-send `send({ model })` still
+ *      beats the swapped session default.
  */
 
 import { describe, expect, it } from "vitest";
@@ -26,9 +26,14 @@ import { ElicitationHarness } from "@agentick/elicitation";
 import { InMemoryHandlerResolver, ToolExecutorHarness } from "@agentick/tool-executor";
 import { LoopExecutorHarness } from "@agentick/loop-executor";
 import { CompilerHarness } from "@agentick/compiler-react";
-import { ModelExecutorBuilderMissingError, type ExecutionTarget } from "@agentick/spec";
+import {
+  ModelRealizerMissingError,
+  type ExecutionTarget,
+  type ModelRealizer,
+  type RealizedModel,
+} from "@agentick/spec";
 
-import { SessionHarness, type SessionHarnessOptions } from "../harness.js";
+import { SessionHarness } from "../harness.js";
 
 const target: ExecutionTarget = {
   kind: "language-model",
@@ -57,10 +62,7 @@ const replyExec = (text: string) =>
   );
 
 /** Build a session whose default model-executor is `executor`. */
-async function mkSession(
-  executor: FakeLanguageModelExecutor,
-  buildModelExecutor?: SessionHarnessOptions["buildModelExecutor"],
-) {
+async function mkSession(executor: FakeLanguageModelExecutor, realizeModel?: ModelRealizer) {
   const journal = new MemoryJournal();
   const bus = new LocalEventBus();
   const inbox = new LocalInbox();
@@ -82,19 +84,15 @@ async function mkSession(
     modelExecutor: executor,
     toolExecutor: tools,
     target,
-    ...(buildModelExecutor !== undefined ? { buildModelExecutor } : {}),
+    ...(realizeModel !== undefined ? { realizeModel } : {}),
   });
   await session.ready;
   await session.mountReady;
   return { session, tools };
 }
 
-/**
- * The adapter→executor builder the APP injects (mirrored here). Wraps a bare
- * `LanguageModelAdapter` in the REAL `LanguageModelExecutor` on a fresh
- * substrate — the same shape `AppHarness.createSessionBody` threads down.
- */
-function mkBuilder(): SessionHarnessOptions["buildModelExecutor"] {
+/** The realizer the app injects, mirrored: a real executor per adapter, releases recorded. */
+function mkRealizer(released: RealizedModel[] = []): ModelRealizer {
   return (adapter) => {
     const modelExecutor = new LanguageModelExecutor(
       `built-exec-${Math.random()}`,
@@ -103,7 +101,15 @@ function mkBuilder(): SessionHarnessOptions["buildModelExecutor"] {
       new LocalInbox(),
       { adapter },
     );
-    return { modelExecutor, target: modelExecutor.target };
+    const realized: RealizedModel = {
+      modelExecutor,
+      target: modelExecutor.target,
+      release: async () => {
+        released.push(realized);
+        await modelExecutor.close();
+      },
+    };
+    return realized;
   };
 }
 
@@ -134,22 +140,6 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(session.model.current!.modelExecutor).toBe(b);
 
     expect(await sendText(session)).toBe("from-B");
-
-    await session.close();
-    await tools.close();
-  });
-
-  it("setTarget swaps only the target, keeping the current runner", async () => {
-    const a = replyExec("from-A");
-    const { session, tools } = await mkSession(a);
-
-    const cheaper: ExecutionTarget = { ...target, modelId: "mock-mini" };
-    await session.model.setTarget(cheaper);
-
-    expect(session.model.current!.modelExecutor).toBe(a); // runner unchanged
-    expect(session.model.current!.target.modelId).toBe("mock-mini");
-    // Same executor still answers, now under the swapped target.
-    expect(await sendText(session)).toBe("from-A");
 
     await session.close();
     await tools.close();
@@ -258,7 +248,8 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     const a = replyExec("from-A");
     // Builder injected → the adapter overload wraps `scriptedAdapter` in a real
     // executor. Ergonomic parity with `createApp({ model: openai(...) })`.
-    const { session, tools } = await mkSession(a, mkBuilder());
+    const released: RealizedModel[] = [];
+    const { session, tools } = await mkSession(a, mkRealizer(released));
 
     expect(await sendText(session)).toBe("from-A");
 
@@ -268,18 +259,22 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
 
     expect(await sendText(session)).toBe("from-adapter");
 
+    const first = session.model.current;
+    await session.model.setModel(scriptedAdapter("second"));
+    expect(released.map((m) => m.modelExecutor)).toEqual([first!.modelExecutor]);
+
     await session.close();
     await tools.close();
   });
 
-  it("setModel(adapter) with NO injected builder throws ModelExecutorBuilderMissingError", async () => {
+  it("setModel(adapter) with NO injected realizer throws ModelRealizerMissingError", async () => {
     const a = replyExec("from-A");
     // No builder → BYO-executor session. The adapter overload has nothing to
     // build with and must throw the typed error (a RegisteredModel still works).
     const { session, tools } = await mkSession(a);
 
     await expect(session.model.setModel(scriptedAdapter("nope"))).rejects.toBeInstanceOf(
-      ModelExecutorBuilderMissingError,
+      ModelRealizerMissingError,
     );
 
     // The default is unchanged — the next send still uses A.
@@ -292,7 +287,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
 
   it("onBeforeSessionSetModel vetoes the adapter form identically (normalized before the command)", async () => {
     const a = replyExec("from-A");
-    const { session, tools } = await mkSession(a, mkBuilder());
+    const { session, tools } = await mkSession(a, mkRealizer());
 
     // Policy keyed on the NORMALIZED target — proof the adapter was wrapped to a
     // RegisteredModel BEFORE the command, so the veto path sees identical input.
@@ -315,7 +310,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     await tools.close();
   });
 
-  it("precedence — a per-send modelExecutor override beats the swapped default", async () => {
+  it("precedence — a per-send model beats the swapped default", async () => {
     const a = replyExec("from-A");
     const b = replyExec("from-B");
     const c = replyExec("from-C");
@@ -325,7 +320,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     await session.model.setModel({ modelExecutor: b, target });
 
     // Per-send override wins over the swapped default...
-    expect(await sendText(session, { modelExecutor: c })).toBe("from-C");
+    expect(await sendText(session, { model: { modelExecutor: c, target } })).toBe("from-C");
     // ...and the swapped default still governs a plain send.
     expect(await sendText(session)).toBe("from-B");
 

@@ -232,6 +232,14 @@ export function mkThinkingDelta(index: number, thinking: string): RawMessageStre
   } as RawMessageStreamEvent;
 }
 
+export function mkSignatureDelta(index: number, signature: string): RawMessageStreamEvent {
+  return {
+    type: "content_block_delta",
+    index,
+    delta: { type: "signature_delta", signature },
+  } as RawMessageStreamEvent;
+}
+
 export function mkInputJsonDelta(index: number, partial_json: string): RawMessageStreamEvent {
   return {
     type: "content_block_delta",

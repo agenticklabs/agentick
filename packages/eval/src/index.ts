@@ -65,6 +65,7 @@ export type {
   MatrixResult,
   ObservedToolCall,
   PluginAssertionInput,
+  ResolvedModelIdentity,
   ScoreAgg,
   ScoreResult,
 } from "./types.js";
