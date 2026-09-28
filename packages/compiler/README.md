@@ -165,6 +165,30 @@ A component that keeps state with its `position` argument needs a `key`. Without
 
 Both compilers extend `BaseCompilerHarness`, which owns the op plumbing, `assembleAgentContext`, `collect`, the placement check and the formatter pass. A new compiler implements `createMount`, `renderHost`, `replaceRoot` and `release`. `materialize` turns agent nodes into host instances for any compiler that wants them.
 
+## JSX without React
+
+`@agentick/compiler/jsx-runtime` compiles JSX to agent nodes (`agentick/jsx-runtime` re-exports it). A lowercase tag becomes an element; a capitalized one is a component `(props, ctx, position) => nodes`, deferred to render; `key` is the node key; `component()` factories and builders work as tags and children.
+
+```tsx
+/** @jsxImportSource @agentick/compiler */
+import { Section, System, type AgentComponent } from "@agentick/compiler";
+
+const Facts: AgentComponent<{ title: string }> = (props, ctx) => (
+  <Section id="facts" title={props.title}>
+    Model: {ctx.model?.modelId ?? "unknown"}
+  </Section>
+);
+
+const root = () => (
+  <>
+    <System>You are terse.</System>
+    <Facts title="Facts" />
+  </>
+);
+```
+
+`System`, `User`, `Assistant`, `Grounding`, `Section`, `Message` and `Model` (over the new `model()` builder) live here; `Timeline`, `Knobs`, `Resources`, `Tool` and `McpServers` live beside their builders. The `JSX` namespace is exported from the runtime module only, so its intrinsics exist only in files that opt in. See `docs/site/specs/jsx-runtime.md`.
+
 ## `defineCompiler`
 
 A callback bundle that satisfies the compiler protocol. Reach for it when React isn't the right fit — another framework, a custom DSL, or a stub:
@@ -350,6 +374,7 @@ The doubles are typed against the protocol interfaces, so a protocol change brea
 
 - `src/__tests__/define-compiler.spec.ts` — the factory marker and shape, command delegation across mount → renderTree → unmount, the reject-versus-no-op defaults for every optional callback, `compiler:command:*` envelope emission on the supplied bus, and dep-less construction: `defineCompiler(handlers)` with no substrate mounts on its own local journal/bus/inbox, and two dep-less calls get distinct scopes. Its minimum-required input fixtures run through strict `tsc`, so a protocol change that adds a required field fails to compile here.
 - `src/__tests__/contributors.spec.ts` — the full `collect` path (walker → contributors → fold) asserting that props reach the spec value: `<tool>` forwarding `aliases`, `providerOptions`, and `annotations.executedBy`; id, description, and exposure defaulting with child text folded into the description; `provider-tool` folding onto `declarations.providerTools`; the model generation knobs; `mcp`, `resource`, and `output` field forwarding; and the drifted-prop regressions on `csv`, `custom`, and the media blocks.
+- `src/__tests__/jsx-runtime.spec.tsx` — intrinsics to elements, components resolved at render with `(props, ctx, position)`, keys as node keys (`MissingNodeKey` without one), `component()` factories and builders inside JSX, `<Model>` settings, and the type rejections (unknown tags, components returning non-nodes).
 - `src/__tests__/fx-render-tree.spec.ts` — `fx.renderTree` returning a composable Effect rather than a Promise, the plain `renderTree()` as its facade, and both nesting into a single fiber tree.
 - `src/__tests__/telemetry-parity.spec.ts` — an interceptor on `compiler:mount` reaching the meter with its operation labels.
 - The contributor drift gate is enforced at build time, not by a test: each contributor instantiates `Exhausted<UnhandledSpecKeys<…>>`, so `pnpm typecheck` is the assertion.

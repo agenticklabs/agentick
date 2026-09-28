@@ -15,7 +15,7 @@
 import "./augment.js";
 
 export { KnobsHarness } from "./harness.js";
-export { knobs, type KnobsOptions } from "./knobs-node.js";
+export { knobs, Knobs, type KnobsOptions } from "./knobs-node.js";
 export { knobRegistration, type KnobOptions, type KnobReader } from "./knob.js";
 export {
   buildGroups,

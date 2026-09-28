@@ -4,7 +4,7 @@ import { fakeBridges, functionCompiler, system, user } from "@agentick/compiler"
 import { reactCompiler, System, User } from "@agentick/compiler-react";
 import type { CompilerFactory, HookBridges, MessageEntry, RenderedTree } from "@agentick/spec";
 
-import { resources } from "../resources-node.js";
+import { resources, Resources as ResourcesNode } from "../resources-node.js";
 import { Resources } from "../react/resources.js";
 import { fakeResources, type FakeResourcesBundle } from "../testing/index.js";
 
@@ -104,8 +104,19 @@ describe("resources() and <Resources> with the real ResourcesHarness", () => {
       bridges,
     );
 
+    const agentickJsx = await compile(
+      functionCompiler(),
+      () =>
+        ResourcesNode({
+          title: "Library",
+          children: (placed) => placed.resources.map((r) => r.uri).join(", "),
+        }),
+      bridges,
+    );
+
     expect(seen[0]).toEqual(seen[1]);
     expect(fn.context).toEqual(react.context);
+    expect(agentickJsx.context).toEqual(fn.context);
     expect(texts(fn).join("")).toContain("app://notes/a, app://notes/b");
   });
 

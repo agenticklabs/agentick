@@ -16,7 +16,12 @@ import "./augment.js";
 
 export { TimelineHarness, type TimelineHarnessOptions } from "./harness.js";
 export type { AgentHistory } from "./augment.js";
-export { timeline, type PlacedConversation, type TimelineOptions } from "./timeline-node.js";
+export {
+  timeline,
+  Timeline,
+  type PlacedConversation,
+  type TimelineOptions,
+} from "./timeline-node.js";
 export { placeTimeline, type PlacedTimeline, type TimelinePlacementOptions } from "./placement.js";
 export {
   compactEntries,

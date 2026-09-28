@@ -6,7 +6,16 @@ JSX without React. `jsxImportSource: "agentick"` compiles JSX to the function co
 
 ```tsx
 // React: agentick/react
-import { createApp, Knobs, Section, System, Timeline, Tool, useKnob } from "agentick/react";
+import {
+  createApp,
+  Knobs,
+  Message,
+  Section,
+  System,
+  Timeline,
+  Tool,
+  useKnob,
+} from "agentick/react";
 
 function Agent() {
   const [verbose] = useKnob("verbose", false, { description: "Explain each step" });
@@ -28,8 +37,7 @@ await createApp(<Agent />, { model });
 ```
 
 ```tsx
-// agentick JSX: no React installed
-/** @jsxImportSource agentick */
+/** @jsxImportSource agentick */ // agentick JSX: no React installed
 import {
   createApp,
   Knobs,
@@ -41,7 +49,7 @@ import {
   type AgentContext,
 } from "agentick";
 
-function Agent(_props: {}, ctx: AgentContext) {
+function Agent(_props: unknown, ctx: AgentContext) {
   const verbose = ctx.knob("verbose", false, { description: "Explain each step" });
   return (
     <>
@@ -50,7 +58,9 @@ function Agent(_props: {}, ctx: AgentContext) {
         {verbose ? "Explain each step." : "One sentence."}
       </Section>
       <Tool definition={searchFlights} />
-      <Timeline>{({ entries }) => entries.map((e) => <Message {...e.message} />)}</Timeline>
+      <Timeline>
+        {({ entries }) => entries.map((e) => <Message key={e.message.id} {...e.message} />)}
+      </Timeline>
       <Knobs />
     </>
   );
@@ -77,7 +87,7 @@ await createApp(
 );
 ```
 
-All three send identical model requests (`agentick/src/__tests__/jsx-parity.spec.ts`). The root is still a function: `createApp(() => <Agent />)`. A component is not a root (its signature is `(props, ctx)`, a root's is `(ctx, props)`), which the types reject.
+All three send identical model requests over two turns (`agentick/src/__tests__/jsx-parity.spec.ts`). The root is still a function: `createApp(() => <Agent />)`. A component is not a root: a component is `(props, ctx)`, a root `(ctx, props)`. The types don't catch `createApp(Agent)` when `Agent` declares `ctx` (the root's props infer as `AgentContext`); it fails at the first render.
 
 ## 2. The entry
 
@@ -112,25 +122,16 @@ Thin components over the builders, each in the package that owns its builder, ex
 | `Resources` (render callback as `children`)  | `resources()`                     | `@agentick/resources` |
 | `McpServers` (render callback as `children`) | `mcpServers()`                    | `@agentick/mcp`       |
 
-**Same names as `agentick/react`, on purpose.** The docs tabs read the same; the import line is the difference. The entry decides the runtime: `agentick` is agent nodes, `agentick/react` is React. Mixing them is a type error in both directions, because the two JSX namespaces constrain component types differently:
-
-- agentick JSX: `ElementType` is an intrinsic name or `(props, ctx, position) => AgentNodes`. A React component returns a `ReactElement`, which is not `AgentNodes`: rejected.
-- React JSX: `ElementType` needs `(props) => ReactNode`. An agentick component returns `AgentElement`/`AgentDeferred`, which is not a `ReactNode`: rejected.
-
-At runtime a React element reaching the function compiler is `INVALID_NODE` (`render-rule.md` §6.2).
+**Same names as `agentick/react`, on purpose.** The docs tabs read the same; the import line is the difference. The entry decides the runtime: `agentick` is agent nodes, `agentick/react` is React. Mixing them is a type error both ways: agentick JSX's `ElementType` is an intrinsic name or `(props, ctx, position) => AgentNodes`, and a React component returns a `ReactElement`; React's needs `(props) => ReactNode`, and an agentick component returns an `AgentElement`/`AgentDeferred`. At runtime a React element reaching the function compiler is `INVALID_NODE` (`render-rule.md` §6.2).
 
 ## 5. The `JSX` namespace
 
-Exported from the runtime module only. No `declare global`, no `declare module "react"`. TypeScript reads it only for files whose JSX import source is `agentick`, so `<message>`, `<tool>` and `<json>` don't exist in DOM files of the same program.
+Exported from the runtime module only. No `declare global`, no `declare module "react"`. TypeScript reads it only for files whose JSX import source is `agentick`, so `<message>`, `<tool>` and `<json>` don't exist in DOM files of the same program. L17 stays open for `agentick/react`: compiler-react still augments React's global `JSX` (`jsx-intrinsics.ts`); its fix is the same move (a `@agentick/compiler-react/jsx-runtime`), a separate change (`TODO(l17-react)`).
 
 - `Element` = `AgentNode`; `ElementType` as §4; `ElementChildrenAttribute` = `children`; `IntrinsicAttributes` = `{ key?: string }`.
 - `IntrinsicElements`: every built-in contributor intrinsic typed with its contributor's props (`MessageProps`, `SectionProps`, `ToolProps`, `ModelProps`, the block props, …) plus `children`, the semantic HTML tags (`p`, `h1`–`h6`, `ul`, `li`, `strong`, `table`, …), and hyphenated application tags (`<relevant-context>`).
 
-L17 stays open for `agentick/react`: compiler-react still augments React's global `JSX` (`jsx-intrinsics.ts`). Its fix is the same move for React (a `@agentick/compiler-react/jsx-runtime` that wraps React's), a separate change.
-
 ## 6. What doesn't exist here, and what replaces it
-
-No hooks: nothing here renders twice to settle, and there is no fiber to hang state on.
 
 | React                                                            | agentick JSX                                                                             |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -140,11 +141,10 @@ No hooks: nothing here renders twice to settle, and there is no fiber to hang st
 | `useData`, Suspense                                              | `await` in the root                                                                      |
 | `useOn*`, `useGuardToolDispatch`, `useTransform*`                | `hook` / `guard` / `use` on the app or session                                           |
 
-**`<Model>`.** The function compiler already collects the `model` intrinsic and `ctx.bridges.models` is a base slot, so the missing piece was a builder: `model({ model, ...settings })` registers the source under a ref kept at its position (key `model`) and emits `<model modelRef …settings>`; without `model` it only tunes settings. `<Model>` is that builder as a component.
+**`<Model>`.** The function compiler already collects the `model` intrinsic and `ctx.bridges.models` is a base slot, so the missing piece was a builder: `model({ model, ...settings })` registers the source under a ref kept at its position (key `model`) and emits `<model modelRef …settings>`; without `model` it only tunes settings. `<Model>` is that builder as a component. The root re-runs every step, so hoist the source: `<Model model={openai("gpt-4o")} />` inline builds a new source each step, re-registers it, and logs `MODEL_RESOLUTION_UNSTABLE` (the React `<Model>` has the same hazard, less often).
 
 ## 7. Gaps vs React (stated on the docs tabs)
 
-- Lifecycle hooks and tree interceptors (`useOnTickEnd`, `useGuardToolDispatch`, …): app/session `hook`/`guard`/`use`.
 - `<Timeline onEvict>`, momentary knobs, `<Knobs.Provider>`/`<Knobs.Controls>`: need an effect phase (`TODO(timeline-on-evict)`, `TODO(fn-momentary-knob)`).
 - Formatter scopes (`<Markdown>`, `<XML>`, `<FormatScope>`), `<Output>`, `<ProviderTool>`, `<ToolGate>`/`useGate`, `<Compaction>`: no builders yet (`render-rule.md` §2.2). `<formatted>`, `<output>` and `<provider-tool>` exist as raw intrinsics.
 - Capitalized content-block components (`<Text>`, `<Code>`, `<Json>`, `<H1>`, `<List>`, `<Table>`): use the intrinsics (`<code language="ts">`, `<json data={…}>`, `<h1>`, `<ul>`).

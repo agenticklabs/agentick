@@ -6,5 +6,6 @@
     "jsx": "react-jsx",
     "jsxImportSource": "react"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/__tests__/l17"]
 }

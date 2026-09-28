@@ -39,3 +39,13 @@ export function timeline(options: TimelineOptions = {}): AgentDeferred {
     );
   });
 }
+
+/** `timeline()` as an agentick JSX component; `children` is the render callback. */
+export function Timeline({
+  children,
+  ...options
+}: Omit<TimelineOptions, "render"> & {
+  readonly children?: TimelineOptions["render"];
+}): AgentDeferred {
+  return timeline(children === undefined ? options : { ...options, render: children });
+}

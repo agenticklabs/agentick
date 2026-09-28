@@ -1,0 +1,11 @@
+{
+  "extends": "../../../../../tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "noEmit": true,
+    "lib": ["ES2023", "DOM"],
+    "jsxImportSource": "react"
+  },
+  "include": ["dom.tsx", "agent.tsx"]
+}

@@ -17,12 +17,22 @@ export {
   grounding,
   section,
   messages,
+  model,
+  System,
+  User,
+  Assistant,
+  Grounding,
+  Section,
+  Message,
+  Model,
+  type AgentComponent,
   type ComponentFactory,
+  type ModelOptions,
 } from "@agentick/compiler";
-export { timeline, defineTimeline, compactEntries } from "@agentick/timeline";
-export { knobs } from "@agentick/knobs";
-export { resources } from "@agentick/resources";
-export { tool, defineTool, createToolGroup, type ToolDefinition } from "@agentick/tool";
+export { timeline, Timeline, defineTimeline, compactEntries } from "@agentick/timeline";
+export { knobs, Knobs } from "@agentick/knobs";
+export { resources, Resources } from "@agentick/resources";
+export { tool, Tool, defineTool, createToolGroup, type ToolDefinition } from "@agentick/tool";
 export { gate, stopOnTools } from "@agentick/gates";
 
 export { delegationTools, delegationHandlers, type Delegation } from "@agentick/session";
@@ -32,6 +42,7 @@ export type {
   AgentFn,
   AgentContext,
   AgentNodes,
+  NodePosition,
   SendInput,
   SendResult,
   StreamEvent,

@@ -32,6 +32,16 @@
       "types": "./src/testing/index.ts",
       "import": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
+    },
+    "./jsx-runtime": {
+      "types": "./src/jsx/jsx-runtime.ts",
+      "import": "./src/jsx/jsx-runtime.ts",
+      "default": "./src/jsx/jsx-runtime.ts"
+    },
+    "./jsx-dev-runtime": {
+      "types": "./src/jsx/jsx-dev-runtime.ts",
+      "import": "./src/jsx/jsx-dev-runtime.ts",
+      "default": "./src/jsx/jsx-dev-runtime.ts"
     }
   },
   "publishConfig": {
@@ -46,6 +56,16 @@
         "types": "./dist/testing/index.d.ts",
         "import": "./dist/testing/index.js",
         "default": "./dist/testing/index.js"
+      },
+      "./jsx-runtime": {
+        "types": "./dist/jsx/jsx-runtime.d.ts",
+        "import": "./dist/jsx/jsx-runtime.js",
+        "default": "./dist/jsx/jsx-runtime.js"
+      },
+      "./jsx-dev-runtime": {
+        "types": "./dist/jsx/jsx-dev-runtime.d.ts",
+        "import": "./dist/jsx/jsx-dev-runtime.js",
+        "default": "./dist/jsx/jsx-dev-runtime.js"
       }
     },
     "main": "./dist/index.js",
@@ -54,6 +74,12 @@
       "*": {
         "testing": [
           "./dist/testing/index.d.ts"
+        ],
+        "jsx-runtime": [
+          "./dist/jsx/jsx-runtime.d.ts"
+        ],
+        "jsx-dev-runtime": [
+          "./dist/jsx/jsx-dev-runtime.d.ts"
         ]
       }
     }

@@ -38,3 +38,8 @@ export function knobs(options: KnobsOptions = {}): AgentDeferred {
     ];
   });
 }
+
+/** `knobs()` as an agentick JSX component; `children` is the render callback. */
+export function Knobs({ children }: { readonly children?: KnobsOptions["render"] }): AgentDeferred {
+  return knobs(children === undefined ? {} : { render: children });
+}

@@ -6,14 +6,20 @@
  */
 
 import type {
+  AgentDeferred,
   AgentElement,
   AgentNodes,
   MessageTimelineEntry,
+  ModelSource,
+  ProviderOptions,
   SessionMessage,
   TimelineEntry,
+  Unsubscribe,
 } from "@agentick/spec";
-import { element } from "@agentick/spec";
+import { deferred, element } from "@agentick/spec";
+import { generateId } from "@agentick/utils";
 
+import type { GenerationSettings } from "./collect/contributors/model.js";
 import type { SectionProps } from "./collect/contributors/section.js";
 
 export function system(...children: AgentNodes[]): AgentElement {
@@ -53,4 +59,31 @@ export function messages(
 
 function isTimelineEntry(item: TimelineEntry | SessionMessage): item is TimelineEntry {
   return "kind" in item;
+}
+
+export type ModelOptions = GenerationSettings & {
+  readonly model?: ModelSource;
+  readonly providerOptions?: ProviderOptions;
+};
+
+/** Declares the step's model (the last one in tree order answers) and its generation settings; without `model`, only the settings. */
+export function model({ model: source, ...settings }: ModelOptions = {}): AgentDeferred {
+  return deferred(
+    "model",
+    (ctx, position) => {
+      const models = ctx.bridges.models;
+      if (source === undefined || models === undefined) return element("model", settings);
+      const registration = position.keep(() => ({
+        modelRef: generateId(),
+        release: undefined as Unsubscribe | undefined,
+      }));
+      registration.release = models.register(registration.modelRef, source);
+      position.onCommitOnce(() => () => registration.release?.());
+      return element("model", {
+        ...settings,
+        modelRef: registration.modelRef,
+      });
+    },
+    "model",
+  );
 }

@@ -32,3 +32,13 @@ export function mcpServers(options: McpServersOptions = {}): AgentDeferred {
     );
   });
 }
+
+/** `mcpServers()` as an agentick JSX component; `children` is the render callback. */
+export function McpServers({
+  children,
+  ...options
+}: Omit<McpServersOptions, "render"> & {
+  readonly children?: McpServersOptions["render"];
+}): AgentDeferred {
+  return mcpServers(children === undefined ? options : { ...options, render: children });
+}

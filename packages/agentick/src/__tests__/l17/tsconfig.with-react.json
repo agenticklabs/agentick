@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["dom.tsx", "with-react.ts"]
+}

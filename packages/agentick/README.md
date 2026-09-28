@@ -48,21 +48,41 @@ const app = await createApp(
 );
 ```
 
+The same agent in JSX without React: set `jsxImportSource` to `agentick` (tsconfig, or `/** @jsxImportSource agentick */` per file) and use the components from `agentick`:
+
+```tsx
+/** @jsxImportSource agentick */
+import { createApp, System, Timeline } from "agentick";
+
+const app = await createApp(
+  () => (
+    <>
+      <System>You are a helpful assistant.</System>
+      <Timeline />
+    </>
+  ),
+  { model: openai("gpt-4o-mini") },
+);
+```
+
+The component names match `agentick/react`; the entry decides which runtime they belong to, and mixing the two is a type error. Agent intrinsics (`<message>`, `<tool>`) exist only in files using the `agentick` runtime.
+
 Each entry types its root: `createApp` from `agentick` takes a function, from `agentick/react` an element. A tool defined once with `defineTool` mounts in either form, `tool(Weather)` or `<Tool definition={Weather} />`.
 
 ## Entry points
 
 Each entry targets one environment. Server entries never reach a browser bundle, and browser entries never import Node modules.
 
-| Entry                   | Environment | Exports                                                                                                                                                                                                                                                                                |
-| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agentick`              | server      | `createApp`, `run`, `createGateway` (function roots); `component` and the builders `system`, `user`, `assistant`, `grounding`, `section`, `messages`, `timeline`, `knobs`, `resources`, `tool`; `defineTool`, `defineTimeline`, gates, delegation, model utilities, types. No React    |
-| `agentick/react`        | server      | `createApp`, `run`, `createGateway` (element roots); `reactCompiler`; the components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Model`, `Tool`, …), `createTool`, and the hooks (`useKnob`, `useSessionState`, `useHistory`, `useAgentContext`, `useGate`, …) |
-| `agentick/server`       | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)) and the gateway authorizers `allowAll`, `ownerOnly`, `staticGrants`, `claims`, `anonymousIdentity`                                                       |
-| `agentick/client`       | browser     | [client](../client), the WebSocket and HTTP client transports                                                                                                                                                                                                                          |
-| `agentick/client/react` | browser     | [client-react](../client-react)                                                                                                                                                                                                                                                        |
-| `agentick/stores`       | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store)                                                                                                                                                       |
-| `agentick/testing`      | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                                                                           |
+| Entry                   | Environment | Exports                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agentick`              | server      | `createApp`, `run`, `createGateway` (function roots); `component` and the builders `system`, `user`, `assistant`, `grounding`, `section`, `messages`, `timeline`, `knobs`, `resources`, `tool`, `model`; their JSX components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Tool`, `Model`, …); `defineTool`, `defineTimeline`, gates, delegation, model utilities, types. No React |
+| `agentick/react`        | server      | `createApp`, `run`, `createGateway` (element roots); `reactCompiler`; the components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Model`, `Tool`, …), `createTool`, and the hooks (`useKnob`, `useSessionState`, `useHistory`, `useAgentContext`, `useGate`, …)                                                                                                                    |
+| `agentick/jsx-runtime`  | any         | the JSX runtime for `jsxImportSource: "agentick"` (and `agentick/jsx-dev-runtime`)                                                                                                                                                                                                                                                                                                                        |
+| `agentick/server`       | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)) and the gateway authorizers `allowAll`, `ownerOnly`, `staticGrants`, `claims`, `anonymousIdentity`                                                                                                                                                                          |
+| `agentick/client`       | browser     | [client](../client), the WebSocket and HTTP client transports                                                                                                                                                                                                                                                                                                                                             |
+| `agentick/client/react` | browser     | [client-react](../client-react)                                                                                                                                                                                                                                                                                                                                                                           |
+| `agentick/stores`       | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store)                                                                                                                                                                                                                                                                          |
+| `agentick/testing`      | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                                                                                                                                                                                              |
 
 ### Serve an agent
 

@@ -24,6 +24,18 @@ describe("the agentick root imports no React", () => {
     await app.closeApp();
   });
 
+  it("runs an agentick JSX root with react unresolvable", async () => {
+    const { createApp } = await import("agentick");
+    const { scriptedAdapter } = await import("agentick/testing");
+    const { jsxRoot } = await import("./parity/jsx-agent.js");
+
+    const app = await createApp(jsxRoot, { model: scriptedAdapter("ok") });
+    const session = await app.createSession();
+    const handle = await session.send({ messages: [{ role: "user", content: "Hi" }] });
+    expect((await handle.result).response).toBe("ok");
+    await app.closeApp();
+  });
+
   it("negative control: agentick/react does import React", async () => {
     await expect(import("agentick/react")).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/the agentick root graph imported/) },

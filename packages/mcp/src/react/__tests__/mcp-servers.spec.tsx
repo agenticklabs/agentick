@@ -11,7 +11,14 @@ import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-import { InMemoryMcpTransport, mcpServerLine, mcpServers, NoneAuth, withMCP } from "../../index.js";
+import {
+  InMemoryMcpTransport,
+  McpServers as McpServersNode,
+  mcpServerLine,
+  mcpServers,
+  NoneAuth,
+  withMCP,
+} from "../../index.js";
 import { McpServerLine, McpServers } from "../index.js";
 
 async function connectedMcp() {
@@ -126,7 +133,19 @@ describe("mcpServers() and <McpServers> with a connected server", () => {
       ),
     );
 
+    const agentickJsx = await modelInput((options) =>
+      createApp(
+        () =>
+          McpServersNode({
+            title: "Servers",
+            children: ({ servers }) => servers.map((server) => `${mcpServerLine(server)}\n`),
+          }),
+        options as never,
+      ),
+    );
+
     expect(fn).toEqual(react);
+    expect(agentickJsx).toEqual(fn);
     expect(JSON.stringify(fn)).not.toContain("server instructions");
   });
 });

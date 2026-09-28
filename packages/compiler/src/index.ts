@@ -191,5 +191,15 @@ export {
   FunctionCompilerHarness,
   type FunctionCompilerOptions,
 } from "./function/function-compiler.js";
-export { component, type ComponentFactory } from "./component.js";
-export { assistant, grounding, messages, section, system, user } from "./nodes.js";
+export { component, type AgentComponent, type ComponentFactory } from "./component.js";
+export {
+  assistant,
+  grounding,
+  messages,
+  model,
+  section,
+  system,
+  user,
+  type ModelOptions,
+} from "./nodes.js";
+export { Assistant, Grounding, Message, Model, Section, System, User } from "./components.js";

@@ -31,3 +31,13 @@ export function resources(options: ResourcesOptions = {}): AgentDeferred {
     );
   });
 }
+
+/** `resources()` as an agentick JSX component; `children` is the render callback. */
+export function Resources({
+  children,
+  ...options
+}: Omit<ResourcesOptions, "render"> & {
+  readonly children?: ResourcesOptions["render"];
+}): AgentDeferred {
+  return resources(children === undefined ? options : { ...options, render: children });
+}
