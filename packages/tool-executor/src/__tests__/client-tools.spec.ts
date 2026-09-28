@@ -24,7 +24,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 import { toRegistration } from "@agentick/spec";
 import { Chunk, Effect, Stream } from "effect";
 import type { LocalEventBus, LocalInbox } from "@agentick/runtime";
@@ -551,12 +551,12 @@ describe("a broadcast tool is addressed to nobody, so every client runs it", () 
 
 describe("a tool declared with no handler is CLIENT-HANDLED", () => {
   it("relays instead of failing ToolHandlerMissing", async () => {
-    // `createTool` leaves `handlerRef` off when given no handler, and an absent
+    // `defineTool` leaves `handlerRef` off when given no handler, and an absent
     // handlerRef is the ONLY signal the executor has. `toRegistration` used to
     // fill one in from the declaration id, which erased it — so a server-side
     // declaration meant for client execution failed with `ToolHandlerMissing`
     // instead of ever reaching the browser that could run it.
-    const { declaration } = createTool({
+    const { declaration } = defineTool({
       name: "read_dom",
       description: "Read something only the browser can see",
       inputSchema: jsonSchema({ type: "object" }),

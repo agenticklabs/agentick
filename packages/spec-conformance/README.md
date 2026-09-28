@@ -2,7 +2,7 @@
 
 **The executable half of the contract.** [@agentick/spec](../spec) declares the shape an implementation must have; this package declares the _behavior_ — as a runnable test suite per protocol. If you are writing a transport, a store, a model adapter, an executor, or an alternate compiler, running the matching suite is what "conforms" means here.
 
-Internal workspace package — not published to npm. Depend on it as a `devDependency`; `vitest` is a peer, supplied by the consuming package.
+Install it as a `devDependency` (`npm i -D @agentick/spec-conformance@next`); `vitest` is a peer, supplied by the consuming package.
 
 ## Quick start
 
@@ -59,11 +59,8 @@ Six tests now run: a stable string `id`, bind on `listen(host)`, teardown on `cl
 The ctx-facet suites are the reason a facet stays uniform: point them at any surface that carries `ctx` — a tool handler, a wire dispatch — and the same assertions run.
 
 ```ts
-import {
-  fakeToolHandlerCtx,
-  runObservabilityCtxConformance,
-  runOpsCtxConformance,
-} from "@agentick/spec-conformance";
+import { fakeToolHandlerCtx } from "@agentick/tool/testing";
+import { runObservabilityCtxConformance, runOpsCtxConformance } from "@agentick/spec-conformance";
 
 runObservabilityCtxConformance("ToolHandlerCtx (in-process)", () => fakeToolHandlerCtx());
 runObservabilityCtxConformance("ToolHandlerCtx (mcp)", () =>
@@ -97,21 +94,7 @@ interface RecoveryHandle {
 
 ## Shared fixtures
 
-`fakeToolHandlerCtx(overrides?)` builds a complete `ToolHandlerCtx` with working defaults: `transport: "in-process"`, `task: "auto"`, no-op `setState` / `emit`, and a live observability facet. Override any field, including the transport discriminator — the MCP-side result is structurally identical to an `McpRequestContext`.
-
-```ts
-import { fakeToolHandlerCtx } from "@agentick/spec-conformance";
-
-const ctx = fakeToolHandlerCtx({ toolCallId: "tc-1" });
-
-const mcpCtx = fakeToolHandlerCtx({
-  toolCallId: "tc-2",
-  transport: "mcp",
-  mcp: { user: { id: "alice", roles: ["admin"] } },
-});
-```
-
-Use it in every test that needs a ctx rather than hand-rolling one. When the canonical shape gains a required field, one edit here propagates; hand-rolled literals each break independently.
+The `ToolHandlerCtx` double, `fakeToolHandlerCtx`, lives in `@agentick/tool/testing`, next to the tools it tests. This package certifies it: the ctx-facet suites run against it in both transports.
 
 `fakeGatewayHarness(options?)` builds a complete `GatewayHarnessProtocol` for tests that need a gateway only as a collaborator — a wire method resolving a session, a transport dispatcher routing a frame. `apps` takes the array and powers `apps()` / `app(id)` / `appForSession(id)` / `destroySession(id)` together; every protocol member is overridable by its real signature.
 
@@ -147,6 +130,6 @@ Reach for it instead of `as unknown as GatewayHarnessProtocol`, which pins nothi
 ## Verified by
 
 - `src/__tests__/agentick-error-conformance.spec.ts` — applies `runAgentickErrorConformance` to the framework's own error registry, with an explicit constructor stub per tag, so every shipped error class is exercised for registry membership, instance shape, and codec round-trip. Adding an error class means adding a row; the suite then covers it automatically.
-- `src/__tests__/observability-conformance.spec.ts` — applies both ctx-facet suites to `fakeToolHandlerCtx` in _both_ transports, proving the shared fixture is itself conformant, so every downstream test that builds a ctx through it inherits a conformant surface.
+- `src/__tests__/observability-conformance.spec.ts` — applies both ctx-facet suites to `fakeToolHandlerCtx` (from `@agentick/tool/testing`) in _both_ transports, proving the shared fixture is itself conformant, so every downstream test that builds a ctx through it inherits a conformant surface.
 - `src/__tests__/client-entry-browser-safety.spec.ts`, `client-entry-channel-names.spec.ts`, `subpath-augment-anti-rot.spec.ts`, `side-effects-registration.spec.ts`, `types-versions-node10.spec.ts` — the workspace-wide anti-rot sweeps. They are filesystem- and manifest-driven, so a new package is covered the moment it exists: no `node:*` builtin reachable through any browser entry, every channel name a package declares re-exported from its `/client` barrel (so a browser bundle never reaches for the root barrel to get one), every subpath barrel importing the augment that declares the slot it reads, every subpath whose whole job is a side effect listed in its package's `sideEffects` allowlist, and every published subpath carrying its node10 `typesVersions` fallback.
 - Every other suite is verified by its consumers, which is the point. Journal, bus, and inbox run in [@agentick/runtime](../runtime); compiler, data-bridge, and loop-bridge in [@agentick/compiler-react](../compiler-react); the executor suite in [@agentick/model-executor](../model-executor), [@agentick/model-anthropic](../model-anthropic), [@agentick/model-openai](../model-openai), [@agentick/model-google](../model-google), and [@agentick/model-ai-sdk](../model-ai-sdk); the loop suite in [@agentick/loop-executor](../loop-executor); the tool-executor suite in [@agentick/tool-executor](../tool-executor); the session suite in [@agentick/session](../session); the slot suite in [@agentick/skills](../skills); wire, transport, and server-transport across [@agentick/transport-http](../transport-http), [@agentick/transport-websocket](../transport-websocket), [@agentick/transport-unix-socket](../transport-unix-socket), [@agentick/transport-in-process](../transport-in-process), and [@agentick/gateway](../gateway); and the ctx-facet suites additionally in [@agentick/gateway](../gateway) against a real wire dispatch context.

@@ -15,7 +15,7 @@
  *      `notifications/tasks/status` over the SDK Server's notification
  *      channel as the task transitions.
  *
- * Adopter ergonomics — `createTool` handlers stay portable: a Pattern
+ * Adopter ergonomics — `defineTool` handlers stay portable: a Pattern
  * B handler that does `ctx.tasks!.submit(...)` works in-process AND
  * on the v2 MCP server with no code change. The server harness wires
  * its own `TasksHarness` into `ctx.tasks` per request.

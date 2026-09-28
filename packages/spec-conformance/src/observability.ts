@@ -9,7 +9,7 @@
  * ```ts
  * import { describe } from "vitest";
  * import { runObservabilityCtxConformance } from "@agentick/spec-conformance";
- * import { fakeToolHandlerCtx } from "@agentick/spec-conformance";
+ * import { fakeToolHandlerCtx } from "@agentick/tool/testing";
  *
  * runObservabilityCtxConformance("ToolHandlerCtx (in-process)", () => fakeToolHandlerCtx());
  * runObservabilityCtxConformance("ToolHandlerCtx (mcp)", () => fakeToolHandlerCtx({ transport: "mcp" }));

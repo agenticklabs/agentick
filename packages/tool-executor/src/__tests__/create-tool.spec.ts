@@ -1,5 +1,5 @@
 /**
- * `createTool` — the joined declaration/handler, and the dispatch rules
+ * `createClientTool` — the joined declaration/handler, and the dispatch rules
  * that give `accepts` and `notFound` their meaning.
  *
  * The load-bearing claim is the DISTINCTION between two silences: a tool that
@@ -14,7 +14,7 @@ import { waitFor } from "@agentick/utils/testing";
 import { NOOP_METRICS, OFF_TRACE, createLog, jsonSchema } from "@agentick/spec";
 import type { ClientRuntimeContext, ToolResultInput } from "@agentick/spec";
 
-import { createTool, toDeclaration } from "../client/create-tool.js";
+import { createClientTool, toDeclaration } from "../client/create-tool.js";
 import { DECLINED, dispatchClientToolCall, routeClientTools } from "../client/use-client-tools.js";
 import type { ClientToolCallHandle } from "../client/client-tool-calls.js";
 
@@ -59,7 +59,7 @@ const run = (
 
 describe("toDeclaration", () => {
   it("projects the declaration and drops the half that cannot cross the wire", () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "Navigate this tab",
       inputSchema: schema,
@@ -84,7 +84,7 @@ describe("toDeclaration", () => {
     // The gap this closes: the projection used to be an allowlist that dropped
     // these, so a client tool could author a summary/group and they never
     // reached the server. Now it spreads the rest, so they cross by construction.
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "Navigate this tab",
       summary: "Take the user to a screen in the Knowify app.",
@@ -102,7 +102,7 @@ describe("toDeclaration", () => {
 
 describe("dispatch", () => {
   it("runs the handler and returns its result", async () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "read_selection",
       description: "d",
       inputSchema: schema,
@@ -112,7 +112,7 @@ describe("dispatch", () => {
   });
 
   it("resolves a call that arrived under an alias", async () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "d",
       inputSchema: schema,
@@ -124,7 +124,7 @@ describe("dispatch", () => {
 
   it("hands the handler a ctx carrying the call and the client's runtime", async () => {
     const seen: Record<string, unknown> = {};
-    const tool = createTool({
+    const tool = createClientTool({
       name: "t",
       description: "d",
       inputSchema: schema,
@@ -151,7 +151,7 @@ describe("dispatch", () => {
   });
 
   it("answers a handler throw with an error result — a suspended call never hangs", async () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "t",
       description: "d",
       inputSchema: schema,
@@ -168,7 +168,7 @@ describe("dispatch", () => {
 
 describe("addressing — every client receives every call", () => {
   it("runs a call addressed to THIS client", async () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "d",
       inputSchema: schema,
@@ -181,7 +181,7 @@ describe("addressing — every client receives every call", () => {
 
   it("stays SILENT on a call addressed to another client", async () => {
     const handler = vi.fn();
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "d",
       inputSchema: schema,
@@ -196,7 +196,7 @@ describe("addressing — every client receives every call", () => {
   });
 
   it("runs an UNADDRESSED call — nobody in particular means everybody", async () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "show_toast",
       description: "d",
       inputSchema: schema,
@@ -208,7 +208,7 @@ describe("addressing — every client receives every call", () => {
   it("four clients, one addressed: exactly one answers and three stay silent", async () => {
     const ran: string[] = [];
     const toolFor = (self: string) =>
-      createTool({
+      createClientTool({
         name: "navigate_to",
         description: "d",
         inputSchema: schema,
@@ -231,7 +231,7 @@ describe("addressing — every client receives every call", () => {
     // The server BINDS the id at handshake and may answer with one the client
     // did not claim; a captured `self` would compare against the wrong value.
     let bound = "client-CLAIMED";
-    const tool = createTool({
+    const tool = createClientTool({
       name: "t",
       description: "d",
       inputSchema: schema,
@@ -270,7 +270,7 @@ describe("an unknown tool is still answered", () => {
 
   it("an addressed-elsewhere call does NOT reach notFound", async () => {
     const notFound = vi.fn(async (): Promise<ToolResultInput> => "fallback");
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "d",
       inputSchema: schema,
@@ -289,7 +289,7 @@ describe("a handler that answers with nothing", () => {
     // Reachable from untyped JS, where the return type is not enforced.
     // Treating it as a decline would hang the call; treating it as success
     // would have the model announce an effect nobody observed.
-    const tool = createTool({
+    const tool = createClientTool({
       name: "t",
       description: "d",
       inputSchema: schema,
@@ -310,7 +310,7 @@ describe("the handler's answer reaches the model", () => {
     // discarded, and the model is told "executed successfully" before the
     // handler has even finished. The type forbids returning nothing, so
     // dropping what it forced you to return is the API disagreeing with itself.
-    const tool = createTool({
+    const tool = createClientTool({
       name: "read_table",
       description: "d",
       inputSchema: schema,
@@ -323,7 +323,7 @@ describe("the handler's answer reaches the model", () => {
   });
 
   it("takes `requiresResponse: false` as the opt-out", () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "show_toast",
       description: "d",
       inputSchema: schema,
@@ -338,7 +338,7 @@ describe("the handler's answer reaches the model", () => {
   });
 
   it("keeps every other annotation the author set", () => {
-    const tool = createTool({
+    const tool = createClientTool({
       name: "navigate_to",
       description: "d",
       inputSchema: schema,
@@ -369,7 +369,7 @@ describe("routeClientTools — a reply that never reaches the server", () => {
     };
   }
 
-  const echo = createTool({
+  const echo = createClientTool({
     name: "read_dom",
     description: "",
     inputSchema: schema,

@@ -79,6 +79,7 @@
     "@agentick/spec": "workspace:*",
     "@agentick/tasks": "workspace:*",
     "@agentick/timeline": "workspace:*",
+    "@agentick/tool": "workspace:*",
     "@agentick/tool-executor": "workspace:*",
     "@agentick/utils": "workspace:*",
     "@effect/opentelemetry": "^0.64.0",

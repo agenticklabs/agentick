@@ -100,9 +100,9 @@ export type {
   InterceptorOutput,
 } from "./react/hooks/index.js";
 
-// React-flavored createTool (extends @agentick/tool with use() hook)
-export { createTool } from "./react/create-tool.js";
-export type { ReactToolSpec, CreatedReactTool } from "./react/create-tool.js";
+// createTool / <Tool>: React wrappers over @agentick/tool's defineTool + mountTool
+export { createTool, Tool } from "./react/create-tool.js";
+export type { ReactToolSpec, ToolComponent } from "./react/create-tool.js";
 
 // Components. Per ADR 27, <Knobs> / <Timeline> / <Gates> moved to their
 // respective /react subpaths in `@agentick/knobs/react`,
@@ -133,6 +133,9 @@ export {
   User,
   Assistant,
   Event,
+  SystemEvent,
+  UserAction,
+  StateChange,
   Grounding,
   Paragraph,
   H1,

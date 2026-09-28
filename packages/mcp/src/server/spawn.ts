@@ -34,7 +34,7 @@ import { McpServerHarness } from "./harness.js";
  * {@link McpServerToolsOptions} shape as the harness itself (per ADR
  * 42 Slice 2). The array shorthand `tools: [Calculator, ...]` is the
  * common case — the harness builds the internal registry + handler
- * resolver from each `CreatedTool`.
+ * resolver from each `ToolDefinition`.
  */
 export interface SpawnStandaloneOptions extends McpServerOptions {
   readonly scopeId?: string;

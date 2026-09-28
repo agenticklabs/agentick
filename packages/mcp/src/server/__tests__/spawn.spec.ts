@@ -2,7 +2,7 @@
  * `spawnStandaloneMcpServer` — Mode A entry-point smoke.
  *
  * Pins the spawn wrapper's ergonomics:
- *  - Accepts `CreatedTool[]` sugar (auto-builds registry + resolver)
+ *  - Accepts `ToolDefinition[]` sugar (auto-builds registry + resolver)
  *  - Accepts the harness's full `McpServerToolsOptions` shape
  *  - Synthesizes a substrate, starts the harness, returns a handle
  *    whose `close()` drains everything
@@ -11,19 +11,19 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 
 import { inMemoryServerTransport, spawnStandaloneMcpServer } from "../index.js";
 import * as blocks from "@agentick/spec/blocks";
 
 describe("spawnStandaloneMcpServer", () => {
-  it("spawns from a CreatedTool[] sugar shape", async () => {
+  it("spawns from a ToolDefinition[] sugar shape", async () => {
     const transport = inMemoryServerTransport();
     const handle = await spawnStandaloneMcpServer({
       name: "spawn-test",
       transports: [transport],
       tools: [
-        createTool({
+        defineTool({
           name: "echo",
           description: "echo input",
           handler: async () => [blocks.text("echoed")],

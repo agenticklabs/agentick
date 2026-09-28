@@ -15,12 +15,12 @@
  *
  *   // mcp-server.config.ts
  *   import { stdioTransport } from "@agentick/mcp/server";
- *   import { createTool } from "@agentick/tool";
+ *   import { defineTool } from "@agentick/tool";
  *   export default {
  *     config: { name: "my-server", transports: [{ kind: "stdio" }] },
  *     transports: [stdioTransport()],
  *     tools: [
- *       createTool({ name: "search", description: "...",
+ *       defineTool({ name: "search", description: "...",
  *                    handler: async () => [{ type: "text", text: "ok" }] }),
  *     ],
  *   };

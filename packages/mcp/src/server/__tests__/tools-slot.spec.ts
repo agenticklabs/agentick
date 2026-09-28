@@ -5,8 +5,8 @@
  * to the same internal `{registry, resolveHandler, filter, transforms}`
  * pair via `resolveToolsOption`:
  *
- *   1. `CreatedTool[]` — array shorthand
- *   2. `{ tools: CreatedTool[], filter?, transforms? }` — config object
+ *   1. `ToolDefinition[]` — array shorthand
+ *   2. `{ tools: ToolDefinition[], filter?, transforms? }` — config object
  *      with inline tools
  *   3. `{ registry, resolveHandler, filter?, transforms? }` — low-level
  *      escape hatch (custom handler resolution / dynamic registries)
@@ -28,7 +28,7 @@ import {
   type ToolDeclaration,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 
 import { resolveToolsOption } from "../config.js";
 
@@ -45,9 +45,9 @@ function decl(name: string, handlerRef: string): ToolDeclaration {
   };
 }
 
-describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
+describe("resolveToolsOption — form A: ToolDefinition[] shorthand", () => {
   it("builds registry from declarations + resolver from handlers", async () => {
-    const echo = createTool({
+    const echo = defineTool({
       name: "echo",
       description: "echo",
       handler: async () => [blocks.text("ok")],
@@ -57,7 +57,7 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
     expect(resolved.filter).toBeNull();
     expect(resolved.transforms).toEqual([]);
 
-    const handler = resolved.resolveHandler(echo.handlerRef!);
+    const handler = resolved.resolveHandler(echo.declaration.handlerRef!);
     expect(handler).not.toBeNull();
     const result = await handler!({}, fakeCtx());
     // Post-#171d.3: handler invocation returns a discriminated union
@@ -70,13 +70,13 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
   });
 
   it("ADR 70 — string return normalizes to one inline text block", async () => {
-    const t = createTool({
+    const t = defineTool({
       name: "greet",
       description: "greet",
       handler: async () => "hi there",
     });
     const resolved = resolveToolsOption([t]);
-    const result = await resolved.resolveHandler(t.handlerRef!)!({}, fakeCtx());
+    const result = await resolved.resolveHandler(t.declaration.handlerRef!)!({}, fakeCtx());
     expect(result.kind).toBe("inline");
     if (result.kind === "inline") {
       expect(result.content).toEqual([blocks.text("hi there")]);
@@ -86,7 +86,7 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
   });
 
   it("ADR 70 — envelope return threads structuredContent + isError onto the inline result (→ CallToolResult)", async () => {
-    const t = createTool({
+    const t = defineTool({
       name: "weather",
       description: "weather",
       handler: async () => ({
@@ -96,7 +96,7 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
       }),
     });
     const resolved = resolveToolsOption([t]);
-    const result = await resolved.resolveHandler(t.handlerRef!)!({}, fakeCtx());
+    const result = await resolved.resolveHandler(t.declaration.handlerRef!)!({}, fakeCtx());
     expect(result.kind).toBe("inline");
     if (result.kind === "inline") {
       expect(result.content).toEqual([blocks.text("72F, clear")]);
@@ -106,7 +106,7 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
   });
 
   it("returns null for unknown handlerRef", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "x",
       description: "x",
       handler: async () => [],
@@ -115,16 +115,16 @@ describe("resolveToolsOption — form A: CreatedTool[] shorthand", () => {
     expect(resolved.resolveHandler("nonexistent.ref")).toBeNull();
   });
 
-  it("rejects non-CreatedTool entries", () => {
+  it("rejects non-ToolDefinition entries", () => {
     expect(() =>
-      resolveToolsOption([{ name: "bare" } as unknown as ReturnType<typeof createTool>]),
+      resolveToolsOption([{ name: "bare" } as unknown as ReturnType<typeof defineTool>]),
     ).toThrow(McpServerConfigInvalid);
   });
 });
 
 describe("resolveToolsOption — form C: config object with inline tools", () => {
   it("accepts tools + filter + transforms", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "x",
       description: "x",
       handler: async () => [],
@@ -140,7 +140,7 @@ describe("resolveToolsOption — form C: config object with inline tools", () =>
   });
 
   it("rejects mixed `tools` + `registry` authoring patterns", () => {
-    const t = createTool({ name: "x", description: "x", handler: async () => [] });
+    const t = defineTool({ name: "x", description: "x", handler: async () => [] });
     expect(() =>
       resolveToolsOption({
         tools: [t],

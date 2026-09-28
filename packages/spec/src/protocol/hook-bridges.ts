@@ -72,10 +72,8 @@ export interface HookBridges {
   readonly session: SessionBridge;
   /**
    * Tool registration bridge — exposed when the session's tool
-   * executor is wired. Enables compiler-side tools (e.g. the
-   * React-flavored `createTool` with `use()` hook in
-   * `@agentick/compiler-react`) to register handlers at render
-   * time so they close over React-Context-derived deps.
+   * executor is wired. Each mounted tool (`mountTool`, wrapped by the
+   * React `createTool`) registers its own handler here.
    */
   readonly tools?: ToolBridge;
   /**
@@ -538,17 +536,10 @@ export type SessionStatus =
 // ============================================================================
 
 /**
- * The tool bridge lets compiler-side tools register their handler
- * at render time, closing over framework-context-derived deps (React
- * Context, Angular DI, etc).
- *
- * Sessions wire this to their tool executor's `HandlerResolver`:
- *   - `register` → `HandlerResolver.register(ref, handler, validator)`
- *   - `unregister` → `HandlerResolver.unregister(ref)`
- *
- * Implementations MAY accept re-registration on the same `handlerRef`
- * (last-writer wins) — needed when a component re-renders with new
- * captured deps.
+ * A session's handle for registering tool handlers from the tree (each
+ * mount under its own `handlerRef`, via `mountTool`). The returned
+ * `Unsubscribe` is the only teardown; the session releases everything it
+ * holds when it closes.
  */
 export interface ToolBridge {
   register(
@@ -556,7 +547,6 @@ export interface ToolBridge {
     handler: import("../data/tool-handler.js").ToolHandler,
     validator?: import("../data/validator.js").Validator,
   ): Unsubscribe;
-  unregister(handlerRef: string): void;
 }
 
 // ============================================================================

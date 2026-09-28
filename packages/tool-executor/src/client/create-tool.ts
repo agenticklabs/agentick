@@ -1,5 +1,5 @@
 /**
- * `createTool` — one object carrying both halves of a client-executed tool, so
+ * `createClientTool` — one object carrying both halves of a client-executed tool, so
  * they cannot be authored apart.
  *
  * The declaration sent to the server is a PROJECTION of this object, never
@@ -89,7 +89,7 @@ export interface Tool<TInput = unknown> extends Omit<ClientToolDeclaration, "inp
   handler(input: TInput, ctx: ToolCtx): ToolResultInput | Promise<ToolResultInput>;
 }
 
-export function createTool<TInput = unknown>(tool: Tool<TInput>): Tool<TInput> {
+export function createClientTool<TInput = unknown>(tool: Tool<TInput>): Tool<TInput> {
   return tool;
 }
 

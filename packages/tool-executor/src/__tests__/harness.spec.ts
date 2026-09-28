@@ -115,7 +115,7 @@ describe("ToolExecutorHarness — host door via override (DispatchOptions.via)",
 });
 
 describe("ToolExecutorHarness — dispatch happy path", () => {
-  it("invokes the handler with validated input + use deps", async () => {
+  it("invokes the handler with validated input and empty use deps", async () => {
     const seen: unknown[] = [];
     const { harness } = await createTestHarness({
       tools: [echoReg()],
@@ -123,27 +123,20 @@ describe("ToolExecutorHarness — dispatch happy path", () => {
         {
           handlerRef: "h.echo",
           handler: async (input, deps) => {
-            seen.push({ input, useDeps: deps.use });
+            seen.push({ input, use: deps.use });
             return [text(JSON.stringify(input))];
           },
         },
       ],
     });
 
-    const result = await harness.dispatch(
-      dispatchOf(
-        "echo",
-        "dispatch",
-        { a: 1 },
-        { context: { via: "dispatch", use: { sandbox: "s1" } } },
-      ),
-    );
+    const result = await harness.dispatch(dispatchOf("echo", "dispatch", { a: 1 }));
 
     expect(result.isError ?? false).toBe(false);
     expect(result.content).toEqual([text('{"a":1}')]);
     expect(result.executedBy).toBe("agentick");
     expect(typeof result.durationMs).toBe("number");
-    expect(seen).toEqual([{ input: { a: 1 }, useDeps: { sandbox: "s1" } }]);
+    expect(seen).toEqual([{ input: { a: 1 }, use: {} }]);
   });
 
   it("stamps executedBy from declaration annotations (MCP provenance seam)", async () => {

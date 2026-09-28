@@ -165,10 +165,10 @@ export function CodingAgent() {
         </Section>
       )}
 
-      <Bash.Tool />
-      <ReadFile.Tool />
-      <WriteFile.Tool />
-      <EditFile.Tool />
+      <Bash />
+      <ReadFile />
+      <WriteFile />
+      <EditFile />
 
       {/* The model can read and set every knob through one tool. */}
       <Knobs />
@@ -410,7 +410,7 @@ Each package is a deep dive. The ones you touch building an agent:
 | [@agentick/compiler-react](packages/compiler-react) | the JSX surface: components, hooks, `createTool`                |
 | [@agentick/timeline](packages/timeline)             | the conversation, its store port, and compaction                |
 | [@agentick/session](packages/session)               | `send`, steering, spawn / fork, snapshot                        |
-| [@agentick/tool](packages/tool)                     | `createTool`, transforms, dispatch                              |
+| [@agentick/tool](packages/tool)                     | `defineTool`, `mountTool`, transforms                           |
 | [@agentick/knobs](packages/knobs)                   | `useKnob` / `<Knobs>` — model-settable state                    |
 | [@agentick/state](packages/state)                   | `useSessionState` — state the model never sees                  |
 | [@agentick/skills](packages/skills)                 | progressive disclosure over files or a registry                 |

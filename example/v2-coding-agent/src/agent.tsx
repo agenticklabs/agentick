@@ -44,11 +44,11 @@ export function CodingAgent(): React.ReactElement {
       </System>
 
       {/* Tools — registered with the session's tool executor at mount. */}
-      <ReadFile.Tool />
-      <ListDir.Tool />
-      <Grep.Tool />
-      <WriteFile.Tool />
-      <RunShell.Tool />
+      <ReadFile />
+      <ListDir />
+      <Grep />
+      <WriteFile />
+      <RunShell />
 
       {/* knob_set tool + the current knob values, rendered as a Section the
           model sees. The `explainSteps` knob above shows up here. */}

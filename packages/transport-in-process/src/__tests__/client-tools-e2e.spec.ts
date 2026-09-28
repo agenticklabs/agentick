@@ -19,7 +19,7 @@
 
 // ADR 87 — contributes `session.clientToolCalls` (the folded handle).
 import "@agentick/tool-executor/client";
-import { createTool, type Tool } from "@agentick/tool-executor/client";
+import { createClientTool, type Tool } from "@agentick/tool-executor/client";
 
 import { describe, expect, it } from "vitest";
 
@@ -284,7 +284,7 @@ describe("several sessions open on one client", () => {
     seen: { sessionId: string; to: unknown }[],
     gate: () => Promise<void>,
   ): Tool =>
-    createTool({
+    createClientTool({
       name: "navigate_to",
       description: "Take the user somewhere",
       inputSchema: jsonSchema<{ readonly to: string }>({

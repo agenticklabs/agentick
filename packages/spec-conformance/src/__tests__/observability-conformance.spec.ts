@@ -9,7 +9,7 @@
  * + spy provider (see `@agentick/runtime` observability.spec.ts).
  */
 
-import { fakeToolHandlerCtx } from "../fake-tool-handler-ctx.js";
+import { fakeToolHandlerCtx } from "@agentick/tool/testing";
 import { runObservabilityCtxConformance } from "../observability.js";
 import { runOpsCtxConformance } from "../ops.js";
 

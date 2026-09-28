@@ -8,7 +8,7 @@
  * for a given name, the highest-specificity binding's declaration wins.
  *
  * **Idempotency** is per binding key, not per name. Re-registering the
- * same shape (declaration + handlerRef + useDeps) under the same
+ * same shape (declaration + handlerRef) under the same
  * binding is a no-op. Re-registering a DIFFERENT shape under the same
  * binding throws `ToolAlreadyRegistered`. Registering the same name
  * under a DIFFERENT binding just adds a sibling entry.
@@ -17,13 +17,14 @@
  */
 
 import type {
+  StandardSchemaV1,
   ToolBinding,
   ToolDeclaration,
   ToolExposure,
   ToolListFilter,
   ToolRegistration,
 } from "@agentick/spec";
-import { ToolAlreadyRegistered } from "@agentick/spec";
+import { ToolAlreadyRegistered, toJsonSchema } from "@agentick/spec";
 import { isEqual } from "@agentick/utils";
 
 export class InMemoryToolRegistry {
@@ -279,6 +280,7 @@ export class InMemoryToolRegistry {
         );
       }
     }
+    if (this.isCurrentCompilerSlice(mountId, registrations)) return;
     // 2. Remove the existing slice.
     this.removeWhere((b) => b.scope === "compiler" && b.mountId === mountId);
     // 3. Add the new slice. (`add` fires per-name notifications; the bulk
@@ -287,6 +289,27 @@ export class InMemoryToolRegistry {
       this.add(reg);
     }
     this.notifyChange(undefined); // bulk compiler-slice swap
+  }
+
+  private isCurrentCompilerSlice(
+    mountId: string,
+    registrations: readonly ToolRegistration[],
+  ): boolean {
+    const current = new Map<string, ToolRegistration>();
+    for (const list of this.byName.values()) {
+      for (const r of list) {
+        if (r.binding.scope === "compiler" && r.binding.mountId === mountId) {
+          current.set(r.declaration.name, r);
+        }
+      }
+    }
+    return (
+      current.size === registrations.length &&
+      registrations.every((r) => {
+        const existing = current.get(r.declaration.name);
+        return existing !== undefined && areRegistrationsEqual(existing, r);
+      })
+    );
   }
 
   /** Count of registered names (NOT registrations). */
@@ -411,15 +434,23 @@ function matchesFilter(decl: ToolDeclaration, filter: ToolListFilter): boolean {
 }
 
 /**
- * Structural equality for tool registrations — sufficient for
- * idempotency detection. Compares declaration, handlerRef, and useDeps.
- * Bindings are compared via {@link sameBindingKey} at the call site;
- * equality here is for the shape held in the same slot.
+ * Structural equality for tool registrations held in the same binding slot.
+ * Schemas compare by identity, then by the JSON Schema the provider sees, so a
+ * freshly built schema of the same shape is equal.
  */
 function areRegistrationsEqual(a: ToolRegistration, b: ToolRegistration): boolean {
+  const { inputSchema: aIn, outputSchema: aOut, ...aRest } = a.declaration;
+  const { inputSchema: bIn, outputSchema: bOut, ...bRest } = b.declaration;
   return (
-    isEqual(a.declaration, b.declaration) &&
     a.handlerRef === b.handlerRef &&
-    isEqual(a.useDeps ?? {}, b.useDeps ?? {})
+    sameSchema(aIn, bIn) &&
+    sameSchema(aOut, bOut) &&
+    isEqual(aRest, bRest)
   );
+}
+
+function sameSchema(a: StandardSchemaV1 | undefined, b: StandardSchemaV1 | undefined): boolean {
+  if (a === b) return true;
+  if (a === undefined || b === undefined) return false;
+  return isEqual(toJsonSchema(a), toJsonSchema(b));
 }

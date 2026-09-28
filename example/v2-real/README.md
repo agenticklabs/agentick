@@ -61,7 +61,7 @@ export function Agent() {
         You are a concise assistant with a calculator tool.
         {verbose ? " Explain step by step." : " Be terse."}
       </System>
-      <Calculator.Tool />
+      <Calculator />
       <Knobs />
     </>
   );

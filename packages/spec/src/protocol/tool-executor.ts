@@ -117,12 +117,6 @@ export interface DispatchContext {
   readonly responseFormat?: import("../data/rendered-tree.js").ResponseFormat;
   /** Caller-supplied request context (user, requestId, traceparent, …). */
   readonly request?: Readonly<Record<string, unknown>>;
-  /**
-   * Render-time deps captured by the compiler harness when the tool
-   * was declared via `<Tool use={() => ({…})}>`. Opaque to the harness;
-   * passed through to the handler as `deps.use`.
-   */
-  readonly use?: Readonly<Record<string, unknown>>;
 }
 
 export interface DispatchInput extends ToolCallScopedInput {
@@ -424,10 +418,6 @@ export interface AbortInput {
  * in the runtime's handler registry, keyed by `handlerRef` (the spec
  * firewall forbids carrying executable code across protocol
  * boundaries).
- *
- * `useDeps` captures values bound at React render time
- * (`<Tool use={() => …}>`). They are JSON-opaque to the spec — the
- * harness forwards them to the handler as `deps.use` at dispatch time.
  */
 export interface ToolRegistration {
   readonly declaration: ToolDeclaration;
@@ -437,17 +427,13 @@ export interface ToolRegistration {
    *
    * ABSENT (`undefined`) marks a CLIENT-HANDLED tool: no server handler
    * exists and the tool executor relays dispatch to the client instead
-   * of invoking locally (a handler-less `createTool`, or a wire-
+   * of invoking locally (a handler-less `defineTool`, or a wire-
    * registered declaration). PRESENT-but-unresolvable stays a
    * `ToolHandlerMissing` bug. `toRegistration` fills the `declaration.id`
    * fallback, so registrations built through it are always
    * server-handled.
    */
   readonly handlerRef?: string;
-  /**
-   * Render-time `use:` deps. Opaque values forwarded to the handler.
-   */
-  readonly useDeps?: Readonly<Record<string, unknown>>;
   /**
    * **Provenance.** Which declaration seam contributed this
    * registration. Drives precedence resolution in
@@ -471,7 +457,7 @@ export interface ToolRegistration {
  * `handlerRef` falls back to `decl.id` when the declaration doesn't
  * supply one — matches the compiler's default resolution
  * (resolver looks up by both `name` and `id` aliases). Callers
- * needing a custom `handlerRef` or `useDeps` build the registration
+ * needing a custom `handlerRef` build the registration
  * literal directly.
  */
 export function toRegistration(
@@ -1005,7 +991,7 @@ export type Tools = ToolExecutorProtocol;
  * by checking for the live `ToolExecutorProtocol` method surface.
  *
  * A `Tools` instance has all of `register`, `unregister`, `dispatch`,
- * `list`, `compileForTick` — none of which appear on a `CreatedTool[]`
+ * `list`, `compileForTick` — none of which appear on a `ToolDefinition[]`
  * shorthand or a plain config object. Order matters in the discriminator:
  * test for arrays first (form A), then `isToolsInstance` (form B), then
  * fall through to form C (config object).

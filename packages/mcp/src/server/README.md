@@ -10,10 +10,10 @@ same wire vocabulary, opposite direction.
 
 ```ts
 import { spawnStandaloneMcpServer, stdioTransport } from "@agentick/mcp/server";
-import { createTool } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 import { z } from "zod";
 
-const Calculator = createTool({
+const Calculator = defineTool({
   name: "calculator",
   description: "Evaluate an arithmetic expression.",
   inputSchema: z.object({ expression: z.string() }),
@@ -148,9 +148,9 @@ ctx-build would clobber the MCP `transport: "mcp"` discriminator fields.)
 
 ```ts
 // Form A — array shorthand (the 90% case)
-tools: [Calculator, Search, Translate];          // each: CreatedTool
+tools: [Calculator, Search, Translate];          // each: ToolDefinition
 
-// Form C — config object: CreatedTool[] + per-connection projection rules
+// Form C — config object: ToolDefinition[] + per-connection projection rules
 tools: {
   tools: [Calculator, Search],
   filter: (tool, ctx) => ctx.mcp.user?.roles?.includes("admin") || !tool.name.startsWith("admin_"),
@@ -214,7 +214,7 @@ status } }` wire shape) on the MCP side. The harness:
   any registered tool declares `taskSupport`.
 
 ```ts
-const Lint = createTool({
+const Lint = defineTool({
   name: "lint_repo",
   description: "Lint the repository (long-running)",
   annotations: { taskSupport: "required" },
@@ -259,7 +259,7 @@ per-request `sdkServer.request("elicitation/create")` calls — same `Elicit`
 interface adopters use in-process (`session.elicit`, in-process `ctx.elicit`).
 
 ```ts
-const Whoami = createTool({
+const Whoami = defineTool({
   name: "whoami",
   description: "Identify the user.",
   handler: async (_input, { ctx }) => {
@@ -387,7 +387,7 @@ for their existence. `capabilities: { logging: false }` does NOT remove
 `ctx.log` — it only suppresses the MCP wire projection.
 
 ```ts
-const tool = createTool({
+const tool = defineTool({
   name: "reindex",
   handler: async (input, { ctx }) => {
     ctx.log("info", { phase: "start", input });
@@ -827,7 +827,7 @@ them the same way.
 record's `title` / `icons`. Prompts and resource descriptors also have a
 first-class `title`; `metadata.title` overrides it, which is what lets a
 per-connection transform relabel without touching the declaration. A tool has no
-declaration-level title field — `createTool({ title })` lands on
+declaration-level title field — `defineTool({ title })` lands on
 `annotations.title`, and that is the fallback when no `metadata.title` overrides
 it.
 
@@ -842,7 +842,7 @@ import {
   mcpResourceExtensions,
 } from "@agentick/mcp/server";
 
-createTool({
+defineTool({
   name: "search_invoices",
   // …
   metadata: mcpToolExtensions({
@@ -977,7 +977,7 @@ const handle = await spawnStandaloneMcpServer({
   name: "my-server",
   transports: [stdioTransport()],
   tools: [
-    /* CreatedTool[] */
+    /* ToolDefinition[] */
   ],
   scopeId: "srv:custom", // optional; defaults to srv:<id>
 });

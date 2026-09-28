@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolDeclaration } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
 
-import { createTool } from "../create-tool.js";
+import { defineTool } from "../define-tool.js";
 import { createToolGroup } from "../tool-group.js";
 
 const declaration = (name: string, group?: readonly string[]): ToolDeclaration => ({
@@ -53,8 +53,8 @@ describe("createToolGroup", () => {
     expect(flat[0]!.group).toEqual(["api", "jobs", "drafts"]);
   });
 
-  it("accepts a CreatedTool bundle and a bare declaration side by side", () => {
-    const created = createTool({
+  it("accepts a ToolDefinition bundle and a bare declaration side by side", () => {
+    const created = defineTool({
       name: "run_job",
       description: "Run a job",
       handler: async () => "ok",
@@ -62,7 +62,7 @@ describe("createToolGroup", () => {
     const flat = createToolGroup({ name: "jobs", tools: [created, declaration("list_jobs")] });
     expect(flat.map((t) => t.name)).toEqual(["run_job", "list_jobs"]);
     expect(flat.every((t) => t.group?.[0] === "jobs")).toBe(true);
-    expect(flat[0]!.handlerRef).toBe(created.handlerRef);
+    expect(flat[0]!.handlerRef).toBe(created.declaration.handlerRef);
   });
 
   it("leaves the source declaration unmutated", () => {
@@ -72,9 +72,9 @@ describe("createToolGroup", () => {
   });
 });
 
-describe("createTool — summary + group", () => {
+describe("defineTool — summary + group", () => {
   it("lands both on the declaration", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "list_jobs",
       description: "List jobs",
       summary: "Lists the open jobs.",
@@ -86,7 +86,7 @@ describe("createTool — summary + group", () => {
   });
 
   it("lands both on a client-handled declaration", () => {
-    const t = createTool({
+    const t = defineTool({
       name: "open_file",
       description: "Open a file",
       summary: "Opens a file in the editor.",
@@ -97,7 +97,7 @@ describe("createTool — summary + group", () => {
   });
 
   it("omits both keys when unset", () => {
-    const t = createTool({ name: "x", description: "y", handler: async () => "ok" });
+    const t = defineTool({ name: "x", description: "y", handler: async () => "ok" });
     expect(t.declaration).not.toHaveProperty("summary");
     expect(t.declaration).not.toHaveProperty("group");
   });

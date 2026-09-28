@@ -29,6 +29,9 @@
     "@agentick/utils": "workspace:*",
     "effect": "^3.22.0"
   },
+  "devDependencies": {
+    "@agentick/tool": "workspace:*"
+  },
   "peerDependencies": {
     "vitest": "^4.0.0"
   }

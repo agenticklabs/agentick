@@ -14,7 +14,7 @@
  *  - Partial hints emit only the set keys; an all-empty hint object emits
  *    no `annotations` block.
  *  - The wire `Tool.title` resolves `metadata.title ?? annotations.title`,
- *    so a title authored via `createTool({ title })` reaches the wire and
+ *    so a title authored via `defineTool({ title })` reaches the wire and
  *    a `setTitle` transform still overrides it.
  *  - Prompts and resources carry the SAME conventions: `title`, `icons`,
  *    and `metadata.mcp.meta` → wire `_meta`; absent ⇒ nothing emitted.
@@ -146,7 +146,7 @@ describe("toWireTool — declaration extensions projection", () => {
 
 describe("toWireTool — title sources", () => {
   it("projects an authored annotations.title when no metadata.title overrides it", () => {
-    // `createTool({ title })` lands on `annotations.title`; reading only
+    // `defineTool({ title })` lands on `annotations.title`; reading only
     // `metadata.title` silently dropped it from the wire.
     const wire = toWireTool({ ...decl("search"), annotations: { title: "Search Invoices" } });
     expect(wire.title).toBe("Search Invoices");

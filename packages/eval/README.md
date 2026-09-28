@@ -40,7 +40,7 @@ function Assistant() {
   return (
     <>
       <System>You are precise. Use `multiply` for products — never estimate.</System>
-      <Multiply.Tool />
+      <Multiply />
       <Timeline />
     </>
   );

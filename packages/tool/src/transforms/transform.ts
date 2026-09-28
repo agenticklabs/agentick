@@ -11,7 +11,7 @@
  *
  * **Scope:** transforms operate on `ToolDeclaration` only, not on the
  * full registration bundle. Handler-aware transforms (middleware,
- * retry, logging) require the `CreatedTool` triple
+ * retry, logging) require the `ToolDefinition` triple
  * (`declaration` + `handler` + `validator`) and are not in this
  * primitive's scope; they ship as `wrapHandler` separately.
  *
@@ -23,7 +23,7 @@
  *
  * Transforms are NOT a place to enforce semantic annotations like
  * `readOnlyHint` / `destructiveHint`. Those are SEMANTIC properties
- * set at `createTool` time — flowing them through projection unchanged
+ * set at `defineTool` time — flowing them through projection unchanged
  * is intentional. Lying about destructiveness per-connection is a
  * safety footgun. See ADR 40 §4.
  */

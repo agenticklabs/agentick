@@ -304,6 +304,9 @@ importers:
       '@agentick/timeline':
         specifier: workspace:*
         version: link:../timeline
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
       '@agentick/tool-executor':
         specifier: workspace:*
         version: link:../tool-executor
@@ -1703,6 +1706,10 @@ importers:
       vitest:
         specifier: ^4.0.0
         version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@25.0.9)(happy-dom@17.6.3)(jiti@2.6.1)(msw@2.14.6(@types/node@25.0.9)(typescript@7.0.2))(tsx@4.21.0)(yaml@2.8.4)
+    devDependencies:
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
 
   packages/state:
     dependencies:
@@ -1959,9 +1966,6 @@ importers:
         specifier: workspace:*
         version: link:../utils
     devDependencies:
-      '@agentick/spec-conformance':
-        specifier: workspace:*
-        version: link:../spec-conformance
       zod:
         specifier: ^4.3.6
         version: 4.3.6

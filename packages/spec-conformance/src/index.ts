@@ -11,9 +11,6 @@
 // AgentickError class hierarchy (ADR 41)
 export { runAgentickErrorConformance, type AgentickErrorConformanceFactory } from "./errors.js";
 
-// Unified ToolHandlerCtx test fixture (ADR 43)
-export { fakeToolHandlerCtx, type FakeToolHandlerCtxOverrides } from "./fake-tool-handler-ctx.js";
-
 // GatewayHarnessProtocol fixture — the typed alternative to casting a double
 export {
   fakeGatewayHarness,
@@ -68,7 +65,7 @@ export {
   type ExecutorErrorFixtures,
 } from "./executor.js";
 
-// NOTE: `runMediaDeclarationCheck` lives in `@agentick/model/testing`, not here. It
+// NOTE: `runMediaDeclarationCheck` lives in `@agentick/model/conformance`, not here. It
 // checks a declaration against an adapter's real wire projection, which needs
 // `detectDroppedInputs` from @agentick/model — and this package is spec + utils only by
 // design, since it certifies SPEC protocols rather than one layer's implementations.

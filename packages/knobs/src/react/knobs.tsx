@@ -339,13 +339,13 @@ function KnobsImpl(props: KnobsProps): React.ReactElement | null {
   if (descriptors.length === 0) return null;
 
   if (typeof props.children === "function") {
-    return h(React.Fragment, null, h(KnobSetTool.Tool, null), props.children(groups));
+    return h(React.Fragment, null, h(KnobSetTool, null), props.children(groups));
   }
 
   return h(
     React.Fragment,
     null,
-    h(KnobSetTool.Tool, null),
+    h(KnobSetTool, null),
     h(Section, { id: "knobs", title: "Knobs" }, formatKnobsForModel(groups, hasInlineKnobs)),
   );
 }
@@ -372,7 +372,7 @@ function KnobsProvider({ children }: { children: React.ReactNode }): React.React
   return h(
     React.Fragment,
     null,
-    h(KnobSetTool.Tool, null),
+    h(KnobSetTool, null),
     descriptors.length === 0
       ? children
       : h(KnobsContext.Provider, { value: contextValue }, children),

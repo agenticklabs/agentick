@@ -32,8 +32,8 @@
  *   6. Unmount and return the IR (`compileTemplate`) — or pass
  *      it through `formatTree` for the string (`renderTemplate`)
  *
- * NOT for reactive workloads. Adopters wiring `<Tool>` (createTool
- * factory), knobs, signals, session state, or any harness-backed
+ * NOT for reactive workloads. Adopters wiring tools (`createTool`,
+ * `<Tool>`), knobs, signals, session state, or any harness-backed
  * concern should use the full `CompilerHarness` via `createApp`.
  * The bridges this function provides are minimal — knob/state/timeline
  * slots are absent, the session bridge reports a stub identity.
