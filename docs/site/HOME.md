@@ -298,7 +298,7 @@ _Centered. One line, one button._
 The home page as drafted needs these to land, in this order of weight:
 
 1. F-01, F-02: the `agentick` metapackage, published publicly.
-2. F-03, F-04: `useChat` and the Next.js route (section 7).
+2. F-03: `useChat`, served by the Next.js recipe (section 7). The recipe needs the gateway core fixes (B-25, B-27, compiler default, creation order); the `agentick/next` package is deferred.
 3. D-01: the `createTool` component shape (sections 2 and 5). D-02: `<Model>` (sections 2 and 3).
 4. D-07: narration off by default (section 2's right pane).
 5. B-14: duplicate sandbox ids (section 6's React tab).
