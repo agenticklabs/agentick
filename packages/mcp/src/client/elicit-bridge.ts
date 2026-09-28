@@ -11,7 +11,7 @@
  *   ┌──────────────────────┐                ┌────────────────────────┐
  *   │  McpClientHarness    │                │  ElicitationHarness    │
  *   │  (per-session, per-  │                │  (per-session)         │
- *   │   server — #151)     │                │                        │
+ *   │   server)            │                │                        │
  *   ├──────────────────────┤                ├────────────────────────┤
  *   │  SDK elicit handler  │ inbox.send →   │  handleMessage         │
  *   │   ↓ build payload    │  elicit-request│   ↓ this.elicit(...)   │
@@ -20,7 +20,7 @@
  *   │   ← request-response │ ← inbox.send   │   send back to replyTo │
  *   └──────────────────────┘                └────────────────────────┘
  *
- * Per-session McpClientHarness construction (#151) means each
+ * Per-session McpClientHarness construction means each
  * connection serves exactly one session. The handler's
  * `elicitAddress` is fixed at construction. Cross-session routing
  * doesn't exist as a concept here — concurrency is solved by
@@ -39,10 +39,8 @@
  * a tick / a callTool and check them back in. Same auth principal →
  * connection sharing (cheap); different principals → connection
  * isolation (wire-correct). Defer until production load demands.
- * Tracked in `packages/mcp/README.md` "Connection lifecycle"
- * and `blueprint/23-mcp-as-harness.md`.
+ * Tracked in the package README's "Connection lifecycle".
  *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
  * @see ./harness.ts McpClientHarness fixed-address construction
  */
 
@@ -158,7 +156,7 @@ function translateMcpToHarness(
 ): ElicitationRequest<StandardSchemaV1> | undefined {
   const params = request.params as ElicitRequestFormParams | ElicitRequestURLParams;
   // Inbound `params._meta["io.modelcontextprotocol/related-task"].taskId`
-  // associates the elicit with a local task (#173). Per-task UI
+  // associates the elicit with a local task. Per-task UI
   // surfaces filter on this field. The MCP request envelope places
   // `_meta` on `params` only (no top-level `_meta` on the request),
   // so a single lookup suffices.

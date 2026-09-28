@@ -7,7 +7,7 @@
  * isolation boundary at the container. `editFile` reads → the shared pure
  * `applyEdits` (crown jewel, re-exported from the base) → writes back.
  *
- * Capability tiers (honest, per ADR 59 — never fake):
+ * Capability tiers (honest — never fake):
  *   - **Runtime mounts** (`addMount`/`removeMount`/`listMounts`) throw
  *     `SandboxUnsupportedError`: docker cannot bind-mount a host dir onto
  *     a RUNNING container. Create-time `mounts` (via `-v`) work and are
@@ -18,8 +18,6 @@
  *     `exitCode: 124`, `signaled: true`. The in-container process is
  *     reaped on `destroy()` — docker exposes no per-exec kill via the
  *     Engine API. This is a carried-forward v1 limitation, not new.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 import { posix } from "node:path";

@@ -1,6 +1,6 @@
 /**
  * `InMemoryTaskStore` — the bundled, zero-dependency {@link TaskStore}
- * default (ADR 68). Scope + status filtering over a keyed collection with
+ * default. Scope + status filtering over a keyed collection with
  * `:memory:` semantics — lost on process exit.
  *
  * Built by parameterizing the generic {@link MemoryCollection}
@@ -19,8 +19,6 @@
  * Records are stored as-is (they are already plain serializable data — no
  * live handles live on a {@link TaskRecord}). `list` returns a fresh array
  * each call so callers can't mutate the backing map by reference.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
  */
 
 import type {

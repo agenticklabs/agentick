@@ -1,5 +1,5 @@
 /**
- * `@agentick/sandbox` — the BASE sandbox package (ADR 59).
+ * `@agentick/sandbox` — the BASE sandbox package.
  *
  * Holds the harness + bridge impl + ACL, the `SandboxProvider`
  * construction contract + `SandboxHandle` live-object interface, the
@@ -18,9 +18,6 @@
  *
  * Importing anything from this module brings the `HookBridges.sandbox`
  * augmentation in, so adopters' `useBridges().sandbox` is typed.
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 // Side-effect import — module augmentation runs as a top-level

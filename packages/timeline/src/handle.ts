@@ -15,7 +15,6 @@
  * module augmentation in `./augment.ts`.
  *
  * @see ./augment.ts (module augmentation onto `SessionHarnessProtocol`)
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { Unsubscribe, MessageTimelineEntry, TimelineEndTurnInput } from "@agentick/spec";
@@ -34,7 +33,7 @@ export interface TimelineHandle {
   read(): TimelineSnapshot;
   /** One execution's durable coordinates — the resume seam (never entries). */
   executionCursor(executionId: string): ExecutionCursor | undefined;
-  /** Input entries trailing the last assistant entry (ADR 53). */
+  /** Input entries trailing the last assistant entry. */
   trailingInput(): readonly MessageTimelineEntry[];
   /** Count of input entries in the persisted log (live continuation check). */
   inputEntryCount(): number;
@@ -45,12 +44,12 @@ export interface TimelineHandle {
    * with zero args is a no-op.
    */
   append(...entries: TimelineEntry[]): Promise<void>;
-  /** Emit the turn-boundary record (ADR 53). */
+  /** Emit the turn-boundary record. */
   endTurn(input: TimelineEndTurnInput): Promise<void>;
   /**
    * Run a strategy that rewrites the projection; the durable log is untouched.
    *
-   * No-arg is the ADR-51 SIGNAL form: it runs the construction-bound default
+   * No-arg is the SIGNAL form: it runs the construction-bound default
    * from the definition (`defineTimeline({ compact })`) — the form that can
    * cross the inbox/wire as a bare verb, because it carries no executable
    * configuration. An explicit strategy is the in-process override.
@@ -60,14 +59,14 @@ export interface TimelineHandle {
    */
   compact(strategy?: CompactStrategy): Promise<CompactResult>;
   /**
-   * Cursored, seq-tagged read of the DURABLE log (#187) over the port's seq
+   * Cursored, seq-tagged read of the DURABLE log over the port's seq
    * window. Flushes the write-behind buffer first so the read is complete, then
    * delegates to the store's optional `history`. Throws when the configured store
    * does not implement cursored reads — use the store's read for the seq-less
    * full read.
    *
    * The in-process face of the `timeline:history` command — the same body a
-   * grant-gated wire client reaches for scroll-back (ADR 93). `{ limit: n }` is
+   * grant-gated wire client reaches for scroll-back. `{ limit: n }` is
    * the log's LAST `n` (the anchor rule); page forward with `fromSeq: lastSeq + 1`
    * or backward with `toSeq: firstSeq - 1`. The wire face additionally returns
    * that cursor.

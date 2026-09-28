@@ -1,7 +1,5 @@
 /**
  * The builders as agentick JSX components (`jsxImportSource: "agentick"`).
- *
- * @see docs/site/specs/jsx-runtime.md §4
  */
 
 import type { AgentDeferred, AgentElement, AgentNodes } from "@agentick/spec";

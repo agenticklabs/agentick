@@ -12,8 +12,6 @@
  *
  * Codes outside these ranges are not used. Adopters define their own
  * application error codes by extending `ErrorCode` via declaration merging.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Error code table"
  */
 
 /**
@@ -94,8 +92,7 @@ export interface ErrorData {
 /**
  * Typed throwable for wire-method handlers. Transports map it onto the
  * JSON-RPC error frame verbatim (`code`/`message`/`data`); anything
- * else thrown becomes an opaque `InternalError`. Registered here (ADR
- * 51 slice 5) so the dynamic command lane and porcelain handlers throw
+ * else thrown becomes an opaque `InternalError`. Registered here so the dynamic command lane and porcelain handlers throw
  * ONE shape.
  */
 export class WireRpcError extends Error {

@@ -1,5 +1,5 @@
 /**
- * Connector contracts (ADR 58 / ADR 104).
+ * Connector contracts.
  *
  * A **connector** binds an external event source — a chat platform, a
  * webhook, a message queue, a cron tick — to an agent. Each inbound event
@@ -12,8 +12,6 @@
  * the gateway's built-in `connectors` harness
  * (`protocol/connectors-harness.ts`), where `inbound` and `deliver` are
  * commands on the op spine.
- *
- * @see docs/proposals/v2/blueprint/104-connectors-as-builtin.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -56,7 +54,7 @@ export interface InboundMessage {
   readonly source?: MessageSource;
   /**
    * An AUTHENTICATED identity to act as. Present → the session opens through
-   * the gateway's `as()` door (ADR 100): authorizer, adopter wire hooks, and
+   * the gateway's `as()` door: authorizer, adopter wire hooks, and
    * the principal stamp run exactly as they would for a transport dispatch.
    * Absent → the trusted local pole, as before. Authenticating is the
    * connector author's job; this field carries the result, never a credential.
@@ -160,7 +158,7 @@ export type ConnectorStatus = "disconnected" | "connecting" | "connected" | "err
 /**
  * What `start` receives: the verbs a source pushes events through, plus the
  * {@link Observability} (`log` / `trace` / `metrics`) and {@link Ops} (`run` /
- * `runner`) facets every tool handler gets (ADR 104) — minted by the
+ * `runner`) facets every tool handler gets — minted by the
  * connectors harness from real operation context.
  */
 export interface ConnectorContext extends Observability, Ops {
@@ -281,7 +279,7 @@ export interface ConnectorHandle {
   }): Promise<void>;
 }
 
-/** The Config case of the ADR 42 slot trichotomy for `connectors:`. */
+/** The Config case of the `connectors:` slot (declarative shorthand vs live instance vs config). */
 export interface ConnectorsConfig {
   readonly connectors: readonly ConnectorSpec[];
 }

@@ -25,8 +25,7 @@
  * One cluster per process. Multiple `createApp` calls with the same
  * `ClusterFactory` produce INDEPENDENT clusters (double connections,
  * double-delivery). For multi-app deployments, use a gateway — the
- * gateway owns the cluster and apps inherit. See ADR 38 (cluster
- * lifecycle & ownership).
+ * gateway owns the cluster and apps inherit.
  */
 
 import type { ClusterFactory, ClusterParent } from "@agentick/cluster";
@@ -44,7 +43,7 @@ export type { AppHarnessOptions };
  * app constructs its sub-harnesses.
  *
  * TODO(define-app): this bag will likely want a `defineApp(...)` twin — the
- * app-level member of the ADR 93 definition family (`defineTimeline`,
+ * app-level member of the definition family (`defineTimeline`,
  * `defineSkills`, `definePrompts`, `defineCompiler`, …). The pull is the
  * FILE-GRAMMAR use case: an adopter whose directory tree mirrors its config
  * exports one app composition per directory (`apps/<name>/index.ts` default-
@@ -73,7 +72,6 @@ export interface CreateAppOptions<P = unknown, R = AgentFn<P>> extends Omit<
    *
    * For multi-app processes, prefer wiring the cluster at the
    * gateway level — independent clusters per app double-deliver.
-   * See ADR 35 §10.
    */
   readonly cluster?: ClusterFactory;
 }

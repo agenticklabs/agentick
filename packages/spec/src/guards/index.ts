@@ -8,9 +8,6 @@
  * Strict runtime validation (with issue collection, error paths) lives
  * separately in `@agentick/spec-validator` (opt-in, ajv-backed) — out
  * of scope for these guards.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md
- * @see docs/proposals/v2/blueprint/20-pluggability-charter.md §Validation
  */
 
 import type {
@@ -384,8 +381,6 @@ export function isMCPDeclaration(value: unknown): value is MCPDeclaration {
  * the compiler's collect walker emitted a structured prose tree that
  * the formatter pass will resolve. Compiler-internal: nothing
  * downstream of the formatter pass should observe a `true` here.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D5
  */
 export function isSemanticContent(
   block: ContentBlock,
@@ -399,8 +394,6 @@ export function isSemanticContent(
  * in-scope dialect. Same contract as {@link isSemanticContent}: compiler-
  * internal, and nothing downstream of the formatter pass should observe a
  * `true` here.
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  */
 export function isSectionContent(
   block: ContentBlock,

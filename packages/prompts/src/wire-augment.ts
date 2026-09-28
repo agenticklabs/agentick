@@ -15,9 +15,6 @@
  * read) / `prompts/list` / `prompts/render` / `prompts/invoke`, plus the
  * `prompts/commands` discovery meta-verb. Routing is the generic dynamic-command
  * lane — no per-verb gateway plumbing.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/87-client-sub-handles.md
  */
 
 import type { CommandInfo, PromptDeclarationRecord } from "@agentick/spec";

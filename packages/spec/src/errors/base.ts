@@ -27,8 +27,6 @@
  *   pipe(eff, Effect.catchTag("McpServerAuthRejected", h))
  *   switch (err._tag) { case "McpServerAuthRejected": … }
  *   ```
- *
- * See ADR 41 for the full design.
  */
 
 /**

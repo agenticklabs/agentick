@@ -12,8 +12,6 @@
  * would return nothing. Routing creation through the bridge keeps the
  * audit trail unified — the load-bearing reason sandbox is a harness
  * in the first place.
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
  */
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";

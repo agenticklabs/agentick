@@ -66,7 +66,7 @@ function treeWithToolResult(opts: { isError?: boolean; text?: string }) {
               type: "tool_use",
               toolUseId: "call_1",
               name: "resource_read",
-              input: { uri: "knowify://me" },
+              input: { uri: "acme://me" },
             },
           ],
         },
@@ -88,9 +88,9 @@ async function project(tree: never) {
 describe("google() adapter — a failed tool result says so", () => {
   it("projects `error`, NOT `result: Done`, when the dispatch failed", async () => {
     const response = await project(
-      treeWithToolResult({ isError: true, text: "resource knowify://me not found" }),
+      treeWithToolResult({ isError: true, text: "resource acme://me not found" }),
     );
-    expect(response).toEqual({ error: "resource knowify://me not found" });
+    expect(response).toEqual({ error: "resource acme://me not found" });
   });
 
   it("still says it failed when the failure carried no message", async () => {

@@ -1,5 +1,5 @@
 /**
- * Middleware composition primitives (ADR 76/80/83) — the dedicated leaf home
+ * Middleware composition primitives — the dedicated leaf home
  * for the interceptor COMPOSITION machinery, extracted from `base-harness.ts`
  * so both {@link BaseHarness} and `operation-runner.ts` import it without a
  * cycle (same discipline as `harness-protocol.ts` / `op-signals.ts`).
@@ -12,13 +12,9 @@
  * {@link hooksToMiddlewares} / {@link scopeToCommand}), and the tier-4
  * call-scoped FiberRef ({@link withCallMiddleware}). The STORAGE and
  * PROPAGATION of interceptor state — the LIVE construction-tree inheritance
- * (ADR 83 §4: `interceptorParent`, the descendant Set, push-on-register) —
+ * (`interceptorParent`, the descendant Set, push-on-register) —
  * stays on {@link BaseHarness}, which merely HOLDS {@link MiddlewareChain}
  * instances built here.
- *
- * @see docs/proposals/v2/blueprint/76-interceptor-tiers.md
- * @see docs/proposals/v2/blueprint/80-command-lifecycle-hooks.md
- * @see docs/proposals/v2/blueprint/83-interceptor-collapse.md
  */
 
 import { Effect, Fiber, FiberRef, Runtime } from "effect";
@@ -62,7 +58,7 @@ import { signalFromVerdict, tagInterceptor } from "./op-signals.js";
 
 /**
  * The ctx an {@link AsyncMiddleware} (a `.use` middleware, a `.guard`, or a
- * desugared command hook) receives as its third argument (ADR 64/78/19/83).
+ * desugared command hook) receives as its third argument.
  * The operation's {@link RuntimeContext} (sessionId / opId / user …) LANDED
  * FLAT with the {@link Observability} facet (`ctx.log` / `ctx.trace` /
  * `ctx.metrics`) and the {@link Ops} facet (`ctx.run` / `ctx.runner`) — the
@@ -71,7 +67,7 @@ import { signalFromVerdict, tagInterceptor } from "./op-signals.js";
  *
  * The facets are attached at the {@link liftMiddleware} boundary from a
  * per-op-built value the operation runner stashes on {@link InterceptorCtxRef}
- * (RuntimeContext itself stays pure DATA — no stored closures, per ADR 45).
+ * (RuntimeContext itself stays pure DATA — no stored closures).
  */
 export type InterceptorCtx = RuntimeContext & Observability & Ops;
 
@@ -175,16 +171,16 @@ export type AsyncMiddleware<I = unknown, R = unknown> = (
 // `Ctx = RuntimeContext` at each derivation site below.
 
 /**
- * The single source of truth mapping a command id to its `{ input; output }`
- * (ADR 80 §5); {@link CommandHooks} falls out mechanically. Two population
+ * The single source of truth mapping a command id to its `{ input; output }`;
+ * {@link CommandHooks} falls out mechanically. Two population
  * paths, both zero-per-hook-wiring:
  *
  *   - **Domain ops** — each harness package augments this via module
  *     augmentation of `@agentick/runtime` with one line per exposed verb
  *     (`"tool:dispatch"`, `"gateway:start"`, …), keyed `"<who>:<what>"`.
  *   - **Wire ops** — the gateway's `wire:<method>` dispatch boundary ops are
- *     folded in WHOLESALE by extending {@link WireCommandMap} (ADR 83
- *     §"Wire dispatch through the seam"). Every `WireMethods` row — framework or
+ *     folded in WHOLESALE by extending {@link WireCommandMap}.
+ *     Every `WireMethods` row — framework or
  *     adopter-augmented — thus mints a typed `onBeforeWire<...>` /
  *     `onAfterWire<...>` gateway hook with NO extra declaration. The extends is
  *     legal because `WireCommandMap`'s keys are statically known, and it
@@ -195,7 +191,7 @@ export interface CommandRegistry extends WireCommandMap {}
 
 /**
  * The bare `on<Command>` full-middleware key half of {@link CommandHooks}
- * (ADR 83 amendment) — the whole `(input, next, ctx) => output` wrapper (wrap /
+ * — the whole `(input, next, ctx) => output` wrapper (wrap /
  * retry / short-circuit / try-finally / shared state across both faces), typed
  * to the command, unlike raw `.use` (untyped, global). before/after are
  * one-sided sugar on top. AsyncMiddleware-valued, so it stays runtime-owned
@@ -209,7 +205,7 @@ type CommandAroundHooks = {
 };
 
 /**
- * The derived, never-hand-written hook surface (ADR 80 §5): each
+ * The derived, never-hand-written hook surface: each
  * {@link CommandRegistry} entry mints `onBefore<Pascal>?` (over its input) and
  * `onAfter<Pascal>?` (over its output) via the spec-owned {@link HooksOf}
  * generic (bound to `RuntimeContext`), plus the bare `on<Command>?`
@@ -221,7 +217,7 @@ export type CommandHooks = HooksOf<CommandRegistry, InterceptorCtx> &
   ChunkHooksOf<CommandRegistry, InterceptorCtx>;
 
 /**
- * The per-verb IMPERATIVE full-middleware registrar surface (ADR 83 amendment)
+ * The per-verb IMPERATIVE full-middleware registrar surface
  * — the `on<Command>` primitive as `(mw) => Unsubscribe` methods. Mirrors
  * {@link HookRegistrars}'s before/after halves but valued with the whole
  * {@link AsyncMiddleware} typed to the command's input/output. Folded into
@@ -252,7 +248,7 @@ export type HookRegistrars = RegistrarsOf<CommandRegistry, InterceptorCtx> &
 // ============================================================================
 
 /**
- * The derived DECLARATIVE guard surface (ADR 93) — the `guards:` bag at the app
+ * The derived DECLARATIVE guard surface — the `guards:` bag at the app
  * / gateway / session level, keyed by the DISCRIMINATED command
  * (`{ timelineAppend, toolDispatch }`) and valued with a decider returning a
  * {@link HandlerVerdict}. The sibling of {@link CommandHooks}: guards are a
@@ -273,7 +269,7 @@ export type CommandGuards = GuardsOf<CommandRegistry, InterceptorCtx>;
 export type GuardRegistrars = GuardRegistrarsOf<CommandRegistry, InterceptorCtx>;
 
 /**
- * The DROP-LAYER guard bag for ONE namespace (ADR 93) — what a
+ * The DROP-LAYER guard bag for ONE namespace — what a
  * `defineX({ guards })` accepts: the same commands keyed by their bare verb
  * (`{ append }` on a timeline definition) instead of the discriminated name.
  * Desugars onto the identical op-scoped guard interceptor.
@@ -285,7 +281,7 @@ export type NamespaceGuards<NS extends string> = NamespaceGuardsOf<
 >;
 
 /**
- * The DROP-LAYER hook bag for ONE namespace (ADR 93) — what a
+ * The DROP-LAYER hook bag for ONE namespace — what a
  * `defineX({ hooks })` accepts: `onBeforeAppend` rather than
  * `onBeforeTimelineAppend`. Desugars onto the identical op-scoped `transform`
  * interceptor via {@link namespaceHooksToMiddlewares}.
@@ -313,7 +309,7 @@ export function interceptorLayers<B>(config: InterceptorLayers<B> | undefined): 
 }
 
 /**
- * The interceptor half of every harness's construction options (ADR 96) — the
+ * The interceptor half of every harness's construction options — the
  * two drop-layer bags, derived from the surface. {@link BaseHarnessOptions}
  * extends this, so a harness accepts and registers both by naming its surface;
  * a `defineX` definition extends it for the same fields on the adopter side.
@@ -328,7 +324,7 @@ export interface HarnessInterceptors<S extends string> {
 }
 
 /**
- * Build ONE op-scoped `guard`-kind interceptor from a decider (ADR 93) — the
+ * Build ONE op-scoped `guard`-kind interceptor from a decider — the
  * shared core of `BaseHarness.guard({...})` (own chain) and
  * {@link guardsToMiddlewares} (the declarative app/gateway config fold).
  *
@@ -359,7 +355,7 @@ export function commandGuardMiddleware(
 
 /**
  * Adapt a declarative {@link CommandGuards} config into op-scoped `guard`-kind
- * middlewares (ADR 93) — the guard twin of {@link hooksToMiddlewares}, used by
+ * middlewares — the guard twin of {@link hooksToMiddlewares}, used by
  * the app/gateway config fold so `createApp({ guards })` rides the SAME
  * `inheritedInterceptors` cascade that carries hooks and `.use` transforms.
  * Keys are the discriminated command in camelCase (`timelineAppend`).
@@ -382,7 +378,7 @@ export function guardsToMiddlewares(
 
 /**
  * Requalify a namespace's DROP-LAYER `hooks:` bag onto the discriminated
- * {@link CommandHooks} shape (ADR 93) — `{ onBeforeAppend }` on a `"timeline"`
+ * {@link CommandHooks} shape — `{ onBeforeAppend }` on a `"timeline"`
  * definition becomes `{ onBeforeTimelineAppend }`, which then desugars through
  * the ordinary hook path. Keys that are not hook keys are dropped (defensive).
  */
@@ -401,7 +397,7 @@ export function qualifyNamespaceHooks(
 
 /**
  * Requalify a namespace's DROP-LAYER `guards:` bag onto the discriminated
- * {@link CommandGuards} shape (ADR 93) — `{ append }` on a `"timeline"`
+ * {@link CommandGuards} shape — `{ append }` on a `"timeline"`
  * definition becomes `{ timelineAppend }`, which then desugars through the
  * ordinary guard path onto `ctx.op === "TimelineAppend"`: the same op an
  * app-level `guards: { timelineAppend }` reaches.
@@ -435,7 +431,7 @@ function uncapitalize(s: string): string {
 
 /**
  * Compose an explicit middleware list around a body. First element is
- * outermost. Shared by {@link MiddlewareChain.compose} and (ADR 76) by the
+ * outermost. Shared by {@link MiddlewareChain.compose} and by the
  * operation runner when it composes an assembled stack (tier 4 + inherited +
  * own).
  */
@@ -524,7 +520,7 @@ export function spanAttributes<I = unknown, R = unknown>(
  * nested under it (when `name` is given). The named-child form is an explicit
  * adopter capability for carving a sub-operation out of a command body's work;
  * the framework's own enrichment never names a span (every op is already
- * spanned — ADR 78). `attrs` (optional) supplies the child/annotation
+ * spanned). `attrs` (optional) supplies the child/annotation
  * attributes from the op input + {@link RuntimeContext}.
  *
  * ```ts
@@ -624,7 +620,7 @@ export function liftMiddleware<I = unknown, R = unknown, E = unknown>(
  * Adapt a {@link BeforeHook} into an {@link AsyncMiddleware}: await the hook,
  * thread its reshaped input (or the original on `void`) into `next`; a `throw`
  * propagates as a veto. Lifted through the SAME `liftMiddleware` path `.use`
- * uses — the ADR 80 §7 fiber invariant.
+ * uses — the fiber invariant.
  */
 const asBefore =
   <I, R>(hook: BeforeHook<I>): AsyncMiddleware<I, R> =>
@@ -641,7 +637,7 @@ const asAfter =
 
 /**
  * Self-scope an {@link AsyncMiddleware} to a single command on the shared `.use`
- * chain (ADR 83 amendment). The lifted middleware composes on EVERY op; this
+ * chain. The lifted middleware composes on EVERY op; this
  * wrapper compares the op's `ctx.op` (the command suffix `runOperation` stamps)
  * to `command` and delegates to `mw` only on a match, otherwise passes straight
  * through to `next`. This is the per-middleware `ctx` compare that replaced the
@@ -748,7 +744,7 @@ export function commandHookMiddleware(
 
 /**
  * Adapt a declarative {@link CommandHooks} config into op-scoped `transform`
- * middlewares (ADR 83 amendment) — the pure function the app/session config
+ * middlewares — the pure function the app/session config
  * fold uses to thread declarative hooks through the SAME `inheritedInterceptors`
  * cascade that carries guards + `.use` middleware. Each entry rides
  * {@link commandHookMiddleware}: before/after desugar, `on<Command>` passes
@@ -778,7 +774,7 @@ export class MiddlewareChain {
 
   /**
    * Remove a middleware by identity (first occurrence). The removal seam
-   * ADR 83 §4 live inheritance uses to cascade an unsubscribe into a
+   * live inheritance uses to cascade an unsubscribe into a
    * descendant's inherited layer — where the pushing parent didn't hold that
    * descendant's `use()` closure (a descendant constructed AFTER the
    * registration pulled the interceptor via the fold). No-op when absent.
@@ -790,7 +786,7 @@ export class MiddlewareChain {
 
   /**
    * Snapshot the registered middleware in registration order (first =
-   * outermost). ADR 76: used to collect an inherited stack across
+   * outermost). Used to collect an inherited stack across
    * construction-ancestors without mutating any chain.
    */
   snapshot(): Middleware<unknown, unknown, unknown>[] {
@@ -818,9 +814,7 @@ export class MiddlewareChain {
  * inheritance): tier 4 is scoped to a *dynamic call tree*, not the
  * construction tree.
  *
- * **Enabled by the ADR 77 spine.** Before the spine, the operation tree was
- * ~40 independent `runPromise` roots, so a FiberRef could not propagate a
- * middleware list across harness boundaries — tier 4 was impossible. Now the
+ * **Enabled by the one-fiber spine.** The
  * call `session.send → loop → executor → tool` is ONE fiber, so this FiberRef
  * reaches every nested `runOperation` in every harness the call touches — *even
  * across construction-siblings* (the app builds the loop / executor / tool as
@@ -838,8 +832,8 @@ export const getCallMiddleware: Effect.Effect<readonly Middleware<unknown, unkno
   FiberRef.get(CallMiddlewareRef);
 
 /**
- * Scope `middleware` around `effect` for the current dynamic call tree
- * (ADR 76 tier 4). Every nested `runOperation` the effect transitively reaches
+ * Scope `middleware` around `effect` for the current dynamic call tree.
+ * Every nested `runOperation` the effect transitively reaches
  * — in ANY harness, across construction-siblings — composes it **outermost**
  * (broadest scope); when `effect` settles it evaporates. Nested
  * `withCallMiddleware` calls ACCUMULATE (append, so an outer provider stays

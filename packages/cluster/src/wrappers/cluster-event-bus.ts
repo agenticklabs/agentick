@@ -15,7 +15,7 @@
  *     into the inner bus; subscribers see the cluster's combined stream.
  *   - `node-local-default` — inbound remote events are dropped at the
  *     wrapper boundary; subscribers only see events originating on this
- *     node. (Phase 3 limitation: a future per-subscription `scope:
+ *     node. (Current limitation: a future per-subscription `scope:
  *     "cluster-wide"` opt-in path will let select subscribers see remote
  *     events even in node-local-default mode. For now, switch the mode
  *     if you need remote visibility.)
@@ -35,8 +35,6 @@
  * Diagnostic events (see {@link DiagnosticEmitter}): emits
  * `cluster:wrap:installed` / `cluster:wrap:disposed` /
  * `cluster:transport:broadcast:failed`.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 import { Effect, type Stream } from "effect";

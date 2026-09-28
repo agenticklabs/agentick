@@ -13,7 +13,7 @@
  * in-process scheduler ships in `./scheduler.ts` and is opt-in via
  * `withSubscriptions({ scheduler: true })`.
  *
- * Every fire runs as an OPERATION (ADR 92 Family 1 §2): the extension
+ * Every fire runs as an OPERATION: the extension
  * constructs a {@link SubscriptionsHarness} against the installer substrate
  * and injects its `runDispatch` into the bridge, so a cron tick or a webhook
  * POST goes through `subscriptions:command:dispatch` — guardable, hookable,

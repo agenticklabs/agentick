@@ -1,6 +1,5 @@
 /**
- * `defaultComposeRun` — the framework's default `skills.run` composition
- * (three-audiences-plan §C).
+ * `defaultComposeRun` — the framework's default `skills.run` composition.
  *
  * A skill run is a `session.send` primed with the skill's content. The default
  * composition is two messages:
@@ -12,7 +11,7 @@
  *      args were supplied, an args-free instruction to proceed.
  *
  * `output` / `maxTicks` / `signal` pass straight through to the send; the
- * structured-output machinery (§B2) lives on the send path, not here.
+ * structured-output machinery lives on the send path, not here.
  *
  * This is the DEFAULT — the `withSkills({ composeRun })` seam is the truth. An
  * adopter override fully owns composition (a different framing, tool

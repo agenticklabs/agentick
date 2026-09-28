@@ -1,6 +1,6 @@
 /**
  * `@agentick/skills/client` — the client-side projection of the skill
- * library (ADR 87). The wire twin of the server `session.skills`.
+ * library. The wire twin of the server `session.skills`.
  *
  * RPC-backed: `list()`/`get()` read a local snapshot polled from `skills/list`
  * (eager seed + re-poll after each mutation), and the verbs ride the `skills/*`

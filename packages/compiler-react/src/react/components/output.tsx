@@ -1,6 +1,5 @@
 /**
- * `<Output>` — typed PascalCase wrapper around the `<output>` intrinsic
- * (three-audiences-plan §B2).
+ * `<Output>` — typed PascalCase wrapper around the `<output>` intrinsic.
  *
  * Declares the shape THIS agent's every execution produces — dedicated
  * extraction agents, skill-runner children, forks. It compiles to
@@ -25,7 +24,6 @@
  *   - `strategy`    — `"auto"` (default) | `"tool"` | `"responseFormat"`.
  *
  * @see packages/compiler/src/collect/contributors/output.ts
- * @see docs/proposals/v2/three-audiences-plan.md §B2
  */
 
 import React from "react";

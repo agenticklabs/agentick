@@ -9,7 +9,7 @@
  *                                       ctx) that opens / stops / interrupts
  *                                       streams.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the spec's empty
+ * Each harness package augments the spec's empty
  * seed with its own slot; the spec stays neutral. `live` is an OPTIONAL
  * extension, so both slots are OPTIONAL (`?`) — a session without `withLive`
  * never sees them.
@@ -17,9 +17,6 @@
  * Loaded as a side effect when anything imports from `@agentick/live`. The
  * top-level `import type` makes this a module (not an ambient script), so the
  * `declare module` blocks MERGE into the spec rather than SHADOW it.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import type { Live } from "@agentick/spec";
@@ -47,8 +44,7 @@ declare module "@agentick/spec" {
   interface EventScopeExtensions {
     /**
      * Media stream identifier — the per-stream routing dimension of the live
-     * surface, stamped on every `live:command:stop` envelope (ADR 92 Family 2
-     * §6) so an observer can follow one call's teardown out of a session that
+     * surface, stamped on every `live:command:stop` envelope so an observer can follow one call's teardown out of a session that
      * multiplexes several:
      *
      *     app.events({ scope: { streamId: "live:01J…" } })

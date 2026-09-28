@@ -23,8 +23,6 @@
  * arity, so the facade method is hand-declared on the protocol while the
  * twin lives on the harness's `.fx`. They share the implementation (the
  * bridge), not a mapped type.
- *
- * @see docs/proposals/v2/blueprint/77-operation-spine-and-dual-typed-edge.md
  */
 export interface AsyncStream<Item, Result> extends AsyncIterable<Item> {
   /** The final summary of the run — resolves when the stream completes. */

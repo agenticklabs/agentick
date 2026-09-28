@@ -1,6 +1,6 @@
 /**
  * `fakeLambdaMicrovmsControlPlane` — a loopback {@link LambdaMicrovmsControlPlane}
- * that stands in for the AWS control plane WITHOUT any AWS call (ADR 60).
+ * that stands in for the AWS control plane WITHOUT any AWS call.
  *
  * Meszaros classification: a **fake** (a working implementation with a
  * lightweight backing), NOT a stub — `runMicrovm` starts a REAL
@@ -14,8 +14,6 @@
  * real lifecycle work — spins up agents — so per the Meszaros discipline it is
  * a `fake*`, not a `stub*`. A pure-canned stub couldn't serve the conformance
  * suite, which needs a fresh workspace + agent per `create`.)
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { randomBytes } from "node:crypto";

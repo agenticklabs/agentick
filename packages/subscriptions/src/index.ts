@@ -8,8 +8,6 @@
  * Subscriptions are the foundation for any external trigger that
  * should wake up a session — cron, webhook, event listener, and
  * eventually connectors (Slack, Telegram, etc.).
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md
  */
 
 import "./augment.js";

@@ -1,8 +1,8 @@
 /**
  * `useHandle` — the ONE generic React binding over a client {@link ClientHandle}.
  *
- * A client handle IS a `useSyncExternalStore` store by construction (B2,
- * `docs/proposals/v2/client-handles.md` §3): `subscribe(cb)` takes a ZERO-ARG
+ * A client handle IS a `useSyncExternalStore` store by construction:
+ * `subscribe(cb)` takes a ZERO-ARG
  * callback and fires on change; `list()` reads the current snapshot. So the whole
  * binding is one line:
  *
@@ -19,8 +19,8 @@
  *
  * There is deliberately NO `useKnobs`/`useTimeline`/`useElicitations`: each would
  * be this exact one line with the item type already inferred from the handle, so
- * a named alias adds no typing value — only a second way to spell the same call
- * (`docs/proposals/v2/client-handles.md` §7b). `useHandle(session.timeline)` IS
+ * a named alias adds no typing value — only a second way to spell the same
+ * call. `useHandle(session.timeline)` IS
  * the timeline hook.
  *
  * ## Referential stability (the `useSyncExternalStore` requirement)

@@ -1,17 +1,9 @@
 /**
- * `defineCluster*` adapter-authoring helpers — Phase 2 impls.
+ * `defineCluster*` adapter-authoring helpers.
  *
- * Per ADR 36: every `defineX` returns a factory shape. Adapter
- * authors supply Promise-flavored implementations; the helpers
- * here wrap them in `Factory<X, ClusterParent>` shapes the
- * framework consumes.
- *
- * Phase 2 lands the bridge — Phase 3 will wire ClusterEventBus /
- * ClusterInbox wrappers; Phase 5 hooks into createGateway /
- * createApp's substrate construction.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2, §4
- * @see docs/proposals/v2/blueprint/36-define-vs-create-convention.md
+ * Every `defineX` returns a factory shape. Adapter authors supply
+ * Promise-flavored implementations; the helpers here wrap them in
+ * `Factory<X, ClusterParent>` shapes the framework consumes.
  */
 
 import { Effect } from "effect";
@@ -44,7 +36,7 @@ import type { NodeId } from "./types.js";
 /**
  * Adopter-facing config for {@link defineCluster}. The factory
  * returned wraps the parent harness's substrate at the substrate
- * seam (see ADR 35 §1).
+ * seam.
  */
 export interface DefineClusterConfig {
   /**
@@ -121,8 +113,7 @@ export interface DefineClusterConfig {
  * given the parent harness, register `impl.close()` for cleanup at
  * `parent.onClose(...)` and return the impl. The Promise / callback
  * surface stays adopter-facing; the framework's internal
- * consumption decides how to compose Effect supervision around it
- * (Phase 3+ work).
+ * consumption decides how to compose Effect supervision around it.
  */
 export function defineClusterTransport(impl: ClusterTransport): ClusterTransportFactory {
   return (parent) => {
@@ -191,12 +182,11 @@ export function defineClusterCodec(impl: ClusterCodec): ClusterCodecFactory {
  * inside `createGateway` / `createApp`; the returned {@link Cluster}
  * wraps the parent's local substrate.
  *
- * Phase 2 scope: the factory composes the seams, resolves the
- * (optionally-lazy) nodeId, and returns a Cluster value with the
- * transport / membership / partitioning / codec / journal wired up.
- * The `bus` and `inbox` slots are PASS-THROUGH from parent for now
- * — Phase 3 will land the `ClusterEventBus` / `ClusterInbox`
- * wrappers that add cross-node routing.
+ * The factory composes the seams, resolves the (optionally-lazy)
+ * nodeId, and returns a Cluster value with the transport / membership /
+ * partitioning / codec / journal wired up, plus `ClusterEventBus` /
+ * `ClusterInbox` wrappers over the parent's bus and inbox that add
+ * cross-node routing.
  */
 export function defineCluster(spec: DefineClusterConfig): ClusterFactory {
   return async (parent: ClusterParent): Promise<Cluster> => {
@@ -346,15 +336,13 @@ function membershipDiagId(): string {
 
 /**
  * Run a `Factory<R, P>` and resolve its return shape (sync, Promise,
- * or Effect) to a Promise<R>. Phase 2 supports sync + Promise; Effect
- * support lands in Phase 3 alongside the framework-internal Effect
- * supervision that consumes the cluster.
+ * or Effect) to a Promise<R>. Sync + Promise are supported; Effect
+ * returns are not yet.
  *
- * Per ADR 31, factory return type is `R | Promise<R> | Effect<R>`.
+ * The factory return type is `R | Promise<R> | Effect<R>`.
  * Detecting Effect at runtime: Effect values have a `[Symbol.iterator]`
  * AND a `pipe` method (the latter is the distinguishing feature versus
- * regular iterables). For Phase 2 we throw on Effect returns rather
- * than depending on `effect` at this layer.
+ * regular iterables). We throw on Effect returns rather than depending on `effect` at this layer.
  */
 async function resolveFactoryAsync<R, P>(
   factory: (parent: P) => R | Promise<R> | Effect.Effect<R, never, never>,

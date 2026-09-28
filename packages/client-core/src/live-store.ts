@@ -18,7 +18,6 @@
  *   - `onChange((frame) => …)` — the CHANGE feed (each frame folded IN, when the
  *     mutation originates from a stream frame).
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy packages/client-core/src/__tests__/event-view.spec.ts
  */
 

@@ -19,8 +19,7 @@
  *
  * Multi-tenant note: a single broker process serves all clients
  * uniformly. Multi-tenant isolation is achieved by adopters wiring
- * a custom `ClusterPartitioning` at the `@agentick/cluster` layer (per
- * ADR 35 §7) — not by spinning up multiple brokers.
+ * a custom `ClusterPartitioning` at the `@agentick/cluster` layer — not by spinning up multiple brokers.
  */
 
 import type {
@@ -484,13 +483,11 @@ export class BaseBroker {
    * microtask queue. If the queue is full, the OLDEST frame is
    * dropped + `cluster:broker:server:backpressure-drop` emits.
    *
-   * Phase 4f.4 replaced `await conn.send(...)` with a queue —
-   * pre-4f.4, one slow client (kernel buffer full, drain pending)
-   * blocked the broker's sequential fan-out loop. Now slow clients
-   * stall locally; fan-out to others proceeds without delay.
+   * The queue keeps one slow client (kernel buffer full, drain
+   * pending) from blocking the broker's sequential fan-out loop: slow
+   * clients stall locally; fan-out to others proceeds without delay.
    *
-   * Phase 4f.5 introduced `BrokerCodec` — the cast away from
-   * `MessageEnvelope` now lives in one place (`broker-codec.ts`'s
+   * The cast away from `MessageEnvelope` lives in one place (`broker-codec.ts`'s
    * `adaptClusterCodec`). `writeFrame` here is straightforward.
    */
   private writeFrame(client: ConnectedClient, frame: BrokerFrame): void {

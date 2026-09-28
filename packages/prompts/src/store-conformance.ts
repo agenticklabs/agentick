@@ -1,6 +1,6 @@
 /**
- * Conformance suite for {@link PromptStore} implementations (data-layer plan
- * §6-C, the definition-library archetype's augmented instance).
+ * Conformance suite for {@link PromptStore} implementations (the
+ * definition-library archetype's augmented instance).
  *
  * Every adapter — the bundled {@link InMemoryPromptStore}, a future durable
  * backing, any adopter store — MUST pass this suite. The behaviors pinned here

@@ -1,10 +1,8 @@
 /**
  * `@agentick/sandbox/files` — expose a sandbox (or a plain rooted
- * directory) as `file://` resources on a resources harness (ADR 65, the
+ * directory) as `file://` resources on a resources harness (the
  * read/projection half). No MCP dependency: these are resource resolvers,
  * composed over primitives that already exist.
- *
- * @see docs/proposals/v2/blueprint/65-roots-as-projection.md
  */
 
 export {

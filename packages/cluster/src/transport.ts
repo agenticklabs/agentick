@@ -6,8 +6,6 @@
  * subscription returning an unsubscribe function. The
  * {@link defineClusterTransport} helper (in `./define.ts`) bridges
  * to the framework's internal Effect/Layer machinery.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2
  */
 
 import type { EventEnvelope, MessageEnvelope } from "@agentick/spec";
@@ -108,8 +106,7 @@ export interface ClusterTransport {
    * Real-wire transports (TCP, WebSocket) await the broker's
    * subscription acknowledgement.
    *
-   * Phase 4b protocol addition. Idempotent and cheap when nothing
-   * is pending.
+   * Idempotent and cheap when nothing is pending.
    */
   flush(): Promise<void>;
 

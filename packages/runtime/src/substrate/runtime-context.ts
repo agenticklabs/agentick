@@ -3,7 +3,7 @@
  * the ctx trunk.
  *
  * The `RuntimeContext` TYPE (and `EMPTY_CONTEXT` / `RuntimeContextUser`) moved
- * to `@agentick/spec` (ADR 91 §1 — the trunk is pure data with zero runtime
+ * to `@agentick/spec` (the trunk is pure data with zero runtime
  * deps, so it belongs behind the firewall). This module keeps the MECHANISM:
  * the FiberRef that holds the active trunk and the `getContext` / `withContext`
  * / `readContext` surface over it. The type is re-exported here so substrate
@@ -12,14 +12,11 @@
  *   - **Inside Effect**: substrate code reads via `yield* getContext` and
  *     scopes via `withContext(scope, effect)`. FiberRef-backed.
  *   - **Outside Effect** (adopter tool handlers, middleware, hooks):
- *     receive `ctx` as a deps parameter (per ADR 43); JS closure semantics
+ *     receive `ctx` as a deps parameter; JS closure semantics
  *     propagate it through any async chain the function authors. Do NOT
  *     call `readContext()` inside an active Effect fiber — nested
  *     `Effect.runSync` starts a fresh root fiber that doesn't inherit
  *     the outer's FiberRef. Use `yield* getContext` inside Effect.
- *
- * Per ADR 45/91 — see `docs/proposals/v2/blueprint/45-runtime-context-model.md`
- * and `docs/proposals/v2/blueprint/91-ctx-spine.md`.
  */
 
 import { Effect, FiberRef } from "effect";
@@ -55,8 +52,7 @@ export const getContext: Effect.Effect<RuntimeContext> = FiberRef.get(RuntimeCon
  * **Why this is not the trunk.** Every enumerable trunk key is copied onto a
  * child operation's `EventScope` (`inheritScope`), and `EventScope` goes to the
  * bus and the journal wholesale — no allowlist. So a credential on the trunk is
- * a credential in the durable journal (the ADR 92 redaction law; the MCP
- * identity-projection fix exists because of exactly that leak). Boundary facets
+ * a credential in the durable journal. Boundary facets
  * ride a SEPARATE ref that `inheritScope` never reads: they reach
  * `deriveContext`'s `extras` channel — the derived ctx a seam holds in-fiber —
  * and stop there.
@@ -70,9 +66,6 @@ export const getContext: Effect.Effect<RuntimeContext> = FiberRef.get(RuntimeCon
  * Substrate-internal: `withBoundaryFacets` is the documented setter, and
  * `BaseHarness.currentOperationCtx()` is the reader that folds them into a seam
  * ctx.
- *
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md
- * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md — redaction
  */
 export const BoundaryFacetsRef = FiberRef.unsafeMake<Readonly<Record<string, unknown>>>({});
 
@@ -117,7 +110,7 @@ export function withBoundaryFacets<R, E, A>(
  *     Effect (via `Effect.tryPromise`). The Promise's continuation
  *     runs outside the fiber; FiberRef is invisible there.
  *
- * **Preferred patterns** (per ADR 45):
+ * **Preferred patterns**:
  *   - **Adopter code**: receive `ctx` as a parameter via deps. JS
  *     closure semantics propagate ctx through any async chain you
  *     author. No `readContext()` call needed inside the body.
@@ -131,8 +124,6 @@ export function withBoundaryFacets<R, E, A>(
  * fits — top-level subscribers / plugin hooks with fixed signatures
  * that don't receive deps. Use sparingly. Prefer refactoring the
  * callsite to receive ctx explicitly.
- *
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
  */
 export function readContext(): RuntimeContext {
   try {

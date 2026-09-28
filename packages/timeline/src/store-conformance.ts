@@ -1,5 +1,5 @@
 /**
- * Conformance suite for {@link TimelineStore} implementations (ADR 49).
+ * Conformance suite for {@link TimelineStore} implementations.
  *
  * Every adapter — the bundled {@link import("./store.js").MemoryTimelineStore},
  * the reference `@agentick/timeline-fs` / `-sqlite` / `-postgres`,

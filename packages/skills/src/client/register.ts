@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.skills` to the client `SessionHandle`.
+ * Contribute `session.skills` to the client `SessionHandle`.
  *
  * Importing `@agentick/skills/client` both TYPES the slot (`declare
  * module`) and REGISTERS the runtime factory, so `client.session(id).skills`

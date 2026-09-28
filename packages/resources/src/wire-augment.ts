@@ -20,9 +20,6 @@
  * typed client can call them; the single declaration lives here and is imported
  * as a side effect by BOTH the server {@link ./augment.ts} and the client
  * `./client/index.ts`.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/blueprint/87-client-sub-handles.md
  */
 
 import type {

@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.tools` to the client `SessionHandle`.
+ * Contribute `session.tools` to the client `SessionHandle`.
  *
  * Importing `@agentick/tool-executor/client` both TYPES the slot
  * (`declare module`) and REGISTERS the runtime factory, so

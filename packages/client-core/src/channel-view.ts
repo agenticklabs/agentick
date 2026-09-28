@@ -19,7 +19,6 @@
  * MEANS. Channels with no meaningful state, or too large to hold, skip the fold
  * and use `channelStream` directly.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy packages/client-core/src/__tests__/channel-view.spec.ts
  */
 

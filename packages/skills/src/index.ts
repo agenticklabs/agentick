@@ -2,10 +2,8 @@
  * @agentick/skills — SkillsHarness for durable, searchable agent
  * skill libraries (OpenClaw / Hermes style).
  *
- * Shape 1 harness per ADR 32 — substrate participation, audit
- * envelopes, swappable backend, snapshot/restore.
- *
- * @see docs/proposals/v2/blueprint/32-extension-shape-spectrum.md
+ * Substrate participation, audit envelopes, swappable backend,
+ * snapshot/restore.
  */
 
 // Side-effect import — registers the `bridges.skills` slot on

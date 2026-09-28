@@ -1,5 +1,5 @@
 /**
- * `liveSessionHandle` — the client-side {@link LiveSessionHandle} impl (ADR 88).
+ * `liveSessionHandle` — the client-side {@link LiveSessionHandle} impl.
  *
  * The portable spec surface is imperative + callback (`sendFrame` / `onFrame` /
  * `onTranscript` / `onState`); this module ADDS the first-class RUNTIME
@@ -45,7 +45,7 @@ export interface LiveCommandClient {
 
 /**
  * The client handle = the portable {@link LiveSessionHandle} spec surface PLUS
- * the first-class RUNTIME stream projections (ADR 88 §"RUNTIME/CLIENT"). The
+ * the first-class RUNTIME stream projections. The
  * projections are deliberately OFF the spec (Node === browser portability); the
  * client package, which owns the `WritableStream`/`ReadableStream` runtime, adds
  * them here for `pipeThrough` composition.

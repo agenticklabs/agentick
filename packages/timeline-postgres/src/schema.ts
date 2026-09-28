@@ -1,6 +1,6 @@
 /**
  * Column mapping + default DDL for the Postgres {@link TimelineStore}
- * adapter (ADR 49). The schema is deliberately tiny and frozen: an
+ * adapter. The schema is deliberately tiny and frozen: an
  * append-only `(session_id, seq, payload)` log with opaque `jsonb`
  * payloads and schema-on-read versioning — never migrated (E11).
  */
@@ -42,8 +42,8 @@ export function quoteIdent(name: string): string {
 /**
  * Default DDL for manual application or `migrate: "create-if-absent"`.
  * Exported so adopters can apply it via their own migration tooling
- * (Flyway, node-pg-migrate, a checked-in `.sql`), which ADR 49 prefers
- * over auto-running DDL at boot.
+ * (Flyway, node-pg-migrate, a checked-in `.sql`), which is preferred over
+ * auto-running DDL at boot.
  *
  * `seq` is `bigint GENERATED ALWAYS AS IDENTITY` — DB-assigned, strictly
  * increasing, never reused; the global IDENTITY trivially satisfies the

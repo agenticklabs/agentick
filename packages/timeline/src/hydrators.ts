@@ -1,5 +1,5 @@
 /**
- * Named hydrators — the timeline's genesis-seam library (ADR 93).
+ * Named hydrators — the timeline's genesis-seam library.
  *
  * A hydrator is a plain function of the derived ctx returning the entries the
  * session opens with. These are the two the framework names; anything with the
@@ -18,8 +18,6 @@
  * part of the definition surface, not an optional extras bag:
  * `defineTimeline({ hydrate: hydrateTail(200) })` is the common case.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  * @verifiedBy packages/timeline/src/__tests__/hydrators.spec.ts
  */
 
@@ -28,9 +26,8 @@ import type { TimelineHydrator } from "./definition.js";
 import { projectLog } from "./project.js";
 
 /**
- * The DEFAULT hydrator when a `store` is configured (ADR 93) — the full ordered
- * read of the session's durable log. This is ADR 49 open-or-rehydrate, preserved
- * exactly: the durable log is the authority, and a session opened with an id
+ * The DEFAULT hydrator when a `store` is configured — the full ordered
+ * read of the session's durable log (open-or-rehydrate): the durable log is the authority, and a session opened with an id
  * that already has entries resumes on them before first render.
  *
  * Memory cost is the whole log. That is the right DEFAULT (correctness first,

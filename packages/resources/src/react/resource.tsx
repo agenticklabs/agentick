@@ -1,6 +1,6 @@
 /**
  * `<Resource>` — declare an application-controlled resource inside a
- * JSX agent tree (ADR 62). The read-side analogue of `<Tool>`: where
+ * JSX agent tree. The read-side analogue of `<Tool>`: where
  * `<Tool>` registers a callable the model INVOKES, `<Resource>`
  * registers readable content the model (or adopter code, or the MCP
  * server projection) PULLS on demand by URI.
@@ -9,14 +9,13 @@
  *
  *   1. On mount, register the `uri → resolver` (or `uriTemplate →
  *      resolver`) binding on the session's resources bridge
- *      (`useResourceBridge()`); unregister on unmount (ADR 63
- *      "registration → harness source" path — live side).
+ *      (`useResourceBridge()`); unregister on unmount.
  *   2. A shared ref holds the latest resolver so re-renders that change
  *      the resolver identity never re-register (identical to `<Tool>`'s
  *      `useRef` capture).
  *   3. Renders `null` — resources DON'T surface by rendering a host
  *      intrinsic. The CATALOG surfaces via the harness's `resources`
- *      default projection (ADR 63), which reads the registry directly.
+ *      default projection, which reads the registry directly.
  *
  * ## Three ways to supply content (pick the cleanest for the case)
  *
@@ -41,9 +40,6 @@
  * A resolver may return a `string` (wrapped as a single text
  * `ResourceContents` for the read uri, with the declared `mimeType`), a
  * single `ResourceContents`, or an array. `content` accepts the same.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/blueprint/63-compiler-surfacing.md
  */
 
 import * as React from "react";

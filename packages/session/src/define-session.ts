@@ -16,7 +16,7 @@
  * Other methods (including the optional `close`) default to throwing
  * "method not configured" — adopters override what they need.
  *
- * Top-level handles (`timeline`/`knobs`/`state` per ADR 27 augmentation)
+ * Top-level handles (`timeline`/`knobs`/`state`, contributed by augmentation)
  * default to no-op stubs. Adopters override with real handles if they
  * want adopters of their session to read/write timeline state.
  *
@@ -36,8 +36,6 @@
  *   inbox: new LocalInbox(),
  * });
  * ```
- *
- * @see docs/proposals/v2/IMPLEMENTATION-PLAN.md (FAÇADE.6)
  */
 
 import { Effect } from "effect";
@@ -136,22 +134,21 @@ export interface DefineSessionInput<P = unknown> {
     input: SpawnInput<P>,
   ) => Promise<SessionExecutionHandle | SessionHarnessProtocol<P>>;
   /**
-   * The branch door (ADR 100). ONE callback behind all three conversation
+   * The branch door. ONE callback behind all three conversation
    * verbs: `fork` and `reply` lower to it with their defaults filled in, so a
    * callback session reads `input.anchored` rather than implementing three.
    */
   readonly branch?: (input: BranchInput) => Promise<SessionHarnessProtocol<P>>;
   readonly modelInfo?: () => ModelInfoResult | undefined;
   /**
-   * The session's tools handle (three-audiences-plan §F). Replaces the former
-   * `dispatch` callback — a whole `ToolsHandle` (View reads + host-door
+   * The session's tools handle — a whole `ToolsHandle` (View reads + host-door
    * `dispatch` + subscription). Omit to get a throwing default.
    */
   readonly tools?: ToolsHandle;
   readonly channel?: <T = unknown>(name: string) => ChannelHandle<T>;
   /**
-   * Render a channel's current snapshot as its opening frame (slice 2 —
-   * `SessionHarnessProtocol.channelSnapshot`). Omit to opt out: the façade
+   * Render a channel's current snapshot as its opening frame
+   * (`SessionHarnessProtocol.channelSnapshot`). Omit to opt out: the façade
    * then reports "no provider owns this channel" (`undefined`) for every
    * channel, so a subscription simply opens with no seed frame.
    */
@@ -166,7 +163,7 @@ export interface DefineSessionInput<P = unknown> {
   readonly state?: StateHandle;
   /**
    * Model selection / swap facade for the augmented
-   * `SessionHarnessProtocol.model` slot (ADR 89 §2). Omit to get a no-op stub
+   * `SessionHarnessProtocol.model` slot. Omit to get a no-op stub
    * whose `current` reads `undefined` (a callback session owns no model
    * default, which the handle's contract calls legal) and whose `setModel`
    * rejects with "not configured". Supply a real
@@ -182,13 +179,13 @@ export interface DefineSessionInput<P = unknown> {
   readonly elicitation?: ElicitationHarnessProtocol;
   /**
    * Pre-constructed tasks harness for the augmented
-   * `SessionHarnessProtocol.tasks` slot (#120 / #156). Same omission
+   * `SessionHarnessProtocol.tasks` slot. Same omission
    * semantics as `elicitation` — factory spins one up if absent.
    */
   readonly tasks?: TasksHarnessProtocol;
   /**
    * Pre-constructed resources harness for the augmented
-   * `SessionHarnessProtocol.resources` slot (ADR 62). Same omission
+   * `SessionHarnessProtocol.resources` slot. Same omission
    * semantics as `elicitation` / `tasks` — the factory spins one up on
    * the supplied substrate if absent.
    */
@@ -453,7 +450,7 @@ class CallbackSessionHarness<P = unknown>
   }
 
   /**
-   * Single-slot escalation interceptor (ADR 69 T2a). Stored for
+   * Single-slot escalation interceptor. Stored for
    * protocol conformance; consulted once this façade wires escalation
    * dispatch (`handleMessage` is currently unwired — FAÇADE MVP).
    */

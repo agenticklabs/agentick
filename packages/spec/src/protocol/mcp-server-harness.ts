@@ -8,16 +8,13 @@
  * unrelated clients connect to concurrently; sessions are
  * single-conversation.
  *
- * Shape: full harness (per ADR 32 §Shape 1).
+ * Shape: full harness.
  *   - Audit envelopes for connection accept / reject / drop, tool
  *     call dispatch, prompt invoke, capability negotiation
  *   - Per-connection projection of the gateway's tool / prompt /
  *     resource registries (no server-owned state — projects what the
  *     existing harnesses provide)
  *   - Swappable transport / auth / projection layers via config
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
  */
 
 import type { Effect } from "effect";
@@ -47,18 +44,18 @@ export type { McpAuthenticatedUser, McpRequestExtras };
  * narrowed to `transport: "mcp"` with the `mcp` extras non-optional
  * (definitely populated at MCP request handling time).
  *
- * ADR 43 unified ctx across transports — what used to be a standalone
+ * ctx is unified across transports — what used to be a standalone
  * interface here is now {@link ToolHandlerCtx} with a discriminator.
  * `McpRequestContext` stays as the named import path for code paths
  * that are intrinsically MCP-only (security stages, projection
- * builders), but at runtime / type-system level there is ONE ctx
- * shape; tool handlers should target `ToolHandlerCtx`.
+ * builders), but at runtime / type-system level there is ONE ctx shape;
+ * tool handlers should target `ToolHandlerCtx`.
  *
  * Migration note: ports from v1 `MCPRequestContext` previously lived
  * here as a flat interface — `serverId`, `connectionId`, etc. were
- * top-level. After ADR 43 they live under `ctx.mcp.*`. Adopter code
- * that destructures from `ctx` directly needs to update; code that
- * passes the whole `ctx` through doesn't.
+ * top-level. They now live under `ctx.mcp.*`. Adopter code that
+ * destructures from `ctx` directly needs to update; code that passes
+ * the whole `ctx` through doesn't.
  */
 export type McpRequestContext = ToolHandlerCtx & {
   readonly transport: "mcp";
@@ -68,7 +65,7 @@ export type McpRequestContext = ToolHandlerCtx & {
 /**
  * Syslog-derived severity levels for MCP structured logging.
  *
- * Re-export alias of the framework-general {@link LogLevel} (ADR 64) —
+ * Re-export alias of the framework-general {@link LogLevel} —
  * ONE source of truth. The MCP wire `logging/setLevel` +
  * `notifications/message` `level` enum is exactly the syslog severity
  * ladder that every surface's `ctx.log` uses; the MCP name is kept for
@@ -114,7 +111,7 @@ export interface McpServerHarnessProtocol {
 
   /**
    * The Resources source this server projects onto the wire, or `null`
-   * if no resources are wired (ADR 62). Adopter-owned — the server
+   * if no resources are wired. Adopter-owned — the server
    * never constructs one internally (a resource binding needs a
    * resolver function, so there is no declarative-array shorthand as
    * there is for prompts). Read surface for runtime registration.
@@ -125,7 +122,7 @@ export interface McpServerHarnessProtocol {
    * Direct-projection handle for in-process clients. Returns a
    * `McpClientHandle`-shaped object (typed loosely here to avoid a
    * cross-package dep) that runs the full projection chain
-   * (auth → filter → transforms) without serialization. See ADR 40 §7.
+   * (auth → filter → transforms) without serialization.
    *
    * The `principalOverride` parameter selects the synthetic identity
    * used; defaults to a `service-account` principal.
@@ -170,7 +167,7 @@ export interface McpServerConnectionInfo {
  * subclass while preserving the `_tag` discriminator for switch-style
  * handling. The shape on the wire stays identical.
  */
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   McpServerAuthRejected,
   McpServerAuthzDenied,
@@ -199,7 +196,7 @@ export type McpServerErrorEffect = Effect.Effect<never, McpServerError, never>;
 /**
  * The harness installs under `gateway.mcpServers` — a typed bag keyed
  * by server name. Concrete `GatewayHarness` impls augment this slot to
- * wire it into the gateway's discoverable surface. Per ADR 27.
+ * wire it into the gateway's discoverable surface.
  */
 export interface McpServerRegistry {
   /** Look up a mounted server by name. */

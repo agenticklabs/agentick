@@ -4,7 +4,7 @@
  * Two ways in, one type (a {@link SandboxDefinition}):
  *
  *   - `createApp({ sandbox: defineSandbox({ provider }) })` — the top-level
- *     SLOT (ADR 93), lit by this package's `augment.ts`. The normal path.
+ *     SLOT, lit by this package's `augment.ts`. The normal path.
  *   - `extensions: [withSandbox({ provider })]` — the dynamic escape hatch. An
  *     explicit entry OVERRIDES the slot (namespace registration is
  *     last-writer-wins).
@@ -16,7 +16,6 @@
  * `<Sandbox>` is also mounted in the tree is irrelevant — the bridge is ready.
  *
  * @see ./augment.ts — the top-level slot registration
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
  */
 
 import { omitUndefined } from "@agentick/utils";

@@ -1,6 +1,5 @@
 /**
- * `@agentick/sandbox-docker` — the Docker {@link SandboxProvider}
- * (ADR 59, Wave 2b).
+ * `@agentick/sandbox-docker` — the Docker {@link SandboxProvider}.
  *
  * One container per sandbox, commands via `docker exec` (streamed through
  * `onOutput`), file I/O via exec, atomic `editFile` via the base's shared
@@ -10,12 +9,10 @@
  * the `applyEdits` transform, and the error classes, so this provider has
  * ONE import source.
  *
- * Capability tier (honest, per ADR 59 — never fake): runtime mounts
+ * Capability tier (honest — never fake): runtime mounts
  * (`addMount`/`removeMount`/`listMounts`) and per-domain network rules throw
  * `SandboxUnsupportedError`. Create-time `mounts` (via `-v`) and the coarse
  * boolean network tier work.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 export { dockerProvider, type DockerProviderConfig } from "./provider.js";

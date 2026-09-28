@@ -3,7 +3,7 @@
  * returning only its final answer. The sub-agent's tool calls and intermediate
  * steps stay in ITS context, so the parent's stays clean — the offload lever.
  *
- * Reaches the capability through `ctx.delegation` (ADR 66); degrades honestly to
+ * Reaches the capability through `ctx.delegation`; degrades honestly to
  * a typed error when no delegation bridge is wired.
  */
 

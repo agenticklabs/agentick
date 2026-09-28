@@ -1,7 +1,7 @@
 /**
  * The connector contracts live in `@agentick/spec` (`data/connector.ts` +
- * `protocol/connectors-harness.ts`) since ADR 104 promoted connectors to a
- * gateway built-in. Re-exported here so `@agentick/connector` remains the
+ * `protocol/connectors-harness.ts`), where connectors are a gateway
+ * built-in. Re-exported here so `@agentick/connector` remains the
  * one import connector authors need.
  */
 

@@ -1,5 +1,5 @@
 /**
- * `deriveObservability` (ADR 64/78) — the ONE derivation that turns a
+ * `deriveObservability` — the ONE derivation that turns a
  * telemetry provider (or its absence) into the flat {@link Observability}
  * facet every ctx surface carries. N thin ctx assemblers call this; ONE
  * implementation lives here, next to the span ladder (`annotateOperationSpan`
@@ -8,13 +8,13 @@
  * ## The seam is Effect-native (condition-4 finding)
  *
  * There is NO bespoke "telemetry provider object" in v2 — the span ladder
- * (ADR 78) is Effect's own tracer, opened by `runOperation` via
+ * is Effect's own tracer, opened by `runOperation` via
  * `Effect.withSpan` and enabled by the app's `telemetry` Layer
  * (`ManagedRuntime.make(layer)`). So:
  *
  *   - **`trace` is Effect-native.** It opens a child span with
  *     `Effect.withSpan` on the **captured operation runtime** — the exact
- *     ADR-77 mechanism `liftMiddleware` uses to cross the JS/fiber boundary
+ *     mechanism `liftMiddleware` uses to cross the JS/fiber boundary
  *     while preserving the fiber's world (parent span + tracer). There is
  *     no second parenting path: a `ctx.trace` span nests under the current
  *     operation span because the captured runtime's Context carries it.
@@ -49,7 +49,6 @@
  * same facets: the gateway attaches them in-fiber inside `runWireDispatch` via
  * `BaseHarness.defineOperationFacets` (ambient label `{ method }`).
  *
- * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
  * @see ./middleware.ts — the span ladder (`annotateOperationSpan`, `spanMiddleware`)
  * @see ./middleware.ts — `InterceptorCtx` / `InterceptorCtxRef` (the facet landing)
  * @verifiedBy packages/runtime/src/__tests__/observability.spec.ts
@@ -72,7 +71,7 @@ import type { TelemetryLayer } from "@agentick/spec";
 
 /**
  * The active trace/span coordinates stamped onto a `log` event's payload
- * (ADR 64/78 correlation join). Captured SYNCHRONOUSLY at emission — BEFORE
+ * (the log/trace correlation join). Captured SYNCHRONOUSLY at emission — BEFORE
  * the `Effect.runFork` that appends the bus event — from the enclosing op span
  * (default) or, when the log fires inside a `ctx.trace` callback, that child
  * span. Riding the ids on the event is what survives the fork boundary (the
@@ -110,7 +109,7 @@ interface ActiveSpanRef {
 
 /**
  * The metrics half of the telemetry provider — the meter surface added
- * here because the ADR-78 span ladder had none. Three verbs mapping to the
+ * alongside the span ladder. Three verbs mapping to the
  * three instrument kinds; `n`/`value` and the resolved `labels` are always
  * concrete (the facet's optional-arg defaulting happens in
  * {@link deriveObservability} before the sink is called). An adopter
@@ -154,7 +153,7 @@ export interface TelemetryProvider {
  * operation body, after `runOperation` opened the op span) to seed
  * {@link deriveObservability}. `runtime` is `Effect.runtime()` — it bundles
  * the parent op span + the tracer, so a `trace` child span nests under the
- * op span (ADR-77 mechanism). `meter` is the metrics sink. Either may be
+ * op span. `meter` is the metrics sink. Either may be
  * absent; both absent ⇒ `deriveObservability` takes the off path.
  */
 export interface TelemetryRuntime {
@@ -167,7 +166,7 @@ export interface TelemetryRuntime {
 /** Inputs to {@link deriveObservability}. */
 export interface DeriveObservabilityDeps {
   /**
-   * The surface's scope-bound, trace-aware `log` emitter (ADR 64) — the raw
+   * The surface's scope-bound, trace-aware `log` emitter — the raw
    * bus emit provided by each surface (the tool executor, a harness), since it
    * is a bus append bound to the dispatch scope, not a telemetry-switched
    * concern. `deriveObservability` wraps it into the callable {@link Log}

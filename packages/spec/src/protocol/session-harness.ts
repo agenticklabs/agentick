@@ -16,12 +16,7 @@
  *   4. Implements `StateApplicator` — the loop's writes to session state
  *      land here (timeline appends, knob updates, channel publishes).
  *   5. Forwards tick-end lifecycle events to the compiler so the
- *      JSX tree's `useOnTickEnd` hooks fire (Phase 4e+ extension).
- *
- * **Minimum 4e surface.** The blueprint specifies a richer protocol
- * (`spawn`, `pause`/`resume`, `inject`, `recover`, `hibernate`/`restore`,
- * `dispatch` from host, `channel`/`knob` handles). Those land in
- * follow-up phases without breaking the 4e contract.
+ *      JSX tree's `useOnTickEnd` hooks fire.
  *
  * `[V1-INHERITED, REFINED]` — v1's `Session.send` is the lineage; the
  * 600-line `executeTick` is replaced by `LoopExecutorHarness`. v1's
@@ -29,8 +24,6 @@
  * v1's `runWithContext` (ALS-based scope) is replaced by `withContext`
  * (FiberRef). v1's hand-rolled `Procedure<...>` wrapping is replaced
  * by `BaseHarness.runOperation`.
- *
- * @see docs/proposals/v2/blueprint/08-session-harness.md
  */
 
 import type { ToolInfo } from "./tool-executor.js";
@@ -72,8 +65,6 @@ import type { SessionFromInput } from "./session-store.js";
  *     the default upstream for wrapping
  *   - `onClose(h)`: buffered close registration that replays onto
  *     the real harness after construction completes
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §Two-phase construction
  */
 export interface SessionSubstrateParent {
   readonly id: string;
@@ -113,7 +104,7 @@ export interface SessionMessage {
 }
 
 /**
- * Message metadata — an open bag with blessed provenance keys (ADR 53).
+ * Message metadata — an open bag with blessed provenance keys.
  * The framework stamps `executionId`/`tickId` on entries it creates
  * during an execution, and `usage` on every execution-produced
  * ASSISTANT entry (one tick = one generation = one assistant entry).
@@ -141,8 +132,6 @@ export interface SessionMessageMetadata {
    * card in force then. Never recomputed — a price published tomorrow
    * must not reprice this record. Absent = the tick was UNPRICED, which
    * is a fact, not a zero.
-   *
-   * @see docs/proposals/v2/usage-cost.md §5
    */
   readonly cost?: import("../data/usage-cost.js").Cost;
   readonly [key: string]: unknown;
@@ -152,8 +141,7 @@ export interface SessionMessageMetadata {
  * Timeline entries — persistence-shaped records in the conversation log.
  *
  * `[V1-INHERITED]` message shape from `packages/shared/src/timeline.ts`;
- * the union gained its first non-message kind with ADR 53's turn
- * boundary.
+ * the union gained its first non-message kind with the turn boundary.
  */
 export type TimelineEntry = MessageTimelineEntry | TurnBoundaryEntry;
 
@@ -180,7 +168,7 @@ export interface MessageTimelineEntry {
 }
 
 /**
- * Turn boundary (ADR 53) — a CONVERSATION-domain fact: "a turn ended
+ * Turn boundary — a CONVERSATION-domain fact: "a turn ended
  * here." The framework's execution is the mechanism that produced the
  * turn, attached as provenance; ticks never become entries. Always
  * `visibility: "log"` semantics: never rendered to the model.
@@ -302,7 +290,7 @@ export interface SendInput<P = unknown, T = unknown> {
    */
   readonly clientId?: string;
   /**
-   * Who this execution acts AS. The session's owning principal (ADR 48) stays
+   * Who this execution acts AS. The session's owning principal stays
    * on the record AND on every envelope's `principal`; this is the initiator
    * of ONE turn, and its `principal` becomes the execution's `actor` — the
    * `ctx.actor` every tool, store, and model envelope under the run sees
@@ -377,21 +365,21 @@ export interface SendInput<P = unknown, T = unknown> {
    */
   readonly allowedTools?: readonly string[];
   /**
-   * Concurrency for dispatching this send's per-tick tool calls (ADR 77
-   * Stage 5). `"unbounded"` (default) runs a tick's tool calls
-   * concurrently; a positive integer caps them; `1` is sequential.
-   * Results always stay in call-order.
+   * Concurrency for dispatching this send's per-tick tool calls.
+   * `"unbounded"` (default) runs a tick's tool calls concurrently; a
+   * positive integer caps them; `1` is sequential. Results always stay
+   * in call-order.
    */
   readonly toolConcurrency?: number | "unbounded";
   /**
-   * Optional execution timeout (ms) for this send (ADR 77 Stage 5). No
+   * Optional execution timeout (ms) for this send. No
    * default. On expiry the execution structurally aborts (in-flight
    * model/tool work torn down) and the handle resolves with a canceled
    * outcome (`stopReason: "timeout"`).
    */
   readonly timeoutMs?: number;
   /**
-   * Behavior for a send that RACES an in-flight execution (ADR 53 §5).
+   * Behavior for a send that RACES an in-flight execution.
    *
    *   - `"steer"` — inject into the CURRENTLY RUNNING execution. The
    *     messages are enqueued onto a per-execution steer queue and
@@ -409,14 +397,12 @@ export interface SendInput<P = unknown, T = unknown> {
    * modes behave identically on an idle session (fresh execution).
    *
    * **Smart default** (unset). Resolves per send shape: a send carrying
-   * structured output ({@link output} or {@link responseFormat}) defaults
-   * to `"queue"` — a steer injects into an execution whose final turn is
-   * already committed, so it has no turn to shape; queueing runs a fresh
-   * execution that can. A plain send defaults to `"steer"` (ADR 53 §5
-   * join). The {@link SteerCannotCarryStructuredOutput} join-point guard
-   * therefore fires ONLY on an EXPLICIT `onBusy: "steer"` carrying
-   * structured output that actually joins an in-flight execution; implicit
-   * structured sends queue instead of erroring.
+   * structured output ({@link output} or {@link responseFormat}) defaults to `"queue"` — a steer
+   * injects into an execution whose final turn is already committed, so it has no turn to shape;
+   * queueing runs a fresh execution that can. A plain send defaults to `"steer"`. The
+   * {@link SteerCannotCarryStructuredOutput} join-point guard therefore fires ONLY on an EXPLICIT
+   * `onBusy: "steer"` carrying structured output that actually joins an in-flight execution;
+   * implicit structured sends queue instead of erroring.
    */
   readonly onBusy?: OnBusy;
   /**
@@ -457,12 +443,11 @@ export interface SendInput<P = unknown, T = unknown> {
    * output)`).
    *
    * For the LIVE-schema sugar + validated `SendResult.data`, use
-   * {@link output} — the terminal-tool strategy that erases the provider gap
-   * (three-audiences-plan §B2).
+   * {@link output} — the terminal-tool strategy that erases the provider gap.
    */
   readonly responseFormat?: import("../data/rendered-tree.js").ResponseFormat;
   /**
-   * Structured final turn — LIVE-schema sugar (three-audiences-plan §B2).
+   * Structured final turn — LIVE-schema sugar.
    * "THIS execution produces this shape." A `StandardSchemaV1` (Zod, Valibot,
    * `jsonSchema()`, …); the session derives an {@link import("../data/declarations.js").OutputSpec}
    * and threads it to the loop, which delivers the answer via a synthetic
@@ -540,15 +525,13 @@ export interface SendResult<T = unknown> {
    * when any tick was unpriced — an unpriced tick never folds in as
    * zero, so a total is complete or explicitly says how much of itself
    * is missing.
-   *
-   * @see docs/proposals/v2/usage-cost.md §6
    */
   readonly cost?: import("../data/usage-cost.js").CostRollup;
   readonly stopReason: LoopStopReason;
   readonly ticks: number;
   readonly executionId: string;
   /**
-   * The typed, schema-validated structured output (three-audiences-plan §B2).
+   * The typed, schema-validated structured output.
    * Present ONLY when a live {@link SendInput.output} schema was supplied and
    * the execution delivered a conforming value (the terminal tool's validated
    * input, or the validated final text on the `responseFormat` strategy). A
@@ -651,7 +634,7 @@ export interface StreamPipeToOptions {
 /**
  * The MINIMAL slice of a session a late-bound runner needs: one `send`.
  *
- * `skills.run` (three-audiences-plan §C) is a send primed with a skill's
+ * `skills.run` is a send primed with a skill's
  * content, riding the structured-output path. The skills harness is
  * constructed from substrate ALONE — it has no session access — so the send
  * capability is injected post-construction via {@link RunnerBindable.bindRunner}
@@ -670,7 +653,7 @@ export type SessionSendCapability<P = unknown> = (
  * any that duck-type to this contract, injects the session's own `send` —
  * exactly as {@link import("./hook-bridges.js").CheckpointCapable} is
  * feature-detected for the checkpoint fan-out.
- * No hardcoded slot names, per ADR 27; the skills harness is the first (and,
+ * No hardcoded slot names; the skills harness is the first (and,
  * today, only) consumer.
  *
  * `bindRunner` is an INJECTION seam, not a user-facing method — it lives on the
@@ -680,14 +663,14 @@ export interface RunnerBindable {
   bindRunner(send: SessionSendCapability): void;
   /**
    * Optional sibling to {@link bindRunner} — inject an ISOLATED send
-   * capability (three-audiences-plan §C split, item 3). Where `bindRunner`
-   * routes a send into the CURRENT session, an isolation runner routes it
-   * into a throwaway worker — {@link SessionHarnessProtocol.spawn} with
-   * `branch` at the tip, a same-image child carrying the transcript —
-   * disposed after the run settles. The skills harness
-   * uses it for `skills.run(name, { isolate: true })`. A harness with NO
-   * isolation runner bound falls back to whatever it did before (skills:
-   * throw `SkillIsolationUnavailable`).
+   * capability. Where `bindRunner` routes a send into the CURRENT
+   * session, an isolation runner routes it into a throwaway worker —
+   * {@link SessionHarnessProtocol.spawn} with `branch` at the tip, a
+   * same-image child carrying the transcript — disposed after the run
+   * settles. The skills harness uses it for
+   * `skills.run(name, { isolate: true })`. A harness with NO isolation
+   * runner bound falls back to whatever it did before (skills: throw
+   * `SkillIsolationUnavailable`).
    */
   bindIsolationRunner?(runner: SessionSendCapability): void;
 }
@@ -792,7 +775,7 @@ export interface SessionDryRunResult {
 
 /**
  * Why a session is being torn down — the provenance dimension of the
- * `session:close` operation (ADR 92 Family 2 §5).
+ * `session:close` operation.
  *
  *   `"closed"`   — a genuine session END: explicit teardown, a `runOnce`
  *                  auto-dispose, a parent disposing a spawned child. The
@@ -826,8 +809,8 @@ export interface SessionCloseInput {
 // ============================================================================
 
 /**
- * Session + state-apply errors — migrated to class hierarchy (ADR 41
- * cluster 2). Re-exports from `../errors/lifecycle.js`.
+ * Session + state-apply errors — migrated to class hierarchy. Re-exports from
+ * `../errors/lifecycle.js`.
  *
  * Wire tag rename: `"TimelineError"` → `"SessionTimelineError"` to
  * remove a namespace collision with the planned `TimelineError`
@@ -857,15 +840,15 @@ export interface NotifyTickEndInput {
   readonly executionId: string;
   readonly tickId: string;
   /**
-   * `"succeeded"` or `"failed"` (ADR 99 slice 2 — a failed tick reaches the
-   * fold so a policy can re-issue it). `"canceled"` / `"vetoed"` never arrive:
-   * an abort is not a failure to recover from, and a veto is a policy decision
-   * that already happened.
+   * `"succeeded"` or `"failed"` (a failed tick reaches the fold so a policy
+   * can re-issue it). `"canceled"` / `"vetoed"` never arrive: an abort is not
+   * a failure to recover from, and a veto is a policy decision that already
+   * happened.
    */
   readonly outcome: CommandOutcome;
   /**
-   * The settled {@link TickResult} for the tick that just completed
-   * (ADR 67). The loop builds it — the executor terminal, this tick's
+   * The settled {@link TickResult} for the tick that just completed.
+   * The loop builds it — the executor terminal, this tick's
    * tool results, and the loop's provisional continuation disposition
    * (`shouldContinue`, pre-predicate) — and passes it here AFTER the
    * compiler tick-end has settled the tree. The session's continuation
@@ -889,7 +872,7 @@ export interface TickFailureInfo {
 }
 
 /**
- * Whether a failed tick is re-issued (ADR 99 slice 3).
+ * Whether a failed tick is re-issued.
  *
  * A failed tick persists nothing, so `"retry"` is an identical model request
  * as a fresh tick — promising for nondeterministic model garbage
@@ -929,7 +912,7 @@ export type TickFailurePolicy =
  * | --- | --- | --- | --- | --- |
  * | `abort()` | this session's current execution | no | keep running | untouched |
  * | `abort({ cascade: true })` | ⤷ plus every live descendant's | no | keep running | untouched |
- * | `close()` | this session's current execution | this session + its spawned children | ABANDONED (ADR 68) | survives as history |
+ * | `close()` | this session's current execution | this session + its spawned children | ABANDONED | survives as history |
  * | `destroySession()` | the whole live subtree's | the whole live subtree | CANCELLED | DELETED |
  *
  * The two abort rungs are the only reversible ones: the session stays open,
@@ -966,10 +949,10 @@ export interface SessionAbortOptions {
  * @throws {SessionError}
  */
 export interface SessionHarnessProtocol<P = unknown> {
-  /** Construction-bound owning principal (ADR 48) — target-rule input. */
+  /** Construction-bound owning principal — target-rule input. */
   readonly principal?: string | undefined;
   /**
-   * Scope ceiling (#199) — construction-bound structural config, same
+   * Scope ceiling — construction-bound structural config, same
    * pattern as `principal`: a wire caller whose credential claims do
    * not COVER (glob-aware) every listed scope is Forbidden at the
    * dispatch gate, regardless of grants — checked structurally before
@@ -1035,7 +1018,7 @@ export interface SessionHarnessProtocol<P = unknown> {
    * `onAfterSessionSnapshot`.
    *
    * A rejected `persist` rejects this call, so a failed flush is never
-   * followed by the caller's unmount (checkpointing §3.2).
+   * followed by the caller's unmount.
    *
    * @throws {SessionError}
    */
@@ -1097,7 +1080,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   /**
    * Shut down. Future commands fail with `SessionClosedError`. Idempotent.
    *
-   * Runs as the `session:close` command (ADR 92 Family 2 §5), symmetric with
+   * Runs as the `session:close` command, symmetric with
    * `app:close-app` and `gateway:close` — so `onBeforeSessionClose` can hold
    * teardown open for a drain and the audit trail records the end of a session
    * the way it records the beginning. Close-op envelopes are BUS-ONLY per the
@@ -1126,7 +1109,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   appendEntry(input: AppendEntryInput): Promise<ApplyResult>;
 
   /**
-   * The session's continuation decision (ADR 67). The loop calls this
+   * The session's continuation decision. The loop calls this
    * once per tick — AFTER the compiler tick-end has settled the tree —
    * with the settled {@link TickResult}. The session folds its
    * continuation predicates into ONE {@link TickEndForwardDecision}:
@@ -1200,7 +1183,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   fork(input?: ForkInput): Promise<SessionHarnessProtocol<P>>;
 
   /**
-   * The reply verb (ADR 100): a side-thread anchored at `entryId` — a fork
+   * The reply verb: a side-thread anchored at `entryId` — a fork
    * whose `from` is `anchored: true`, rendered under its anchor and excluded
    * from the conversation list. One thread per entry is the BUTTON's
    * convention (open-if-exists), never a structural constraint here.
@@ -1208,7 +1191,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   reply(entryId: string, input?: ReplyInput): Promise<SessionHarnessProtocol<P>>;
 
   /**
-   * The explicit branch form the gestures collapse to (ADR 100) — `reply` and
+   * The explicit branch form the gestures collapse to — `reply` and
    * `fork` are three defaults over this. Prefer the gestures; reach for this
    * when a caller needs a combination they do not expose.
    */
@@ -1230,7 +1213,7 @@ export interface SessionHarnessProtocol<P = unknown> {
 
   /**
    * The session's tools handle — the curated projection of the tool registry
-   * (three-audiences-plan §F). SYNC View reads (`list`/`get`/`has`), the
+   * SYNC View reads (`list`/`get`/`has`), the
    * host-door `dispatch(name, input, opts?)` (`via: "dispatch"` — replaces the
    * removed `session.dispatch`), and the family topology-subscription pair.
    * Reads exactly like `session.knobs` / `session.state`.
@@ -1261,7 +1244,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   channelSnapshot(channel: string): Promise<EventEnvelope | undefined>;
 
   /**
-   * Register the session's escalation interceptor (ADR 69 T2a). This is
+   * Register the session's escalation interceptor. This is
    * the value of a chain over a dumb pipe: an ancestor session can
    * **answer / deny / transform** a descendant's escalated request
    * instead of blindly forwarding it toward the client.
@@ -1281,13 +1264,11 @@ export interface SessionHarnessProtocol<P = unknown> {
    *
    * ONE interceptor per session — the handler branches on
    * `payload.class` itself. Payload-agnostic: no policy DSL, no
-   * class-typed sugar (ADR 69: "a handler is code; that's enough").
+   * class-typed sugar (a handler is code; that's enough).
    * With NO interceptor registered, behavior is identical to a session
-   * that simply forwards/resolves (T1 parity).
+   * that simply forwards/resolves.
    *
    * Returns an {@link Unsubscribe} that clears the interceptor.
-   *
-   * @see docs/proposals/v2/blueprint/69-request-escalation.md
    */
   interceptEscalation(handler: EscalationInterceptor): Unsubscribe;
 
@@ -1383,18 +1364,17 @@ export interface SpawnInput<P = unknown> {
   readonly originCallId?: string;
   /**
    * Continue the parent's TRANSCRIPT — the worker inherits the parent's
-   * timeline, knobs and state (ADR 100's `spawn(agent, { branch })` row). An
-   * entry id bounds the inheritance at that entry; `true` inherits everything
-   * to the tip (decided 2026-08-28 — inheritance no longer requires a
-   * nameable entry, so a session with knob state and no messages can still
-   * hand it down). Omit for a worker that starts clean.
+   * timeline, knobs and state. An entry id bounds the inheritance at that
+   * entry; `true` inherits everything to the tip (inheritance does not
+   * require a nameable entry, so a session with knob state and no messages
+   * can still hand it down). Omit for a worker that starts clean.
    */
   readonly branch?: string | true;
 }
 
 /**
- * Input for {@link SessionHarnessProtocol.fork} — the CONVERSATION verb
- * (ADR 100). A fork carries no agent root (it is a same-image branch of its
+ * Input for {@link SessionHarnessProtocol.fork} — the CONVERSATION verb.
+ * A fork carries no agent root (it is a same-image branch of its
  * source) and no initial send (it is always returned unbound — the caller
  * drives it), and is never internal: an agent-created session a person can
  * see is a fork or a reply, and a session they cannot see is a spawn.
@@ -1570,7 +1550,7 @@ export interface SpawnContextChildInput<P = unknown> {
    */
   readonly internal?: boolean;
   /**
-   * The durable branch edge (ADR 100) — composed by `session.spawn()`, which
+   * The durable branch edge — composed by `session.spawn()`, which
    * is the layer that knows the entry it branched at (the tip, or the
    * `branch` entry when the spawn continues the transcript). Genesis resolves
    * `entryId` to its `seq` and writes {@link SessionRecord.from}.
@@ -1583,7 +1563,7 @@ export interface SpawnContextChildInput<P = unknown> {
   readonly sessionId?: string;
   readonly metadata?: Readonly<Record<string, unknown>>;
   /**
-   * The child's owning principal (ADR 48) — the parent's own `principal`,
+   * The child's owning principal — the parent's own `principal`,
    * threaded by `session.spawn()` so ownership descends the session tree.
    * Stamped onto the child's harness + `SessionRecord`. Ownership is not
    * caller-choosable: `SpawnInput` / `ForkInput` offer no principal override;
@@ -1627,7 +1607,7 @@ export interface SpawnContextChildInput<P = unknown> {
    */
   readonly originCallId?: string;
   /**
-   * The invoking `session:command:spawn` operation's id (ADR 92 Family 2 §4) —
+   * The invoking `session:command:spawn` operation's id —
    * the causal link stamped as `parentOpId` on the `app:command:create-child-
    * session` operation, so the audit trail nests the child's creation under the
    * spawn that asked for it.

@@ -14,7 +14,7 @@ import "./augment.js";
  *   - Bridges: reference `InMemoryDataBridge` + protocol mocks
  *     (`fakeBridges`, `fakeTimelineHarness`, etc.) for tests.
  *   - `LifecycleDispatch` — the compiler's half of the lifecycle
- *     projection (ADR 89 §4): per-mount handler dispatch + the
+ *     projection: per-mount handler dispatch + the
  *     tick-start/execution-start catch-up cache used by `useOnX` hooks
  *     in any compiler. The events come from the session's
  *     command-hook forwarders.
@@ -24,9 +24,6 @@ import "./augment.js";
  *   - React-specific binding (`react-reconciler`'s HostConfig, JSX
  *     runtime, hooks, components). Those live in
  *     `@agentick/compiler-react`.
- *
- * @see ../README.md
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
  */
 
 // Layer A — host tree shapes

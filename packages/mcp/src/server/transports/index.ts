@@ -7,7 +7,7 @@
  *   httpMiddlewareTransport()    — Streamable HTTP mount door (host-owned server)
  *   inMemoryEventStore()         — bounded SSE resumability store for either HTTP shape
  *
- * Future (#171f):
+ * Future:
  *   wsTransport({ port })     — WebSocket listener (multi-connection)
  */
 

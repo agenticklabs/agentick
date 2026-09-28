@@ -1,11 +1,11 @@
 /**
  * `useContextInfo` — real-time context-window utilization for JSX
  * components (adaptive-headroom patterns: compact/summarize as the
- * window fills). Closes the v1 `useContextInfo` gap (#204).
+ * window fills). Closes the v1 `useContextInfo` gap.
  *
  * ## Data source
  *
- * This hook merges the seam's two channels (ADR 54 / 55):
+ * This hook merges the seam's two channels:
  *
  *   - `contextWindow`  ← the synchronous {@link RenderContext} envelope
  *                        (`renderContext.contextInfo`), resolved
@@ -28,7 +28,7 @@
  * model-next` runtime dep). It mirrors `contextUtilization` from
  * model-next; the trivial ratio isn't worth a cross-package dep.
  *
- * ## The window is a synchronous render input (ADR 54 / 55)
+ * ## The window is a synchronous render input
  *
  * The active model's `contextWindow` rides the {@link RenderContext}
  * envelope (`renderContext.contextInfo`), NOT the async lifecycle bridge:
@@ -45,7 +45,6 @@
  * const { utilization = 0 } = useContextInfo();
  * const kept = entries.slice(-(utilization > 0.8 ? 5 : 50));
  *
- * @see docs/proposals/v2/blueprint/55-render-context-seam.md
  * @see packages/core/src/hooks/context-info.ts (v1 prior art)
  * @see packages/model/src/model-info.ts (contextUtilization / effectiveModelInfo)
  */

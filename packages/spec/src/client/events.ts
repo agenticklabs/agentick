@@ -7,8 +7,6 @@
  * per-resource streams (`session(id).events()`, etc.) by default — the
  * `wireMirror()` extension republishes them under `surface: "wire"`
  * for devtools / debugging.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"The client-bus"
  */
 
 import type { ClientState } from "./state.js";

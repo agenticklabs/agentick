@@ -1,6 +1,6 @@
 /**
  * `@agentick/gates/client` — the client-side projection of the gate
- * registry (ADR 87). The wire twin of the server `session.gates`.
+ * registry. The wire twin of the server `session.gates`.
  *
  * RPC-backed: `list()`/`get()` read a local snapshot polled from `gates/list`
  * (eager seed + re-poll after each mutation), and the verbs ride the `gates/*`

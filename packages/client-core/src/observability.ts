@@ -20,7 +20,7 @@
  *
  * ## Parenting is EXPLICIT
  *
- * The server parents through the ADR 77 ambient-fiber mechanism — that is
+ * The server parents through the ambient-fiber mechanism — that is
  * `AsyncLocalStorage`, absent in a browser. A module-level "current span" stack
  * looks equivalent and silently misparents the moment two async handlers
  * interleave, which is the normal case with several tabs. Misparented spans are

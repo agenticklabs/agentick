@@ -16,9 +16,7 @@
  *  2. Semantic annotations (`readOnlyHint` / `destructiveHint` /
  *     `idempotentHint` / `openWorldHint`) and v2's own `annotations`
  *     slot are NOT mutated by any transform shipped here. Lying about
- *     destructiveness per-audience is a safety footgun. See ADR 40 §4.
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md §4
+ *     destructiveness per-audience is a safety footgun.
  */
 
 export { applyTransform, composeTransforms, type ToolTransform } from "./transform.js";

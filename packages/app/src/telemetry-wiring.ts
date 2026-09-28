@@ -19,8 +19,6 @@
  * {@link TelemetrySink} destinations into one {@link TelemetryOptions}; the app
  * calls {@link buildTelemetryExport} at init to realize the runtime + meter,
  * including env-driven OTLP autodiscovery.
- *
- * @see docs/proposals/v2/guide-observability.md §6
  */
 
 import { Layer, ManagedRuntime } from "effect";

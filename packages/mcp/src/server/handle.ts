@@ -21,7 +21,7 @@ export interface McpServerHandle {
   readonly connections: () => readonly McpServerConnectionInfo[];
   /** Subscribe to connection lifecycle changes. */
   readonly onConnectionChange: (listener: () => void) => Unsubscribe;
-  /** Direct-projection handle for in-process clients (lands with #171g). */
+  /** Direct-projection handle for in-process clients (not yet implemented). */
   readonly asClient: () => unknown;
 }
 

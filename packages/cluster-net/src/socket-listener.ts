@@ -17,9 +17,8 @@
  * The wire-specific listener files (`tcp-listener.ts`, `unix-listener
  * .ts`) become thin wrappers that compose the hooks for their wire.
  *
- * Phase 4.7 — DRY consolidation. TCP listener was 155 LOC; Unix
- * listener was 301 LOC. Shared core lifts ~100 LOC of duplicate
- * server-acceptance machinery into one place.
+ * The shared core holds the server-acceptance machinery both wires
+ * would otherwise duplicate.
  */
 
 import { createServer, type Server, type Socket } from "node:net";

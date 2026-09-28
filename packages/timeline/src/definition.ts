@@ -1,6 +1,5 @@
 /**
- * `defineTimeline` / `defineTimelineStore` — the timeline's NAMESPACE DEFINITION
- * (ADR 93, the proving instance).
+ * `defineTimeline` / `defineTimelineStore` — the timeline's NAMESPACE DEFINITION.
  *
  * A store-bearing namespace is configured by a **definition**: the durability
  * port (`store`), the genesis seam (`hydrate`), that namespace's shaping verbs
@@ -14,8 +13,8 @@
  * The value is portability, not construction: a grammar file default-exports
  * one, a test imports the production definition and overrides a slot, and the
  * brand lets a slot tell a definition from a live harness instance. Nothing is
- * constructed and no hydrator runs: **definitions are INERT until install**
- * (ADR 93 §Composition ruling). Construction is PER-SESSION at install; genesis
+ * constructed and no hydrator runs: **definitions are INERT until install**.
+ * Construction is PER-SESSION at install; genesis
  * runs at session-open with that session's reality.
  *
  * ## The genesis seam
@@ -30,8 +29,6 @@
  * duplicate the log on every resume. This is the #1 adopter footgun, and the
  * conformance suite asserts it.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  * @see ./hydrators.ts — the named hydrators (`hydrateFromStore`, `hydrateTail`)
  * @verifiedBy packages/timeline/src/__tests__/definition.spec.ts
  */
@@ -80,7 +77,7 @@ export interface TimelineHydrateCtx<
 }
 
 /**
- * The genesis seam (ADR 93): produce the namespace's initial entries at
+ * The genesis seam: produce the namespace's initial entries at
  * session-open. Runs on CREATE and RESUME, never on FORK / SPAWN-inherit (a
  * fork inherits the parent's image; re-running genesis would duplicate or
  * diverge it). Runs after identity stamping, before first render, before the
@@ -98,7 +95,7 @@ export type TimelineHydrator<TStore extends TimelineStore = TimelineStore> = (
 
 /**
  * The ctx a {@link TimelineCompactor} receives: the compact op's derived
- * {@link OperationCtx} plus the advisory `instructions` the ADR-51 signal form
+ * {@link OperationCtx} plus the advisory `instructions` the signal form
  * may carry (a bare `timeline:compact` verb over the inbox/wire). The compactor
  * is authoritative to honor or ignore them.
  */
@@ -108,12 +105,12 @@ export interface TimelineCompactCtx extends OperationCtx {
 }
 
 /**
- * The definition's `compact` sugar (ADR 93) — the namespace's shaping verb in
+ * The definition's `compact` sugar — the namespace's shaping verb in
  * the uniform `(subject, ctx)` grammar. `entries` is the fold INPUT (the durable
  * log); the return is the new projection. The durable log is never rewritten.
  *
  * This is sugar over {@link import("@agentick/spec").CompactStrategy}: the slot
- * accepts either form (ADR 42's dichotomy — a function is the declarative
+ * accepts either form (the declarative-vs-live dichotomy — a function is the declarative
  * shorthand, a `CompactStrategy` is the configured value `fromHandler(...)` /
  * an adopter factory produces). The function form implies
  * `source: "persisted"`, matching `fromHandler`'s default.
@@ -128,8 +125,7 @@ export type TimelineCompactor = (
 // ============================================================================
 
 /**
- * The timeline's namespace definition — the CLOSED surface (ADR 93
- * §"Definition surface — complete and closed"): the store, the genesis seam,
+ * The timeline's namespace definition — the CLOSED surface: the store, the genesis seam,
  * this namespace's shaping seams, and the two interceptor bags. Nothing else
  * belongs here; wire-exposure grants live at the gateway, telemetry is a trunk
  * field, channels are the bus.
@@ -141,7 +137,7 @@ export interface TimelineDefinition<
   TStore extends TimelineStore = TimelineStore,
 > extends HarnessInterceptors<"timeline"> {
   /**
-   * Durable backing for the log — the durability/query port (ADR 49). Defaults
+   * Durable backing for the log — the durability/query port. Defaults
    * to a bundled `MemoryTimelineStore` (`:memory:`, lost on exit). Inject a
    * durable adapter (`@agentick/timeline-fs`, `-postgres`) or build one inline
    * with {@link defineTimelineStore}.
@@ -149,11 +145,11 @@ export interface TimelineDefinition<
   readonly store?: TStore;
   /**
    * The genesis seam. Defaults to `hydrateFromStore()` when a `store` is
-   * configured (ADR 49 open-or-rehydrate, preserved exactly); no genesis runs
+   * configured (open-or-rehydrate); no genesis runs
    * when neither a store nor a hydrator is present.
    *
    * Declared as a METHOD signature, not a function-typed property, and
-   * deliberately so (ADR 93 landmine 6). `TStore` appears here in a PARAMETER
+   * deliberately so. `TStore` appears here in a PARAMETER
    * position, so a property declaration would make `TimelineDefinition`
    * invariant under `strictFunctionTypes` — and then
    * `defineTimeline({ store: myPostgresStore, hydrate })` would not fit a slot
@@ -166,7 +162,7 @@ export interface TimelineDefinition<
     ctx: TimelineHydrateCtx<TStore>,
   ): Promise<readonly TimelineEntry[] | readonly SeqTagged<TimelineEntry>[]>;
   /**
-   * Construction-bound default compaction (ADR 51 signal form). With this set,
+   * Construction-bound default compaction (the signal form). With this set,
    * `timeline.compact()` — the no-arg form, the one that can cross the
    * inbox/wire as a bare verb — runs it. An explicit `compact(strategy)`
    * call-site argument overrides it (inner-scope-wins, in-process only).
@@ -181,7 +177,7 @@ export interface TimelineDefinition<
   /** `"behind"` (default; write-behind pump + flush barrier) | `"through"`. */
   readonly writePolicy?: "behind" | "through";
   /**
-   * Emit a turn-boundary record at each execution end (ADR 53). Default true;
+   * Emit a turn-boundary record at each execution end. Default true;
    * set false to keep boundary rows out of the store.
    */
   readonly turnBoundaries?: boolean;
@@ -192,7 +188,7 @@ export type BrandedTimelineDefinition<TStore extends TimelineStore = TimelineSto
   TimelineDefinition<TStore> & { readonly [TIMELINE_DEFINITION]: true };
 
 /**
- * Name a timeline definition (ADR 93). Identity + brand — it returns `options`
+ * Name a timeline definition. Identity + brand — it returns `options`
  * with the definition brand stamped; nothing is constructed, no store is
  * opened, no hydrator runs.
  *
@@ -228,7 +224,7 @@ export function isTimelineDefinition(value: unknown): value is BrandedTimelineDe
 }
 
 /**
- * The ADR-42 dichotomy discriminator for the `timeline` slot: is this a LIVE
+ * The declarative-vs-live discriminator for the `timeline` slot: is this a LIVE
  * harness instance (the BYO / single-session escape hatch, whose lifecycle the
  * adopter owns) rather than a definition? Structural, so any conforming
  * implementation passes — a definition is pure data and has none of these.
@@ -290,7 +286,7 @@ export interface TimelineStoreVerbs {
 }
 
 /**
- * Build a {@link TimelineStore} from its verbs (ADR 93) — the port's typed
+ * Build a {@link TimelineStore} from its verbs — the port's typed
  * inline constructor, for an adopter whose durability is a few lines against an
  * existing table and who does not want a class or a package.
  *

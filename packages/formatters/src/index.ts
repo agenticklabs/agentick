@@ -10,9 +10,6 @@
  *   - {@link textFormatter}
  *
  * Custom formatters compose via {@link createFormatter}.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D2
- * @see docs/proposals/v2/blueprint/36-define-vs-create-convention.md
  */
 
 export {

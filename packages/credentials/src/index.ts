@@ -1,5 +1,5 @@
 /**
- * `@agentick/credentials` — one harness, many providers (ADR 107).
+ * `@agentick/credentials` — one harness, many providers.
  *
  * The framework's answer to "what may this principal act with", the twin of the
  * auth seam's "who is acting". `AuthSource` establishes an identity and the
@@ -41,8 +41,6 @@
  *   `credentialKey`; change events carry the same. An audit trail that proves
  *   which credential was read for which operation, without the secret touching
  *   the journal.
- *
- * @see docs/proposals/v2/blueprint/107-credentials-as-builtin.md
  */
 
 // Side-effect import — registers the `credentials` slot on `HookBridges` via

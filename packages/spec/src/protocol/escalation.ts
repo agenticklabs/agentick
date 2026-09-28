@@ -1,5 +1,5 @@
 /**
- * Substrate escalation protocol — contract types (ADR 69).
+ * Substrate escalation protocol — contract types.
  *
  * "Escalate a request up the ownership chain until handled" is a thin
  * forwarding discipline over the inbox's *existing* addressed
@@ -24,22 +24,16 @@
  * contract an adopter session impl implements — that is precisely what
  * spec owns. runtime re-exports these for its existing importers.
  *
- * These types stay **payload-agnostic** (ADR 69: "the relay is
- * payload-agnostic → substrate"). The envelope carries an opaque `class`
- * discriminator + an opaque `request`; the origin (tasks) and terminal
- * (session) narrow it. The single implemented class today is `"elicit"`;
- * sampling / permission / credential / error classes ride the same rails
- * later without touching this file.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
+ * These types stay **payload-agnostic**: the relay is substrate. The envelope carries an opaque
+ * `class` discriminator + an opaque `request`; the origin (tasks) and terminal (session) narrow it.
+ * The single implemented class today is `"elicit"`; sampling / permission / credential / error
+ * classes ride the same rails later without touching this file.
  */
 
 /**
- * One entry in an escalation envelope's provenance path (ADR 69 §
- * "Provenance + authority"). The chain accumulates one hop per node it
- * traverses — origin → each forwarding hop — so the terminal resolver
- * (and any intercepting ancestor) sees *who* is asking through *what*
- * authorized chain.
+ * One entry in an escalation envelope's provenance path. The chain accumulates one hop per node it
+ * traverses — origin → each forwarding hop — so the terminal resolver (and any intercepting
+ * ancestor) sees *who* is asking through *what* authorized chain.
  *
  *   - `scopeId`   — the node's addressable scope, always present. For a
  *                   session hop this is `"session:{sessionId}"` (matching
@@ -47,7 +41,7 @@
  *   - `taskId`    — present on the **origin** entry only: the task that
  *                   originated the escalation. Forwarding session hops
  *                   omit it.
- *   - `principal` — best-effort owning principal (ADR 51). Populated when
+ *   - `principal` — best-effort owning principal. Populated when
  *                   the stamping harness has one in construction scope;
  *                   omitted for principal-less deployments.
  */
@@ -58,7 +52,7 @@ export interface EscalationHop {
 }
 
 /**
- * Payload-agnostic escalation envelope (ADR 69). Deliberately opaque:
+ * Payload-agnostic escalation envelope. Deliberately opaque:
  *
  *   - `class`   — the payload class discriminator. `"elicit"` is the one
  *                 implemented consumer; future riders add their own
@@ -66,11 +60,11 @@ export interface EscalationHop {
  *                 relay.
  *   - `request` — the class-specific request. For `"elicit"` this is a
  *                 spec `ElicitationRequest` (typed at the tasks/session
- *                 edges, opaque here). In-process (T1/T2a) the live schema
- *                 survives by reference; a cross-process hop (T2b) projects
+ *                 edges, opaque here). In-process the live schema
+ *                 survives by reference; a cross-process hop projects
  *                 it to a wire schema at the boundary.
- *   - `lineage` — provenance path (origin → each hop), principal-stamped
- *                 per ADR 51. The origin (tasks) seeds the first entry
+ *   - `lineage` — provenance path (origin → each hop), principal-stamped.
+ *                 The origin (tasks) seeds the first entry
  *                 (owning session + task); each forwarding session hop
  *                 appends its own {@link EscalationHop} before forwarding.
  */
@@ -82,8 +76,8 @@ export interface EscalationEnvelopePayload {
 
 /**
  * Outcome an {@link EscalationInterceptor} returns to the hop that
- * consulted it (ADR 69: "interception = the local handler returns
- * instead of forwarding").
+ * consulted it: interception means the local handler returns instead of
+ * forwarding.
  *
  *   - `{ forward: false, response }` — **this hop answered**. The hop
  *     short-circuits: it returns `response` (for an `"elicit"` class this
@@ -97,14 +91,14 @@ export interface EscalationEnvelopePayload {
  * the escalation `ask`'s rejection, so the origin's `ctx.elicit` rejects.
  * Payload-agnostic by construction: the interceptor branches on
  * `payload.class` itself; there is no policy DSL or class-typed sugar
- * (ADR 69 rejects both — "a handler is code; that's enough").
+ * (a handler is code; that's enough).
  */
 export type EscalationOutcome =
   | { readonly forward: false; readonly response: unknown }
   | { readonly forward: true };
 
 /**
- * An ancestor hop's escalation handler (ADR 69). Consulted **first** by a
+ * An ancestor hop's escalation handler. Consulted **first** by a
  * session's escalation hop, before the forward-or-terminal logic. Return
  * an {@link EscalationOutcome} to answer / fall through; throw to deny.
  * ONE interceptor per session is enough — it branches on `payload.class`

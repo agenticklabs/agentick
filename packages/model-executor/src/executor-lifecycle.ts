@@ -2,10 +2,8 @@
  * `ExecutorLifecycle` — shared in-flight + abort bookkeeping for
  * `LanguageModelExecutor` implementations.
  *
- * Shared by the two executors that remain after the ADR 52 collapse —
- * `LanguageModelExecutor` (the one real executor; `Base`/subclass/
- * `define*`/`Callback` tiers were deleted) and `FakeLanguageModelExecutor`.
- * Each instantiates one and delegates `abort()` + the pre-execute aborted
+ * Shared by the two executors — `LanguageModelExecutor` (the one real
+ * executor) and `FakeLanguageModelExecutor`. Each instantiates one and delegates `abort()` + the pre-execute aborted
  * check to it.
  *
  * Holds two collections:
@@ -35,7 +33,7 @@ import type {
 
 /**
  * Per-call context threaded into the nested `model:provider-request`
- * command body (ADR 52 amendment 2026-07-22) via a `FiberRef` — the
+ * command body via a `FiberRef` — the
  * non-serializable half of the invocation the command's serializable
  * `input` (the native request) cannot carry.
  *
@@ -193,7 +191,7 @@ export class ExecutorLifecycle {
  * or a provider `TRaw`, so this cleanly separates the two.
  *
  * @see LanguageModelExecutor.runBody — the non-streaming run composition
- *   (ADR 89 §1) routes the execute step through the `model:generate`
+ * routes the execute step through the `model:generate`
  *   command and folds its boundary failures via {@link operationOutcomeToTerminal}.
  */
 export function isFoldedTerminal(
@@ -210,7 +208,7 @@ export function isFoldedTerminal(
  *
  * An abort is a cancellation, not a failure to recover from; every other member
  * of the family is a `failed` terminal carrying its own class, which is what the
- * decide fold reads to decide whether re-issuing the tick is worth it (ADR 99).
+ * decide fold reads to decide whether re-issuing the tick is worth it.
  * Failures OUTSIDE the family — a projection or normalization defect — never
  * reach here and stay rejections: they reproduce exactly, so a retry is futile.
  */

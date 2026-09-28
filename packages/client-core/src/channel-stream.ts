@@ -13,7 +13,6 @@
  * single-consumes a stream and fans state out to many listeners), or open a
  * second `channelStream`.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy packages/client-core/src/__tests__/channel-stream.spec.ts
  */
 

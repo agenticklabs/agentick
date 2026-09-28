@@ -3,8 +3,8 @@
  * the two claims that are specific to THIS implementation and cannot live in a
  * protocol-level suite:
  *
- *   - **`resolve` journals nothing.** The reason completion is not a tool
- *     (completions.md §5, refutation 1). Asserted against the fake's journal.
+ *   - **`resolve` journals nothing.** The reason completion is not a tool.
+ *     Asserted against the fake's journal.
  *   - **the definition / extension dichotomy** — `defineCompletions` is identity
  *     + brand, `withCompletions` installs either arm.
  */
@@ -96,14 +96,14 @@ describe("withCompletions", () => {
 
   it("definition arm — constructs a harness, binds the map, owns teardown", async () => {
     const { installer, namespaces, closers } = spyInstaller();
-    await withCompletions({ sources: { "knowify.jobs": completeFromList(["Miller"]) } }).install(
+    await withCompletions({ sources: { "acme.jobs": completeFromList(["Miller"]) } }).install(
       installer,
     );
 
     const harness = namespaces.get("completions") as CompletionsHarness;
     expect(harness).toBeInstanceOf(CompletionsHarness);
-    expect(harness.list()).toEqual(["knowify.jobs"]);
-    expect(await harness.resolve("knowify.jobs", { value: "Mil" })).toEqual({
+    expect(harness.list()).toEqual(["acme.jobs"]);
+    expect(await harness.resolve("acme.jobs", { value: "Mil" })).toEqual({
       values: ["Miller"],
     });
     // The resolver's ctx carries the installing session's scope.

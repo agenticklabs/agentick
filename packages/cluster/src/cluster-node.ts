@@ -24,8 +24,6 @@
  * Power users that need full `EventFilter` shape, raw `transport.send`,
  * or other primitive surface area still get them via
  * `node.transport` — the facade is additive, not restrictive.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md
  */
 
 import type { EventEnvelope, EventPhase, EventSurface } from "@agentick/spec";

@@ -6,14 +6,6 @@
  * direction. Hosted at GATEWAY scope; one instance per `McpServerConfig`
  * in `createGateway({ mcpServers })`.
  *
- * **Skeleton commit (#171b).** This file lands the construction +
- * lifecycle shape: substrate wiring, ready promise, close hook,
- * connection tracking placeholders. Transport mounting, protocol
- * handling, projection, and security pipeline are scoped to #171c
- * onward — each is added as a separate slice without altering this
- * shape.
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md
  * @see packages/spec/src/protocol/mcp-server-harness.ts
  */
 
@@ -119,7 +111,7 @@ const NEVER_ABORTS: AbortSignal = new AbortController().signal;
 
 /**
  * Discrete bus event published when an inbound crossing is REJECTED at
- * admission (ADR 92 §Family 1.3). Not an operation — admission denied means no
+ * admission. Not an operation — admission denied means no
  * work unit exists — but the audit trail must still see the attempt.
  *
  * Payload carries the connection shape (transport kind, origin, remote address)
@@ -138,8 +130,8 @@ export type McpAdmissionFailureClass =
   | "connection-guard";
 
 /**
- * Per-op-class journaling policy for the MCP server (ADR 92 §"Journaling policy
- * is orthogonal to the envelope"). Every crossing gets the ENVELOPE — name,
+ * Per-op-class journaling policy for the MCP server (journaling policy
+ * is orthogonal to the envelope). Every crossing gets the ENVELOPE — name,
  * guards, hooks, span — regardless; this decides only what the JOURNAL retains.
  *
  * `call-tool` and `initialize` are state-affecting / session-establishing and
@@ -176,10 +168,10 @@ const DECLARED_USER_FIELDS = ["id", "displayName", "roles", "scopes"] as const;
 
 /**
  * Project an authenticated MCP user onto the trunk's structured ingress
- * identity (ADR 34/51). `principal` is the scalar identity-scope key; `scopes`
+ * identity. `principal` is the scalar identity-scope key; `scopes`
  * are the credential's grants; `user` is the redacted record.
  *
- * **The redaction law (ADR 92).** This value rides `EventScope` on every
+ * **The redaction law.** This value rides `EventScope` on every
  * crossing operation, and `mcp:command:call-tool` / `mcp:command:initialize`
  * are the PERSISTED op classes — so whatever lands in `user` is written to the
  * durable journal on every tool call and every connection. The default
@@ -280,7 +272,7 @@ export class McpServerHarness
   private readonly resolvedTools: ResolvedToolsOptions | null;
 
   /**
-   * Server-side TasksHarness for Pattern B tool returns (#171d.3).
+   * Server-side TasksHarness for Pattern B tool returns.
    * One per server; shared across all connections + tools. Tool
    * handlers reach it via `ctx.tasks` in the McpRequestContext.
    * Lifecycle: constructed on harness creation, closed on harness
@@ -308,9 +300,8 @@ export class McpServerHarness
   private readonly promptsFilter: PromptsFilter | null;
 
   /**
-   * Adopter-supplied Resources source projected over `resources/*`
-   * (ADR 62), or `null` when no resources slot was wired. Always
-   * adopter-owned — the server never constructs one (a resource binding
+   * Adopter-supplied Resources source projected over `resources/*`, or `null` when no resources
+   * slot was wired. Always adopter-owned — the server never constructs one (a resource binding
    * needs a resolver function), so `close()` never closes it.
    */
   private readonly resourcesSource: Resources | null;
@@ -376,7 +367,7 @@ export class McpServerHarness
   /**
    * Adds `<ns>.tool.name` (the called tool) + `<ns>.mcp.server` (this server's
    * id) to the base identity ids on the `mcp:command:call-tool` crossing span.
-   * Input/scope-derived and always-on (ADR 78 identity seam).
+   * Input/scope-derived and always-on (the identity seam).
    */
   protected override spanAttributes(
     op: Operation<unknown, unknown, unknown>,
@@ -405,7 +396,7 @@ export class McpServerHarness
 
   /**
    * The Resources source this server projects over `resources/*`, or
-   * `null` if no resources slot was wired (ADR 62). Adopter-owned —
+   * `null` if no resources slot was wired. Adopter-owned —
    * register/unregister bindings on it at runtime; the server observes
    * via the notifier and re-projects.
    */
@@ -427,7 +418,7 @@ export class McpServerHarness
   }
 
   /**
-   * The server-side `TasksHarness` (#171d.3). Adopters introspecting
+   * The server-side `TasksHarness`. Adopters introspecting
    * Pattern B tasks running on this server — debug UIs, telemetry,
    * tests — reach it here. Tool handlers reach the same instance via
    * `ctx.tasks!.submit(...)`. Always present (constructed eagerly);
@@ -444,7 +435,7 @@ export class McpServerHarness
     inbox: MessageInbox,
     options: McpServerOptions,
   ) {
-    // ADR 92 §Slice A — per-op-class journal policy for the crossing ops. The
+    // Per-op-class journal policy for the crossing ops. The
     // envelope is unconditional; only retention is policy.
     super(SURFACE, scopeId, journal, bus, inbox, { policy: MCP_SERVER_JOURNALING_POLICY });
     // Validate eagerly — surface bad options at construction, not at
@@ -454,8 +445,8 @@ export class McpServerHarness
     this.resolvedTools =
       this.options.tools !== undefined ? resolveToolsOption(this.options.tools) : null;
 
-    // Server-side TasksHarness — handles Pattern B tool returns
-    // (#171d.3). Constructed eagerly; idle when no Pattern B tool is
+    // Server-side TasksHarness — handles Pattern B tool returns.
+    // Constructed eagerly; idle when no Pattern B tool is
     // ever called. Substrate shared with this harness so task
     // envelopes flow through the same bus / journal.
     this.serverTasks = new TasksHarness(`${scopeId}:tasks`, journal, bus, inbox);
@@ -540,9 +531,9 @@ export class McpServerHarness
   // ─────────── Direct projection (in-process clients) ───────────
 
   asClient(): unknown {
-    // Implemented in #171g (the `mcp://gateway/<name>` URL form work).
+    // Implemented with the `mcp://gateway/<name>` URL form work.
     // Returning a stub here keeps the protocol surface satisfiable;
-    // calling it before #171g lands throws the same error path callers
+    // calling it before that lands throws the same error path callers
     // will hit if asClient is invoked on a closed server.
     throw new Error(
       "McpServerHarness.asClient() is not yet implemented — lands with #171g (direct projection URL form)",
@@ -623,7 +614,7 @@ export class McpServerHarness
     }
 
     // 4. Close the server-side TasksHarness — cancels every in-flight
-    //    Pattern B task with reason "harness_closed" (#171d.3).
+    //    Pattern B task with reason "harness_closed".
     try {
       await this.serverTasks.close();
     } catch {
@@ -639,7 +630,7 @@ export class McpServerHarness
    * SDK Server, installs projection handlers, connects the wire, and
    * registers the connection for observability.
    *
-   * ADR 92 §Slice A — the ConnectionGuard stays PRE-OP (a refused connection
+   * The ConnectionGuard stays PRE-OP (a refused connection
    * is admission, not work; its refusal surfaces as an admission-failure
    * event), and everything after it runs as the `mcp:command:initialize`
    * crossing operation: journaled (persisted per policy), guardable, and the
@@ -677,7 +668,7 @@ export class McpServerHarness
       mcpServerId: this.scopeId,
       mcpConnectionId: connectionId,
       identity,
-      // An external client through the projection boundary (ADR 51).
+      // An external client through the projection boundary.
       origin: "wire" as const,
     });
     const op: Operation<McpCrossingInput, void, unknown> = {
@@ -722,13 +713,13 @@ export class McpServerHarness
       {
         tools: !isNull(this.resolvedTools) && this.resolvedTools.registry.list().length > 0,
         prompts: !isNull(this.promptsSource),
-        // ADR 62 / #237 — advertise `resources: { subscribe, listChanged }`
+        // Advertise `resources: { subscribe, listChanged }`
         // only when a ResourcesHarness is wired. The projection reads the
         // registry and fires updated / list_changed off its notifier.
         resources: !isNull(this.resourcesSource),
         elicitation: this.elicitWired,
         sampling: false, // wired with SamplingHarness
-        // #171d.3 — advertise tasks when at least one tool declares
+        // advertise tasks when at least one tool declares
         // taskSupport: "required" | "supported". Pattern B clients
         // gate the task wire on this capability.
         tasks: this.hasTasksWired,
@@ -768,7 +759,7 @@ export class McpServerHarness
     this.connectionState.set(connectionId, { sdkServer, transport, cleanup });
     this._registerConnection(connectionRecord);
 
-    // Inbound client roots (ADR 65) — pull the connecting client's
+    // Inbound client roots — pull the connecting client's
     // `file://` roots (if it advertised the capability) and surface them
     // per-connection on `ctx.mcp.clientRoots`. Handlers register here,
     // BEFORE `sdkServer.connect`, so the first pull (on `oninitialized`)
@@ -780,12 +771,12 @@ export class McpServerHarness
 
     // 4. Install request-handler projections.
 
-    // Per-connection structured logging (Wave 3a). The level holder is
+    // Per-connection structured logging. The level holder is
     // mutated by the `logging/setLevel` handler and read by the
     // `ctx.log` sink. Both are gated on `loggingEnabled` — the SDK
     // asserts the `logging` capability before letting either the
     // setLevel handler register or `sendLoggingMessage` fire.
-    // ADR 64 — `ctx.log` / `ctx.progress` no longer write the wire
+    // `ctx.log` / `ctx.progress` no longer write the wire
     // directly. Tool / prompt / completion handlers emit ONE discrete
     // bus event (via `this.emitLog` / `this.emitProgress` below, scoped
     // to this connection); these projections subscribe to that event and
@@ -808,8 +799,8 @@ export class McpServerHarness
 
     /**
      * Mint the per-request branded ctx. `overrides` carry what only the
-     * crossing knows: the identity the PRE-OP authenticator resolved (ADR 92 —
-     * admission stays pre-op), `tools/call`'s per-call progress token, and the
+     * crossing knows: the identity the PRE-OP authenticator resolved (admission
+     * stays pre-op), `tools/call`'s per-call progress token, and the
      * crossing's own `ctxExtras` (a `completion/complete`'s `resolvedArguments`).
      * All compose INTO the single branded mint rather than being spread on
      * afterwards (a post-mint spread erases the brand and forces the lazy
@@ -852,9 +843,9 @@ export class McpServerHarness
         if (elicit.canDoForm() || elicit.canDoUrl()) elicitExtra = elicit;
       }
 
-      // ADR 43 / 91 — unified ToolHandlerCtx with `transport: "mcp"` +
+      // Unified ToolHandlerCtx with `transport: "mcp"` +
       // MCP-specific extras nested under `mcp:`. Minted in ONE branded
-      // `deriveContext` call (ADR 91 §Phase-2): the facets attach as lazy
+      // `deriveContext` call: the facets attach as lazy
       // getters, every boundary field composes IN as a branded descriptor. No
       // post-derivation spread (which erases the brand AND forces the lazy
       // facets). The trunk derives from the CROSSING (`requestScope` — the
@@ -888,7 +879,7 @@ export class McpServerHarness
           // this default per-call); `task` defaults to `"auto"` until per-call
           // wire metadata flips it.
           toolCallId: requestToolCallId,
-          // #254 — the CALLER's cancellation, straight from the SDK request
+          // the CALLER's cancellation, straight from the SDK request
           // handler (`RequestHandlerExtra.signal`): it fires on
           // `notifications/cancelled` for this request id AND on connection
           // close, so a handler awaiting `ctx.signal` stops when the client
@@ -899,7 +890,7 @@ export class McpServerHarness
           emit: () => {
             /* no-op for MCP-server ctx — sessions own channel emit */
           },
-          // ADR 64 — the callable progress surface. The raw call door takes an
+          // The callable progress surface. The raw call door takes an
           // explicit token (the spelling that echoes the client's
           // `_meta.progressToken` back under the id it correlates on);
           // `.begin()` mints a reporter on the token this request already has
@@ -921,7 +912,7 @@ export class McpServerHarness
           }, overrides?.progressToken ?? requestToolCallId),
           task: "auto" as const,
           transport: "mcp" as const,
-          // #171d.3 — the server's TasksHarness. Handlers calling
+          // the server's TasksHarness. Handlers calling
           // `ctx.tasks!.submit(...)` get a TaskHandle the tools projection
           // recognises (via isTaskHandle) and routes to the per-connection task
           // registry → CreateTaskResult + notifications/tasks/status.
@@ -936,14 +927,14 @@ export class McpServerHarness
               ? { name: sdkClientInfo.name, version: sdkClientInfo.version }
               : null,
             clientCapabilities: sdkClientCaps,
-            // ADR 64 / A1 — the client's per-call `_meta.progressToken`, so a
+            // the client's per-call `_meta.progressToken`, so a
             // handler calling `ctx.progress(ctx.mcp!.progressToken!, …)` emits a
             // signal the progress projection echoes back under the token the
             // client generated. Only `tools/call` carries one.
             ...(overrides?.progressToken !== undefined
               ? { progressToken: overrides.progressToken }
               : {}),
-            // ADR 65 — inbound roots, read fresh per request so a
+            // Inbound roots, read fresh per request so a
             // `roots/list_changed` re-pull is reflected on the next call.
             // Omitted when the client never advertised `roots`.
             ...(clientRoots !== undefined ? { clientRoots } : {}),
@@ -967,11 +958,11 @@ export class McpServerHarness
     };
 
     /**
-     * The crossing runner for THIS connection (ADR 92 §Slice A). Every SDK
+     * The crossing runner for THIS connection. Every SDK
      * request handler on this connection routes through it:
      *
-     *   1. **Authenticate — PRE-OP.** Admission is not an operation (ADR 92
-     *      non-goals); a rejected crossing has no work unit, so it produces an
+     *   1. **Authenticate — PRE-OP.** Admission is not an operation;
+     *      a rejected crossing has no work unit, so it produces an
      *      admission-failure EVENT and the same `McpServerAuthRejected` the
      *      pipeline threw before.
      *   2. **Manufacture the op.** `mcp:command:<verb>`, scope = connection
@@ -1062,7 +1053,7 @@ export class McpServerHarness
       });
 
       const opEffect = this.runOperation(op, (input) =>
-        // ADR 91 — publish the crossing's `mcp` facet as a BOUNDARY facet BEFORE
+        // Publish the crossing's `mcp` facet as a BOUNDARY facet BEFORE
         // the runtime is captured, so the captured runtime carries it: the seams
         // that mint their own ctx from the ambient fiber
         // (`PromptDeclaration.render`, a `ResourceResolver`, via
@@ -1091,7 +1082,7 @@ export class McpServerHarness
         withBoundaryFacets(
           { mcp: ctx.mcp },
           Effect.gen(this, function* () {
-            // ADR 64/78/91 — bind the ctx to the RUNNING op: the captured runtime
+            // Bind the ctx to the RUNNING op: the captured runtime
             // parents `ctx.trace` spans and makes `ctx.run` a child op, and the
             // op's trunk coordinates (opId as the child's parentOpId) land on the
             // ctx the handler reads.
@@ -1103,7 +1094,7 @@ export class McpServerHarness
             // children inherit as THEIR parent.
             Object.assign(ctx, { opId: op.opId });
             // The same captured runtime, handed to the body as the seam for
-            // composing harness `.fx` twins ON THIS FIBER (ADR 92 §Slice A) — the
+            // composing harness `.fx` twins ON THIS FIBER — the
             // projection's resource reads / prompt renders inherit the trunk
             // instead of re-entering Effect as orphaned roots.
             const onFiber: OnCrossingFiber = (effect) => runHarnessProtocolOn(runtime, effect);
@@ -1118,7 +1109,7 @@ export class McpServerHarness
     };
 
     // Per-connection task registry — bookkeeping for Pattern B tool
-    // returns (#171d.3). Built unconditionally when tasks are wired
+    // returns. Built unconditionally when tasks are wired
     // so the tools projection can register handles + the tasks
     // projection can serve tasks/get / tasks/result / tasks/cancel /
     // tasks/list. Cleared on transport close.
@@ -1213,7 +1204,7 @@ export class McpServerHarness
 
   /**
    * Build the HTTP-level auth pre-gate threaded to network transports at
-   * `listen()` time (RFC 9728 discovery challenge; ADR 40 §5). This is
+   * `listen()` time (RFC 9728 discovery challenge). This is
    * the harness's half of the enforcement split: `enforce` is set iff the
    * resolved authenticator is a REAL (non-`allowAll`) stage. The transport
    * ANDs it with its own oauth-configured state — the pre-gate fires only
@@ -1225,13 +1216,13 @@ export class McpServerHarness
   private buildAuthPreGate(): AuthPreGate {
     return {
       enforce: this.security.authenticator !== allowAllAuth,
-      // ADR 91 §Phase-2 — return the authenticated identity, not just a
+      // Return the authenticated identity, not just a
       // boolean, so the transport forward-derives it onto the accept path's
       // `McpConnectionInfo` and instructions resolution needn't re-authenticate.
       verify: async (info) => {
         const result = await this.security.authenticator(this.buildPreGateContext(info));
         if (result.authenticated) return { ok: true, user: result.user };
-        // ADR 92 §Family 1.3 — a 401'd crossing leaves a trace. The pre-gate is
+        // A 401'd crossing leaves a trace. The pre-gate is
         // the LAST place holding the connection shape before the transport
         // writes the challenge and drops the request.
         this.emitAdmissionFailure("pre-gate", info, result.reason);
@@ -1266,11 +1257,11 @@ export class McpServerHarness
     label: "pregate" | "init",
   ): Derived<McpRequestContext> {
     const connectionScope: Partial<EventScope> = { mcpServerId: this.scopeId };
-    // ADR 91 §Phase-2 — mint branded in ONE `deriveContext` call (no
+    // Mint branded in ONE `deriveContext` call (no
     // brand-erasing / facet-forcing spread). Off-fiber crossing: `ctx.run` ops
     // run as roots. `mcp.user` seeds from `info.authenticatedUser` when the
     // HTTP pre-gate already authenticated this crossing and FORWARD-DERIVED its
-    // identity onto `info` (ADR 91 §Phase-2 single-authenticator) — else
+    // identity onto `info` — else
     // explicit anonymous identity (`null`).
     const built = deriveContext(
       connectionScope,
@@ -1345,7 +1336,7 @@ export class McpServerHarness
    * `mcp.user: null`, and the instructions function decides how to handle
    * anonymity.
    *
-   * ADR 91 §Phase-2 single-authenticator (forward-derivation): when the HTTP
+   * Single-authenticator (forward-derivation): when the HTTP
    * pre-gate already authenticated this crossing it stamps the identity onto
    * `info.authenticatedUser`, which {@link buildOffConnectionContext} seeds
    * into `ctx.mcp.user` — so this DOES NOT run the authenticator again (the
@@ -1375,13 +1366,12 @@ export class McpServerHarness
     return this.buildOffConnectionContext({ ...info, authenticatedUser: user }, "init");
   }
 
-  // ─────────── Internal — used by transport + projection layers (#171c+) ───────────
+  // ─────────── Internal — used by transport + projection layers ───────────
 
   /**
-   * Publish the admission-failure event for a REJECTED inbound crossing
-   * (ADR 92 §Family 1.3). A discrete event, not an operation: admission denied
-   * means no work unit exists, so there is no phase contract to run — but the
-   * audit trail must still see the attempt so probing shows up.
+   * Publish the admission-failure event for a REJECTED inbound crossing. A discrete event, not an
+   * operation: admission denied means no work unit exists, so there is no phase contract to run —
+   * but the audit trail must still see the attempt so probing shows up.
    *
    * Carries the connection SHAPE (transport kind, origin, remote address) plus
    * the failure class and the stage's own reason string. It never carries the
@@ -1419,7 +1409,7 @@ export class McpServerHarness
   /**
    * Register an open connection. Called by the transport accept path.
    * Not part of the public protocol; exposed at module-internal scope
-   * for projection.ts + transports/* to use during #171c work.
+   * for projection.ts + transports/* to use.
    */
   /** @internal */
   _registerConnection(info: McpServerConnectionInfo): void {
@@ -1451,9 +1441,9 @@ export class McpServerHarness
   // ─────────── Inbox dispatch ───────────
 
   /**
-   * Inbox handler. The skeleton accepts no message types yet — message-
+   * Inbox handler. The harness accepts no message types yet — message-
    * driven mutation of the server (force-disconnect, push notifications
-   * to a specific connection, runtime config reload) lands with #171c+.
+   * to a specific connection, runtime config reload) is not built.
    * Unknown messages return `MessageRouterError::UnknownType`.
    */
   protected handleMessage(

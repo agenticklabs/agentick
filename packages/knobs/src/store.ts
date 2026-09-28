@@ -1,6 +1,5 @@
 /**
- * Knob VALUE store — durable backing for knob cells (data-layer plan §3.5,
- * Phase 3 "storification").
+ * Knob VALUE store — durable backing for knob cells.
  *
  * The store holds knob **values only** — `{ id, value }` cells. Descriptors
  * are tree-derived (components re-register them on every render), so they are
@@ -16,8 +15,6 @@
  * (a Postgres adapter injected once into `withKnobs()`) backs every session
  * without knob ids colliding across them. `KnobStoreQuery` carries that one
  * dimension; `hydrate()` reads its own partition.
- *
- * @see docs/proposals/v2/data-layer-plan.md §3.5 "The storification model"
  */
 
 import type { CollectionMutation, KnobPrimitive, Store } from "@agentick/spec";
@@ -43,7 +40,7 @@ export interface KnobStoreQuery {
 export type KnobStore = Store<KnobEntry, KnobStoreQuery, CollectionMutation<KnobEntry>>;
 
 /**
- * The `knobs` NAMESPACE DEFINITION (ADR 93) — what `createApp({ knobs })` and
+ * The `knobs` NAMESPACE DEFINITION — what `createApp({ knobs })` and
  * `SessionHarnessOptions.knobs` take. Durability only: descriptors are
  * tree-derived, and knob VALUES are the sole durable state this namespace owns.
  */

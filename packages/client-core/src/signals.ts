@@ -1,5 +1,5 @@
 /**
- * Runtime signal receive sugar — `onLog` / `onProgress` (ADR 64).
+ * Runtime signal receive sugar — `onLog` / `onProgress`.
  *
  * A tool / harness emits ONE `log` / `progress` bus event; the gateway
  * projects matching events to subscribed clients over the existing
@@ -12,8 +12,6 @@
  * mirrors the ergonomics of the other client subscription handles; the
  * underlying `SubscriptionStream` is drained on a detached async loop
  * and torn down when the returned thunk runs.
- *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
 // TODO(#19-react): a `useLog(scope?, opts?)` React hook (rolling log

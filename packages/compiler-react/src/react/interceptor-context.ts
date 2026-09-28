@@ -3,15 +3,13 @@
  * {@link CommandInterceptorRegistry} to React components so the tree-side
  * interception hooks (`useGuardToolDispatch`, `useTransformToolDispatch`,
  * `useTransformModelInput`, `useCommandInterceptor`) can register REAL,
- * in-path interceptors on the framework's commands (ADR 89 §4).
+ * in-path interceptors on the framework's commands.
  *
  * Sibling of {@link LifecycleContext} — that context carries the
  * observe-only per-mount dispatch (the PUSH half of the projection); this
  * one carries the in-path interceptor registry (the PULL half). Both are
  * harness-internal, wrapped at the harness's render boundary alongside the
  * runtime `BridgeContext`.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import React, { createContext, useContext, type ReactNode } from "react";

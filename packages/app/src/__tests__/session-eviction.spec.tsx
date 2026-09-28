@@ -545,8 +545,8 @@ describe("evictSession — the same operation, invoked by hand", () => {
       inbox,
       sessions: { store: new InMemorySessionStore() },
       hooks: {
-        // The around form is what a duration-measuring adopter uses (ernesto's
-        // residency debug) — pin it alongside before/after.
+        // The around form is what a duration-measuring adopter uses — pin it
+        // alongside before/after.
         onAppEvictSession: async (
           input: { sessionId: string },
           next: (i: { sessionId: string }) => Promise<void>,

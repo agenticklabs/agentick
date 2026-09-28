@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.clientToolCalls` to the client `SessionHandle`.
+ * Contribute `session.clientToolCalls` to the client `SessionHandle`.
  *
  * Importing `@agentick/tool-executor/client` both TYPES the slot
  * (`declare module`) and REGISTERS the runtime factory, so
@@ -7,7 +7,7 @@
  * server's `session.toolExecutor` seam behind `session/set_client_tools` /
  * `session/respond_to_tool_call`.
  *
- * B2 slice 3 (Ryan's Q1a): the once-loose session functions —
+ * The once-loose session functions —
  * `setClientTools` / `routeClientTools` / `confirmClientTools` /
  * `respondToToolCall` — are FOLDED onto this one handle as verbs
  * (`.set` / `.route` / `.confirm` / `.respond`). There is no longer a separate

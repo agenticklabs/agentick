@@ -18,8 +18,6 @@
  * vs reasoning field) attaches to the per-call's `extra` slot at
  * `recordToolCall` time (via the delta's `providerMetadata`) and is
  * read by `reconstructRaw`.
- *
- * @see docs/proposals/v2/blueprint/06-executor-harness.md
  */
 
 import {
@@ -246,8 +244,8 @@ export class StreamAccumulator {
    * Helper: parsed input for a tool call. Returns `entry.input` when the
    * `tool-call` summary set it; otherwise parses `argsBuffer` as JSON.
    *
-   * @throws {MalformedModelOutput} when a non-empty buffer does not parse (ADR
-   * 99 slice 4a). Coercing to `{}` used to hide that: under a permissive
+   * @throws {MalformedModelOutput} when a non-empty buffer does not parse.
+   * Coercing to `{}` used to hide that: under a permissive
    * validator the tool then ran with empty input, silently wrong.
    */
   toolCallInput(callId: string): Readonly<Record<string, unknown>> {

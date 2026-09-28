@@ -1,7 +1,7 @@
 /**
  * Wire-method augmentation — adds the `state/*` rows to the spec `WireMethods`
  * seed. Split out from the server-bridge {@link ./augment.ts} so a future CLIENT
- * subpath (a `session.state` client handle, three-audiences-plan §G) can type
+ * subpath (a `session.state` client handle) can type
  * `state/get` / `state/list` / `state/set` / `state/delete` WITHOUT loading the
  * server-bridge augmentations.
  *

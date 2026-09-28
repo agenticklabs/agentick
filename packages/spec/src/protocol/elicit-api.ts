@@ -15,7 +15,7 @@
  * {@link ElicitOutcome} discriminated union (the `try*` variants live
  * with the impl, not the spec).
  *
- * Convention (ADR 42 §"Naming rules"):
+ * Convention:
  *   - `Elicit` is the noun; no "Harness" or "API" suffix in the
  *     adopter-facing alias.
  *   - Each factory exports a value type alongside the interface (e.g.
@@ -39,7 +39,7 @@ import type { ElicitationRequest, ElicitationResult } from "./elicitation-harnes
  *
  *   - **Direct** (`buildSessionElicit`): straight to a live
  *     `ElicitationHarness.elicit` on an in-process tick.
- *   - **Escalated** (ADR 69, tasks): wrapped in `awaitingInput` +
+ *   - **Escalated** (tasks): wrapped in `awaitingInput` +
  *     `inbox.ask` up the ownership chain to the client.
  *
  * Because the sugar takes the raw `ElicitFn`, the tasks package can build
@@ -47,8 +47,6 @@ import type { ElicitationRequest, ElicitationResult } from "./elicitation-harnes
  * — the factory (`buildElicitSugar`) is injected. The `unknown` value on
  * the result is intentional: the sugar re-narrows per call via the schema
  * it constructs, so the underlying fn is value-agnostic.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
  */
 export type ElicitFn = (
   request: ElicitationRequest,

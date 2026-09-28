@@ -1,7 +1,7 @@
 /**
  * Conformance suite for Renderer implementations.
  *
- * Stub: signature only. Bodies populated in Phase 4a.
+ * Stub: signature only.
  *
  * Invariants the suite will validate:
  *   - Renderer never mutates input content

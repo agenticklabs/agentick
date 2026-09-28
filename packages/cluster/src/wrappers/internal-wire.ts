@@ -22,8 +22,7 @@
  * (`handleInboundAskRequest` / `handleInboundAskResponse`). Any
  * envelope that fails the shape check emits a diagnostic and is
  * dropped — we never trust the `unknown` payload past a runtime
- * validator. This matters under Phase 4 adapters with real
- * serialization where a malformed wire byte can deliver `any` to
+ * validator. This matters under adapters with real serialization where a malformed wire byte can deliver `any` to
  * `as R` casts.
  */
 

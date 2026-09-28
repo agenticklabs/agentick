@@ -1,5 +1,5 @@
 /**
- * Conformance suite for {@link TaskExecutor} strategies (ADR 68 Build B).
+ * Conformance suite for {@link TaskExecutor} strategies.
  *
  * The proof that the executor seam is honestly UNIFORM — the bundled
  * {@link InProcessTaskExecutor} (closure handlers) and

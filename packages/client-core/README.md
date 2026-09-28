@@ -663,7 +663,7 @@ on a client you have `close()`d: closed is terminal, and the way back is a fresh
 > today it is also the only thing that picks up refreshed credentials — the
 > connection carries whatever the transport was built with. If a reconnect keeps
 > failing on auth, the token is the suspect, and re-authenticating means standing
-> up a new client rather than kicking this one. ADR 34 owns the real fix.
+> up a new client rather than kicking this one.
 
 ### The gateway you come back to may not be the one you left
 

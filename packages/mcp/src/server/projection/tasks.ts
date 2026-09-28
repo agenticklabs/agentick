@@ -1,8 +1,8 @@
 /**
- * Tasks projection — server-side Pattern B over the MCP wire (#171d.3).
+ * Tasks projection — server-side Pattern B over the MCP wire.
  *
  * Symmetric inbound counterpart to `@agentick/mcp` (client) Pattern B
- * handling (#158 / #174). When a v2 server-side tool handler returns
+ * handling. When a v2 server-side tool handler returns
  * a {@link TaskHandle} (Pattern B), this projection layer:
  *
  *   1. Converts the handle to a wire `CreateTaskResult` so the client
@@ -44,7 +44,7 @@ import { TASK_STATUS_NOTIFICATION_METHOD } from "../../wire/task-codec.js";
 /**
  * Map a framework {@link TaskStatus} to the MCP wire status string.
  * The MCP spec uses `working / input_required / completed / failed /
- * cancelled`. Every state EXCEPT `interrupted` (ADR 68 orphan
+ * cancelled`. Every state EXCEPT `interrupted` (orphan
  * accounting) maps 1:1. `interrupted` has NO MCP-wire representation —
  * the enum stops at `cancelled` — so it lossy-maps to `failed` (the
  * closest terminal that signals "did not complete successfully"). The

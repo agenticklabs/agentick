@@ -9,8 +9,6 @@
  * framework's continuation primitives (idempotency keys, replay-safe
  * side-effect markers) ship in v2.x; cluster journal becomes
  * load-bearing then.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §8
  */
 
 import type { OperationJournal } from "@agentick/spec";

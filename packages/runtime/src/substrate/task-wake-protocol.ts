@@ -19,7 +19,6 @@
  * Unlike escalation, NO spec protocol method references the wake payload, so
  * the payload type is defined here (not re-exported from spec).
  *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
  * @see packages/tasks/src/harness.ts — the fire side (settle → wake)
  * @see packages/session/src/harness.ts — the receive side (handleMessage)
  */

@@ -10,8 +10,7 @@
  * policy — no authorization, no interceptor fold, no substrate.
  *
  * It exists because the alternative is `as unknown as GatewayHarnessProtocol`,
- * which pins nothing: a protocol member added later (the ADR 102 node-resolution
- * seams were three at once) leaves every cast-through double silently missing
+ * which pins nothing: a protocol member added later leaves every cast-through double silently missing
  * it, and the double fails at RUNTIME in whichever test happens to reach the
  * member. Typed against spec, the same addition breaks compilation here, once.
  *

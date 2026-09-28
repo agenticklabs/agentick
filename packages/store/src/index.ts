@@ -10,7 +10,7 @@
  *     prunePredicate? }`; the mechanics are the generic's.
  *   - {@link MemoryLog} — the log-side sibling: the `Map`-backed generic that
  *     subsumes every log-archetype in-memory store (timeline today). A full
- *     in-memory array per log is the intended default (no bounding — §2.7);
+ *     in-memory array per log is the intended default (no bounding);
  *     the only per-store knob is the `backend` label.
  *   - {@link View} — the harness-side SYNCHRONOUS projection of a
  *     `Store`: sync read cache + write-through (via the `query`/`mutate`
@@ -38,8 +38,6 @@
  *
  * Private workspace package. Bundled into the `agentick` metapackage; not
  * published independently.
- *
- * @see docs/proposals/v2/data-layer-plan.md
  */
 
 export {

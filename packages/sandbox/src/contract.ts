@@ -1,5 +1,5 @@
 /**
- * Sandbox construction contracts + live-object interfaces (ADR 59).
+ * Sandbox construction contracts + live-object interfaces.
  *
  * These are the provider↔harness INTERNAL contracts — NOT wire types.
  * The split test is "is it serialized across the inbox/wire?":
@@ -22,8 +22,6 @@
  * Providers (`@agentick/sandbox-local`, `@agentick/sandbox-docker`, …) dep
  * THIS base, implement {@link SandboxProvider}, and return a
  * {@link SandboxHandle} — mirroring `@agentick/model-openai → @agentick/model`.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 import type {
@@ -102,7 +100,7 @@ export interface SandboxHandle extends SandboxPlacement {
    *
    * There is deliberately no `stat` / `readdir` on the handle: `bash`
    * (`exec`) subsumes listing + metadata (`ls`, `stat`, `find`, …).
-   * A fabricated `stat` is worse than none (ADR 59). The model shells
+   * A fabricated `stat` is worse than none. The model shells
    * out for those.
    */
   editFile(path: string, edits: readonly SandboxEdit[]): Promise<SandboxEditResult>;
@@ -115,7 +113,7 @@ export interface SandboxHandle extends SandboxPlacement {
    * CAPABILITY-TIERED + OPTIONAL: a provider that cannot remount a
    * running instance (e.g. docker) leaves these `undefined` OR throws
    * `SandboxUnsupportedError`. NEVER fake success — an honest
-   * "unsupported" beats a silent no-op (ADR 59). The harness
+   * "unsupported" beats a silent no-op. The harness
    * feature-detects and surfaces `SandboxUnsupportedError`.
    *
    * The harness gates `addMount` against the construction-time
@@ -195,8 +193,8 @@ export interface SandboxProvider {
    * Implementations MAY no-op (or throw) when persistence isn't
    * supported — the bridge falls back to `create()`.
    *
-   * TODO(#223): hibernate/restore deferred — no provider has a real
-   * checkpoint yet (ADR 59). The bridge only ever calls `create`;
+   * TODO: hibernate/restore deferred — no provider has a real
+   * checkpoint yet. The bridge only ever calls `create`;
    * `restore` / {@link SandboxSnapshot} remain an unwired contract seam
    * until a remote/CRIU-style provider implements true checkpointing.
    */
@@ -230,7 +228,7 @@ export interface SandboxCreateOptions {
   /** Resource constraints (memory, cpu, disk, time). */
   readonly limits?: SandboxResourceLimits;
   /**
-   * Post-create bootstrap hook (#225). Invoked once, after the provider
+   * Post-create bootstrap hook. Invoked once, after the provider
    * has produced the handle and before the sandbox is marked ready —
    * clone a repo, install deps, seed fixtures. The bridge (not the
    * provider) runs it, so it works uniformly across every provider.
@@ -259,7 +257,7 @@ export interface SandboxIntent {
  * Provider-specific snapshot blob. Opaque to the bridge; only the
  * provider that produced it can interpret it.
  *
- * TODO(#223): hibernate/restore deferred (ADR 59). This type and
+ * TODO: hibernate/restore deferred. This type and
  * {@link SandboxProvider.restore} are an unwired contract seam — no
  * provider implements a true checkpoint yet, and the bridge only calls
  * `create`. Kept in the contract so a future remote/CRIU-style provider

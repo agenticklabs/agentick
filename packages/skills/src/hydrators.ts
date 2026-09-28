@@ -1,5 +1,5 @@
 /**
- * Named hydrators — the skills genesis-seam library (ADR 93 D3).
+ * Named hydrators — the skills genesis-seam library.
  *
  * A hydrator is a plain function of the derived ctx returning the skills the
  * session opens with. These are the universal ones (no `node:*`); the
@@ -8,7 +8,7 @@
  *
  * ## Sources are hydrators
  *
- * This file IS the source unification (ADR 93 rendered-moot #3). Skills used to
+ * This file IS the source unification. Skills used to
  * carry a parallel source-config vocabulary — `initial:` for literal records
  * PLUS `loaders:` for an array of `SkillLoader`s, each with its own `load()` /
  * `lookup()` contract. There is now one seam. A literal array is
@@ -30,7 +30,6 @@
  * because a hydrator is part of the definition surface, not an optional extras
  * bag: `defineSkills({ hydrate: hydrateFromStore() })` is the common case.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./definition.ts — the definition the hydrator hangs off
  * @verifiedBy packages/skills/src/__tests__/hydrators.spec.ts
  */

@@ -5,11 +5,8 @@
  * by construction — same handler signature local or remote.
  *
  * Implementations:
- *   - LocalInbox    (in-process registry; Phase 2)
- *   - ClusterInbox  (cluster routing; Phase 7)
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The MessageInbox
- * @see docs/proposals/v2/blueprint/01-harness-principle.md §② Inbox
+ *   - LocalInbox    (in-process registry)
+ *   - ClusterInbox  (cluster routing)
  */
 
 import type { Effect } from "effect";
@@ -106,7 +103,5 @@ import type { Factory } from "./factory.js";
  *
  * Use `LocalInbox.createFactory(...)` from `@agentick/runtime` for
  * ergonomic factory construction with auto-registered close.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
  */
 export type MessageInboxFactory<P = unknown> = Factory<MessageInbox, P>;

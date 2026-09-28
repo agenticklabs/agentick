@@ -62,12 +62,10 @@ export const Event = passThrough("event");
  *
  * It is a `grounding` message wrapping a `<Section>`, which is exactly what
  * a free-floating `<Section>` compiles to — this is the explicit spelling of
- * the same thing (ADR 94). The section wrapper is load-bearing: providers
+ * the same thing. The section wrapper is load-bearing: providers
  * without a non-user role (Anthropic, Google) receive this as `user`, and
  * the structure in the content is what keeps it distinguishable from
  * something the human typed. OpenAI receives it as `developer`.
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  */
 export function Grounding({ title, id, cache, children }: GroundingProps): React.ReactElement {
   return React.createElement(

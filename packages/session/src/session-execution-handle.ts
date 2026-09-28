@@ -47,7 +47,7 @@ export interface SessionExecutionHandleArgs {
   readonly sessionId: string;
   readonly executionId: string;
   /**
-   * Spawn lineage (SP5) — ancestor session ids, root-first. When present
+   * Spawn lineage — ancestor session ids, root-first. When present
    * (this is a spawned child) it is stamped on every emitted `StreamEvent`
    * so a caller consuming the child's handle stream can attribute the
    * sub-agent's events. Absent / omitted for a root session.

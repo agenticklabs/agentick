@@ -3,7 +3,7 @@
  * {@link withResources} (default-on, opt-outable).
  *
  * **The model's window onto application-controlled content.** Resources
- * are pulled on demand (ADR 62): unlike tools (model-controlled) and
+ * are pulled on demand: unlike tools (model-controlled) and
  * prompts (user-controlled), a resource is content the *application*
  * exposes and the model READS when it decides it needs it. These two
  * tools are that read surface:
@@ -11,10 +11,9 @@
  *   - `resource_list` — enumerate available resources (uri + name +
  *     description + mimeType), paginated via an opaque `cursor`.
  *   - `resource_read` — resolve one uri to its content, returned as
- *     first-class `resource` content blocks (text/blob round-trip, ADR
- *     62 §Resource content block).
+ *     first-class `resource` content blocks (text/blob round-trip).
  *
- * **Naming: `<harness-noun>_<verb>`** (three-audiences-plan §D). The
+ * **Naming: `<harness-noun>_<verb>`**. The
  * resources harness owns the `resource` noun; `resource_list` /
  * `resource_read` sort together under it and happen to be the MCP-native
  * verbs the model already reasons about ("reading a resource").
@@ -26,8 +25,6 @@
  * no resources harness is mounted (substrate-stripped fixtures), the
  * handlers degrade honestly (`resource_list` → empty; `resource_read` →
  * a typed "unavailable" text block).
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import { jsonSchema, toRegistration } from "@agentick/spec";

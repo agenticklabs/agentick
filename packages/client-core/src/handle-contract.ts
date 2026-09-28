@@ -1,37 +1,28 @@
 /**
- * `ClientHandle` — the unified contract every client sub-handle converges to
- * (B2, `docs/proposals/v2/client-handles.md`). A handle is nouns + verbs over
- * one server-side resource: a mandatory thin READ core (`subscribe`), declared
- * capability PROFILES ({@link Enumerable} / {@link Respondable}), and per-domain
- * WRITE verbs (each a derived wire command). Thin on purpose — the store.md
- * lesson: only the genuinely handle-agnostic surface lives in the core; the
- * fold/view above it is domain-specific and designed, not templated.
+ * `ClientHandle` — the unified contract every client sub-handle converges to.
+ * A handle is nouns + verbs over one server-side resource: a mandatory thin
+ * READ core (`subscribe`), declared capability PROFILES ({@link Enumerable} /
+ * {@link Respondable}), and per-domain WRITE verbs (each a derived wire
+ * command). Thin on purpose: only the genuinely handle-agnostic surface lives
+ * in the core; the fold/view above it is domain-specific and designed, not
+ * templated. The conformance suite lives in `@agentick/client-core/testing`.
  *
- * This slice ships ONLY the contract types + the conformance suite
- * (`@agentick/client-core/testing`). No existing handle is refactored onto
- * it yet (rollout §8 slices 3+); this file is the standard those refactors
- * converge to.
- *
- * ## The design principles these types encode (verbatim from the B2 review)
+ * ## The design principles these types encode
  *
  * 1. **operator-vs-app defaults / keys-readable-without-docs / seam-vs-projection
- *    placement** — "The three review principles apply: keys readable without
- *    docs; operator-vs-app defaults; seam-vs-projection placement." (§8b)
+ *    placement.**
  * 2. **interceptors transform the TRUTH; projections transform a VIEW** —
- *    "interceptors transform the TRUTH (one canonical result — model, store, and
- *    client all see it); projections transform a VIEW (one audience's copy at the
- *    egress boundary). Anything audience-specific — client truncation
- *    (`truncateToolResults`), redaction-for-clients, per-client shaping — is a
- *    projection, never an interceptor." (§2)
- * 3. **iterate BOUNDED, observe UNBOUNDED** — "PRINCIPLE: iterate BOUNDED things
- *    (run.events() — a run ends); observe UNBOUNDED things (onChange). Async
- *    iteration survives ONLY on finite streams; no session-lifetime handle is
- *    iterable." (§3) This is why NO handle is `AsyncIterable`: `Streamable` was
- *    REMOVED from the contract — a handle is nouns + verbs, not also a stream you
- *    drink from.
- * 4. **contracts are floors, not ceilings** — "contracts are floors, not
- *    ceilings — we take what we need from what the user gives, they can give
- *    more." (Ryan, principle #5) The interfaces below are PLAIN STRUCTURAL
+ *    interceptors produce one canonical result (model, store, and client all see
+ *    it); projections transform one audience's copy at the egress boundary.
+ *    Anything audience-specific — client truncation (`truncateToolResults`),
+ *    redaction-for-clients, per-client shaping — is a projection, never an
+ *    interceptor.
+ * 3. **iterate BOUNDED, observe UNBOUNDED** — iterate things that end
+ *    (`run.events()` — a run ends); observe things that don't (`onChange`). This
+ *    is why NO handle is `AsyncIterable`: a handle is nouns + verbs, not also a
+ *    stream you drink from.
+ * 4. **contracts are floors, not ceilings** — we take what we need from what
+ *    the user gives; they can give more. The interfaces below are PLAIN STRUCTURAL
  *    shapes: no branding, no registration to qualify. Satisfying the shape IS
  *    conforming — and a handle MAY carry anything else it likes (ten extra
  *    methods, extra fields on its items). Nothing here asserts "only these
@@ -40,21 +31,20 @@
  *    the framework ever strips is its OWN reserved security fields, by name (the
  *    `executedBy` precedent) — never a "no-extra-keys" shape check.
  *
- * @see docs/proposals/v2/client-handles.md
  * @see isCheckpointCapable — the feature-detection precedent this mirrors
  */
 
 import type { Unsubscribe } from "@agentick/spec";
 
 // ============================================================================
-// MANDATORY CORE — every handle, no exceptions. Thin on purpose (store.md).
+// MANDATORY CORE — every handle, no exceptions. Thin on purpose.
 // ============================================================================
 
 /**
  * The mandatory core every client handle implements. Deliberately minimal: a
  * single change-notification `subscribe` plus optional teardown.
  *
- * `subscribe(cb)` is THE store contract (Ryan 2026-07-22): it fires on change,
+ * `subscribe(cb)` is THE store contract: it fires on change,
  * the callback takes NO arguments, and the caller reads the current value via
  * the handle's own read surface ({@link Enumerable.list}, a domain getter, …).
  * This shape makes every framework binding zero-adapter — a handle drops

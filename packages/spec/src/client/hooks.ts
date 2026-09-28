@@ -1,5 +1,5 @@
 /**
- * Client hooks (ADR 83 §"Wire dispatch through the seam") — the typed
+ * Client hooks — the typed
  * `WireMethods` → `onBefore…` / `onAfter…` derivation, the client-side
  * twin of the server's `CommandRegistry` → `CommandHooks`
  * (`@agentick/runtime`). ONE derivation, both sides: this reuses the
@@ -18,8 +18,6 @@
  * COLLIDE under live inheritance and must stay distinguishable. The
  * client has no such collision — no `session:send` op of its own — so it
  * keeps the plain name.
- *
- * @see docs/proposals/v2/blueprint/83-one-interceptor-primitive.md
  */
 
 import type { HooksOf, RegistrarsOf } from "../hooks/derivation.js";

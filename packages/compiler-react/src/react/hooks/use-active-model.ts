@@ -5,8 +5,8 @@ import { useAgentContext } from "./use-agent-context.js";
 export type ActiveModel = NonNullable<RenderContext["activeModel"]>;
 
 /**
- * `useActiveModel` — the model the loop is about to call THIS render
- * (ADR 55): provider + modelId + capabilities. A SYNCHRONOUS render input
+ * `useActiveModel` — the model the loop is about to call THIS render:
+ * provider + modelId + capabilities. A SYNCHRONOUS render input
  * read from the {@link RenderContext} envelope (`renderContext.activeModel`),
  * resolved session-side and threaded through the loop — the same seam and
  * timing as `useContextInfo`'s window.

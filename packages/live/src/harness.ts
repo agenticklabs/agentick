@@ -1,5 +1,5 @@
 /**
- * LiveHarness — the v0 minimal core of a live media session (ADR 88).
+ * LiveHarness — the v0 minimal core of a live media session.
  *
  * A stream registry keyed by `streamId` within this harness's session
  * `(scopeId)`, plus routing + cleanup. Deliberately NOT an engine: it ships the
@@ -7,15 +7,13 @@
  * fan-out, transcript/state control channels, interrupt signal) and stops
  * there. STT/TTS/turn-detection/barge-in are composed by the adopter from
  * existing primitives (`session.send`, `guard`, steering, tasks) — the whole
- * engine layer (`pipelineEngine`, `TurnArbiter`, `RealtimeModel`) is an ADR 88
- * Future direction, not built here.
+ * engine layer (`pipelineEngine`, `TurnArbiter`, `RealtimeModel`) is a future
+ * direction, not built here.
  *
  * `live` is an OPTIONAL extension (like sandbox / mcp), NOT a bundled built-in —
  * `withLive` constructs ONE per session against the installer substrate and
  * registers it under the `"live"` namespace, so `bridges.live` / `session.live`
  * resolve to the same instance.
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import { Effect } from "effect";
@@ -233,15 +231,14 @@ export class LiveHarness extends BaseHarness<"live"> implements LiveHarnessProto
   }
 
   /**
-   * Tear down one stream — the `live:command:stop` OPERATION (ADR 92 Family 2
-   * §6). Behavior is unchanged (idempotent, emits `closed`, fires close
+   * Tear down one stream — the `live:command:stop` OPERATION. Behavior is unchanged (idempotent, emits `closed`, fires close
    * listeners); what is new is the envelope: a guard can veto a hangup, an
    * `onBeforeLiveStop` hook can observe the reason, and the teardown leaves an
    * audit record scoped to `{ sessionId, streamId }`.
    *
-   * The wire ingress (`live/stop`) already ran under ADR 90's dispatch op and
-   * lands here, so a remote hangup now produces the wire record AND this one —
-   * two real layers, two linked records, per the ADR's layering principle.
+   * The wire ingress (`live/stop`) already ran under the wire dispatch op and
+   * lands here, so a remote hangup produces the wire record AND this one — two
+   * real layers, two linked records.
    */
   async stop(
     streamId: string,
@@ -273,8 +270,7 @@ export class LiveHarness extends BaseHarness<"live"> implements LiveHarnessProto
   // ─────────── close ───────────
 
   /**
-   * Harness-wide teardown — the `live:command:close` OPERATION (ADR 92 Family
-   * 2 §6). Stops every live stream, then unwinds the substrate.
+   * Harness-wide teardown — the `live:command:close` OPERATION. Stops every live stream, then unwinds the substrate.
    *
    * Bus-only by policy (see the constructor): the body reaches `super.close()`,
    * which fires `onClose` handlers that may tear down the very journal a
@@ -321,9 +317,9 @@ export class LiveHarness extends BaseHarness<"live"> implements LiveHarnessProto
    * `live:<verb>` CommandRegistry key.
    *
    * Declared here rather than via {@link BaseHarness.command} because the live
-   * verbs are already reachable from the wire through the ADR 46 wire
-   * extension (`live/stop`, see `wire.ts`) — a second inbox-addressable face
-   * would be a parallel ingress path for the same verb, which ADR 51 forbids.
+   * verbs are already reachable from the wire through the live wire extension
+   * (`live/stop`, see `wire.ts`) — a second inbox-addressable face would be a
+   * parallel ingress path for the same verb.
    */
   private liveOp<I, R>(
     verb: string,

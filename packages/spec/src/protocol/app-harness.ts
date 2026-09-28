@@ -7,18 +7,11 @@
  * executor). Each session it creates is a `SessionHarnessProtocol`
  * instance bound to the same substrate, with its own scopeId.
  *
- * **MVP shape — 4f.** The blueprint specifies a richer protocol
- * (`use()` integrations, `events()` cross-session bus subscription,
- * persistence Layer, telemetry Layer, multi-tenant filtering, cluster
- * mode). Those land in follow-ups without breaking the 4f contract.
- *
  * Methods follow the harness convention: Promise-typed surface at the
  * boundary, Effect-driven internals via `runHarnessProtocol`.
  *
  * `[V1-REPLACED]` — v1's `Agentick` instance + `App` class
  * (`packages/core/src/app/app.ts`, `packages/core/src/agentick-instance.ts`).
- *
- * @see docs/proposals/v2/blueprint/09-app-harness.md
  */
 
 import type { Layer } from "effect";
@@ -57,10 +50,10 @@ export interface CreateSessionInput<P = unknown> {
   /**
    * Stable session id. Generated if omitted. Supplying an id that is
    * already live returns the existing session (idempotent
-   * open-or-rehydrate, ADR 49) — createSession is create AND resume.
+   * open-or-rehydrate) — createSession is create AND resume.
    */
   readonly sessionId?: string;
-  /** Scope ceiling for the session (#199) — construction-bound. */
+  /** Scope ceiling for the session — construction-bound. */
   readonly requiredScopes?: readonly string[];
   /** The session's default model, over the app's. A tree `<Model model>` and `send({ model })` still win. */
   readonly model?: import("./hook-bridges.js").ModelSource;
@@ -73,10 +66,10 @@ export interface CreateSessionInput<P = unknown> {
    */
   readonly internal?: boolean;
   /**
-   * Construction-bound owning principal (ADR 48) — the identity axis of the
+   * Construction-bound owning principal — the identity axis of the
    * session's structural identity, stamped onto the {@link SessionHarnessProtocol}
    * and the durable {@link SessionRecord}, and read by the wire dispatch gate for
-   * the same-principal target rule (ADR 51 §4.2).
+   * the same-principal target rule.
    *
    * HOST-door settable only — server-declared, deliberately NOT settable over
    * the wire (exactly like {@link requiredScopes}). The framework's
@@ -144,8 +137,6 @@ export interface CreateSessionInput<P = unknown> {
    * `bus: LocalEventBus.factory()` to wrap the app's bus per session
    * (fan-in writes / isolated reads). Adopter routing data flows
    * through `metadata` and is readable on the factory's `parent`.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   readonly bus?: EventBus | EventBusFactory<SessionSubstrateParent>;
   readonly inbox?: MessageInbox | MessageInboxFactory<SessionSubstrateParent>;
@@ -175,14 +166,14 @@ export interface CreateSessionInput<P = unknown> {
    */
   readonly initialState?: Readonly<Record<string, unknown>>;
   /**
-   * Where this session comes from (ADR 100) — the ONE door every branch goes
+   * Where this session comes from — the ONE door every branch goes
    * through. `session.fork` / `reply` / `spawn` are thin sugars that fill this
    * bag; a host fills it directly. Omit for a root session.
    *
    * `seq` is not accepted: genesis resolves `from.entryId` to its position in
    * the source timeline and writes {@link SessionRecord.from} with it.
    *
-   * SECURITY (ADR 100 law 4): the wire admits `from` only when the caller's
+   * SECURITY: the wire admits `from` only when the caller's
    * principal owns `from.sessionId`. `inherited` is a cross-session state
    * READ, so an unowned source is a data leak, not a bad parameter.
    */
@@ -235,7 +226,7 @@ export interface DestroySessionResult {
     readonly disposedDescendants: number;
     /**
      * Detached tasks cancelled across the destroyed subtree. These are exactly
-     * the tasks `close()` deliberately ABANDONS (ADR 68) — destroy is the
+     * the tasks `close()` deliberately ABANDONS — destroy is the
      * stronger verb, so it reaps them. Counts only tasks reachable through a
      * LIVE session's task harness; a detached task whose owning session was
      * already closed has no in-process handle for the app to cancel through.
@@ -312,7 +303,7 @@ export interface RunOnceInput<P = unknown> {
   /** Override the app-level default `maxTicks`. */
   readonly maxTicks?: number;
   /**
-   * ADR 48 — the owning principal stamped onto the ephemeral session, same
+   * The owning principal stamped onto the ephemeral session, same
    * field and semantics as {@link CreateSessionInput.principal}. An ephemeral
    * session is still a session: attribution-aware stores and the wire
    * dispatch gate read the stamp regardless of lifetime.
@@ -348,7 +339,7 @@ export interface SessionEntry {
   readonly title?: string;
   readonly description?: string;
   /**
-   * Where this session came from (ADR 100) — the durable {@link SessionFrom}
+   * Where this session came from — the durable {@link SessionFrom}
    * bag, projected verbatim. Absent on a root.
    *
    * The whole bag rather than just the source id, because rendering the row
@@ -383,8 +374,7 @@ export interface SessionFilter {
   /**
    * Match `from.anchored`. `false` also matches a session with no `from`.
    *
-   * A conversation list wants `{ internal: false, anchored: false }` (ADR 100
-   * law 2): anchored sessions render under their anchor entry, internal ones
+   * A conversation list wants `{ internal: false, anchored: false }`: anchored sessions render under their anchor entry, internal ones
    * render nowhere. That composed predicate is what the deleted `root` filter
    * was reaching for and got wrong — a fork of a conversation has a `from` and
    * still belongs in the list.
@@ -441,7 +431,7 @@ export interface TelemetryOptions {
    * (e.g. `@effect/opentelemetry`'s `NodeSdk` layer); omit to enrich spans on
    * the default (no-op) tracer while wiring the exporter globally elsewhere.
    *
-   * The substrate-native escape hatch (ADR-42 dichotomy). Prefer the
+   * The substrate-native escape hatch. Prefer the
    * standard-OTel {@link spanProcessor} / {@link metricReader} fields — no
    * Effect import required. When both a `layer` and `spanProcessor`s are
    * supplied they compose ADDITIVELY (both export); the `layer` is never
@@ -532,7 +522,7 @@ export type TelemetrySetting = TelemetryLayer | boolean | TelemetryOptions;
 // ============================================================================
 
 /**
- * Migrated to class hierarchy under `AgentickError` — ADR 41 cluster 2.
+ * Migrated to class hierarchy under `AgentickError`.
  * Re-exports from `../errors/lifecycle.js` so existing import paths
  * keep working. New code SHOULD import from `@agentick/spec/errors`.
  */
@@ -565,7 +555,7 @@ export {
  * The bare local pole (`app.createSession(...)`) is the trusted host talking to
  * its own composition: whatever `principal` the caller supplies is taken at its
  * word, and nothing checks the work. This handle is the other stance — "act as
- * this identity": the ADR-48 `principal` stamp is DERIVED from the identity
+ * this identity": the `principal` stamp is DERIVED from the identity
  * rather than hand-assembled, clobbering anything the input claims (the
  * identity is the authority, exactly the wire rule), and the identity rides
  * the op scope so hooks on the create op can read WHO is acting.
@@ -609,7 +599,7 @@ export interface AppHarnessProtocol<P = unknown> {
   readonly description?: string;
 
   /**
-   * Create a session — **idempotent open-or-rehydrate (ADR 49)**. A
+   * Create a session — **idempotent open-or-rehydrate**. A
    * fresh id constructs a session (mounting the configured agent JSX,
    * registering in the app's session registry, hydrating from the
    * timeline store when one is configured). An id that is already live
@@ -641,7 +631,7 @@ export interface AppHarnessProtocol<P = unknown> {
    * framework's job.
    */
   /**
-   * The built-in credentials harness (ADR 107) — the gateway's instance when
+   * The built-in credentials harness — the gateway's instance when
    * this app is hosted by one, otherwise this app's own. Always present.
    */
   readonly credentials: CredentialsHarnessProtocol;
@@ -653,7 +643,7 @@ export interface AppHarnessProtocol<P = unknown> {
    *
    * `close()` is the gentle verb: the session ends, its durable
    * {@link SessionRecord} survives as history, and its DETACHED tasks keep
-   * running by contract (ADR 68). `destroySession` is the other end: the
+   * running by contract. `destroySession` is the other end: the
    * session and its live spawn subtree are torn down, the work they were doing
    * is cancelled, and the durable record AND every per-harness store scope are
    * deleted.
@@ -669,7 +659,7 @@ export interface AppHarnessProtocol<P = unknown> {
    *      its OWN scope in its OWN store (timeline log, knob and state
    *      partitions), across the subtree, while the bridges are still mounted.
    *      Without this the record goes and the conversation stays, and the next
-   *      session created with that id hydrates it back (checkpointing §6). A
+   *      session created with that id hydrates it back. A
    *      failed drop fails the destroy.
    *   4. **Dispose the subtree** through the same teardown a genuine session end
    *      uses (`onSessionClose` fires, live registry entries drop).
@@ -842,7 +832,7 @@ export interface AppHarnessProtocol<P = unknown> {
    * arriving together against an evicted session remount it once.
    *
    * REJECTION SEMANTICS — the honest oddity: if an `onInterruptedExecution` policy
-   * throws (execution-resume.md §3.2), this REJECTS, but the rejection signals the
+   * throws, this REJECTS, but the rejection signals the
    * POLICY failed, not the resume. The session already opened, is live, and a retry
    * returns it (the mark + build ran before the callback). Side-effect-persisted-
    * despite-reject is deliberate — the same posture as a rejected persist leaving an

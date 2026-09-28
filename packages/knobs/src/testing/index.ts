@@ -1,12 +1,10 @@
 /**
  * `@agentick/knobs/testing` — stub factory for tests.
  *
- * Per ADR 27, each harness package ships its own `/testing` subpath
+ * Each harness package ships its own `/testing` subpath
  * with a stub factory. Adopters compose their test bridges by importing
  * from each harness's testing subpath, or use the convenience
  * `fakeBridges()` from `agentick/testing`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";

@@ -30,7 +30,6 @@
  * events are no-ops. After completion, the failure counter resets.
  *
  * @see ./auto-elect.ts (the bind-race primitive)
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §8.a
  */
 
 import {

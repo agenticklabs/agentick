@@ -27,7 +27,7 @@ export const TASK_STATUS_CHANNEL = "task-status" as const;
 export const TASK_PROGRESS_CHANNEL = "task-progress" as const;
 
 /**
- * Opening frame of the `task-status` channel (ADR 87 / the K8s watch-list
+ * Opening frame of the `task-status` channel (the K8s watch-list
  * model). A fresh subscriber receives this FIRST — the full set of current
  * tasks — before any live delta, so a late/reconnecting client renders the
  * existing task list instead of only tasks that transition after it joined.

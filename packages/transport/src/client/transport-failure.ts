@@ -18,8 +18,6 @@
  * ```ts
  * reject(transportError({ kind: "connection", message: "connect failed", cause: err }));
  * ```
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { isTransportError, type TransportError } from "@agentick/spec";

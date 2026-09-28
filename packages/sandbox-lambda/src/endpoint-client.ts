@@ -1,6 +1,6 @@
 /**
  * `EndpointClient` — the near-side HTTP+WebSocket client that reaches the
- * in-VM sandbox-agent over the microVM endpoint (ADR 60).
+ * in-VM sandbox-agent over the microVM endpoint.
  *
  * Each {@link SandboxHandle} op becomes a request to the agent: fs ops are
  * request/response JSON over HTTP(S); `exec` opens a WebSocket, maps output
@@ -15,8 +15,6 @@
  * lives server-side) and never projected to the browser. A `null` token means
  * loopback / direct mode (tests hitting `http://127.0.0.1:<port>`) — no auth
  * headers are attached.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { WebSocket } from "ws";

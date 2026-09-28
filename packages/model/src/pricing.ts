@@ -1,5 +1,5 @@
 /**
- * Usage → cost accounting (#186). The pricing spine — a thin PROJECTION
+ * Usage → cost accounting. The pricing spine — a thin PROJECTION
  * over the ModelInfo registry (`./model-info.ts`), so there is ONE
  * source of numbers. `SEED_PRICING` is `SEED_MODELS` mapped to its
  * `pricing` rows; `resolvePricing` lifts a pricing-only table back into
@@ -10,13 +10,13 @@
  * cost?.totalUSD; // undefined when the model isn't in the table
  * ```
  *
- * Relies on the NORMATIVE UsageStats rule (#186): `cachedInputTokens` /
+ * Relies on the NORMATIVE UsageStats rule: `cachedInputTokens` /
  * `cacheCreationTokens` are SUBSETS of `inputTokens`.
  *
  * // TODO(trail-budget-guard): maxCost analog of maxTicks — a send-level
  * // bound folding estimateCost over execution results.
  * // TODO(trail-principal-quotas): per-principal aggregation keyed by the
- * // ADR 48 scope key (BYOK/cluster story).
+ * // principal scope key (BYOK/cluster story).
  * // TODO(trail-devtools-cost): surface CostEstimate on executor events.
  */
 

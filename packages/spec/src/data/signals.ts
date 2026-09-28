@@ -1,5 +1,5 @@
 /**
- * Runtime signal family — `log` + `progress` firewall types (ADR 64).
+ * Runtime signal family — `log` + `progress` firewall types.
  *
  * Signals are **out-of-band diagnostics + liveness**, orthogonal to
  * model-IR content. A component (a tool via `ctx.log` / `ctx.progress`,
@@ -14,8 +14,6 @@
  * These are firewall types — they cross the wire to the client, so they
  * live in `@agentick/spec` (the shared vocabulary), NOT in any
  * harness package.
- *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
 import type { EventQuery } from "./events.js";
@@ -61,7 +59,7 @@ export type ProgressToken = string | number;
  * - `data`    — arbitrary JSON-serializable diagnostic payload.
  * - `logger`  — optional logical channel name (the MCP wire `logger`).
  * - `traceId` — active trace id when a span was in scope at emission
- *   (ADR 64/78 correlation). The join between a bus-log and its
+ *   (log/trace correlation). The join between a bus-log and its
  *   provider-trace: a subscriber (or an OTel-log bridge) reads these to
  *   land the log line on the same trace as its span. Absent when telemetry
  *   is off or no span was active. Wire projections that don't carry trace

@@ -1,7 +1,6 @@
 /**
  * The **session wire proxy** — the mapped type that DERIVES the client session
- * handle's namespace methods directly from the `WireMethods` registry (B2 slice
- * 4, `docs/proposals/v2/client-handles.md` §"SLICE-4 SPEC v2"). The other half of
+ * handle's namespace methods directly from the `WireMethods` registry. The other half of
  * "handle = WIRE PROXY + VIEW FACTORY".
  *
  * A wire row `"<ns>/<method>": { params; result }` whose params carry a bound
@@ -25,9 +24,6 @@
  * (`spec/src/__tests__/wire-proxy.type.spec.ts`) pin namespace enumeration,
  * per-row param/result inference, and typo-rejection so IntelliSense dying in a
  * future refactor breaks CI rather than vibes.
- *
- * @see docs/proposals/v2/client-handles.md §"SLICE-4 SPEC v2"
- * @see docs/proposals/v2/guide-wire-and-client.md §1
  */
 
 import type { WireMethod, WireParams, WireResult } from "../wire/params.js";

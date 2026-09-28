@@ -3,8 +3,6 @@
  * context assembly, collect, the placement check and the formatter pass. A
  * compiler implements four members: `createMount`, `renderHost`,
  * `replaceRoot`, `release`.
- *
- * @see docs/site/specs/render-rule.md §3.2
  */
 
 import { Effect } from "effect";
@@ -194,7 +192,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
     );
   }
 
-  /** The Effect-canonical surface (ADR 77); `renderTree` is its Promise facade. */
+  /** The Effect-canonical surface; `renderTree` is its Promise facade. */
   get fx(): CompilerFx {
     return {
       ...super.fx,

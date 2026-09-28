@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.gates` to the client `SessionHandle`.
+ * Contribute `session.gates` to the client `SessionHandle`.
  *
  * Importing `@agentick/gates/client` both TYPES the slot (`declare module`)
  * and REGISTERS the runtime factory, so `client.session(id).gates`

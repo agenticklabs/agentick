@@ -1,5 +1,5 @@
 /**
- * Command hook-name derivation (ADR 80) — the pure, registry-agnostic core
+ * Command hook-name derivation — the pure, registry-agnostic core
  * shared by BOTH sides of the wire: the server (`CommandRegistry` →
  * `CommandHooks` in `@agentick/runtime`) and the client (`WireMethods` →
  * typed hooks in `@agentick/client-core`). One generic, zero duplication.
@@ -9,8 +9,6 @@
  * own ambient context (`RuntimeContext` on the server, a wire context on the
  * client). Spec must NOT depend on runtime — hence `Ctx` carries no
  * runtime-flavored default.
- *
- * @see docs/proposals/v2/blueprint/ ADR 80 — command lifecycle hooks
  */
 
 import type { HandlerVerdict } from "../data/outcomes.js";
@@ -48,7 +46,7 @@ export type Pascal<S extends string> = S extends `${infer A}:${infer B}`
 // ============================================================================
 
 /**
- * A before-hook (ADR 80 §4): receives the command's input plus the ambient
+ * A before-hook: receives the command's input plus the ambient
  * context. Return the reshaped input to **transform**, `void` to
  * **observe/passthrough**, or `throw` to **veto** (the op aborts with the
  * thrown error — no verdict DSL).
@@ -88,7 +86,7 @@ export type AfterHook<Out, Ctx = unknown> = (
 // stop-on-bad-content.
 
 /**
- * A chunk **observer** (ADR 80 Phase 2) — a non-altering tap over a streaming
+ * A chunk **observer** — a non-altering tap over a streaming
  * command's items. Runs in order between each body emit and the downstream
  * sink; its return value is ignored (the original chunk always proceeds
  * unchanged). Use for metrics, logging, progress. To alter/drop/coalesce, use a
@@ -97,7 +95,7 @@ export type AfterHook<Out, Ctx = unknown> = (
 export type ChunkObserver<Chunk, Ctx = unknown> = (chunk: Chunk, ctx: Ctx) => void | Promise<void>;
 
 /**
- * A chunk **transform** (ADR 80 Phase 2) — a stateful map over a streaming
+ * A chunk **transform** — a stateful map over a streaming
  * command's items. `onChunk` receives each chunk plus an `emit` callback; call
  * `emit` zero times to BUFFER (coalesce), once for a 1:1 map, or many for
  * fan-out. `onFlush` (optional) fires ONCE at the terminal boundary — after the
@@ -112,7 +110,7 @@ export interface ChunkTransform<Chunk, Ctx = unknown> {
 }
 
 /**
- * A per-chunk interceptor (ADR 80 Phase 2) — the discriminated union a
+ * A per-chunk interceptor — the discriminated union a
  * streaming command's `on<Verb>Chunk` hook (and its `def.chunk` option) accepts.
  * Shape-discriminated: an `{ observe }` object is a {@link ChunkObserver} tap; an
  * `{ onChunk }` object is a {@link ChunkTransform} map. Multiple interceptors
@@ -161,7 +159,7 @@ export type RegistrarsOf<Reg, Ctx> = {
 };
 
 /**
- * The derived DECLARATIVE chunk-hook surface (ADR 80 Phase 2) — mints
+ * The derived DECLARATIVE chunk-hook surface — mints
  * `on<Pascal>Chunk?` ONLY for registry entries that carry a `chunk` field (i.e.
  * streaming commands declared via `commandStream`). A non-streaming `{ input;
  * output }` entry mints no chunk key, so the surface stays exact: only streams
@@ -204,7 +202,7 @@ export type GuardDecision<In, Out, Ctx = unknown> = (
 
 /**
  * The derived DECLARATIVE guard surface over ANY registry keyed
- * `{ input; output }` (ADR 93) — the `guards:` bag's type, sibling of
+ * `{ input; output }` — the `guards:` bag's type, sibling of
  * {@link HooksOf}. Keys are the command id PascalCased then un-capitalized
  * (`"timeline:append"` → `timelineAppend`), so a guard bag reads as a list of
  * verbs rather than `on…`-prefixed lifecycle points: guards are not lifecycle
@@ -252,7 +250,7 @@ export type CommandsOf<Reg, NS extends string> = Extract<keyof Reg, `${NS}:${str
 export type VerbOf<K extends string, NS extends string> = K extends `${NS}:${infer V}` ? V : never;
 
 /**
- * The DROP-LAYER declarative hook surface for one namespace (ADR 93) — the
+ * The DROP-LAYER declarative hook surface for one namespace — the
  * `hooks:` bag inside a `defineX(...)`. Same before/after pairs {@link HooksOf}
  * mints, keyed by the bare verb (`onBeforeAppend`) instead of the discriminated
  * command (`onBeforeTimelineAppend`).
@@ -270,7 +268,7 @@ export type NamespaceHooksOf<Reg, NS extends string, Ctx> = {
 };
 
 /**
- * The DROP-LAYER declarative guard surface for one namespace (ADR 93) — the
+ * The DROP-LAYER declarative guard surface for one namespace — the
  * `guards:` bag inside a `defineX(...)`. Keyed by the bare verb (`append`)
  * instead of the discriminated command (`timelineAppend`).
  */
@@ -288,7 +286,7 @@ export type NamespaceGuardsOf<Reg, NS extends string, Ctx> = {
 
 /**
  * Resolve a command's op name (`"<surface>:command:<verb>"`) to its
- * `[onBefore…, onAfter…]` hook names (ADR 80 §5). Strips the `:command:`
+ * `[onBefore…, onAfter…]` hook names. Strips the `:command:`
  * infix to the canonical `"<who>:<what>"`, then PascalCases (splitting on `:`,
  * `/`, AND `-`). The runtime twin of the type-level `Pascal` — they MUST agree,
  * so `deriveHookNames("tool:command:dispatch")` === `["onBeforeToolDispatch",
@@ -300,8 +298,8 @@ export function deriveHookNames(opName: string): [string, string] {
 }
 
 /**
- * Resolve a streaming command's op name to its per-chunk hook name (ADR 80
- * Phase 2): `on<Pascal>Chunk`. The runtime twin of the type-level
+ * Resolve a streaming command's op name to its per-chunk hook name:
+ * `on<Pascal>Chunk`. The runtime twin of the type-level
  * `on${Pascal<K>}Chunk` {@link ChunkHooksOf} mints — they MUST agree, so
  * `deriveChunkHookName("model:command:generate_stream")` ===
  * `"onModelGenerateStreamChunk"`. `commandStream` reads THIS name to look up the
@@ -314,7 +312,7 @@ export function deriveChunkHookName(opName: string): string {
 /**
  * PascalCase a command id / verb — the exported runtime twin of the type-level
  * {@link Pascal}. `"timeline:append"` → `"TimelineAppend"`,
- * `"replaceProjection"` → `"ReplaceProjection"`. Used by the ADR-93 drop-layer
+ * `"replaceProjection"` → `"ReplaceProjection"`. Used by the drop-layer
  * desugaring to requalify a namespace-local key onto its discriminated command.
  */
 export function pascalOfCommand(command: string): string {
@@ -322,7 +320,7 @@ export function pascalOfCommand(command: string): string {
 }
 
 /**
- * Requalify a DROP-LAYER hook key onto its discriminated command name (ADR 93):
+ * Requalify a DROP-LAYER hook key onto its discriminated command name:
  * given the namespace (`"timeline"`) and a namespace-local key
  * (`"onBeforeAppend"`), yield the app-level key the interceptor cascade knows
  * (`"onBeforeTimelineAppend"`). The runtime twin of {@link NamespaceHooksOf}'s
@@ -346,7 +344,7 @@ export function qualifyNamespaceHookKey(namespace: string, key: string): string 
 }
 
 /**
- * Requalify a DROP-LAYER guard key onto its command's Pascal suffix (ADR 93):
+ * Requalify a DROP-LAYER guard key onto its command's Pascal suffix:
  * given the namespace (`"timeline"`) and a namespace-local verb (`"append"`),
  * yield the `ctx.op` value the op-scoped guard compares against
  * (`"TimelineAppend"`). An app-level guard key (`"timelineAppend"`) is
@@ -373,9 +371,8 @@ function pascalOfOpName(opName: string): string {
 /**
  * Parse a hook key (`onBefore<Pascal>` / `onAfter<Pascal>` / `on<Pascal>Chunk` /
  * bare `on<Pascal>`) into its `{ kind, command }`. Recognizes `onBefore` /
- * `onAfter` (one-sided sugar), the `on<Suffix>Chunk` per-chunk interceptor
- * (ADR 80 Phase 2), and the bare `on<Suffix>` (full-middleware `on<Command>`,
- * ADR 83 amendment). Returns `undefined` for a non-hook key (defensive).
+ * `onAfter` (one-sided sugar), the `on<Suffix>Chunk` per-chunk interceptor,
+ * and the bare `on<Suffix>` (full-middleware `on<Command>`). Returns `undefined` for a non-hook key (defensive).
  */
 export function parseHookKey(
   key: string,

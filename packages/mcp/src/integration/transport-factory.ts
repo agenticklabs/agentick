@@ -1,17 +1,13 @@
 /**
- * `TransportFactory` — deferred-construction transport for `withMCP`
- * (#154). Lets adopters synthesize a transport at session-install
- * time using session-bound resources (the elicit binding, the
- * harness's substrate scope, etc.) without writing the plumbing
- * themselves.
+ * `TransportFactory` — deferred-construction transport for `withMCP`. Lets adopters synthesize a
+ * transport at session-install time using session-bound resources (the elicit binding, the
+ * harness's substrate scope, etc.) without writing the plumbing themselves.
  *
- * The canonical use case is OAuth-over-HTTP: the SDK's HTTP transport
- * accepts an `OAuthClientProvider` whose `redirectToAuthorization`
- * needs to surface the auth URL through the session's elicit harness
- * (#134b). Pre-factory, adopters had to construct the
- * `DefaultOAuthProvider` themselves and pass `elicit: installer.elicitation.elicit`
- * into it — boilerplate they shouldn't write per session. The factory
- * pattern moves the wiring into `withMCP`'s install path.
+ * The canonical use case is OAuth-over-HTTP: the SDK's HTTP transport accepts an
+ * `OAuthClientProvider` whose `redirectToAuthorization` needs to surface the auth URL through the
+ * session's elicit harness. Pre-factory, adopters had to construct the `DefaultOAuthProvider`
+ * themselves and pass `elicit: installer.elicitation.elicit` into it — boilerplate they shouldn't
+ * write per session. The factory pattern moves the wiring into `withMCP`'s install path.
  *
  * Non-OAuth transports still work — adopters who pre-construct a
  * stdio / in-memory / pre-authenticated HTTP transport pass it as
@@ -88,7 +84,7 @@ export interface TransportFactoryDeps {
   readonly sessionId: string;
 
   /**
-   * The session's owning principal (ADR 48), when it has one.
+   * The session's owning principal, when it has one.
    *
    * For attribution without a store lookup — an in-process server whose handlers need
    * to know WHO but not to act AS them:

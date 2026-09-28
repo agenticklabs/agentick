@@ -2,8 +2,6 @@
  * Client protocol — the TypeScript contract a `@agentick/client-core`-
  * style client exposes. Multiple impls conform; the wire defined in
  * `@agentick/spec/wire/` is the language-agnostic contract beneath.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export * from "./state.js";

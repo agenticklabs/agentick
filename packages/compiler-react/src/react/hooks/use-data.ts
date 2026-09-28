@@ -18,8 +18,6 @@
  *
  * Non-React compilers (Angular, Vue, signal-based) compose the same
  * primitives into their own async idiom.
- *
- * @see packages/spec/src/protocol/hook-bridges.ts §DataBridge
  */
 
 import type { DataResolveOptions } from "@agentick/spec";

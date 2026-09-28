@@ -63,7 +63,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && cp src/supervisor.mjs dist/supervisor.mjs",
+    "build": "node ../../scripts/build-package.mjs && cp src/supervisor.mjs dist/supervisor.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint src/",
     "format:check": "oxfmt --check src/",

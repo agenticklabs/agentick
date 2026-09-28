@@ -21,7 +21,7 @@
  *                     a per-execution loop bridge is tracked live).
  *   - `audit`       — optional sink for the host `.override()` escape.
  *
- * Tick-end evaluation is DRIVEN (ADR 67), not subscribed: the session's
+ * Tick-end evaluation is DRIVEN, not subscribed: the session's
  * continuation decision (`session.notifyLifecycle`) calls
  * {@link handleTickEnd} with the settled {@link TickResult} once per
  * tick. A blocking gate holds the loop open by calling `continueAfterTick`
@@ -31,7 +31,6 @@
  *
  * @see ./descriptor.ts (pure descriptor types + `gate()`)
  * @see ./react/use-gate.ts (React front-end)
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { Effect } from "effect";
@@ -83,9 +82,7 @@ export interface LoopControlSeam {
  * validation, audit, channel projection, persistence — that gates borrow
  * from knobs. If a third cell-shaped harness appears (sampling? roots?),
  * extract the cell as its own substrate primitive and make BOTH knobs and
- * gates compositions over it (stratification, not separation). Ruled
- * deliberate composition 2026-07-24 — see
- * docs/proposals/v2/three-audiences-plan.md "value-cell stratification".
+ * gates compositions over it (stratification, not separation).
  */
 export type GateKnobs = Pick<KnobsHarnessProtocol, "register" | "set" | "get" | "subscribe" | "fx">;
 
@@ -154,7 +151,7 @@ export interface GatesControllerDeps {
    */
   readonly audit?: (event: GateOverrideAudit) => void;
   /**
-   * Optional parent (inherited) gate layer (ADR 34 cascade). Its gates
+   * Optional parent (inherited) gate layer (the cascade). Its gates
    * fall through into this controller's reads (`get` / `list`, self
    * shadows parent by name) and are evaluated by THIS controller's
    * tick-end pass — the parent owns no tick-end source of its own; a
@@ -488,7 +485,7 @@ export class GatesController {
   // ─────────── The single wiring logic (shared by both front-ends) ───────────
 
   /**
-   * Evaluate every registered gate against a settled tick (ADR 67).
+   * Evaluate every registered gate against a settled tick.
    * Driven by `session.notifyLifecycle` once per tick-end. Serial — the
    * caller awaits it, so async verified predicates are awaited in order
    * (deterministic, matches v1 lifecycle semantics). A blocking gate

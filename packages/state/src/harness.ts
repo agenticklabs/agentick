@@ -9,7 +9,7 @@
  *   Sync surface   — get / has / list / subscribe / subscribeAll.
  *                     Reads the sync {@link View} (the store's read
  *                     cache); no envelopes.
- *   Async surface  — set / delete / update. Declared commands (ADR 51): each
+ *   Async surface  — set / delete / update. Declared commands: each
  *                     runs through `runOperation` with canonical
  *                     naming; the terminal envelope IS the change-event
  *                     audit; the same verbs are inbox-addressable over
@@ -17,11 +17,10 @@
  *                     with zero routing code.
  *
  * Checkpoint — `persist()` flushes write-behind to the store, `hydrate()`
- * rebuilds the projection from it (checkpointing §3.2). `branch()` copies
- * another session's partition onto this one — the fork transport
- * (checkpointing §5).
+ * rebuilds the projection from it. `branch()` copies another session's
+ * partition onto this one — the fork transport.
  *
- * Storification (data-layer plan §3.5) — the near-identical twin of knobs.
+ * Storification — the near-identical twin of knobs.
  * State is store-derived AND store-persisted: a durable {@link StateStore}
  * of `{ scope, key, value }` cells is the authority, and a synchronous
  * {@link View} is its read cache (reads never touch the async store).
@@ -32,9 +31,6 @@
  * `View` (they were three hand-rolled fields). State has no client-facing
  * channel, so nothing projects the change stream to the wire today (see the
  * `state-deltas` TODO).
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  */
 
 import { Effect } from "effect";
@@ -82,7 +78,7 @@ import {
  */
 export interface StateHarnessOptions extends BaseHarnessOptions<unknown, "state"> {
   /**
-   * Durable backing for state VALUES (data-layer plan §3.5, Phase 3). Defaults
+   * Durable backing for state VALUES. Defaults
    * to a fresh per-harness in-memory {@link createStateStore}. It is the durable
    * truth, the synchronous {@link View} is its sync read cache (reads never
    * touch the store). Injecting a durable adapter (Postgres, …) is how state
@@ -128,7 +124,7 @@ export class StateHarness
   >;
 
   /**
-   * Declared commands (ADR 51) — pure layer logic in the handlers; the
+   * Declared commands — pure layer logic in the handlers; the
    * registry owns construction, routing, and enumeration.
    */
   readonly set: (input: StateSetInput) => Promise<void>;
@@ -136,7 +132,7 @@ export class StateHarness
   readonly update: (input: StateUpdateInput) => Promise<void>;
 
   /**
-   * The Effect-canonical twin (ADR 77). An in-process caller composes
+   * The Effect-canonical twin. An in-process caller composes
    * `yield* state.fx.set(...)` and stays in ONE fiber tree, so the resulting
    * op keeps the ambient `tickId` / `parentOpId`; the plain `state.set(...)`
    * Promise methods are the derived edge facade. Both dispatch the SAME
@@ -266,7 +262,7 @@ export class StateHarness
   }
 
   /**
-   * Subscribe to the typed change stream (ADR 75 notify seam). Each set /
+   * Subscribe to the typed change stream (the notify seam). Each set /
    * delete emits a `ChangeEvent` (`{ key, value?, prev? }`) carrying the
    * delta — set → add/update, delete → remove. Read-only and
    * fire-and-forget; the push twin of the bare `subscribe` render-ping.
@@ -300,7 +296,7 @@ export class StateHarness
   /**
    * The durability barrier: writes go through eagerly and off the critical
    * path, so this awaits the ones still in flight and rethrows the first that
-   * failed — which is what aborts the caller's unmount (checkpointing §3.2).
+   * failed — which is what aborts the caller's unmount.
    */
   async persist(_ctx: PersistCtx): Promise<void> {
     await this.view.flush();
@@ -321,7 +317,7 @@ export class StateHarness
 
   /**
    * Copy the source session's cells onto this harness's own partition — the
-   * fork transport (checkpointing §5). Store-layer only: the projection is left
+   * fork transport. Store-layer only: the projection is left
    * alone because the fork path always follows `branch` with a `hydrate`.
    *
    * Idempotent by a non-empty own partition, so a retried fork does not
@@ -337,7 +333,7 @@ export class StateHarness
   }
 
   /**
-   * Delete this harness's partition — the destroy transport (checkpointing §6).
+   * Delete this harness's partition — the destroy transport.
    * The store is shared app-wide, so only the cells this scope owns go; a
    * sibling session's partition is untouched. The projection is left alone
    * because destroy unmounts the session immediately after.

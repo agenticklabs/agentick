@@ -27,8 +27,6 @@
  *     socket), leaving it for another `upgrade` listener or Node's own
  *     unhandled-upgrade teardown. Destroying it here would kill every other
  *     websocket consumer sharing the server.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { Server as HttpServer, IncomingMessage } from "node:http";
@@ -80,7 +78,7 @@ export interface WebSocketServerOptions extends Omit<WebSecurityOptions, "csrf">
   readonly ownsServer?: boolean;
   /**
    * Stable id of the owning `ServerTransport`, threaded into the
-   * `gateway:accept` op's `ConnectionInfo.transportId` (ADR 84 §4). The
+   * `gateway:accept` op's `ConnectionInfo.transportId`. The
    * `webSocketServerTransport` wrapper passes its own id; a direct caller may
    * override it. Defaults to `"websocket"`.
    */
@@ -89,7 +87,7 @@ export interface WebSocketServerOptions extends Omit<WebSecurityOptions, "csrf">
   /** Idle ping interval in ms. WS-level ping/pong, not application ping. */
   readonly heartbeatIntervalMs?: number;
   /**
-   * Ingress authentication (ADR 34/51 §4.1, ADR 61) — runs ONCE per
+   * Ingress authentication — runs ONCE per
    * connection at upgrade time via the shared ingress helper. Token
    * extracted from `Authorization: Bearer ...` (and, only when
    * `allowQueryToken` is set, `?token=`). Rejection destroys the socket

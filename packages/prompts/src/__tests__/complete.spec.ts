@@ -172,7 +172,7 @@ describe("PromptsHarness.complete — the resolved arm", () => {
     // once: it side-cars like a function and keeps its own registry name. The
     // door runs it — same resolver, one fewer hop than answering `ref`.
     const jobs = defineCompletion(
-      "knowify.jobs",
+      "acme.jobs",
       completeFromAsync(() => ["Miller Residence"]),
     );
     const h = makeHarness();
@@ -202,14 +202,14 @@ describe("PromptsHarness.complete — the ref arm", () => {
       declaration: definePrompt({
         name: "byref",
         description: "…",
-        arguments: [{ name: "job", complete: "knowify.jobs" }],
+        arguments: [{ name: "job", complete: "acme.jobs" }],
         render: () => "…",
       }),
     });
 
     expect(await h.complete({ name: "byref", argument: { name: "job", value: "Mil" } })).toEqual({
       kind: "ref",
-      completeRef: "knowify.jobs",
+      completeRef: "acme.jobs",
     });
     await h.close();
   });
@@ -252,7 +252,7 @@ describe("PromptsHarness.complete — the unavailable arm", () => {
       declaration: definePrompt({
         name: "byref",
         description: "…",
-        arguments: [{ name: "job", complete: "knowify.jobs" }],
+        arguments: [{ name: "job", complete: "acme.jobs" }],
         render: () => "…",
       }),
     });
@@ -268,7 +268,7 @@ describe("PromptsHarness.complete — the unavailable arm", () => {
     // A NAMED ref survives — it was always just a string on the record.
     expect(await h.complete({ name: "byref", argument: { name: "job", value: "" } })).toEqual({
       kind: "ref",
-      completeRef: "knowify.jobs",
+      completeRef: "acme.jobs",
     });
     await h.close();
   });

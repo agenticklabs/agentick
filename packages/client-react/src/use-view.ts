@@ -1,10 +1,9 @@
 /**
- * `useView` — the React binding for a handle's VIEW FACTORY (B2 slice 4).
+ * `useView` — the React binding for a handle's VIEW FACTORY.
  *
  * A view-capable handle (`session.timeline` today) mints ADDITIONAL concurrent
  * {@link FilteredView}s over its ONE wire subscription — each with its own filter
- * — via `handle.view(opts)` (`docs/proposals/v2/client-handles.md` §"SLICE-4
- * SPEC v2"). `useView` owns that view's React lifecycle: it mints the view once
+ * — via `handle.view(opts)`. `useView` owns that view's React lifecycle: it mints the view once
  * for a dep-set, subscribes to it via `useSyncExternalStore`, and CLOSES it on
  * unmount or when the deps change (the shared subscription survives for the
  * handle; only this projection is torn down — the `filteredView` fan-out).

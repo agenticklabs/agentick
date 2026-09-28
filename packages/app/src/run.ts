@@ -1,5 +1,5 @@
 /**
- * `run()` — one-shot execution (v1 parity, #171). The middle rung of
+ * `run()` — one-shot execution. The middle rung of
  * the ergonomics ladder:
  *
  *   generate({ model, messages })   — one model call, no tree, no loop
@@ -45,12 +45,12 @@ export interface RunOptions<P = unknown, R = AgentFn<P>> extends CreateAppOption
   /** Messages queued for the single execution. */
   readonly messages?: ReadonlyArray<SendMessageInput>;
   /**
-   * Seed the session's timeline before the run (#187) — the replay /
+   * Seed the session's timeline before the run — the replay /
    * eval loop: a previous session's persisted log
    * (`snapshot().bridges.timeline.persisted`) goes in here verbatim.
-   * Seeding pre-populates a store under the run's session id, so the ADR-93
+   * Seeding pre-populates a store under the run's session id, so the
    * genesis seam picks it up — seeding IS resuming.
-   * Implemented as a pre-populated store handed to the ADR 49 hydration
+   * Implemented as a pre-populated store handed to the hydration
    * path (no bespoke seeding machinery).
    */
   readonly history?: ReadonlyArray<TimelineEntry>;

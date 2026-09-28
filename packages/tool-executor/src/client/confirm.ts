@@ -1,5 +1,5 @@
 /**
- * Client-side tool-confirmation POLICY (stage 3).
+ * Client-side tool-confirmation POLICY.
  *
  * The executor's confirmation gate publishes tool confirmations as ordinary
  * ELICITATIONS with `hints.kind === "tool_confirmation"` (see the gate in

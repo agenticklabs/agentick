@@ -1,6 +1,6 @@
 /**
- * `useTransformModelInput` — a tree-side `transform` over the model call
- * (ADR 89 §4). A component INJECTS context into (or otherwise reshapes) the
+ * `useTransformModelInput` — a tree-side `transform` over the model call.
+ * A component INJECTS context into (or otherwise reshapes) the
  * projected model input in-path, from render state — the last-mile hook
  * between the compiled tree and the provider request.
  *
@@ -33,8 +33,6 @@
  *     },
  *   }),
  * );
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import type { AsyncMiddleware } from "@agentick/runtime";

@@ -1,5 +1,5 @@
 /**
- * Observability facet (ADR 64 + 78) — the ONE diagnostic surface every
+ * Observability facet — the ONE diagnostic surface every
  * ctx-shaped seam carries: structured `log`, sub-operation `trace`
  * spans, and `metrics`. Defined once here, landed flat on every ctx
  * ({@link ToolHandlerCtx}, the runtime interceptor ctx, the wire-handler
@@ -23,11 +23,11 @@
  * operation, minted inline). When the verb is part of the system's
  * contract, register a command (rung 4). Spans opened by `ctx.trace`
  * parent under the current operation span via the SAME ambient-fiber
- * mechanism the ADR-77 span tree uses (`Effect.withSpan` on the captured
+ * mechanism the op span tree uses (`Effect.withSpan` on the captured
  * runtime) — `trace` spans, `run` spans, and command spans share ONE
  * parenting path.
  *
- * ## Absorbed `log` (ADR 64)
+ * ## Absorbed `log`
  *
  * `log` used to be declared inline on {@link ToolHandlerCtx}; it is now a
  * member of THIS facet (a callable {@link Log} — see its docblock for the
@@ -43,8 +43,6 @@
  * metrics surface as every other ctx. (No `StoreCtx` exists yet; do not
  * create one for this.)
  *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
- * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
  * @verifiedBy packages/spec-conformance/src/observability.ts (runObservabilityCtxConformance)
  * @verifiedBy packages/runtime/src/__tests__/observability.spec.ts
  */
@@ -130,7 +128,7 @@ export interface Metrics {
 // ============================================================================
 
 /**
- * A structured `log` signal emitter — a CALLABLE OBJECT (ADR 64). Every form
+ * A structured `log` signal emitter — a CALLABLE OBJECT. Every form
  * below collapses to the SAME single bus emission (`<surface>:signal:log`,
  * one event per call); the level methods and `.with` are pure sugar over that
  * one primitive, so projections (MCP `notifications/message`, the agentick
@@ -162,7 +160,6 @@ export interface Metrics {
  * data passes through verbatim — the zero-break path every existing call site
  * takes.
  *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  * @see https://www.rfc-editor.org/rfc/rfc5424#section-6.2.1 (syslog severities)
  */
 export interface Log {
@@ -252,7 +249,7 @@ export function createLog(emit: LogEmit, bound?: Readonly<Record<string, unknown
  */
 export interface Observability {
   /**
-   * The structured `log` signal surface — a callable {@link Log} (ADR 64).
+   * The structured `log` signal surface — a callable {@link Log}.
    * ALWAYS present and ALWAYS live (independent of the telemetry switch):
    * emitting a bus event is always possible; whether a wire projects it is
    * the subscriber's concern. `ctx.log(level, data)` is the verbatim call
@@ -262,8 +259,6 @@ export interface Observability {
    * never throws. Not model-visible content (use the handler's return value
    * for that). The active trace/span id is stamped onto the emitted event
    * when a span is in scope, so logs correlate to their span in the backend.
-   *
-   * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
    */
   readonly log: Log;
 
@@ -278,7 +273,7 @@ export interface Observability {
    *
    * Passthrough when telemetry is off: `trace(name, fn)` just runs `fn`
    * with a no-op span and resolves with its value — zero span machinery.
-   * When on, the span parents under the current op span via the ADR-77
+   * When on, the span parents under the current op span via the
    * ambient-fiber mechanism (the ONLY parenting path).
    *
    * ```ts
@@ -287,8 +282,6 @@ export interface Observability {
    *   return db.search(q);
    * });
    * ```
-   *
-   * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
    */
   trace<T>(name: string, fn: (span: Span) => T | Promise<T>): Promise<T>;
 

@@ -1,6 +1,6 @@
 /**
- * `runStoreConformance` — the SHARED conformance skeleton for stores
- * (data-layer plan §3.5 P8). Extracted from the common structure of
+ * `runStoreConformance` — the SHARED conformance skeleton for stores.
+ * Extracted from the common structure of
  * `runTaskStoreConformance` (`@agentick/tasks`) and
  * `runTimelineStoreConformance` (`@agentick/timeline`): the options shape
  * (`label` / `factory` / `skip?` / `capabilities?`), the `setup` + `suite`
@@ -21,8 +21,6 @@
  *
  * Kept vitest-based (`describe`/`it`/`expect`) exactly like the per-store
  * suites it factors out.
- *
- * @see docs/proposals/v2/data-layer-plan.md §3.5
  */
 
 import { describe, expect, it } from "vitest";

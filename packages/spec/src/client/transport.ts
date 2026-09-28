@@ -5,8 +5,6 @@
  * `@agentick/transport-http`, `@agentick/transport-unix-socket`,
  * `@agentick/transport-multiplexer`, `@agentick/transport-mcp-client`)
  * implement it; the @agentick/client package consumes it.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"The `ClientTransport` interface"
  */
 
 import type { Cursor } from "../protocol/event-log.js";
@@ -48,7 +46,7 @@ export interface TransportCapabilities {
   /** Future: MessagePack / CBOR binary frames. */
   readonly binaryFrames: boolean;
   /**
-   * Media plane (ADR 88) — this transport implements the {@link
+   * Media plane — this transport implements the {@link
    * import("../data/media.js").MediaTransport} capability (opaque framed media
    * keyed by `(sessionId, streamId)`). Feature-detected by `@agentick/live`
    * before it opens an uplink/downlink. `false` on transports without a media
@@ -101,7 +99,7 @@ export interface ClientTransport {
    *
    * Cursor eviction surfaces by throwing a `TransportError` of kind
    * `protocol` (with a `cursorEvicted` cause) from the next iteration
-   * — loud failure per ADR 29 Phase C.
+   * — a loud failure, never a silent gap.
    */
   subscribe(scope: SubscriptionScope, query?: EventQuery, fromCursor?: Cursor): SubscriptionStream;
 

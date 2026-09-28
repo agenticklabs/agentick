@@ -2,9 +2,6 @@
  * Runtime declarations — non-context registrations attached to a
  * {@link RenderedTree}. The runtime can materialize, route, or invoke
  * these; they are NOT model-input content.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §RuntimeDeclarations
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type { CacheBoundary, ContentBlock, ToolExecutor } from "./content-blocks.js";
@@ -85,8 +82,6 @@ export type ToolExposure = "model" | "dispatch" | "runtime";
  * same-named client tool. This placement is a deliberate default, not a law:
  * it is tunable in `PRECEDENCE_RANK` (`@agentick/tool-executor`) should a
  * deployment want client tools to outrank the tree.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md §Layered config
  */
 export type ToolBinding =
   | { readonly scope: "runtime" }
@@ -167,7 +162,7 @@ export interface ToolAnnotations {
   /** `[V1-INHERITED]` Tool intent hint. */
   readonly intent?: "render" | "action" | "compute";
   /**
-   * Backlog F (internal-visibility.md) — this tool is INTERNAL: its `tool_use`
+   * Backlog F — this tool is INTERNAL: its `tool_use`
    * calls and `tool_result`s are stamped `internal` (client-hidden; the model
    * still reads them). Resolved via the session registry when a call is seen,
    * and inherited by the result. Distinct from `exposure` (reachability): an
@@ -562,8 +557,8 @@ export interface GroupInfo {
 
 /**
  * {@link GroupInfo}, in the tool namespace. The shape is namespace-agnostic on
- * purpose: prompts, resources and skills group the same way (MCP discussion
- * #1772 treats Group as one primitive across all three), and each namespace
+ * purpose: prompts, resources and skills group the same way (MCP treats
+ * Group as one primitive across all three), and each namespace
  * gets its own registry and wire key (`agentick/toolGroups`, …) when it lands.
  */
 export type ToolGroupInfo = GroupInfo;
@@ -673,7 +668,7 @@ export interface ResourceDeclaration {
 // ============================================================================
 
 /**
- * How a structured output is DELIVERED (three-audiences-plan §B2).
+ * How a structured output is DELIVERED.
  *
  *   - `"tool"` — inject a synthetic TERMINAL TOOL whose `inputSchema` IS the
  *     output schema; the model calls it to deliver the final answer, and the
@@ -709,7 +704,7 @@ export interface OutputDeclaration {
   readonly schema?: StandardSchemaV1;
   readonly mode?: "text" | "json" | "json_schema";
   /**
-   * Terminal-tool NAME for the `"tool"` strategy (three-audiences-plan §B2).
+   * Terminal-tool NAME for the `"tool"` strategy.
    * Defaults to `"submit_result"`. A tree tool of the same name SHADOWS the
    * terminal binding, so the loop throws `TerminalToolNameCollision` rather
    * than silently shadowing.
@@ -724,7 +719,7 @@ export interface OutputDeclaration {
 
 /**
  * The resolved structured-output directive threaded from the session to the
- * loop for one execution (three-audiences-plan §B2). Carries the LIVE
+ * loop for one execution. Carries the LIVE
  * `StandardSchemaV1` (in-process only — same tolerance as the other
  * non-serializable `RunExecutionInput` refs; `output` never crosses the wire
  * by construction). Sourced from `SendInput.output` (send-level, redefined)
@@ -763,7 +758,7 @@ export interface MCPDeclaration {
 // ============================================================================
 
 /**
- * The model a render declares for its step (ADR 56): a ref to the live model
+ * The model a render declares for its step: a ref to the live model
  * on the mount's `ModelBridge`. One per step; last wins in tree order.
  */
 export interface ModelDeclaration {
@@ -798,7 +793,6 @@ export interface ModelDeclaration {
  * The declaration is pure, serializable data — it crosses the spec firewall
  * unchanged and projects verbatim to {@link import("../protocol/executor.js").ProviderToolWire}.
  *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  * @see import("../protocol/executor.js").ProviderToolWire — the wire twin
  */
 export interface ProviderToolDeclaration {
@@ -846,7 +840,7 @@ export interface RuntimeDeclarations {
   readonly outputs?: readonly OutputDeclaration[];
   readonly mcp?: readonly MCPDeclaration[];
   /**
-   * Tree-declared model for the tick (ADR 56). Single — one model per
+   * Tree-declared model for the tick. Single — one model per
    * model call. When a tree nests several `<Model>` declarations, the
    * collector keeps the nearest-scope / last-wins one. Absent ⇒ the loop
    * falls back to the send/session executor+target.

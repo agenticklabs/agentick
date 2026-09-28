@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.state` to the client `SessionHandle`.
+ * Contribute `session.state` to the client `SessionHandle`.
  *
  * Importing `@agentick/state/client` both TYPES the slot (`declare module`)
  * and REGISTERS the runtime factory, so `client.session(id).state`

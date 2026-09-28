@@ -1,5 +1,5 @@
 /**
- * The credentials harness's typed refusals (ADR 107).
+ * The credentials harness's typed refusals.
  *
  * All three exist so a credential failure is LOUD and located. The failure this
  * package was reshaped to prevent was a silent one: a lookup that returned

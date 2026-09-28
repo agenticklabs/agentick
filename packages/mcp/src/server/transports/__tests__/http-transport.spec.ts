@@ -372,7 +372,7 @@ describe("httpTransport — HTTP auth pre-gate (RFC 9728 challenge)", () => {
     await transport.close();
   });
 
-  it("emits the admission-failure event when the pre-gate writes a 401 (ADR 92 §Family 1.3)", async () => {
+  it("emits the admission-failure event when the pre-gate writes a 401", async () => {
     // The pre-gate is the last place holding the connection shape before the
     // transport writes the challenge and drops the request, so the rejection
     // must leave a trace there — otherwise a probing client is invisible.
@@ -479,7 +479,7 @@ describe("httpTransport — HTTP auth pre-gate (RFC 9728 challenge)", () => {
     await transport.close();
   });
 
-  it("forwards the pre-gate identity onto the initialize crossing op (ADR 92 §Slice A)", async () => {
+  it("forwards the pre-gate identity onto the initialize crossing op", async () => {
     // The pre-gate authenticated the crossing and forward-derived its identity
     // onto `McpConnectionInfo.authenticatedUser`; the accept path then stamps it
     // on the `mcp:command:initialize` op scope, so the connection's whole audit

@@ -2,8 +2,7 @@
  * Substrate-level error classes — journal, inbox, message-handler,
  * lifecycle-handler failures.
  *
- * Migrated from POJO `_tag` unions to the `AgentickError` class
- * hierarchy per ADR 41. Each domain has an abstract intermediate
+ * Part of the `AgentickError` class hierarchy. Each domain has an abstract intermediate
  * (`JournalError`, `InboxError`, `MessageHandlerError`) plus concrete
  * subclasses; single-tag `LifecycleHandlerError` is concrete directly
  * under `AgentickError`.
@@ -156,7 +155,7 @@ registerAgentickError("InvalidPayload", InvalidPayload);
 export type MessageHandlerErrorChannel = HandlerError | InvalidPayload;
 
 /**
- * Construction-time command mis-declaration (ADR 51) — duplicate verb,
+ * Construction-time command mis-declaration — duplicate verb,
  * or a verb whose prefix doesn't match the declaring harness's
  * surface. Programmer error, thrown from `BaseHarness.command()`.
  */

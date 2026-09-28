@@ -1,5 +1,5 @@
 /**
- * §The {@link Observability} facet contract (ADR 64/78). Any ctx-shaped
+ * The {@link Observability} facet contract. Any ctx-shaped
  * surface that carries the facet — {@link import("@agentick/spec").ToolHandlerCtx}
  * (in-process + MCP), a wire-handler ctx, the runtime interceptor ctx —
  * passes this suite to claim the facet is landed correctly and FLAT.
@@ -24,8 +24,6 @@
  * the MCP NO-WIRE-LEAK rule (trace/metrics never touch the bus) — are
  * asserted in the owning package's integration tests, where a real
  * runtime + spy bus are available.
- *
- * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
  */
 
 import { describe, expect, it } from "vitest";

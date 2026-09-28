@@ -5,13 +5,13 @@ import { useLifecycleDispatch } from "../lifecycle-context.js";
 /**
  * `useOnModelGenerateEnd` — register a callback fired when a model
  * call finishes successfully (`model:generate` /
- * `model:generate_stream`, ADR 89 §1). A provider failure surfaces via
+ * `model:generate_stream`). A provider failure surfaces via
  * `useOnError` (`phase: "model"`) instead. Projected from
  * `onAfterModelGenerate[Stream]` via the session's per-send
- * call-scoped forwarders (ADR 89 §4).
+ * call-scoped forwarders.
  *
  * Fires on BOTH tick paths (streaming `model:generate_stream` and the
- * non-streaming `fx.run` composing through `model:generate`, ADR 89 §1);
+ * non-streaming `fx.run` composing through `model:generate`);
  * see `useOnModelGenerateStart`.
  *
  * No catch-up.

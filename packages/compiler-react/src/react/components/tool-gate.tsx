@@ -1,5 +1,5 @@
 /**
- * `<ToolGate>` — the declarative confirm-dialog example (ADR 89 §4). A
+ * `<ToolGate>` — the declarative confirm-dialog example. A
  * component that GATES the model's tool calls behind a confirmation flow,
  * rendering nothing itself: it installs a {@link useGuardToolDispatch} guard
  * that, for the matched tool(s), awaits `confirm` and admits (`"proceed"`) or
@@ -29,8 +29,6 @@
  *     />
  *   );
  * }
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import type { DispatchInput } from "@agentick/spec";

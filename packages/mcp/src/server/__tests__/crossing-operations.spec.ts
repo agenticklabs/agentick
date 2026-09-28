@@ -1,5 +1,5 @@
 /**
- * ADR 92 §Slice A — MCP server request crossings ARE operations.
+ * MCP server request crossings ARE operations.
  *
  * Every assertion here drives the REAL wire: an in-memory transport pair, a
  * real SDK `Client` on the far side, and the harness's own bus + journal as the

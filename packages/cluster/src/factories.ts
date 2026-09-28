@@ -1,15 +1,12 @@
 /**
- * Factory type aliases for each cluster seam. Per ADR 31's
- * `Factory<R, P>` primitive — every `defineClusterX(impl)` helper
+ * Factory type aliases for each cluster seam (the `Factory<R, P>`
+ * primitive) — every `defineClusterX(impl)` helper
  * returns one of these.
  *
  * The parent type per factory varies: transport/membership/
  * partitioning/journal/codec all receive a `ClusterParent`-shaped
  * shell during construction. The shell is provided by the
  * top-level cluster factory body when it composes the seams.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md (Factory<R, P>)
  */
 
 import type { ClusterCodec } from "./codec.js";

@@ -1,6 +1,6 @@
 /**
  * `PromiseView<T>` — the Promise-typed edge view of an Effect-canonical
- * harness surface (ADR 77, the dual-typed edge).
+ * harness surface (the dual-typed edge).
  *
  * v2's operation spine composes as one Effect fiber tree; a harness's
  * **canonical** surface is therefore Effect-returning (its `.fx` twin —
@@ -28,10 +28,8 @@
  * to invent an error channel.
  *
  * This is the *type-level* dual of `liftToEffect` in `@agentick/utils`
- * (the *runtime* boundary bridge, ADR 45): one maps the value across the
+ * (the *runtime* boundary bridge): one maps the value across the
  * Effect⇄Promise edge, the other maps the type.
- *
- * @see docs/proposals/v2/blueprint/77-operation-spine-and-dual-typed-edge.md
  */
 
 import type { Effect } from "effect";

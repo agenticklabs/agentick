@@ -8,8 +8,6 @@
  * `ChannelSeed`); this module is the SUBSCRIBER side — the one query a
  * client-side channel consumer needs, mirroring `logEventQuery()` /
  * `progressEventQuery()` in `./signals.ts`.
- *
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md §Channels
  */
 
 import type { EventQuery } from "./events.js";
@@ -51,8 +49,6 @@ export function channelEventQuery(channel: string): EventQuery {
  * and, on `sub/subscribe`, prepends `channelSnapshotPayload()` as the first
  * frame a fresh subscriber receives — before any live delta (the K8s
  * `sendInitialEvents` / watch-list model). One provider per channel.
- *
- * @see docs/proposals/v2/blueprint/73-ag-ui-projection.md
  */
 export interface ChannelSnapshotProvider {
   /** The channel this provider snapshots, e.g. "knobs-state". */

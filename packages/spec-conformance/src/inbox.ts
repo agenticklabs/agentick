@@ -1,8 +1,7 @@
 /**
  * Conformance suite for `MessageInbox` implementations.
  *
- * Validates the invariants in `docs/proposals/v2/blueprint/19-foundation.md`
- * §The MessageInbox.
+ * Validates the MessageInbox invariants.
  */
 
 import { describe, expect, it } from "vitest";

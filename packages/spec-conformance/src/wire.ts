@@ -16,8 +16,6 @@
  * The factory takes an encode/decode pair so each transport is exercised
  * in its native serialization (WS JSON frames, SSE `data:` lines,
  * Unix-socket newline-delimited JSON, in-process direct pass).
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { describe, expect, it } from "vitest";

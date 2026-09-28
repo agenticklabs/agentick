@@ -13,9 +13,6 @@
  * module X instead of augmenting it — every one of spec's exports would vanish
  * for every downstream consumer. The type-only import below already makes this a
  * module; the explicit marker keeps it one if that import ever goes away.
- *
- * @see docs/proposals/v2/completions.md §2.3
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { CompletionResult } from "@agentick/spec";

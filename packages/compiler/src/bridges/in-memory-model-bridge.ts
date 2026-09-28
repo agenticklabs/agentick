@@ -1,5 +1,5 @@
 /**
- * InMemoryModelBridge — reference `ModelBridge` (ADR 56). Owns what it
+ * InMemoryModelBridge — reference `ModelBridge`. Owns what it
  * realizes: an adapter becomes an executor on its first `resolve`, and the
  * executor is released once its entry is replaced or unregistered.
  */

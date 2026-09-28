@@ -1,11 +1,11 @@
 /**
  * Per-mount command-interceptor registry — the compiler's HALF of the
- * TREE-SIDE interception projection (ADR 89 §4).
+ * TREE-SIDE interception projection.
  *
  * The observe-only lifecycle projection ({@link LifecycleDispatch}) is a
  * PUSH: the session forwards command-hook events INTO the mount. This is
  * its in-path twin — a PULL. Components register REAL interceptors
- * (`guard` / `transform`, ADR 83) via the `useGuardToolDispatch` /
+ * (`guard` / `transform`) via the `useGuardToolDispatch` /
  * `useTransform*` / `useCommandInterceptor` hooks; each hook builds a
  * tagged Effect {@link Middleware} (closing over the component's latest
  * render state via a ref) and lands it here, keyed by the op tag the
@@ -24,8 +24,6 @@
  * registration-order snapshots. The kind-ordering (`orderInterceptors`)
  * and composition live in the session, which owns the runtime machinery;
  * the compiler stays free of the verdict/signal layer.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import type { Middleware, Unsubscribe } from "@agentick/spec";

@@ -6,8 +6,6 @@
  * authored: `use` drops the `handler` and runs `inputSchema` through
  * `toJsonSchema`. A declaration with no handler and a handler with no
  * declaration both become unconstructable.
- *
- * @see packages/tool-executor/README.md §"Who declares, who handles"
  */
 
 import {
@@ -20,9 +18,8 @@ import {
 } from "@agentick/spec";
 
 /**
- * Per-harness additions to {@link ToolCtx}, following ADR 27 — built-ins are not
- * privileged. A client-side harness package augments this the way a server
- * harness augments `ToolHandlerCtxExtensions`:
+ * Per-harness additions to {@link ToolCtx} — built-ins are not privileged. A
+ * client-side harness package augments this the way a server harness augments `ToolHandlerCtxExtensions`:
  *
  * ```ts
  * declare module "@agentick/tool-executor/client" {

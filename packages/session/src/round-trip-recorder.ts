@@ -23,7 +23,7 @@
  * augmenting module is in its compilation — a recorder in `@agentick/model-executor`
  * literally cannot write `onAfterCompilerRenderTree`. `@agentick/session` depends
  * on every harness it integrates, which is exactly why CLAUDE.md puts
- * cross-harness work here. Nothing about the built-ins is privileged (ADR 27);
+ * cross-harness work here. Nothing about the built-ins is privileged;
  * this is a dependency-graph fact, not a special case.
  *
  * ## This is not a new mechanism
@@ -89,8 +89,6 @@
  * command seam, so it would need either a `model:map-chunk` command or an
  * adapter decorator — and a decorator cannot reach the runtime's correlation
  * ids, which is why it is not done here.
- *
- * @see docs/proposals/v2/observability.md
  */
 
 import type {

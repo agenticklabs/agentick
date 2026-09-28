@@ -1157,7 +1157,7 @@ describe("internal tools — backlog F, the tool rung end to end", () => {
             {
               result: {
                 specVersion: "2026-05-08",
-                output: [blocks.text("Ernesto")] as ContentBlock[],
+                output: [blocks.text("Acme")] as ContentBlock[],
                 stopReason: "end",
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
               },
@@ -1166,7 +1166,7 @@ describe("internal tools — backlog F, the tool rung end to end", () => {
         },
       ),
       handlers: {
-        "h.peek": async () => ({ content: [blocks.text("Ernesto")] as ContentBlock[] }),
+        "h.peek": async () => ({ content: [blocks.text("Acme")] as ContentBlock[] }),
       },
     });
 

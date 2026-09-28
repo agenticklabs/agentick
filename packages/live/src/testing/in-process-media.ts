@@ -1,5 +1,5 @@
 /**
- * `inProcessLiveMedia` — the live-aware in-process `MediaTransport` (ADR 88).
+ * `inProcessLiveMedia` — the live-aware in-process `MediaTransport`.
  *
  * The in-process counterpart of the deferred WS media lane (a native capability
  * of `@agentick/transport-websocket`, Future direction): a media plane that
@@ -20,8 +20,6 @@
  *   call `push(ref, frame)` — the frame lands on the matching stream's `onFrame`.
  * - **Downlink** (`openDownlink`): subscribe to the harness's `onDownlink` egress,
  *   filter by `streamId`, and fan out to this ref's `onFrame` observers.
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import "../augment.js"; // types `session.live` (the SessionHarnessProtocol slot)

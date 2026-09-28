@@ -18,7 +18,7 @@
  * (per outbound dial). Same wire format, same framing in both
  * directions.
  *
- * Phase 4f.4 resolved per-connection backpressure at the broker
+ * Per-connection backpressure is resolved at the broker
  * layer (`BoundedWriteQueue` in `@agentick/cluster-broker`).
  * Below the broker, `writeToSocket` already awaits `socket.drain`
  * before resolving — `socket.write` returns false → we await drain

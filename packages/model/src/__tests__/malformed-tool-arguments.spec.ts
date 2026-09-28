@@ -21,7 +21,7 @@ import { StreamAccumulator } from "../stream-accumulator.js";
 
 /** Drive the accumulator the way a streaming adapter does — name, then fragments. */
 function streamToolCall(accum: StreamAccumulator, callId: string, ...fragments: string[]): void {
-  accum.apply({ type: "tool-call-start", blockIndex: 0, callId, name: "knowify__query" });
+  accum.apply({ type: "tool-call-start", blockIndex: 0, callId, name: "acme__query" });
   for (const delta of fragments) accum.apply({ type: "tool-call-delta", callId, delta });
 }
 
@@ -44,14 +44,14 @@ describe("unparseable tool arguments", () => {
       expect.unreachable("toolCallInput must raise on an unparseable buffer");
     } catch (err) {
       expect(err).toBeInstanceOf(MalformedModelOutput);
-      expect((err as MalformedModelOutput).toolName).toBe("knowify__query");
+      expect((err as MalformedModelOutput).toolName).toBe("acme__query");
       expect((err as MalformedModelOutput).rawArguments).toBe('{"table":"Alloc');
     }
   });
 
   it("is raised through content assembly too — no `{}` reaches a tool_use block", () => {
     const accum = new StreamAccumulator();
-    streamToolCall(accum, "call_1", "print(default_api.knowify__query(");
+    streamToolCall(accum, "call_1", "print(default_api.acme__query(");
 
     expect(() => accum.toContentBlocks()).toThrow(MalformedModelOutput);
   });
@@ -70,7 +70,7 @@ describe("unparseable tool arguments", () => {
     // reach the parse at all, whatever the buffer happens to hold.
     const accum = new StreamAccumulator();
     streamToolCall(accum, "call_1", "{ not json");
-    accum.apply({ type: "tool-call", callId: "call_1", name: "knowify__query", input: { a: 1 } });
+    accum.apply({ type: "tool-call", callId: "call_1", name: "acme__query", input: { a: 1 } });
 
     expect(accum.toolCallInput("call_1")).toEqual({ a: 1 });
     expect(() => defaultFinalizeStream(accum)).not.toThrow();

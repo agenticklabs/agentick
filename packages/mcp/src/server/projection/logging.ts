@@ -1,10 +1,8 @@
 /**
  * Structured-logging + progress projection — the server side of the
- * runtime signal family (ADR 64).
+ * runtime signal family.
  *
- * Wave 3a shipped a direct sink: `ctx.log` called
- * `sdkServer.sendLoggingMessage` inline, so a tool's log went NOWHERE
- * unless it ran as an MCP server. ADR 64 reworks this. Now `ctx.log` /
+ * `ctx.log` /
  * `ctx.progress` emit ONE discrete bus event (`<surface>:signal:log` /
  * `<surface>:signal:progress`), and THIS module is a **bus subscriber**
  * that forwards matching events to the wire. Same behavior on the wire;
@@ -30,8 +28,6 @@
  * (emit everything) — the MCP spec lets the server decide the default,
  * and "emit until told otherwise" is the least-surprising choice for
  * diagnostics.
- *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
 import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";

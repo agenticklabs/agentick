@@ -4,18 +4,17 @@
  * Two ways to configure a session's completion sources, one type:
  *
  *   - `createApp({ completions: defineCompletions({...}) })` — the top-level
- *     SLOT (ADR 93), lit by this package's `augment.ts`. The normal path.
+ *     SLOT, lit by this package's `augment.ts`. The normal path.
  *   - `extensions: [withCompletions({...})]` — the fully-dynamic escape hatch
  *     (runtime-built maps, conditional composition). An explicit entry here
  *     OVERRIDES the slot: extensions run after the slot-minted install and
  *     namespace registration is last-writer-wins.
  *
- * Both take the same {@link CompletionsConfig} — the ADR-42 dichotomy: a
+ * Both take the same {@link CompletionsConfig} — the declarative-vs-live dichotomy: a
  * definition (`{ sources }`), or a live `Completions` instance whose lifecycle
  * the adopter owns (so it is NOT closed on session close).
  *
  * @see ./augment.ts — the top-level slot registration
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  */
 
 import {
@@ -51,7 +50,7 @@ export function withCompletions(config: CompletionsConfig = {}): SessionExtensio
       // NO `inheritedFrom(installer)`. That cascade exists to make an app-level
       // `use` / `guard` / `hook` reach a namespace's OPERATIONS — and this
       // harness deliberately declares none: `resolve` is a plain door precisely
-      // so a keystroke does not mint a journaled op (completions.md §5). Wiring
+      // so a keystroke does not mint a journaled op. Wiring
       // the cascade here would inherit interceptors that can never fire, which
       // reads as coverage the harness does not have.
       //
@@ -60,7 +59,7 @@ export function withCompletions(config: CompletionsConfig = {}): SessionExtensio
       // command, and it declares `journal: "bus-only"` so the gateway's own
       // boundary op does not re-introduce the flood one layer up. If that decision
       // is ever reversed, `inheritedFrom(installer)` belongs on the constructor
-      // call below (ADR 93 landmine 11 — the cascade must be TOTAL).
+      // call below (the cascade must be TOTAL).
       const harness = new CompletionsHarness(
         `${installer.hostId}:completions`,
         installer.substrate.journal,

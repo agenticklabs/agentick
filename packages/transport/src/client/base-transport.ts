@@ -27,8 +27,6 @@
  *     For WS: `socket.send(JSON.stringify(frame))`.
  *
  * Subclasses receive inbound frames by calling `this.routeFrame(frame)`.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type {
@@ -737,9 +735,6 @@ export abstract class BaseClientTransport implements ClientTransport {
    *   - On "reconnecting", schedules a backoff-delayed
    *     `this.openConnection()` call
    *
-   * Consolidated in Phase 33.C.2 — was duplicated identically in
-   * WS / UDS / HTTP transports.
-   *
    * **Reporting the same dead wire twice is harmless, by construction.** A
    * second report arrives while a dial is already scheduled, and this method
    * returns early on exactly that condition — otherwise the second
@@ -1030,9 +1025,8 @@ export abstract class BaseClientTransport implements ClientTransport {
    *   - The WIRE went again (`connection` / `closed` / `timeout`). Nothing is
    *     wrong with the subscription, so it stays registered under its id and
    *     the NEXT successful reconnect resubscribes it. Deleting it here —
-   *     which is what the pre-#263 code did by removing it before the response
-   *     arrived — is how a subscription disappears permanently after a drop
-   *     that happens to land mid-resubscribe.
+   *     before the response arrived — is how a subscription disappears
+   *     permanently after a drop that happens to land mid-resubscribe.
    *   - The SERVER refused it (`rpc`) or answered something unusable
    *     (`protocol`). Redialing will not change that answer, and a consumer
    *     blocked on `for await` would wait forever, so the stream ends with the

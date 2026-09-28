@@ -7,10 +7,10 @@
  * implementation (e.g., redis-backed) pass their own
  * `withState({ ... })`.
  *
- * **Wiring status (ADR 26 Step 8 — pending).** SessionInstaller exists
+ * **Wiring status.** SessionInstaller exists
  * in the spec; SessionHarness doesn't drive session-targeted extensions
  * through it yet. Today the SessionHarness constructs StateHarness
- * directly in `session-bridges.ts`. When Step 8 lands, this factory is
+ * directly in `session-bridges.ts`. Once it does, this factory is
  * the default session extension and adopters override by passing a
  * configured `withState({ ... })` in `AppHarnessOptions.extensions`.
  */
@@ -23,7 +23,7 @@ export interface WithStateOptions {
   /** Initial entries seeded at construction. */
   readonly initial?: Readonly<Record<string, unknown>>;
   /**
-   * Durable backing for state VALUES (data-layer plan §3.5, Phase 3). Passed
+   * Durable backing for state VALUES. Passed
    * through to the {@link StateHarness}; when omitted the harness defaults to a
    * fresh in-memory store. Inject a durable adapter to make state survive
    * restart — one store serves every session, partitioned by the harness scope

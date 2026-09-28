@@ -4,7 +4,7 @@
  * time. The prompt catalog becomes browsable through the standard resources
  * surface (including the MCP projection) with zero bespoke wire work.
  *
- * Two doors, one capability (three-audiences-plan §0): prompts are USER-directed
+ * Two doors, one capability: prompts are USER-directed
  * (invoked by the human via `prompts.invoke`); `prompt://` is the
  * UNIFORM-ADDRESSING door (MCP clients + restricted agents browse the catalog
  * like any other resource).
@@ -27,8 +27,6 @@
  *    a `~standard` fn); only `{ name, description?, required? }` project.
  *
  * We never serialize a function and never pretend a render result is the prompt.
- *
- * @see docs/proposals/v2/three-audiences-plan.md §0
  */
 
 import {

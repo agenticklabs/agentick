@@ -1,17 +1,16 @@
 /**
- * `Authorizer` — the identity-authorization port (ADR 51 §4.2).
+ * `Authorizer` — the identity-authorization port.
  *
  * ONE enforcement point: wire dispatch, before a wire command becomes
  * an inbox message. Harnesses are authz-unaware, permanently —
- * in-harness checks are the runtime-filter anti-pattern ADR 47/48
- * killed.
+ * in-harness checks are the runtime-filter anti-pattern.
  *
  * Triad: the enforcement point is the framework's opinion; this port is
  * the protocol; the policy is the adopter's. Promise-shaped — zero
  * Effect at the adopter edge.
  *
  * Grant DERIVATION (OAuth scope claims, ingress-verified declarations)
- * is ADR 34's AuthSource concern; the Authorizer consumes grants
+ * is the {@link AuthSource}'s concern; the Authorizer consumes grants
  * regardless of issuance.
  */
 
@@ -26,14 +25,14 @@ export interface AuthorizeInput {
   /**
    * Scope label — the canonical verb by default (`"timeline:compact"`).
    * Named porcelain methods default to their underlying verb's label
-   * (ADR 51 §3.3 anti-bypass rule): grants are written once and cover
+   * (the anti-bypass rule): grants are written once and cover
    * both lanes.
    */
   readonly scope: string;
   /**
    * Target scope for the target rule. Default rule: same-principal —
-   * the target session's `principal` must equal the caller's (ADR 48
-   * fusion rule); elevation via grants.
+   * the target session's `principal` must equal the caller's;
+   * elevation via grants.
    */
   readonly target?: EventScope;
   /** What the gate established about the target session's owner. Set whenever {@link target} is. */
@@ -70,15 +69,14 @@ export interface Authorizer {
 }
 
 /**
- * Identity established at the transport ingress edge (ADR 51 §4.1 /
- * ADR 34). Authentication happens ONCE per connection (or per request
+ * Identity established at the transport ingress edge. Authentication happens ONCE per connection (or per request
  * on stateless transports); the identity is stamped structurally from
  * there — `WireExtensionContext.principal` for wire dispatch, scope
  * principal for downstream provenance.
  */
 export interface IngressIdentity {
   readonly principal?: string;
-  /** Adopter-shaped user record (RuntimeContextUser concern, ADR 34). */
+  /** Adopter-shaped user record (RuntimeContextUser concern). */
   readonly user?: Readonly<Record<string, unknown>>;
   /**
    * Scope grants carried by the credential (OAuth-style claims).
@@ -90,7 +88,7 @@ export interface IngressIdentity {
 
 /**
  * A newly-accepted persistent connection, presented to the hookable
- * `gateway:accept` op (ADR 84 §4). Fired ONCE per connection on
+ * `gateway:accept` op. Fired ONCE per connection on
  * connection-oriented transports (WebSocket, Unix socket) — AFTER
  * ingress-authn (so {@link identity} is already stamped) and BEFORE the
  * connection is wired to receive frames. An `onBeforeGatewayAccept` hook
@@ -107,15 +105,15 @@ export interface ConnectionInfo {
    * an edge that cannot name one has nothing to admit.
    */
   readonly connectionId: string;
-  /** Ingress identity stamped at authn (ADR 61). Undefined = the local pole. */
+  /** Ingress identity stamped at authn. Undefined = the local pole. */
   readonly identity?: IngressIdentity;
   /** Remote peer address, when the transport exposes one (TCP-backed). */
   readonly remoteAddress?: string;
 }
 
 /**
- * What the transport supplies at a single trust-boundary crossing
- * (ADR 61). Discriminated by `credential.kind` — one seam normalizes
+ * What the transport supplies at a single trust-boundary crossing.
+ * Discriminated by `credential.kind` — one seam normalizes
  * every ingress edge (client transports AND connectors) through the
  * same `AuthSource` broker. In-process calls (`session.send`) are the
  * trusted interior and NEVER build one of these.
@@ -123,7 +121,7 @@ export interface ConnectionInfo {
 export interface IngressContext {
   /**
    * Which edge produced this crossing. `connector:${string}` covers the
-   * federated edge (ADR 58) — one template literal, one broker.
+   * federated edge — one template literal, one broker.
    */
   readonly transportKind: "websocket" | "http" | "unix" | `connector:${string}`;
   /** The native credential the edge extracted. */
@@ -141,11 +139,11 @@ export interface IngressContext {
 }
 
 /**
- * The polymorphic ingress credential — one seam, many shapes (ADR 61).
+ * The polymorphic ingress credential — one seam, many shapes.
  *
  *   - `bearer`   — client transports: a token (+ raw headers for adopter
  *                  schemes beyond bearer).
- *   - `platform` — the federated connector edge (slice 2): the platform
+ *   - `platform` — the federated connector edge: the platform
  *                  already authenticated the user; the AuthSource maps
  *                  the asserted platform identity → principal after the
  *                  connector verifies the delivery is genuinely the
@@ -170,19 +168,18 @@ export type IngressCredential =
   | { readonly kind: "none" };
 
 /**
- * Enrichment-only ingress interceptor (ADR 61 / ADR 50 `interceptIngress`).
+ * Enrichment-only ingress interceptor (`interceptIngress`).
  * Runs in install order; enriches the context or throws a typed
  * `AgentickError` to REJECT the crossing. Never a runtime authorization
  * filter — that is the {@link Authorizer}'s job at dispatch.
  *
- * Slice 1 (#146) calls {@link AuthSource} directly at each edge — the
- * degenerate single-interceptor form. The multi-interceptor
- * registration surface is slice 3.
+ * Each edge currently calls {@link AuthSource} directly — the degenerate
+ * single-interceptor form.
  */
 export type IngressInterceptor = (ctx: IngressContext) => IngressContext | Promise<IngressContext>;
 
 /**
- * `AuthSource` — ingress credential → identity (ADR 34 / ADR 61). Runs
+ * `AuthSource` — ingress credential → identity. Runs
  * at the ingress edge, once per crossing (per-connection for stateful
  * transports, per-request for stateless). The normalizing identity
  * broker: one implementation handles every {@link IngressCredential}
@@ -208,7 +205,7 @@ export function scopeCovers(pattern: string, scope: string): boolean {
 }
 
 /**
- * Cover-aware scope intersection (#198 downscoping): the effective set
+ * Cover-aware scope intersection (downscoping): the effective set
  * is every requested scope some claim covers, PLUS every claim some
  * requested pattern covers. Both directions, so `claims: ["timeline:*"],
  * requested: ["timeline:compact"]` → `["timeline:compact"]` and

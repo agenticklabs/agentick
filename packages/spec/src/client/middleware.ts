@@ -1,6 +1,5 @@
 /**
- * `ClientMiddleware` — the ONE client-side interception seam (B2 slice 4,
- * `docs/proposals/v2/client-handles.md` §7). The command EQUIVALENT of the
+ * `ClientMiddleware` — the ONE client-side interception seam. The command EQUIVALENT of the
  * server's command middleware in SHAPE, not machinery: no journal, no bus, no
  * phase contract — the server owns durability/observability; a client middleware
  * is ergonomic interception around the two req-res wire primitives (commands +
@@ -17,8 +16,6 @@
  *
  * Subscriptions get a frame TAP, not middleware (a fold's input is a stream, not
  * a call) — that stays internal to the read views.
- *
- * @see docs/proposals/v2/client-handles.md §7
  */
 
 /** Ambient context every {@link ClientMiddleware} receives as its third arg. */

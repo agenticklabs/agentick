@@ -4,8 +4,6 @@
  * Mirrors `TransportState` (per-transport low-level state) but at the
  * client level — the client's `state` is the aggregate over its
  * transport(s) plus its own readiness.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { TransportError } from "./transport-error.js";
@@ -34,7 +32,7 @@ export function isClientStateFailed(
  *
  * `ClientState` answers "is the wire up". That is not the same question as "is
  * this client usable", and conflating them is what produced the
- * apparently-connected-then-dead mode (#263): a gateway can accept the socket
+ * apparently-connected-then-dead mode: a gateway can accept the socket
  * before it can serve `initialize`, so the wire reads `open` while the
  * handshake — the thing that populates `capabilities` and `serverInfo` — has
  * failed. Every namespaced call then fails as "capability missing" with no

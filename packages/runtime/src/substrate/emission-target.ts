@@ -1,15 +1,13 @@
 /**
- * The per-call emission target (ADR 102) — the bus every harness in one
+ * The per-call emission target — the bus every harness in one
  * dynamic call tree publishes to.
  *
  * The app-shared spine (model executor, loop, compiler) is ONE instance per
  * app, constructed on the app's bus, so under a scope-node topology its
  * frames — model deltas above all — would land at the root and never at the
  * session's node. A session scopes its own bus around the execution instead,
- * and the ADR 77 one-fiber spine carries it to every nested `runOperation`,
+ * and the one-fiber spine carries it to every nested `runOperation`,
  * exactly as the tier-4 middleware FiberRef does.
- *
- * @see docs/proposals/v2/blueprint/102-subscription-bus-topology.md
  */
 
 import { Effect, FiberRef } from "effect";

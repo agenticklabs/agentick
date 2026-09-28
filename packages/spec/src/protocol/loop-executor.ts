@@ -2,9 +2,9 @@
  * LoopExecutorProtocol — the orchestration harness that runs ONE
  * agent execution.
  *
- * Sits between the session harness (Phase 4e) and the lower-level
- * compiler / executor / tool-executor harnesses. Composes their
- * protocol surfaces into the canonical tick loop:
+ * Sits between the session harness and the lower-level compiler /
+ * executor / tool-executor harnesses. Composes their protocol surfaces
+ * into the canonical tick loop:
  *
  *   1. renderTree (compiler)
  *   2. executor.run    (executor)
@@ -16,8 +16,6 @@
  * The loop emits per-phase events even though it delegates work to
  * other harnesses. This makes the execution flow auditable from a
  * single subscriber (`surface: "loop"`).
- *
- * @see docs/proposals/v2/blueprint/05-loop-executor.md
  */
 
 import type { InstallerInterceptors } from "./app-extension.js";
@@ -57,16 +55,15 @@ import type { ToolExecutorProtocol } from "./tool-executor.js";
  * The slice of session-harness behavior the loop needs to write its
  * results back into session state.
  *
- * Locked in `17-open-questions.md` (A11) as a structural type, not a
- * separate interface. Until the session harness lands (Phase 4e), the
- * loop accepts any object matching these methods — `@agentick/loop-executor`
- * ships `NoopStateApplicator` for tests and the example app.
+ * A structural type, not a separate interface: the loop accepts any object
+ * matching these methods — `@agentick/loop-executor` ships
+ * `NoopStateApplicator` for tests and the example app.
  */
 /**
- * The Effect-canonical composable surface of the state applicator (ADR 77,
- * the dual-typed edge). The loop reaches `stateApplicator.fx.apply*(...)`
- * to compose the tick's state writes into one fiber tree (Stage 3); the
- * plain Promise methods on {@link StateApplicator} are the derived edge
+ * The Effect-canonical composable surface of the state applicator (the
+ * dual-typed edge). The loop reaches `stateApplicator.fx.apply*(...)`
+ * to compose the tick's state writes into one fiber tree; the plain
+ * Promise methods on {@link StateApplicator} are the derived edge
  * facades ({@link PromiseView} of this).
  *
  * The reference implementer is the session harness, whose `apply*` are
@@ -103,7 +100,7 @@ export interface StateApplicatorFx {
 
 export interface StateApplicator extends PromiseView<StateApplicatorFx> {
   /**
-   * The Effect-canonical composable surface (ADR 77) — `fx.apply*` for
+   * The Effect-canonical composable surface — `fx.apply*` for
    * in-fiber composition by the loop's `Effect.gen` body.
    */
   readonly fx: StateApplicatorFx;
@@ -176,7 +173,7 @@ export interface RunExecutionInput {
   /** The client this execution serves — stamped onto its `EventScope`. */
   readonly clientId?: string;
   /**
-   * Owning principal of the session running this execution (ADR 48) — stamped
+   * Owning principal of the session running this execution — stamped
    * onto the execution's `EventScope` AND onto the scope handed to the model
    * executor, which is app-level and so has no principal of its own to stamp
    * from. Without it every model delta is a session-named envelope no
@@ -193,13 +190,13 @@ export interface RunExecutionInput {
   /** Compiler harness whose `mountId` the loop will render each tick. */
   readonly compiler: CompilerProtocol;
   /**
-   * The render facts (ADR 55) for a render that assumes `model` is the one
+   * The render facts for a render that assumes `model` is the one
    * answering. The loop threads the result into `renderTree({ renderContext })`
    * and calls it again with the resolved model when a step re-renders.
    */
   readonly resolveRenderContext?: ModelRenderContext;
   readonly mountId: string;
-  /** Look up the live model behind a tree-declared ref (ADR 56) — the mount's `ModelBridge`. */
+  /** Look up the live model behind a tree-declared ref — the mount's `ModelBridge`. */
   readonly resolveModelRef?: (modelRef: string) => RegisteredModel | undefined;
   /**
    * The `model:resolve` command: the step's model, given the tree's candidate.
@@ -216,20 +213,18 @@ export interface RunExecutionInput {
    * App-level pricing seam, threaded from `AppHarnessOptions`. Consulted
    * per tick at settlement and WINS over the resolved target's declared
    * `rates` whenever it returns a value.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.3
    */
   readonly costResolver?: CostResolver;
 
   /** Tool executor harness for dispatch of `result.toolCalls`. */
   readonly toolExecutor: ToolExecutorProtocol;
 
-  /** Where loop writes results back. Phase 4e session harness will implement. */
+  /** Where loop writes results back. The session harness implements it. */
   readonly stateApplicator: StateApplicator;
 
   /** Bound on the number of ticks. Required — no implicit default. */
   /**
-   * Tick-end forwarding (ADR 53): the session's continuation predicate.
+   * Tick-end forwarding: the session's continuation predicate.
    * `{ kind: "continue" }` keeps the loop ticking even when the model
    * stopped (steering — new input arrived mid-execution); `stop` forces
    * termination; undefined defers to the default policy.
@@ -250,7 +245,7 @@ export interface RunExecutionInput {
   readonly maxTicks: number;
 
   /**
-   * Resume seed (execution-resume.md §3.4): start the tick counter here
+   * Resume seed: start the tick counter here
    * instead of 0, so a re-driven execution's ticks continue from its last
    * committed tick (`tickIndex` stamps resume at `startTickIndex + 1`).
    * `maxTicks` stays the EXECUTION's total budget — a resumed run gets the
@@ -260,7 +255,7 @@ export interface RunExecutionInput {
   readonly startTickIndex?: number;
 
   /**
-   * Hard cap on CONSECUTIVE failed ticks (ADR 99 slice 2), sibling of
+   * Hard cap on CONSECUTIVE failed ticks, sibling of
    * {@link maxTicks}. Counts ticks whose executor terminal is `failed`;
    * resets on the first success. At the cap the loop stops with
    * `stopReason: "executor_failed"` and the LAST failure as `stopCause`,
@@ -273,7 +268,7 @@ export interface RunExecutionInput {
   readonly maxConsecutiveFailedTicks?: number;
 
   /**
-   * Concurrency for dispatching a tick's tool calls (ADR 77 Stage 5).
+   * Concurrency for dispatching a tick's tool calls.
    * `"unbounded"` (default) runs every `result.toolCalls` entry
    * concurrently — results stay in call-order (`Effect.all` preserves
    * order regardless of concurrency); a positive integer caps in-flight
@@ -283,7 +278,7 @@ export interface RunExecutionInput {
   readonly toolConcurrency?: number | "unbounded";
 
   /**
-   * Optional execution timeout in milliseconds (ADR 77 Stage 5). NO
+   * Optional execution timeout in milliseconds. NO
    * default — the framework ships the mechanism, not a policy. On expiry
    * the execution structurally aborts (tearing down the in-flight model
    * call / tool handlers via the same signal machinery) and resolves a
@@ -328,14 +323,12 @@ export interface RunExecutionInput {
    * — spread LAST, so it wins over the tree's `<Model responseFormat>`
    * (explicit send-level beats ambient tree config). Threaded straight from `SendInput.responseFormat`; the loop
    * stays a dumb conduit — a generation-time directive only, no parse/validate.
-   *
-   * @see docs/proposals/v2/three-audiences-plan.md §B
    */
   readonly responseFormat?: import("../data/rendered-tree.js").ResponseFormat;
 
   /**
-   * Send-level structured-output directive (three-audiences-plan §B2 — the
-   * live-schema `output` sugar). Carries the LIVE `StandardSchemaV1` (in-process
+   * Send-level structured-output directive (the live-schema `output`
+   * sugar). Carries the LIVE `StandardSchemaV1` (in-process
    * only, same tolerance as this input's other non-serializable refs; `output`
    * never crosses the wire by construction). The loop resolves the delivery
    * strategy at tick 1 ({@link OutputSpec.strategy}: `"auto"` → terminal tool
@@ -350,7 +343,7 @@ export interface RunExecutionInput {
   readonly outputSpec?: OutputSpec;
 
   /**
-   * Per-execution tool RESTRICTION (three-audiences-plan §C split, item 3).
+   * Per-execution tool RESTRICTION.
    * When present, the loop filters the MERGED model-visible tool list down to
    * tools whose canonical `name` is in this allowlist — applied per tick AFTER
    * the compiler-tools merge + precedence fold, but BEFORE structured-output
@@ -365,7 +358,7 @@ export interface RunExecutionInput {
 
 /**
  * The chunk face of the `loop:run-execution` streaming command
- * (`commandStream`, ADR 51 §2 + ADR 77): the event sink drains each
+ * (`commandStream`): the event sink drains each
  * {@link LoopExecutionEvent} as the run produces it. The session passes
  * `(ev) => Effect.sync(() => …stamp+push…)`; the drain-only facade
  * ({@link LoopExecutorProtocol.runExecution}) drains with a no-op sink.
@@ -401,7 +394,7 @@ export type LoopExecutionEvent =
       readonly tick: number;
       readonly tickIndex: number;
       /**
-       * The index of the failed tick this one re-issues (ADR 99 slice 2).
+       * The index of the failed tick this one re-issues.
        * Present iff the preceding tick failed and a decide participant
        * force-continued: nothing was persisted, so this tick renders the same
        * tree over the same timeline and issues an identical model request. A
@@ -514,10 +507,10 @@ export interface ExecutionRunResult {
   readonly output: readonly ContentBlock[];
   /** Tool dispatch results accumulated across ticks. */
   readonly toolResults: readonly LoopToolResult[];
-  /** Optional output extractions (Phase 4f `OutputDeclaration`s; not used in 4d). */
+  /** Optional output extractions (`OutputDeclaration`s). */
   readonly outputs?: Readonly<Record<string, unknown>>;
   /**
-   * The VALIDATED structured-output value (three-audiences-plan §B3 fix #3).
+   * The VALIDATED structured-output value.
    * The LOOP is the structured-output validation authority — the schema is
    * always in loop scope (the send-level `input.outputSpec.schema` OR the
    * tree-resolved `<Output>` schema). The loop validates the terminal capture
@@ -531,7 +524,7 @@ export interface ExecutionRunResult {
   readonly data?: unknown;
   /**
    * RAW capture of the structured-output terminal tool's call
-   * (three-audiences-plan §B2 — `"tool"` strategy). Present iff a required
+   * (`"tool"` strategy). Present iff a required
    * terminal tool was called (naturally or via the forced wrap-up tick). Kept
    * alongside {@link data} for observability: {@link data} is the validated
    * value, this is the raw tool input the loop validated. Absent on the
@@ -583,7 +576,7 @@ export interface TickInfo {
 }
 
 /**
- * Input to the `loop:tick` command (ADR 89 §3) — ONE iteration of the tick
+ * Input to the `loop:tick` command — ONE iteration of the tick
  * loop, through SETTLE (render → model → tool → state → tick-end). The loop's
  * `run-execution` body invokes this command per tick and awaits its terminal
  * as the tick barrier; the DECIDE (continuation policy) stays OUT, in the
@@ -591,7 +584,7 @@ export interface TickInfo {
  *
  * Like {@link RunExecutionInput}, this carries LIVE object refs (compiler /
  * modelExecutor / toolExecutor / stateApplicator + the session's per-tick
- * resolvers) and is IN-PROCESS ONLY (ADR 51 §1.2 — never crosses the wire, so
+ * resolvers) and is IN-PROCESS ONLY (never crosses the wire, so
  * the command is `exposure: "internal"`). The hook-relevant identity
  * (`tickId`, `tickIndex`) leads; the refs below are plumbing a hook ignores.
  * `onBeforeLoopTick` receives this input; `onAfterLoopTick` receives the
@@ -612,13 +605,13 @@ export interface TickInput {
   readonly clientId?: string;
   /** Spawn lineage of the session (SP5) — forwarded onto the tick's `EventScope`. */
   readonly spawnPath?: readonly string[];
-  /** Owning principal of the session (ADR 48), inherited from the run. */
+  /** Owning principal of the session, inherited from the run. */
   readonly principal?: string;
   /** The execution's actor when not the owner, inherited from the run. */
   readonly actor?: string;
 
   /**
-   * Failed ticks immediately PRECEDING this one (ADR 99 slice 2) — the run's
+   * Failed ticks immediately PRECEDING this one — the run's
    * counter at tick entry, absent/0 when the last tick succeeded. The tick
    * rolls it into {@link TickResult.consecutiveFailures} and, when non-zero,
    * stamps `retryOfTick` on its `tick-start` event: a non-zero count means the
@@ -637,8 +630,6 @@ export interface TickInput {
    * has to reach INTO the tick because the stamp happens where the
    * settled usage and the `<Model>`-resolved target coexist, and that is
    * here — not at the run-level fold.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.3
    */
   readonly costResolver?: CostResolver;
   /** Tool executor harness for dispatch of `result.toolCalls`. */
@@ -666,7 +657,7 @@ export interface TickInput {
    */
   readonly responseFormat?: import("../data/rendered-tree.js").ResponseFormat;
   /**
-   * Resolved structured-output directive (three-audiences-plan §B2), forwarded
+   * Resolved structured-output directive, forwarded
    * from {@link RunExecutionInput.outputSpec} OR derived from this tick's
    * `compiled.declarations.outputs[0]` by the loop (send-level wins). Drives
    * terminal-tool injection / `responseFormat` overlay + terminal capture for
@@ -680,7 +671,7 @@ export interface TickInput {
    */
   readonly allowedTools?: readonly string[];
   /**
-   * Forced tool-choice for THIS tick (three-audiences-plan §B2 wrap-up rung).
+   * Forced tool-choice for THIS tick (the wrap-up rung).
    * Spread LAST into the tick's compiled `config.toolChoice` — the loop sets
    * `{ tool: <terminal> }` on the single forced wrap-up tick when a required
    * terminal tool went uncalled. A hard provider guarantee (the model cannot
@@ -723,8 +714,6 @@ export interface TickResult extends TickInfo {
    *
    * Absent means the tick was UNPRICED (no resolver verdict, no declared
    * rates). It never means free.
-   *
-   * @see docs/proposals/v2/usage-cost.md §5
    */
   readonly cost?: Cost;
   /**
@@ -734,27 +723,27 @@ export interface TickResult extends TickInfo {
   readonly shouldContinue: boolean;
   /**
    * Consecutive failed ticks INCLUDING this one — 0 whenever the executor
-   * terminal succeeded (ADR 99 slice 2). Every decide participant reads its
+   * terminal succeeded. Every decide participant reads its
    * own retry budget off this rather than keeping private per-execution state
    * that a fork, a restore, or a second participant would desynchronize.
    */
   readonly consecutiveFailures: number;
   readonly stopReason?: LoopStopReason;
   /**
-   * The resolved structured-output delivery strategy for this tick (§B2), set
+   * The resolved structured-output delivery strategy for this tick, set
    * by the tick body when an {@link OutputSpec} is in play. The run-execution
    * continuation reads it to decide whether a missed terminal call warrants the
    * forced wrap-up tick (`"tool"` only).
    */
   readonly terminalStrategy?: "tool" | "responseFormat";
   /**
-   * Resolved terminal-tool NAME for this tick (§B2), set whenever the
+   * Resolved terminal-tool NAME for this tick, set whenever the
    * `"tool"` strategy is in play (captured or not). The run-execution
    * continuation reads it to force the wrap-up tick's `toolChoice: { tool }`.
    */
   readonly terminalToolName?: string;
   /**
-   * RAW capture of the terminal tool's call on THIS tick (§B2, `"tool"`
+   * RAW capture of the terminal tool's call on THIS tick (`"tool"`
    * strategy). Set when the model called the terminal tool; the run-execution
    * continuation lifts it onto {@link ExecutionRunResult.terminalCapture} and
    * forces a steer-proof stop.
@@ -764,8 +753,7 @@ export interface TickResult extends TickInfo {
     readonly input: unknown;
   };
   /**
-   * The RESOLVED structured-output schema for this tick (three-audiences-plan
-   * §B3 fix #3) — the send-level `input.outputSpec.schema` OR the tree-resolved
+   * The RESOLVED structured-output schema for this tick — the send-level `input.outputSpec.schema` OR the tree-resolved
    * `<Output>` schema (send-level wins). Set by the tick body whenever an
    * {@link OutputSpec} is in play. The run-execution continuation lifts it to
    * validate the captured value / final text loop-side (the loop is the
@@ -790,7 +778,7 @@ export type TickEndDecision =
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   ExecutionError,
   LoopCanceledError,
@@ -806,18 +794,18 @@ export {
 
 /**
  * The loop executor's **canonical** composable surface: the Effect twins
- * of its operations (ADR 77, the dual-typed edge). The session harness
+ * of its operations (the dual-typed edge). The session harness
  * reaches `loop.fx.runExecution(input, sink)` to compose an execution into
- * one fiber tree (Stage 3) AND drain its events through `sink`; the plain
+ * one fiber tree AND drain its events through `sink`; the plain
  * Promise method on {@link LoopExecutorProtocol} is the drain-only facade
  * (the `commandStream` `run` face — a no-op sink), `runHarnessProtocol` at
  * the boundary.
  *
- * `loop:run-execution` is a STREAMING command (`commandStream`, ADR 51 §2):
+ * `loop:run-execution` is a STREAMING command (`commandStream`):
  * its chunks ARE the {@link LoopExecutionEvent}s. `fx` is the `commandStream`
  * `fx` face (the sink-fold twin) — an in-fiber caller composes it with
  * `yield*` and receives events through the sink on the SAME fiber. The input
- * still carries live object refs (ADR 51 §1.2, in-process only), so the verb
+ * still carries live object refs (in-process only), so the verb
  * is `exposure: "internal"`.
  */
 export interface LoopExecutorFx extends HarnessFx {
@@ -858,7 +846,7 @@ export interface LoopExecutorFx extends HarnessFx {
  */
 export interface LoopExecutorProtocol {
   /**
-   * The Effect-canonical composable surface (ADR 77) — `fx.runExecution`
+   * The Effect-canonical composable surface — `fx.runExecution`
    * for in-fiber composition by the session harness. On the protocol so a
    * protocol-typed ref composes without severing the fiber.
    */
@@ -887,7 +875,6 @@ export interface LoopExecutorProtocol {
 /**
  * Substrate dependencies a `LoopExecutorProtocol` is constructed with.
  * Mirrors the args every `BaseHarness` subclass takes.
- *
  */
 export interface LoopExecutorFactoryDeps {
   /**

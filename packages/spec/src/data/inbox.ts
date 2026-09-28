@@ -4,9 +4,6 @@
  * The inbox is the **inbound** counterpart to the event bus. Wire-safe
  * by construction; routes locally or across the cluster. Same handler
  * signature whether the caller is in-process or on a remote node.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The MessageInbox
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md §② Inbox
  */
 
 import type { Effect } from "effect";
@@ -55,7 +52,7 @@ export interface MessageEnvelope<T = unknown> {
   readonly correlationId?: string;
 
   /**
-   * Provenance — the gate that injected this message (ADR 51). Set by
+   * Provenance — the gate that injected this message. Set by
    * gates (the wire resolver stamps `"wire"`, tool dispatch `"model"`);
    * command dispatch defaults absent values to `"inbox"`. Carried onto
    * the resulting operation's scope; facts, never decisions.
@@ -90,7 +87,7 @@ export interface MessageEnvelopeInput<T = unknown> {
   readonly from?: string;
   readonly parentOpId?: string;
   readonly correlationId?: string;
-  /** Provenance gate for the resulting operation (ADR 51). */
+  /** Provenance gate for the resulting operation. */
   readonly origin?: import("./events.js").OperationOrigin;
   readonly payload?: T;
 }

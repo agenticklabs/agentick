@@ -6,7 +6,7 @@
  * history exceeds a configured budget.
  *
  * Token estimates come from `estimateBlocks` in `@agentick/model` — one
- * arithmetic, shared with the request estimator (ADR 97), so media is priced
+ * arithmetic, shared with the request estimator, so media is priced
  * at the active model's real per-modality rates instead of the zero a
  * text-only walk gave it. Approximate by design; this is a budgeting hint, not
  * a billing surface. A floor of 4 tokens per entry accounts for the
@@ -90,7 +90,7 @@ const ENTRY_OVERHEAD = 4;
 /**
  * Tokens an entry costs, plus the role/wrapper overhead the wire format adds.
  *
- * The arithmetic is `estimateBlocks` in `@agentick/model` (ADR 97). This used
+ * The arithmetic is `estimateBlocks` in `@agentick/model`. This used
  * to be a hand-rolled per-block switch with a `default: return 0` arm, which is
  * how an image, a PDF and a recording each came to cost nothing — the entries
  * most likely to be worth evicting were the ones the budget could not see.

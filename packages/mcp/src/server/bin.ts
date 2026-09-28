@@ -24,8 +24,7 @@
  *                    handler: async () => [{ type: "text", text: "ok" }] }),
  *     ],
  *   };
- *
- * See ADR 40 §10 for Mode A vs Mode B (gateway extension).
+
  */
 
 import { spawnStandaloneMcpServer, type SpawnStandaloneOptions } from "./spawn.js";
@@ -70,8 +69,6 @@ function printHelp(): void {
       "",
       "The config module must default-export a SpawnStandaloneOptions",
       "object — see @agentick/mcp/server documentation for shape.",
-      "",
-      "ADR 40 §10 documents Mode A vs Mode B (gateway extension).",
     ].join("\n"),
   );
 }

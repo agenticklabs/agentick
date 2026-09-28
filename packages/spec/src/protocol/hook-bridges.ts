@@ -14,9 +14,6 @@
  * supplied. Tests pass in-memory stubs; cluster impls pass remote
  * proxies; persistent runtimes pass durable accessors. The compiler
  * harness does not know or care.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Hook bridges
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md §Hooks model
  */
 import type { SessionFrom } from "./session-store.js";
 
@@ -35,7 +32,7 @@ export type { Unsubscribe };
 /**
  * Bundle of bridges the runtime supplies to a compiler harness mount.
  *
- * **Per ADR 27 (modular built-ins):** this interface is intentionally a
+ * **Modular built-ins:** this interface is intentionally a
  * minimal seed. Every harness package — built-in (timeline, knobs,
  * state, gates) and optional (sandbox, mcp, subscriptions) — registers
  * its slot via TypeScript module augmentation:
@@ -55,8 +52,6 @@ export type { Unsubscribe };
  * that don't have a dedicated harness package — `data`, `loop`,
  * `session`, `tools`. Anything backed by a real harness (timeline,
  * knobs, state, sandbox, ...) augments from its own package.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 export interface HookBridges {
   /**
@@ -77,7 +72,7 @@ export interface HookBridges {
    */
   readonly tools?: ToolBridge;
   /**
-   * Where `<Model>` registers the model its IR declaration names (ADR 56).
+   * Where `<Model>` registers the model its IR declaration names.
    * Reference impl `InMemoryModelBridge` in `@agentick/compiler`.
    */
   readonly models?: ModelBridge;
@@ -97,8 +92,6 @@ export interface HookBridges {
  * context, and the deadline a shutdown flush honors. There is deliberately
  * no `reason` — a hook that can see its trigger flushes differently per
  * trigger, and the single-recovery-path guarantee dies at the leaves.
- *
- * @see docs/proposals/v2/checkpointing.md §3.2
  */
 export interface PersistCtx {
   readonly sessionId: string;
@@ -123,9 +116,6 @@ export interface HydrateCtx {
  *
  * A rejected `persist` aborts the caller's operation (a failed flush must
  * never be followed by an unmount); a rejected `hydrate` fails the resume.
- *
- *
- * @see docs/proposals/v2/checkpointing.md §3.2
  */
 export interface CheckpointCapable {
   persist(ctx: PersistCtx): Promise<void>;
@@ -145,7 +135,7 @@ export function isCheckpointCapable(x: unknown): x is CheckpointCapable {
 /**
  * What a branch hook receives: the edge the session record carries, alongside
  * the usual checkpoint scope. `from.sessionId` is the source; `from.seq` is
- * ADR 100 law 1's INCLUSIVE upper bound on the source's sequence. Snapshot-
+ * the INCLUSIVE upper bound on the source's sequence. Snapshot-
  * shaped scopes (knobs, state) ignore the bound: they are state-as-of, not
  * sequences. The harness derives both scopes by its own composition rule and
  * branches at the store layer — no data crosses the seam.
@@ -155,14 +145,11 @@ export interface BranchCtx extends HydrateCtx {
 }
 
 /**
- * A store-backed harness that can branch its scope — the fork transport
- * (checkpointing §5). `branch` copies the source scope's records onto this
- * harness's own scope in its OWN store (composable from read + append; a
- * store MAY override with a native copy), then leaves the projection as a
- * subsequent `hydrate` would find it. A harness without durable state simply
- * does not implement it.
- *
- * @see docs/proposals/v2/checkpointing.md §5
+ * A store-backed harness that can branch its scope — the fork transport.
+ * `branch` copies the source scope's records onto this harness's own scope
+ * in its OWN store (composable from read + append; a store MAY override with
+ * a native copy), then leaves the projection as a subsequent `hydrate` would
+ * find it. A harness without durable state simply does not implement it.
  */
 export interface BranchCapable {
   branch(ctx: BranchCtx): Promise<void>;
@@ -188,8 +175,6 @@ export type DropCtx = HydrateCtx;
  * Irreversible, and deliberately narrow: a harness deletes its OWN scope in its
  * OWN store and nothing else. A harness with no durable state does not implement
  * it.
- *
- * @see docs/proposals/v2/checkpointing.md §6
  */
 export interface DropCapable {
   dropScope(ctx: DropCtx): Promise<void>;
@@ -212,8 +197,6 @@ export function isDropCapable(x: unknown): x is DropCapable {
  * A bridge whose content reaches the model only where the root places it
  * under `placement.key`. `unplaced()` describes what would be lost when
  * nothing does, or is `undefined` when there is nothing to lose.
- *
- * @see docs/site/specs/render-rule.md §6.2
  */
 export interface PlacementSource {
   readonly placement: {
@@ -600,7 +583,7 @@ export interface RealizedModel extends RegisteredModel {
 export type ModelRealizer = (source: Exclude<ModelSource, RegisteredModel>) => RealizedModel;
 
 /**
- * Maps the `modelRef` a render declares to the live model behind it (ADR 56).
+ * Maps the `modelRef` a render declares to the live model behind it.
  * Registering an adapter defers realization to the first `resolve`; the
  * returned `Unsubscribe` retires the entry.
  */

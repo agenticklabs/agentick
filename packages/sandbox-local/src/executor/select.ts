@@ -1,6 +1,6 @@
 /**
  * Executor selector — maps a {@link SandboxStrategy} to its concrete
- * {@link CommandExecutor} (ADR 59, #240).
+ * {@link CommandExecutor}.
  *
  * Ported from v1 `@agentick/sandbox-local/executor/select.ts`.
  */

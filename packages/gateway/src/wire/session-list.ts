@@ -30,9 +30,9 @@ import type {
 // ============================================================================
 
 /**
- * Project a durable {@link SessionRecord} (E11 store) onto the wire's
- * {@link SessionEntry} shape. The wire keeps `SessionEntry` for now — the
- * per-store wire surface (carrying the full record) is Phase 7. `updatedAt`
+ * Project a durable {@link SessionRecord} onto the wire's
+ * {@link SessionEntry} shape. The wire keeps `SessionEntry` for now — a
+ * per-store wire surface carrying the full record is future work. `updatedAt`
  * maps to the wire's `lastActiveAt`, which is also the sort key a client sees,
  * so a paged list is orderable client-side without a second read.
  */
@@ -68,7 +68,7 @@ export function toSessionEntry(record: SessionRecord): SessionEntry {
  * scope/status/graph/recency), so it stays the in-process post-filter below.
  *
  * The conversation list is the composed predicate `{ internal: false,
- * anchored: false }` (ADR 100 law 2), which the CALLER writes: there is no
+ * anchored: false }`, which the CALLER writes: there is no
  * `root` dimension to synthesize here, because a fork of a conversation has a
  * `from` and is still a conversation. Both dims match absence (an unstamped
  * record is not internal; a record with no `from` is not anchored) — the
@@ -120,7 +120,7 @@ export function metadataMatches(record: SessionRecord, filter?: SessionFilter): 
 // ============================================================================
 
 /**
- * May `principal` see this record? The ADR 48 same-principal rule stated once,
+ * May `principal` see this record? The same-principal rule stated once,
  * as a predicate.
  *
  * A record with NO principal asserts no ownership (principal-less deployment /
@@ -143,7 +143,7 @@ export function visibleTo(
 }
 
 /**
- * ADR 100 law 4 — may this caller open a session branched from `from`?
+ * The branch-from rule — may this caller open a session branched from `from`?
  *
  * The load-bearing line of the feature. `from.inherited` reads the SOURCE's
  * timeline, knobs and state into the new session, so a `from` the caller does

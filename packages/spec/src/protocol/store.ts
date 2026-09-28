@@ -9,19 +9,15 @@
  *     PROFILE over that seam (keyed CRUD). The log archetype is `EventLog`
  *     (bus + journal specialize it) plus the timeline package's `TimelineStore`.
  *
- * The archetypes are ergonomic profiles rooted in {@link Store} (data-layer
- * plan §2.1): both formally `extend` the seam and add a small set of
- * characteristics (an enumerate verb, an optional `prune`, a per-store query
- * type, a conformance suite). Every store implements `query`/`mutate`; the
- * profile methods are sugar over that seam.
+ * The archetypes are ergonomic profiles rooted in {@link Store}: both formally `extend` the seam
+ * and add a small set of characteristics (an enumerate verb, an optional `prune`, a per-store query
+ * type, a conformance suite). Every store implements `query`/`mutate`; the profile methods are
+ * sugar over that seam.
  *
- * Port home is @agentick/spec (data-layer plan §6-D): the cross-package contract —
+ * Port home is @agentick/spec: the cross-package contract —
  * the harness consumes it, adapter packages implement it, only @agentick/spec is a
  * shared dep. Defaults + conformance live in the harness / substrate packages
  * (`MemoryCollection` + `runStoreConformance` in `@agentick/store`).
- *
- * @see docs/proposals/v2/data-layer-plan.md §2.1
- * @see docs/proposals/v2/store.md
  */
 
 import type { StoreCtx } from "./store-ctx.js";
@@ -81,8 +77,6 @@ export type CollectionMutation<T> = { readonly put: T } | { readonly delete: str
  * only. The internal push-delta primitive a harness holds (`ChangeEvent` from
  * `@agentick/pubsub`) is a DIFFERENT type living in the pubsub layer;
  * `Change<T>` here is the spec-level `watch` payload, carried across no runtime.
- *
- * @see docs/proposals/v2/store.md
  */
 export interface Store<T, Q = void, M = never> {
   /** Read = a PROJECTION from the source, shaped by a query. Always. */
@@ -111,7 +105,7 @@ export interface Store<T, Q = void, M = never> {
  *   - `T`        — the stored record.
  *   - `Q`        — the store-specific query passed to {@link list}. Identifies
  *                  scope / range / order / basic params; the store decides how
- *                  to fulfill it (data-layer plan §3.5 P3).
+ *                  to fulfill it.
  *   - `PruneArg` — the argument {@link prune} takes (e.g. an ms-epoch cutoff).
  *                  Defaults to `never` — a store with no `prune`.
  *

@@ -14,8 +14,6 @@ import type { CommandInfo } from "@agentick/spec";
  *
  * Loaded as a side effect when anything imports from
  * `@agentick/mcp`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Reference a type from `@agentick/spec` so TypeScript treats it as
@@ -46,7 +44,7 @@ declare module "@agentick/spec" {
      *  - CLIENT (outbound): McpClientHarness operations stamp their
      *    `(session, server)` connection so subscribers filter via
      *    `app.events({ scope: { mcpConnectionId: "..." } })`.
-     *  - SERVER (inbound, ADR 64): McpServerHarness stamps each accepted
+     *  - SERVER (inbound): McpServerHarness stamps each accepted
      *    connection's id on `log` / `progress` signal events so the
      *    per-connection log + progress projections subscribe to exactly
      *    their connection's signals.
@@ -55,15 +53,12 @@ declare module "@agentick/spec" {
      * server `conn:*` ids are disjoint), and every projection also
      * filters by `surface` + signal name, so the shared dimension name
      * carries no cross-role ambiguity.
-     *
-     * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
-     * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
      */
     readonly mcpConnectionId?: string;
   }
 }
 
-// ADR 51 slice 5 (#141) — read/discovery + task status/cancel rows.
+// Read/discovery + task status/cancel rows.
 // call-tool / call-tool-as-task are NOT exposed (matrix hold: they
 // bypass the model loop AND the capability-policy gate).
 declare module "@agentick/spec" {

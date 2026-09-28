@@ -9,7 +9,7 @@ export type DiagnosticListener = (
 ) => void;
 
 /**
- * The compiler-diagnostic sink (DECISIONS wave 2b Q1). It reads the render
+ * The compiler-diagnostic sink. It reads the render
  * diagnostics the loop already logs (`loop:signal:log`, logger `compiler`) off
  * the bus, so it adds nothing to the compile path. Without a listener it
  * writes to `console.warn`, except in production.

@@ -11,7 +11,7 @@ const REF: ContentBlock = {
 
 const GCS: ContentBlock = {
   type: "image",
-  source: { type: "url", url: "gs://knowify-media/llm/x.webp", mimeType: "image/webp" },
+  source: { type: "url", url: "gs://acme-media/llm/x.webp", mimeType: "image/webp" },
 } as ContentBlock;
 
 const target = {
@@ -75,6 +75,6 @@ describe("reference sources reach the adapter intact", () => {
 
   it("a gcs source (what a resolver produces) becomes gs:// — zero bytes moved", () => {
     const parts = req(GCS).contents[0]!.parts as Array<{ fileData?: { fileUri: string } }>;
-    expect(parts[0]!.fileData!.fileUri).toBe("gs://knowify-media/llm/x.webp");
+    expect(parts[0]!.fileData!.fileUri).toBe("gs://acme-media/llm/x.webp");
   });
 });

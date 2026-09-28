@@ -12,7 +12,7 @@ describe("toolGroupManifest", () => {
     const groups = toolGroupManifest({
       "agentick/toolGroups": [
         {
-          path: ["knowify-write", "service"],
+          path: ["acme-write", "service"],
           title: "Service work",
           summary: "Tickets and visits.",
           order: 3,
@@ -21,7 +21,7 @@ describe("toolGroupManifest", () => {
     });
     expect(groups).toEqual([
       {
-        path: ["knowify-write", "service"],
+        path: ["acme-write", "service"],
         title: "Service work",
         summary: "Tickets and visits.",
         order: 3,

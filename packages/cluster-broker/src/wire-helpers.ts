@@ -21,8 +21,6 @@
  * Wire-specific concerns (mount-on-httpServer, allowed-origins,
  * subprotocol, socket-mode, TCP host/port) live in each wire's
  * listener/connector module — those still differ.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 import {

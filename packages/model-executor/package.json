@@ -1,7 +1,7 @@
 {
   "name": "@agentick/model-executor",
   "version": "1.0.0-next.218",
-  "description": "THE executor harness for Agentick v2 (ADR 52). One final LanguageModelExecutor — BaseHarness plus the Effect execution engine — consuming a LanguageModelAdapter from @agentick/model. Ships FakeLanguageModelExecutor for tests + reference.",
+  "description": "THE executor harness for Agentick v2. One final LanguageModelExecutor — BaseHarness plus the Effect execution engine — consuming a LanguageModelAdapter from @agentick/model. Ships FakeLanguageModelExecutor for tests + reference.",
   "keywords": [
     "agent",
     "agentick",
@@ -48,7 +48,7 @@
     "types": "./dist/index.d.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/build-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint src/",
     "format:check": "oxfmt --check src/",

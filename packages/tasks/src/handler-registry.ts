@@ -1,6 +1,6 @@
 /**
  * `TaskHandlerRegistry` — the transport-agnostic **resolve-work-by-ref**
- * layer for by-ref {@link TaskExecutor}s (ADR 68 Build B).
+ * layer for by-ref {@link TaskExecutor}s.
  *
  * A by-ref executor (child-process now; a distributed queue worker
  * later) can't accept an inline closure — a closure doesn't cross a
@@ -19,8 +19,6 @@
  * `(ctx, input) => …` handler contract and supplies its own driver (a
  * `boss.work(...)` loop, a queue consumer, …) in place of
  * `runTaskWorker`. Do not bake IPC assumptions in here.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md §"Executor 2"
  */
 
 import type { Effect } from "effect";

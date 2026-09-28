@@ -1,7 +1,7 @@
 /**
- * Conformance suite for {@link SandboxProvider} implementations (#218).
+ * Conformance suite for {@link SandboxProvider} implementations.
  *
- * The executable form of the ADR 59 provider contract. Any provider —
+ * The executable form of the sandbox provider contract. Any provider —
  * `@agentick/sandbox-local` (reference), `@agentick/sandbox-docker`, a future
  * remote/secure-exec — runs this suite against a REAL instance (real
  * processes, real temp dirs) to claim conformance. It pins:
@@ -16,10 +16,8 @@
  *
  * Provider-agnostic: it drives only the `SandboxHandle` surface. It ships
  * from `@agentick/sandbox/testing` — the double + conformance live
- * WITH the contract they pin (ADR 59), so every provider deps the base
+ * WITH the contract they pin, so every provider deps the base
  * and imports this suite from one place.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 import { mkdtemp, rm, writeFile } from "node:fs/promises";

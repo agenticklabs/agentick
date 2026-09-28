@@ -6,11 +6,11 @@
  *   ① Commands     — `runOperation` (heavy path with phase contract,
  *                    idempotency, journaling, observability)
  *   ② Inbox        — `handleMessage` (concrete subclass implements)
- *   ③ Interceptors — ONE composed seam around every command (ADR 83):
+ *   ③ Interceptors — ONE composed seam around every command:
  *                    `.guard()` (admission), `.use(mw)` (middleware), and
  *                    hooks (keyed transform) — three kinds of one `Middleware`,
- *                    inherited via LIVE inheritance down the construction tree
- *                    (ADR 83 §4): a registration on a harness pushes to every
+ *                    inherited via LIVE inheritance down the construction tree:
+ * a registration on a harness pushes to every
  *                    live descendant, and a new descendant pulls the current set
  *   ④ Events       — `emit` (light path) + `emitDelta` (in-flight)
  *
@@ -21,9 +21,6 @@
  * established by `runOperation` for the lifetime of the command — any
  * Effect launched within the body sees the active sessionId,
  * executionId, tickId, opId, parentOpId, correlationId via `getContext`.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §`BaseHarness` — the inheritance point
- * @see docs/proposals/v2/blueprint/01-harness-principle.md
  */
 
 import { Effect, Fiber, Runtime } from "effect";
@@ -256,8 +253,6 @@ export type { ResumeOutcome } from "./request-responder.js";
  *
  * The same shape every level of the hierarchy sees. Future Gateway
  * and any other container harness inherit this for free.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §Two-phase construction
  */
 export interface HarnessShell {
   readonly id: string;
@@ -272,7 +267,7 @@ export interface HarnessShell {
 /**
  * Every harness's construction options. `S` is the harness's surface — name it
  * (`BaseHarnessOptions<unknown, "timeline">`) and the inherited `hooks:` /
- * `guards:` bags (ADR 96) key by THIS namespace's verbs; leave it and they key
+ * `guards:` bags key by THIS namespace's verbs; leave it and they key
  * by every registered verb.
  */
 export interface BaseHarnessOptions<
@@ -289,8 +284,6 @@ export interface BaseHarnessOptions<
    * Construction input as supplied by the caller (or its merged form
    * after framework defaults). Stored on the harness for factories
    * inside it to read via `parent.input`. Subclasses narrow the type.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   readonly input?: I;
   /**
@@ -305,11 +298,11 @@ export interface BaseHarnessOptions<
   readonly metadata?: Readonly<Record<string, unknown>>;
   /**
    * Principal scope key — the identity axis of the harness's
-   * construction identity (ADR 48), the twin of `scopeId` (the work
+   * construction identity, the twin of `scopeId` (the work
    * axis). An opaque, hierarchical-by-convention key (e.g.
    * `"acme/user-42"`) identifying WHOSE behalf this harness acts on.
    *
-   * Bound at construction (structural identity, ADR 45), never read
+   * Bound at construction (structural identity), never read
    * ambiently. Harnesses that scope by identity (credentials, tasks,
    * sandbox, MCP connections) read `this.principal` to namespace their
    * backing stores; harnesses that don't simply ignore it.
@@ -375,8 +368,6 @@ export interface BaseHarnessOptions<
    * This is the same `instance | factory` shape every level of the
    * hierarchy sees — Gateway → App → Session → (future). Implemented
    * once on BaseHarness; inherited by every subclass.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   readonly bus?: EventBus | EventBusFactory<HarnessShell>;
   readonly inbox?: MessageInbox | MessageInboxFactory<HarnessShell>;
@@ -397,13 +388,13 @@ export interface BaseHarnessOptions<
    */
   readonly requestStateCodec?: RequestStateCodec;
   /**
-   * Span-attribute namespace (ADR 78) — the prefix on every telemetry
+   * Span-attribute namespace — the prefix on every telemetry
    * attribute key. Defaults to `"agentick"`; whitelabel deployments override
    * it. Threaded from the app so a deployment sets it once.
    */
   readonly telemetryNamespace?: string;
   /**
-   * The resolved telemetry provider (ADR 64/78) — the meter behind
+   * The resolved telemetry provider — the meter behind
    * `ctx.metrics` on this harness's interceptor ctx (its `tracer` half rides
    * the ambient Effect runtime already, so `ctx.trace` needs no threading).
    * Undefined ⇒ metrics take the shared no-op singleton. Threaded from the app
@@ -411,14 +402,14 @@ export interface BaseHarnessOptions<
    */
   readonly telemetryProvider?: TelemetryProvider;
   /**
-   * Low-cardinality default metric labels (ADR 78) merged under every
+   * Low-cardinality default metric labels merged under every
    * `ctx.metrics.*` this harness's interceptor ctx emits (e.g. `{ app }`).
    * The op suffix is added automatically.
    */
   readonly defaultMetricLabels?: Readonly<Record<string, string>>;
   /**
-   * The parent scope's resolved interceptor snapshot (ADR 76 tier 3 + ADR 83
-   * amendment), folded in at construction. Guards, `.use` transforms, AND
+   * The parent scope's resolved interceptor snapshot (tier 3),
+   * folded in at construction. Guards, `.use` transforms, AND
    * declarative command hooks (adapted to op-scoped middleware via
    * {@link hooksToMiddlewares}) all inherit through this ONE seam — the caller
    * computes the value once (`parent.resolvedInterceptors()`, plus any session
@@ -428,7 +419,7 @@ export interface BaseHarnessOptions<
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * The construction parent for LIVE interceptor inheritance (ADR 83 §4).
+   * The construction parent for LIVE interceptor inheritance.
    * When set, this harness registers itself as a live child of the parent at
    * construction — so an interceptor registered on the parent AFTER this
    * harness exists (`.use` / `.guard` / `.hook`) propagates DOWN to it (and its
@@ -445,7 +436,7 @@ export interface BaseHarnessOptions<
 
 /**
  * Recover the typed interceptor-inheritance options from an installer's handle
- * (ADR 93 landmine 11) — the one-line call that makes the cascade TOTAL for an
+ * — the one-line call that makes the cascade TOTAL for an
  * extension-installed harness:
  *
  * ```ts
@@ -497,17 +488,17 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   readonly metadata: Readonly<Record<string, unknown>>;
 
   /**
-   * Principal scope key — the identity axis of construction identity
-   * (ADR 48), fixed at construction. `undefined` for principal-less
+   * Principal scope key — the identity axis of construction identity,
+   * fixed at construction. `undefined` for principal-less
    * harnesses. Read by identity-scoping harnesses to namespace their
    * stores; stamped authoritatively onto emitted event scopes by
    * {@link makeEvent} (an operation cannot override it — no per-op
    * identity spoofing).
    */
   /**
-   * Construction-bound owning principal (ADR 48) — PUBLIC structural
+   * Construction-bound owning principal — PUBLIC structural
    * identity: the wire dispatch gate reads the TARGET harness's
-   * principal for the same-principal rule (ADR 51 §4.2). Identity is a
+   * principal for the same-principal rule. Identity is a
    * fact, not policy; policy stays in the Authorizer.
    */
   readonly principal: string | undefined;
@@ -539,7 +530,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   protected readonly responder: RequestResponder;
 
   /**
-   * Span-attribute namespace (ADR 78). The prefix on every `spanAttributes`
+   * Span-attribute namespace. The prefix on every `spanAttributes`
    * key (`<ns>.op_id`, `<ns>.surface`, …). Defaults to `"agentick"`;
    * whitelabel deployments override it once (`agentick.config` / app option),
    * so their traces read `acme.op_id` rather than leaking the framework name.
@@ -547,7 +538,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   protected readonly telemetryNamespace: string;
   /**
-   * The resolved telemetry provider (ADR 64/78) — see
+   * The resolved telemetry provider — see
    * {@link BaseHarnessOptions.telemetryProvider}. Its `meter` lights
    * `ctx.metrics` on the interceptor ctx; undefined ⇒ off-path no-op.
    *
@@ -558,7 +549,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   protected telemetryProvider: TelemetryProvider | undefined;
   /**
-   * Low-cardinality default metric labels (ADR 78) — see
+   * Low-cardinality default metric labels — see
    * {@link BaseHarnessOptions.defaultMetricLabels}.
    *
    * NOT readonly, for the SAME reason as {@link telemetryProvider}: the app's
@@ -568,13 +559,13 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   protected defaultMetricLabels: Readonly<Record<string, string>> | undefined;
   /**
-   * The parent scope's inherited interceptor layer (ADR 76 tier 3 + ADR 83 §4)
+   * The parent scope's inherited interceptor layer
    * as a LIVE holder — no longer a frozen array. Seeded at construction from the
    * parent's `resolvedInterceptors()` snapshot ({@link BaseHarnessOptions.inheritedInterceptors}),
    * then kept live: a later registration on the parent pushes into this chain
    * (via {@link acceptInheritedInterceptor}) and the parent's unsubscribe removes
    * it by identity (via {@link removeInheritedInterceptor}). Guards, `.use`
-   * transforms, AND command hooks (ADR 83 amendment — hooks are op-scoped
+   * transforms, AND command hooks (hooks are op-scoped
    * `transform` middleware) all inherit through this ONE seam. Composed OUTERMOST
    * of this harness's own `this.middleware` per op; empty when top-of-tree. Read
    * per op as `this.inherited.snapshot()` — no parent-walk.
@@ -583,7 +574,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   private readonly inherited = new MiddlewareChain();
 
   /**
-   * Live interceptor descendants (ADR 83 §4). A child registers here at
+   * Live interceptor descendants. A child registers here at
    * construction (via {@link attachInterceptorChild}) when it passes
    * `interceptorParent: this`; a registration on THIS harness then pushes down
    * to each, and their teardown ({@link close}) removes them so no push ever
@@ -595,9 +586,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   /**
    * Detach this harness from its interceptor parent's {@link interceptorChildren}
    * set — captured at construction when `interceptorParent` was supplied, fired
-   * at {@link close}. A closure rather than a stored parent pointer (ADR 81
-   * deleted the parent pointer; this restores only a forwarding edge, not a
-   * back-reference that survives teardown).
+   * at {@link close}. A closure rather than a stored parent pointer: a forwarding
+   * edge, not a back-reference that survives teardown.
    */
   private detachFromInterceptorParent?: Unsubscribe;
   private readonly policy: JournalingPolicy;
@@ -623,7 +613,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * orphan accounting, anything that must complete before the harness is
    * usable. ONE readiness truth: everything that awaits `ready` observes
    * the chained step too, and the base owns the rejection fence, so a
-   * subclass cannot re-create the sibling-barrier bug (#315) where a
+   * subclass cannot re-create the sibling-barrier bug where a
    * hand-derived `ready.then(...)` floats unobserved and a registration
    * failure becomes a process-fatal unhandled rejection.
    *
@@ -694,7 +684,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * The SINGLE own-registration funnel (ADR 83 §4) behind `.use` / `.fx.use` /
+   * The SINGLE own-registration funnel behind `.use` / `.fx.use` /
    * `.guard` / `.hook`. Registers `mw` on this harness's OWN chain, then PUSHES
    * it to every live interceptor child (which appends to its inherited layer and
    * recurses to grandchildren). The returned {@link Unsubscribe} removes the own
@@ -764,7 +754,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Register a live interceptor child (ADR 83 §4). Called by the child's ctor
+   * Register a live interceptor child. Called by the child's ctor
    * (`interceptorParent.attachInterceptorChild(this)`) AFTER it has pull-seeded
    * its inherited layer. Returns the detach thunk the child fires at
    * {@link close}. Idempotent per child (Set semantics).
@@ -777,7 +767,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Receive an interceptor pushed from the parent (ADR 83 §4): append to this
+   * Receive an interceptor pushed from the parent: append to this
    * harness's inherited layer and recurse to its own live children
    * (grandchildren). Same reference throughout, so the interceptor-kind tag
    * ({@link tagInterceptor}) rides along.
@@ -789,7 +779,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Remove a parent-pushed interceptor by identity (ADR 83 §4): drop it from this
+   * Remove a parent-pushed interceptor by identity: drop it from this
    * harness's inherited layer and recurse to grandchildren. The cascade half of
    * {@link registerOwn}'s unsubscribe.
    */
@@ -802,7 +792,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   /**
    * The harness's `.fx` surface — the Effect-native operation twins PLUS the two
    * universal primitives, `fx.use` ({@link Middleware}) and `fx.guard`
-   * ({@link GuardDecider}), both in-fiber (ADR 96). Concrete op-harnesses
+   * ({@link GuardDecider}), both in-fiber. Concrete op-harnesses
    * OVERRIDE this to add their twins and spread `...super.fx` for the
    * primitives, so a member added here reaches every surface.
    */
@@ -823,7 +813,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * ADR 76/83 — structural interceptor inheritance (tier 3), now a LIVE relation.
+   * Structural interceptor inheritance (tier 3), a LIVE relation.
    *
    * The value a parent hands its children AT CONSTRUCTION: this harness's
    * inherited layer followed by its OWN registered middleware, ordered
@@ -831,11 +821,11 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * this at ITS construction (`inheritedInterceptors: parent.resolvedInterceptors()`)
    * — so it inherits everything registered before it existed — AND (via
    * `interceptorParent: parent`) registers as a live child so registrations made
-   * on the parent AFTER it exists push down too (ADR 83 §4). The per-op read is
+   * on the parent AFTER it exists push down too. The per-op read is
    * still local (`this.inherited.snapshot()` + own) — no parent-walk.
    *
    * Guards (`.guard()`), transforms (`.use()`), AND command hooks (`.hook()` —
-   * op-scoped `transform` middleware, ADR 83 amendment) all live on
+   * op-scoped `transform` middleware) all live on
    * `this.middleware`, so all inherit through this one seam.
    */
   protected resolvedInterceptors(): readonly Middleware<unknown, unknown, unknown>[] {
@@ -844,7 +834,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Register a GUARD interceptor (ADR 83) — the named seam that
+   * Register a GUARD interceptor — the named seam that
    * re-expresses the old before-verdict handler. A guard decides
    * (`proceed` / `veto` / `replace` / `defer`) BEFORE the body runs; it is a
    * `guard`-kind {@link Middleware} that either calls `next` (proceed) or raises
@@ -857,7 +847,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * construction-ancestors the same way `.use()` middleware is (they live on
    * the same chain). Returns {@link Unsubscribe}.
    *
-   * Two forms (the ADR-42 dichotomy, discriminated by shape):
+   * Two forms (declarative vs live, discriminated by shape):
    *   - a bare DECIDER guards every op on this harness;
    *   - a {@link CommandGuards} BAG guards named commands only
    *     (`{ timelineAppend: … }`), each entry self-scoping by `ctx.op` exactly
@@ -915,7 +905,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Per-verb imperative guard registrars (ADR 96) — the guard mirror of
+   * Per-verb imperative guard registrars — the guard mirror of
    * {@link BaseHarness.hooks}, keyed by the SAME camelCase command the
    * {@link CommandGuards} bag uses: `harness.guards.codeExecute(decide)`. The
    * Proxy hands a one-entry bag to {@link guard}, so there stays exactly ONE
@@ -956,14 +946,14 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Register ONE command hook config entry onto this harness's `.use` chain
-   * (ADR 83 amendment) — the shared impl behind {@link hook} and the
+   * — the shared impl behind {@link hook} and the
    * {@link hooks} proxy. Desugars the key via {@link commandHookMiddleware}
    * (before/after → sugar, bare `on<Command>` → the middleware as-is), op-scopes
    * it by `ctx.op`, and registers it as a `transform`-kind middleware. The
    * returned {@link Unsubscribe} is the chain's native remover — a hook is now
    * just op-scoped middleware, no separate `Hooks` storage.
    *
-   * ONE path, chunk hooks included (ADR 80 Phase 2). An `on<Verb>Chunk` key
+   * ONE path, chunk hooks included. An `on<Verb>Chunk` key
    * desugars to a {@link chunkCarrier} that {@link registerOwn} both absorbs
    * onto this harness's command runner AND pushes down the construction tree —
    * so an app-level chunk hook reaches the harness that actually declares the
@@ -976,7 +966,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Register command lifecycle hooks IMPERATIVELY (ADR 83) — the runtime twin of
+   * Register command lifecycle hooks IMPERATIVELY — the runtime twin of
    * the declarative `{ hooks }` construction config, taking the SAME
    * {@link CommandHooks} object. Each entry registers as an op-scoped
    * `transform` middleware on this harness's OWN `.use` chain; the returned
@@ -993,7 +983,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * (`harness.hooks.onBeforeToolDispatch(fn)`), which is a Proxy over this.
    */
   /**
-   * The `as()` stance — act as an authenticated identity (ADR 100), the
+   * The `as()` stance — act as an authenticated identity, the
    * dynamic twin of the construction-bound {@link BaseHarnessOptions.principal}
    * and, like {@link hook}, universal: declared once on the base so identity
    * scoping is a stance every harness shares rather than a bespoke feature.
@@ -1006,7 +996,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * identity doctrine: bound at the call, never read ambiently) — see
    * {@link identityScope}.
    *
-   * Trust contract (ADR 100 §3): `as()` does not authenticate. Verify the
+   * Trust contract: `as()` does not authenticate. Verify the
    * credential first; the identity handed here is taken as the authority.
    */
   as(identity: IngressIdentity): IdentityScoped {
@@ -1040,11 +1030,11 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Per-verb imperative registrars (ADR 83) — a typed Proxy over
+   * Per-verb imperative registrars — a typed Proxy over
    * {@link registerCommandHook}. Uniformly covers the before/after sugar
    * (`harness.hooks.onBeforeToolDispatch(fn)`), the full-middleware `on<Command>`
    * primitive (`harness.hooks.onToolDispatch(mw)`), AND the per-chunk interceptor
-   * (`harness.hooks.onModelGenerateStreamChunk(interceptor)`, ADR 80 Phase 2 —
+   * (`harness.hooks.onModelGenerateStreamChunk(interceptor)` —
    * routed to the sink-wrapping path), each returning its {@link Unsubscribe}.
    * Only augmented verbs are callable keys ({@link HookRegistrars}); an unknown
    * name is an inert no-op.
@@ -1058,7 +1048,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   private _hookRegistrars?: HookRegistrars;
 
   /**
-   * INTROSPECTION (ADR 83) — enumerate the effective interceptor
+   * INTROSPECTION — enumerate the effective interceptor
    * kinds for `opName`, in composed (outermost-first) order after the
    * guard-outermost sort. Proves the collapsed seam stays enumerable: guards,
    * transforms, and observers are one list, not two disjoint mechanisms. Omits
@@ -1109,7 +1099,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   private readonly operationRunner: OperationRunner;
 
   /**
-   * The command subsystem (ADR 51 + A2.4) as a per-harness instance — owns the
+   * The command subsystem as a per-harness instance — owns the
    * registry, the command manufacture, `commands()`, `get(name)`, and the
    * per-command chunk-interceptor lists. Constructed with THIS harness's bound
    * {@link runOperation} (the {@link operationRunner}'s heavy path): the injected
@@ -1276,8 +1266,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * Late-bind the resolved telemetry provider + app-identity metric labels
-   * (ADR 64/78). The app's SHARED spine harnesses (loop / model executor /
+   * Late-bind the resolved telemetry provider + app-identity metric labels.
+   * The app's SHARED spine harnesses (loop / model executor /
    * compiler) are constructed in the app ctor, BEFORE the app's async
    * `telemetry` switch resolves its exporter runtime + meter — so unlike a
    * per-session harness (tool executor, session), they cannot receive the
@@ -1516,7 +1506,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   // the sole seam.
 
   /**
-   * Emit a `log` signal — a structured out-of-band diagnostic (ADR 64).
+   * Emit a `log` signal — a structured out-of-band diagnostic.
    * The canonical entry point behind `ctx.log`; non-tool components (the
    * loop, session, any harness) call this directly.
    *
@@ -1532,12 +1522,10 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * bloat it for zero durability benefit. The subscriber-probe keeps the
    * no-listener cost to one map lookup (fire-and-forget parity with
    * `emitLazy`).
-   *
-   * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
    */
   /**
    * Build the facet-decorated {@link InterceptorCtx} the operation runner hands
-   * this harness's interceptor cascade (ADR 64/78/19/83) — the
+   * this harness's interceptor cascade — the
    * {@link OperationRunnerDeps.buildInterceptorCtx} closure. Owned here because
    * the facets need harness-level deps: `emitLog` (the trace-aware bus emit
    * behind `ctx.log`), the resolved {@link TelemetryProvider} meter (behind
@@ -1549,7 +1537,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * actually touches it. When telemetry is off, `metrics`/`trace` collapse to
    * the shared off-path singletons (referential identity, zero build);
    * `run`/`runner` route through the same journaled `runOperation` a tool
-   * handler's ctx uses. `ctxScope` stays PURE DATA (ADR 45) — the facet
+   * handler's ctx uses. `ctxScope` stays PURE DATA — the facet
    * closures live only on THIS decorated object, never in the RuntimeContext.
    */
   private buildInterceptorCtx(
@@ -1603,10 +1591,10 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * (`log` / `trace` / `metrics` / `run` / `runner`) onto `target`, IN-FIBER —
    * the in-place twin of {@link buildInterceptorCtx} for a surface that hands a
    * facet-bearing ctx to an off-fiber handler running INSIDE one of this
-   * harness's ops (the gateway's wire-extension dispatch — ADR 64/78). Shares
+   * harness's ops (the gateway's wire-extension dispatch). Shares
    * the {@link attachOperationFacets} core with `deriveContext`, so the raw
    * `deriveObservability` / `deriveOps` derivers are called in exactly one place
-   * (ADR 91 §2 — the grep gate enforces it).
+   * (a grep gate enforces it).
    *
    * `runtime` is the op runtime captured in-fiber (parent span + tracer), so
    * `trace` child spans + `ctx.run` ops parent under the enclosing op.
@@ -1622,7 +1610,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * In-fiber: derive THIS operation's branded {@link OperationCtx} (ADR 91) —
+   * In-fiber: derive THIS operation's branded {@link OperationCtx} —
    * the trunk read from the ambient `getContext` FiberRef + this harness's
    * lazy `log`/`trace`/`metrics`/`run`/`runner` facets. A command body threads
    * the result into a STARVED adopter callback — a `ResourceResolver`, a
@@ -1676,8 +1664,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * (non-Effect) `submit` call, say. `parent` supplies the trunk (a task's
    * `record.scope` carries its owning `sessionId`); the harness's facets ride
    * over it. `extras` composes the boundary's own fields (a task's
-   * `signal`/`onProgress`/…) INTO the same branded mint (ADR 91 §Phase-2 brand
-   * totalization) — lazy getters in `extras` are preserved, not forced. No
+   * `signal`/`onProgress`/…) INTO the same branded mint — lazy getters in `extras` are preserved, not forced. No
    * captured runtime ⇒ `ctx.trace` spans + `ctx.run` ops run as roots.
    */
   protected deriveOperationCtx<X extends object = Record<never, never>>(
@@ -1710,13 +1697,11 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Emit a `progress` signal — out-of-band liveness for long-running
-   * work (ADR 64). The canonical entry point behind `ctx.progress`.
+   * work. The canonical entry point behind `ctx.progress`.
    *
    * Name is `<surface>:signal:progress`; phase is `"terminal"`; payload
    * is a {@link ProgressEventPayload}. Structurally bus-only for the
    * same reason as {@link emitLog}.
-   *
-   * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
    */
   protected emitProgress(
     scope: EventScope,
@@ -1860,8 +1845,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   // is unchanged.
 
   /**
-   * Declare a command — the single declaration site for a harness verb
-   * (ADR 51 §2). The canonical `name` string is simultaneously the
+   * Declare a command — the single declaration site for a harness verb.
+   * The canonical `name` string is simultaneously the
    * inbox message type, the op-name root, the authz scope label, and
    * (via `:` → `/`) the wire method name.
    *
@@ -1879,7 +1864,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * `ask` replies with the handler's result via the existing inbox
    * contract; `send` is fire-and-forget.
    *
-   * The signal-form rule (ADR 51 §1.2): commands carry verbs +
+   * The signal-form rule: commands carry verbs +
    * serializable data only. An operation with a required function
    * parameter must NOT be declared — give it a construction-bound
    * default and declare the data-only signal form; keep the
@@ -1890,7 +1875,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
     readonly name: string;
     /** Standard Schema for the payload; validated at inbox dispatch. */
     readonly input?: StandardSchemaV1<I>;
-    /** Reachability (ADR 51 §2.3). Default `"addressable"`. */
+    /** Reachability. Default `"addressable"`. */
     readonly exposure?: CommandExposure;
     readonly description?: string;
     /**
@@ -1904,7 +1889,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
      */
     readonly scope?: (input: I) => EventScope;
     /**
-     * Deterministic opId derivation (ADR 51 idempotency). By default the
+     * Deterministic opId derivation (idempotency). By default the
      * command manufactures a fresh `${name}:${generateId()}` opId per invocation.
      * A command whose re-invocation must be idempotent (e.g. tool dispatch,
      * keyed by the model's stable `toolCallId`) supplies a pure function of
@@ -1937,14 +1922,14 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Declare a STREAMING command — the streaming twin of {@link command}
-   * (ADR 51 §2 + ADR 77 dual-typed edge). Fuses the three things `command`
+   * (the dual-typed edge). Fuses the three things `command`
    * and {@link runHarnessStream} each half-provide into ONE declaration site:
    *
    *   1. **Registry registration** — identical to {@link command} (same
    *      surface-prefix check, same duplicate check, same
    *      `opName = "${surface}:command:${verb}"`, same registry set on the
    *      shared {@link CommandRunner}). This is what mints the boundary hooks
-   *      `onBefore<Verb>` / `onAfter<Verb>` (ADR 80) and makes the verb
+   *      `onBefore<Verb>` / `onAfter<Verb>` and makes the verb
    *      inbox-addressable.
    *   2. **Interceptor cascade** — the body runs INSIDE {@link runOperation}
    *      exactly as a normal command's does. The ONE composed interceptor list
@@ -1963,7 +1948,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * onBefore-transformed; the returned `R` is onAfter-transformed. Chunks flow
    * out the sink concurrently and are NOT intercepted here.
    *
-   * **Per-chunk interception (ADR 80 Phase 2).** Beyond the boundary hooks, a
+   * **Per-chunk interception.** Beyond the boundary hooks, a
    * streaming command mints an `on<Verb>Chunk` registrar (via
    * {@link deriveChunkHookName}, e.g. `onModelGenerateStreamChunk`) and accepts a
    * `def.chunk` list — both take {@link ChunkInterceptor}s that SINK-WRAP the
@@ -2007,12 +1992,12 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
     readonly name: string;
     /** Standard Schema for the payload; validated at inbox dispatch. */
     readonly input?: StandardSchemaV1<I>;
-    /** Reachability (ADR 51 §2.3). Default `"addressable"`. */
+    /** Reachability. Default `"addressable"`. */
     readonly exposure?: CommandExposure;
     readonly description?: string;
     /** Work-path scope dims (surface-specific — receives the input). */
     readonly scope?: (input: I) => EventScope;
-    /** Deterministic opId derivation (ADR 51 idempotency). */
+    /** Deterministic opId derivation (idempotency). */
     readonly opId?: (input: I) => string;
     /**
      * Emits chunks via `sink`, returns the final result. Runs INSIDE the
@@ -2024,7 +2009,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
       sink: (chunk: Chunk) => Effect.Effect<void>,
     ) => Effect.Effect<R, E, never>;
     /**
-     * Declaration-time per-chunk interceptors (ADR 80 Phase 2) — the programmatic
+     * Declaration-time per-chunk interceptors — the programmatic
      * twin of the minted `hooks.on<Verb>Chunk(...)` registrar. SINK-WRAP the
      * body's sink in list order; composed OUTERMOST of any dynamically-registered
      * interceptors (declared first = closest to the body). Each is an `observe`
@@ -2053,7 +2038,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   }
 
   /**
-   * DRAFT(ADR 77/79 Stage 1) — the `.fx` surface: a `Proxy` that exposes each
+   * The `.fx` surface: a `Proxy` that exposes each
    * declared command's **composable Effect twin** under its ergonomic action
    * name. `fxProxy()[action](input)` → `commandEffect("<surface>:<action>", …)`
    * — auto-derived from the command-naming convention (`<surface>:<action>`),
@@ -2295,9 +2280,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * operation. Callers `yield*` it inside an Effect body, or
    * `Effect.runFork` it.
    *
-   * NOTE the name is `notifyChannel`, not a bare `notify`: ADR 47 ripped a
-   * bespoke gateway `notify` transport surface, and a completeness test guards
-   * that no `notify` resurfaces on a harness instance. This general channel-
+   * NOTE the name is `notifyChannel`, not a bare `notify`: a completeness test
+   * guards that no bespoke `notify` transport surface resurfaces on a harness instance. This general channel-
    * notification primitive is a different concern (the message-bus twin of
    * {@link request}), so it carries the qualified name.
    */
@@ -2325,7 +2309,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Enumerate the projectable pending state of this harness's in-flight
-   * {@link request}s (§6.1) — the read-side seam a channel-snapshot provider
+   * {@link request}s — the read-side seam a channel-snapshot provider
    * folds into its opening frame so a mid-ask subscriber receives the asks
    * already outstanding (the live-only defect's fix). A `channel` narrows to
    * requests published on `session:channel:<channel>` — a harness that
@@ -2395,8 +2379,6 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * uses this to cascade substrate-close down the hierarchy: when an
    * AppHarness closes, every factory-registered handler (close the
    * bus, close the inbox, close the journal, …) fires.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   onClose(handler: () => void | Promise<void>): void {
     this.closeHandlers.push(handler);

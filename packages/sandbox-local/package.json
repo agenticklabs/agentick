@@ -1,7 +1,7 @@
 {
   "name": "@agentick/sandbox-local",
   "version": "1.0.0-next.218",
-  "description": "Local reference SandboxProvider — spawns commands in a temp workspace, path-confined fs, atomic editFile, dynamic mounts, and a 127.0.0.1 egress proxy (ADR 59).",
+  "description": "Local reference SandboxProvider — spawns commands in a temp workspace, path-confined fs, atomic editFile, dynamic mounts, and a 127.0.0.1 egress proxy.",
   "license": "MIT",
   "author": "Ryan Lindgren",
   "repository": {
@@ -35,7 +35,7 @@
     "types": "./dist/index.d.ts"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/build-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint src/",
     "format:check": "oxfmt --check src/",

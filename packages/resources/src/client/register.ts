@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.resources` to the client `SessionHandle`.
+ * Contribute `session.resources` to the client `SessionHandle`.
  *
  * Importing `@agentick/resources/client` both TYPES the slot
  * (`declare module`) and REGISTERS the runtime factory, so

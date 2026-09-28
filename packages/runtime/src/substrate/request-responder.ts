@@ -156,7 +156,7 @@ export class RequestResponder {
   /**
    * Seal a durable record into its `requestState` wire handle (MRTR) — the sealed
    * pointer the client echoes back. Binds `correlationId` + the record's owning
-   * `principal` (from its escalation `lineage`, ADR 51) + `round` + expiry.
+   * `principal` (from its escalation `lineage`) + `round` + expiry.
    * `undefined` when no codec is configured or the record is gone (nothing to
    * seal). The handle's `exp` never outlives the record's own TTL.
    */

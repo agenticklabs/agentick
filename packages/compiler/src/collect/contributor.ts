@@ -10,8 +10,6 @@
  * calling `ctx.walk(child)`). Built-in contributors cover the agentick
  * structural grammar; users register additional contributors via the
  * harness API for their own primitives.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer B
  */
 
 import type { FormatPurpose } from "@agentick/spec";

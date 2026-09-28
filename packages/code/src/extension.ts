@@ -3,14 +3,14 @@
  *
  * Two ways in, one type:
  *
- *   - `createApp({ code: defineCode({ runtime }) })` — the top-level SLOT
- *     (ADR 93), lit by this package's `augment.ts`. The normal path.
+ *   - `createApp({ code: defineCode({ runtime }) })` — the top-level SLOT,
+ * lit by this package's `augment.ts`. The normal path.
  *   - `extensions: [withCode({ runtime })]` — the dynamic escape hatch
  *     (a runtime chosen at boot, conditional composition). An explicit entry
  *     OVERRIDES the slot: extensions run after the slot-minted install and
  *     namespace registration is last-writer-wins.
  *
- * Both take the same {@link CodeConfig} — the ADR-42 dichotomy: a definition
+ * Both take the same {@link CodeConfig} — the declarative-vs-live dichotomy: a definition
  * (`{ runtime }`, or `{}` for the default), or a live `Code` instance whose
  * lifecycle the adopter owns (so it is NOT closed on session close).
  *
@@ -19,7 +19,6 @@
  * plus the runtime itself.
  *
  * @see ./augment.ts — the top-level slot registration
- * @see docs/proposals/v2/code.md
  */
 
 import { inheritedFrom } from "@agentick/runtime";

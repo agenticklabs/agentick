@@ -12,21 +12,17 @@
  *
  * export default defineCompletions({
  *   sources: {
- *     "knowify.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)),
- *     "knowify.phases": completeDependent({ requires: ["job"] }, (v, { job }) =>
+ *     "acme.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)),
+ *     "acme.phases": completeDependent({ requires: ["job"] }, (v, { job }) =>
  *       phasesApi.search(v, job)),
  *   },
  * });
  * ```
- *
- * @see docs/proposals/v2/completions.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Side-effect import — registers the `completions` slot on `HookBridges`,
 // `NamespaceSlots`, `SessionHarnessProtocol`, and `ToolHandlerCtxExtensions` via
-// TypeScript module augmentation. Per ADR 27, every harness package owns its own
-// slot declaration.
+// TypeScript module augmentation. Every harness package owns its own slot declaration.
 import "./augment.js";
 
 export { CompletionsHarness, type CompletionsHarnessOptions } from "./harness.js";

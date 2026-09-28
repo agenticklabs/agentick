@@ -1,7 +1,7 @@
 {
   "name": "@agentick/state",
   "version": "1.0.0-next.218",
-  "description": "StateHarness — session-internal reactive K/V storage. The 'adopter stash' backing useSessionState. Per ADR 26, a full harness (extends BaseHarness). Bundled into the agentick metapackage; not published independently.",
+  "description": "StateHarness — session-internal reactive K/V storage. The 'adopter stash' backing useSessionState. A full harness (extends BaseHarness). Bundled into the agentick metapackage; not published independently.",
   "keywords": [
     "agent",
     "agentick",
@@ -95,7 +95,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/build-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint src/",
     "format:check": "oxfmt --check src/",

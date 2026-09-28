@@ -1,5 +1,5 @@
 /**
- * `deriveOps` (ADR 19/76/83) — turns a harness's bound `runOperation` into
+ * `deriveOps` — turns a harness's bound `runOperation` into
  * the flat {@link Ops} facet (`ctx.run` + `ctx.runner`), the third/fourth
  * rungs of the observability→operation ladder. Sibling of
  * `deriveObservability`; same "N thin ctx assemblers, ONE implementation"
@@ -11,7 +11,7 @@
  * and drives it through the ambient harness's `runOperation` — so it gets the
  * journal envelope (requested → terminal), the inherited interceptor fold
  * (guards + string-keyed hooks), the outcome taxonomy, and a span parented
- * under the enclosing op. Parenting + `parentOpId` ride the SAME ADR-77
+ * under the enclosing op. Parenting + `parentOpId` ride the SAME
  * FiberRef mechanism `ctx.trace` uses: when a captured operation runtime is
  * supplied, the op runs on it (op span + ambient `RuntimeContext.opId` in its
  * Context → `runOperation` auto-nests and auto-links). Off-fiber surfaces (the

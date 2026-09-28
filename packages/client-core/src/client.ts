@@ -7,8 +7,6 @@
  * handlers through the `ClientHandlerRegistry`, exposes a client-bus
  * for observability, and exports gateway / app / session handles
  * matching the in-process harness API.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { LocalEventBus } from "@agentick/runtime";
@@ -108,7 +106,7 @@ const CLIENT_HANDSHAKE_CAPABILITIES: ClientHandshakeCapabilities = Object.freeze
  * armed by the wire dying; a handshake can fail with the socket perfectly
  * healthy — a gateway that accepted the connection before it could serve
  * `initialize`, a peer mid-restart, a transient `InternalError`. Left alone
- * that state never heals, which is the whole of #263.
+ * that state never heals.
  *
  * Same curve as the transports (exponential backoff with full jitter, 100ms →
  * 30s), and the same default budget: `Infinity`. The client does not stop
@@ -239,7 +237,7 @@ class AgentickClient implements ClientProtocol {
   private readonly handlerRegistry = new ClientHandlerRegistry();
   private _hookRegistrars?: ClientRegistrars;
   /**
-   * Client-scoped {@link ClientMiddleware} chain (B2 slice 4 §7) — the ONE
+   * Client-scoped {@link ClientMiddleware} chain — the ONE
    * interception seam. Read LIVE per request; a middleware added after
    * construction takes effect on the next request. Empty by default, so
    * `request()` fast-paths straight past it.
@@ -498,10 +496,10 @@ class AgentickClient implements ClientProtocol {
    *
    * (Live runtime capability-change reactivity — a client-side
    * subscription that refetches on `gateway:capabilities:changed` —
-   * is deferred to #308, when dynamic wire extensions make that event
-   * fire. Today the extension set is sealed at gateway construction,
-   * so `capabilities` only changes across handshake / reconnect,
-   * which this covers. See ADR 47.)
+   * is deferred until dynamic wire extensions make that event fire.
+   * Today the extension set is sealed at gateway construction, so
+   * `capabilities` only changes across handshake / reconnect, which
+   * this covers.)
    */
   async whenReady(): Promise<void> {
     if (this._readiness === "ready") return;
@@ -819,7 +817,7 @@ class AgentickClient implements ClientProtocol {
   }
 
   /**
-   * Register a {@link ClientMiddleware} at client scope (B2 slice 4 §7). It
+   * Register a {@link ClientMiddleware} at client scope. It
    * wraps EVERY derived wire method — `session.knobs.set`,
    * `session.billing.approve`, and every namespace that doesn't exist yet.
    * Returns an {@link Unsubscribe} that removes it (leased).
@@ -836,7 +834,7 @@ class AgentickClient implements ClientProtocol {
   }
 
   /**
-   * Adapt one before/after wire hook (ADR 83) into an around
+   * Adapt one before/after wire hook into an around
    * {@link ClientMiddleware} on the single seam, method-SCOPED via the shared
    * command derivation. A before-hook transforms params (or throws to abort)
    * on the way out; an after-hook transforms the result on the way back. This
@@ -867,7 +865,7 @@ class AgentickClient implements ClientProtocol {
   }
 
   /**
-   * Register client hooks declaratively (ADR 83) — method-scoped before/after
+   * Register client hooks declaratively — method-scoped before/after
    * sugar over the single {@link use} seam. Returns an {@link Unsubscribe}
    * removing every hook in the config. `around`-kind keys are inert (the around
    * shape IS `client.use`).
@@ -902,7 +900,7 @@ class AgentickClient implements ClientProtocol {
   }
 
   /**
-   * Per-method imperative registrars (ADR 83) — a typed Proxy over single-hook
+   * Per-method imperative registrars — a typed Proxy over single-hook
    * registration, mirroring the server's `harness.hooks`.
    * `client.hooks.onBeforeSessionSend(fn)` registers a before/after hook on the
    * single {@link use} seam and returns its {@link Unsubscribe}.
@@ -957,7 +955,7 @@ class AgentickClient implements ClientProtocol {
    * `cursor` advances monotonically (client-scoped sequence) to the
    * position of the most recently yielded event, so a caller can
    * observe progress and correlate events across streams from the same
-   * client. When a bounded replay ring lands (#308-followup),
+   * client. When a bounded replay ring lands,
    * `fromCursor` becomes best-effort resume.
    *
    * **Close.** `close()` interrupts the underlying stream, ending every
@@ -971,7 +969,7 @@ class AgentickClient implements ClientProtocol {
     _fromCursor?: Cursor,
   ): AsyncIterable<ClientEvent> & { close(): Promise<void>; readonly cursor: Cursor } {
     // fromCursor is intentionally unused: live-only, no replay buffer.
-    // See the doc-comment above and TODO(#308-followup) at the ring.
+    // See the doc-comment above and TODO(client-events-followup).
     return new ClientEventStream(this.clientEvents, filter);
   }
 
@@ -999,7 +997,7 @@ class AgentickClient implements ClientProtocol {
    * emit `phase: "transition"` and let subscribers switch on
    * `to` (`"open"`, `"closed"`, `{ kind: "failed" }`, …).
    *
-   * TODO(#308-followup): the other `ClientEvent` surfaces —
+   * TODO(client-events-followup): the other `ClientEvent` surfaces —
    * `request` / `subscription` / `auth` / `wire` / `extension` — need
    * their own emit sites (the request pipeline, the subscribe RPC
    * family, the auth surface, the `wireMirror()` extension). Those
@@ -1116,8 +1114,8 @@ function isMethodNotFound(err: unknown): boolean {
  * The `cursor` getter reflects the monotonic, client-scoped position of
  * the most recently yielded event. Live-only: there is no replay
  * buffer, so a subscription only ever sees events published after it
- * attached. `fromCursor` resume is a #308-followup (needs a bounded
- * replay ring on the emitter).
+ * attached. `fromCursor` resume needs a bounded replay ring on the
+ * emitter.
  */
 class ClientEventStream implements AsyncIterable<ClientEvent> {
   private readonly interrupt = Effect.runSync(Deferred.make<void>());

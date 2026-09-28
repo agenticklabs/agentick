@@ -1,6 +1,6 @@
 /**
  * `stateHandle` — the client-side state resource handle, on the unified
- * `ClientHandle` contract (ADR 87). The wire twin of the server
+ * `ClientHandle` contract. The wire twin of the server
  * `session.state` (`StateHandle`): nouns + verbs over one session's adopter
  * K/V stash.
  *

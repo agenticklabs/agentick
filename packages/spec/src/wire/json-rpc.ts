@@ -3,12 +3,10 @@
  *
  * Plain JSON-RPC 2.0 — no agentick-specific shape changes. The wire is
  * deliberately aligned with the MCP 2025-03-26 spec so a single endpoint
- * can host both protocols simultaneously (disjoint method namespaces;
- * see ADR 33 §"Method namespaces").
+ * can host both protocols simultaneously (disjoint method namespaces).
  *
  * @see https://www.jsonrpc.org/specification — JSON-RPC 2.0 baseline
  * @see https://modelcontextprotocol.io/specification/2025-03-26/basic — MCP wire conventions
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { SpanContext } from "../data/observability.js";

@@ -2,7 +2,7 @@
  * CompilerProtocol — the contract every compiler harness
  * implementation satisfies.
  *
- * The reference implementation is `@agentick/compiler-react` (Phase 3),
+ * The reference implementation is `@agentick/compiler-react`,
  * which uses `react-reconciler` to drive a JSX tree. Future
  * implementations on alternative substrates (imperative builders,
  * Vue/Solid hosts, …) MUST satisfy the same contract and pass
@@ -50,9 +50,6 @@
  * are thrown / rejected with tagged-union values matching
  * `ReconcileError`. Implementations using Effect bridge at their
  * protocol boundary.
- *
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md
  */
 
 import type { InstallerInterceptors } from "./app-extension.js";
@@ -105,12 +102,12 @@ export interface MountInput extends MountScopedInput {
   readonly sessionId: string;
   /**
    * Per-render facts the tree reads synchronously while producing the IR
-   * (ADR 55) — the augmentable {@link RenderContext} envelope. Resolved by
+   * — the augmentable {@link RenderContext} envelope. Resolved by
    * the session per render and provided by the compiler as a React
    * context. Its seeded `contextInfo` slot carries the active model's
    * `contextWindow` (+ optional prior `usedTokens`) so adaptive-compaction
    * components react to the window WHILE producing the IR — a synchronous
-   * render input, NOT an async lifecycle observation (ADR 54). Packages
+   * render input, NOT an async lifecycle observation. Packages
    * augment the envelope with further per-render facts (active model,
    * budget, principal).
    */
@@ -168,7 +165,7 @@ export interface RenderTreeInput extends MountScopedInput {
   readonly sessionId: string;
   readonly executionId?: string;
   readonly purpose?: RenderPurpose;
-  /** Per-render facts for this render (ADR 55) — refreshes the
+  /** Per-render facts for this render — refreshes the
    *  {@link RenderContext} envelope (window today; active model / budget /
    *  principal via augmented slots). See {@link MountInput.renderContext}. */
   readonly renderContext?: RenderContext;
@@ -217,12 +214,8 @@ export interface RenderTreeResult {
  * Conceptually a thin wrapper:
  *   renderTree → ensure tree.text is populated → return tree.text
  *
- * Phase 3 placeholder: the reference impl synthesizes a default
- * markdown/xml/text serialization from the entire context (sections +
- * messages + free-root) because the formatter harness (Phase 4a) is
- * not yet wired. When the formatter harness lands, the compiler
- * populates `tree.text` from `tree.content` via the formatter, and
- * `renderToString` reduces to returning that string.
+ * The reference impl serializes the rendered tree through the in-scope
+ * formatter.
  *
  * Subtree extraction is the caller's job — use `renderTree` + filter
  * the entries you want + serialize them yourself. No selector grammar
@@ -259,17 +252,15 @@ export interface RenderToStringResult {
  * `event.kind`; unknown kinds are ignored (the harness MAY emit an
  * `info`-severity diagnostic for visibility).
  *
- * **These events are a PROJECTION of the command-hook system (ADR 89
- * §4).** There is no bespoke lifecycle feed: the SESSION (the
- * composition root) registers forwarders on the constituent command
- * hooks (`loop:run-execution`, `loop:tick`, `tool:dispatch`,
- * `model:generate[_stream]`) and dispatches the matching event into
- * the compiler's per-mount lifecycle dispatch (a
+ * **These events are a PROJECTION of the command-hook system.** There is no bespoke lifecycle feed:
+ * the SESSION (the composition root) registers forwarders on the constituent command hooks
+ * (`loop:run-execution`, `loop:tick`, `tool:dispatch`, `model:generate[_stream]`) and dispatches
+ * the matching event into the compiler's per-mount lifecycle dispatch (a
  * {@link LifecycleProjectionTarget}). Two projection channels coexist:
  *
  *  - **In-process** — the session's interceptor forwarders →
  *    `dispatchLifecycle` (ordering-sensitive; the tick-end settle is
- *    awaited in the `loop:tick` command cascade, ADR 67).
+ *    awaited in the `loop:tick` command cascade).
  *  - **Bus-based fan-out (parallel channel).** The same command
  *    lifecycle is independently emitted as `ProtocolEvent` envelopes on
  *    the shared event bus. Cross-process subscribers (devtools,
@@ -386,11 +377,11 @@ export interface LifecycleToolEnd {
 
 /**
  * A model call STARTED (`model:generate` / `model:generate_stream`
- * issued the provider call — ADR 89 §1). Projected from
+ * issued the provider call). Projected from
  * `onBeforeModelGenerate[Stream]` via the session's per-send
  * call-scoped forwarders, so it fires for WHICHEVER executor instance
- * runs the tick — including a per-tick `<Model>`-swapped executor
- * (ADR 56). Lights up `useOnModelGenerateStart`.
+ * runs the tick — including a per-tick `<Model>`-swapped executor.
+ * Lights up `useOnModelGenerateStart`.
  */
 export interface LifecycleModelGenerateStart {
   readonly kind: "model-generate-start";
@@ -446,7 +437,7 @@ export interface DispatchLifecycleInput extends MountScopedInput {
 
 /**
  * OPTIONAL capability — a compiler that PROJECTS the command-hook
- * lifecycle into in-tree hooks (ADR 89 §4). Not part of
+ * lifecycle into in-tree hooks. Not part of
  * {@link CompilerProtocol}: a compiler that has no in-tree lifecycle
  * surface simply doesn't implement it, and the session's projection
  * wiring is skipped (feature-detected via
@@ -483,12 +474,12 @@ export interface CollectTreeInterceptorsInput {
 }
 
 /**
- * OPTIONAL capability — a compiler whose tree can register REAL,
- * IN-PATH interceptors (ADR 83 `guard` / `transform`) on the framework's
- * commands (ADR 89 §4, the tree-side other half of the observe-only
- * lifecycle projection). Not part of {@link CompilerProtocol}: a compiler
- * with no in-tree interceptor surface simply doesn't implement it, and the
- * session's forwarder is skipped (feature-detected via
+ * OPTIONAL capability — a compiler whose tree can register REAL, IN-PATH
+ * interceptors (`guard` / `transform`) on the framework's commands (the
+ * tree-side other half of the observe-only lifecycle projection). Not part
+ * of {@link CompilerProtocol}: a compiler with no in-tree interceptor
+ * surface simply doesn't implement it, and the session's forwarder is
+ * skipped (feature-detected via
  * {@link import("../guards/index.js").supportsTreeInterception}).
  *
  * `collectTreeInterceptors` returns the {@link Middleware} list a mount's
@@ -514,7 +505,7 @@ export interface TreeInterceptionSource {
  * rejection values; the `BaseHarness` wraps these into the
  * `terminal:failed` envelope.
  */
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   AlreadyMounted,
   BridgeUnavailable,
@@ -570,9 +561,9 @@ export type CompilerInboxMessage =
  */
 /**
  * The compiler's **canonical** composable surface: the Effect twin of
- * `renderTree` (ADR 77, the dual-typed edge). The loop reaches
+ * `renderTree` (the dual-typed edge). The loop reaches
  * `compiler.fx.renderTree(...)` to compose the render into one fiber
- * tree (Stage 3); the plain Promise method on {@link CompilerProtocol}
+ * tree; the plain Promise method on {@link CompilerProtocol}
  * is the derived edge facade ({@link PromiseView} of this),
  * `runHarnessProtocol` at the boundary.
  *
@@ -595,7 +586,7 @@ export interface CompilerFx extends HarnessFx {
 
 export interface CompilerProtocol extends PromiseView<Omit<CompilerFx, keyof HarnessFx>> {
   /**
-   * The Effect-canonical composable surface (ADR 77) — `fx.renderTree` for
+   * The Effect-canonical composable surface — `fx.renderTree` for
    * in-fiber composition by the loop. On the protocol so a protocol-typed
    * ref (the loop's `RunExecutionInput.compiler`) composes without
    * severing the fiber at the Promise facade.

@@ -8,13 +8,9 @@
  *                                           exposed at the top of every
  *                                           session.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the
- * spec's empty seeds with its own slot.
+ * Each harness package augments the spec's empty seeds with its own slot.
  *
  * Loaded as a side effect when anything imports from `@agentick/skills`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/32-extension-shape-spectrum.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -47,12 +43,12 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `skills` config slot: `createApp({ skills })`.
-   * Accepts the ADR-42 dichotomy, no third form: a `defineSkills(...)`
+   * The top-level `skills` config slot: `createApp({ skills })`.
+   * Accepts the declarative-vs-live dichotomy, no third form: a `defineSkills(...)`
    * DEFINITION (or the identical inline bag) or a LIVE harness instance.
    *
    * Registered here, not in `@agentick/app` — the app package names no namespace
-   * (ADR 27: built-ins are bundled, never privileged). The runtime half is the
+   * (built-ins are bundled, never privileged). The runtime half is the
    * `registerNamespaceSlot("skills", { toExtension })` side effect below.
    */
   interface NamespaceSlots {
@@ -73,15 +69,14 @@ declare module "@agentick/spec" {
 
   interface ToolHandlerCtxExtensions {
     /**
-     * The session's skills harness (ADR 66) — the dispatch-resolved ctx
+     * The session's skills harness — the dispatch-resolved ctx
      * slot the `skill_list` / `skill_read` model tools read. Present iff
      * `withSkills()` is installed; `undefined` otherwise, so handlers MUST
      * guard (`ctx.skills?`). Carries the SAME instance as `bridges.skills`
      * — the AppHarness pulls it from the session's `skills` namespace and
      * threads it as an opaque `ctxExtensions` value at the tool-executor
      * construction site, resolved at dispatch rather than captured at
-     * render. A curated projection of the session, never `ctx.session`
-     * (three-audiences-plan §D).
+     * render. A curated projection of the session, never `ctx.session`.
      */
     readonly skills?: Skills;
   }

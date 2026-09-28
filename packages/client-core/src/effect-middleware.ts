@@ -6,8 +6,6 @@
  * The canonical client middleware is Promise-based (most adopters
  * write trivial wrappers); Effect-flavored authors get an opt-in via
  * this adapter.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Why the client is Promise-native"
  */
 
 import { Effect } from "effect";

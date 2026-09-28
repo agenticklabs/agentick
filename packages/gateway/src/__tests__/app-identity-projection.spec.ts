@@ -66,16 +66,14 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
-      options: mkAppOptions({ title: "Ernesto", description: "Knowify's assistant" }),
+      options: mkAppOptions({ title: "Acme", description: "Acme's assistant" }),
     });
 
     const result = await fakeWireCaller({ apps: [app] }).call<{ apps: readonly AppInfo[] }>(
       "gateway/list_apps",
     );
 
-    expect(result.apps).toEqual([
-      { id: app.id, title: "Ernesto", description: "Knowify's assistant" },
-    ]);
+    expect(result.apps).toEqual([{ id: app.id, title: "Acme", description: "Acme's assistant" }]);
 
     await gateway.close();
   });
@@ -85,7 +83,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
-      options: mkAppOptions({ title: "Ernesto" }),
+      options: mkAppOptions({ title: "Acme" }),
     });
 
     const info = await fakeWireCaller({ apps: [app] }).call<AppInfo>("gateway/get_app", {
@@ -93,7 +91,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     });
 
     expect(info.id).toBe(app.id);
-    expect(info.title).toBe("Ernesto");
+    expect(info.title).toBe("Acme");
 
     await gateway.close();
   });
@@ -121,7 +119,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
-      options: mkAppOptions({ title: "Ernesto" }),
+      options: mkAppOptions({ title: "Acme" }),
     });
     const session = await app.createSession({
       title: "Kitchen reno costs",
@@ -159,7 +157,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       root: NULL_ROOT,
-      options: mkAppOptions({ title: "Ernesto" }),
+      options: mkAppOptions({ title: "Acme" }),
     });
     const source = await app.createSession({ title: "a real conversation", eager: true });
     // No `entryId` on any of these: at the door that means the source's tip, and

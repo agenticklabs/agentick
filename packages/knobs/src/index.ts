@@ -1,12 +1,9 @@
 /**
- * @agentick/knobs — KnobsHarness extraction (ADR 26 Step 2).
+ * @agentick/knobs — KnobsHarness.
  *
  * Private workspace package. Bundled into the `agentick` metapackage;
  * not published independently. Adopters consume `withKnobs()` +
  * `KnobsHarness` types via the metapackage.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Side-effect import — registers the `bridges.knobs` slot on

@@ -1,5 +1,5 @@
 /**
- * Command declarations — the harness invocation model (ADR 51).
+ * Command declarations — the harness invocation model.
  *
  * A **command** is a verb + serializable payload, declared once on a
  * harness via `BaseHarness.command()`. The declaration's canonical
@@ -18,18 +18,16 @@
  * parameter is unaddressable by definition and must not be declared;
  * give it a construction-bound default and declare the data-only
  * signal form instead.
- *
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  */
 
 import type { StandardSchemaV1 } from "../data/standard-schema.js";
 
 /**
- * How far a command's reachability extends (ADR 51 §2.3). Widening
+ * How far a command's reachability extends. Widening
  * levels; curation lives on the declaration because the harness
  * author — not the gateway adopter — knows whether a verb is safe to
  * expose. Which *principal* may invoke an exposed verb is a separate
- * policy act (the Authorizer, ADR 51 §4).
+ * policy act (the Authorizer).
  *
  * - `"internal"`    — in-process only; not inbox-addressable.
  * - `"addressable"` — (default) reachable via inbox/cluster message —

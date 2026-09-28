@@ -6,7 +6,7 @@
  * (or forgotten): a floating `Effect.runPromise(...)` whose rejection
  * nobody observes is an unhandled rejection, and Node's default for those
  * is process death — one harness's hiccup projected onto the whole
- * server (#315). This is the ONE place a detached effect is allowed to
+ * server. This is the ONE place a detached effect is allowed to
  * run; `scripts/detached-effect-gate.mjs` holds the line.
  *
  * Loud by default: a sink that swallowed would reintroduce the silent

@@ -1,6 +1,6 @@
 /**
  * `@agentick/resources/client` — the client-side projection of the
- * resource registry (ADR 87). The wire twin of the server `session.resources`.
+ * resource registry. The wire twin of the server `session.resources`.
  *
  * RPC-backed: `list()`/`get()` read a local snapshot polled from
  * `resources/list` (eager seed + explicit `refresh()`), and `listTemplates()` /

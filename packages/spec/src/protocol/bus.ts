@@ -8,20 +8,16 @@
  * query-shaped subscriber pattern (`subscribe(query, options)`) and
  * construction-on-demand publishing (`publishLazy`).
  *
- * Phase C of ADR 29 reshapes the subscriber model from push-based
- * (per-subscriber bounded `Effect.Queue`) to pull-based (shared ring
- * buffer + per-subscriber cursor). Subscribers pull at their own pace.
+ * The subscriber model is pull-based (shared ring buffer + per-subscriber
+ * cursor), not push-based. Subscribers pull at their own pace.
  * Subscribers that fall behind retention surface
  * {@link CursorEvictedError} on the stream's failure channel —
  * intentional loud failure (silent skip-ahead is the worse mode for an
  * audit substrate).
  *
  * Implementations:
- *   - LocalEventBus    (in-process ring buffer + cursor pull; Phases 2/B/C)
- *   - ClusterEventBus  (distributed via `@effect/cluster`; Phase D)
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The PubSub bus
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Phase C
+ *   - LocalEventBus    (in-process ring buffer + cursor pull)
+ *   - ClusterEventBus  (distributed via `@effect/cluster`)
  */
 
 import type { Effect, Stream } from "effect";
@@ -42,8 +38,6 @@ export interface SubscribeOptions {
    * subscribed stream fails with {@link CursorEvictedError} before
    * yielding any event. The error carries the oldest cursor still
    * available — adopters can catch and resubscribe from there.
-   *
-   * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Phase C
    */
   readonly fromCursor?: Cursor;
 }
@@ -131,8 +125,6 @@ import type { Factory } from "./factory.js";
  *
  * Use `LocalEventBus.createFactory(...)` from `@agentick/runtime` for
  * ergonomic factory construction with auto-registered close.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
  */
 export type EventBusFactory<P = unknown> = Factory<EventBus, P>;
 
@@ -148,8 +140,6 @@ export type EventBusFactory<P = unknown> = Factory<EventBus, P>;
  * The shape lives here, with {@link EventBus}, because it is what a host
  * hands a subscriber that wants to ATTACH to a node rather than read the
  * root. `@agentick/runtime`'s `ScopeNodeRegistry` is its implementation.
- *
- * @see docs/proposals/v2/blueprint/102-subscription-bus-topology.md
  */
 export interface ScopeNodeLease {
   readonly path: readonly string[];

@@ -22,7 +22,7 @@
  * `render`, so a section carried from the compile walk is lowered in THIS
  * formatter's dialect — markdown heading, xml tag, bare text line — with its
  * body rendered first and framed after. A formatter author writes nothing to
- * get it, and by the time `formatTree` runs there are only messages (ADR 94).
+ * get it, and by the time `formatTree` runs there are only messages.
  *
  * ## Islands embed VERBATIM
  *
@@ -52,13 +52,10 @@
  *
  * When omitted, `formatTree` falls back to markdown-flavored defaults.
  *
- * Per ADR 36 (define vs create): formatters need no parent-harness
+ * Formatters need no parent-harness
  * substrate to construct, so the verb is `create`, not `define`. The
  * return type {@link DefinedFormatter} keeps its name — type names are
  * not covered by the convention.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D2 + §D6
- * @see docs/proposals/v2/blueprint/36-define-vs-create-convention.md
  */
 
 import { omitUndefined } from "@agentick/utils";

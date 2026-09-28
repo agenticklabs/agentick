@@ -1,6 +1,6 @@
 /**
  * `unixSocketServerTransport(config)` — the {@link ServerTransport} wrapper
- * over {@link unixSocketServer} (ADR 84 §2).
+ * over {@link unixSocketServer}.
  *
  * Inverts the raw factory's shape: wire config (the socket `path`) binds at
  * construction; the dispatch host arrives at `listen(host)`, injected by the
@@ -10,8 +10,6 @@
  * `net.Server` binds itself (`server.listen(path)` inside `unixSocketServer`),
  * so the wrapper only defers the host and awaits the `listening` event so that
  * a resolved `listen()` means a client can connect.
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import type { GatewayHarnessProtocol, ServerTransport } from "@agentick/spec";

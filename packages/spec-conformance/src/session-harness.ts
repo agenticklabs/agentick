@@ -1,7 +1,7 @@
 /**
  * Conformance suite for `SessionHarnessProtocol` implementations.
  *
- * Validates the invariants in `docs/proposals/v2/blueprint/08-session-harness.md`.
+ * Validates the session-harness invariants.
  * Factories receive the *bound* sub-harnesses they should drive — the
  * suite supplies stubs for compiler / loop executor / executor / tool
  * executor when the impl-under-test doesn't need real ones, and the
@@ -85,7 +85,7 @@ export interface SessionConformanceFactoryDeps {
    * A {@link CheckpointCapable} bridge the factory MUST install on the
    * session-under-test's bridge bag. The checkpoint section observes the fan-out
    * through it rather than through a harness namespace: this suite is generic
-   * infra and names none (ADR 27). Supplied by {@link checkpointProbe}.
+   * infra and names none. Supplied by {@link checkpointProbe}.
    */
   readonly checkpointBridge?: CheckpointCapable;
 }

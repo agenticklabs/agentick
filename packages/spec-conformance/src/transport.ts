@@ -21,8 +21,6 @@
  * Per-transport packages run this in their own __tests__ alongside
  * wire-specific tests (subprotocol negotiation for WS, peer creds for
  * Unix socket, etc.).
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { describe, expect, it } from "vitest";

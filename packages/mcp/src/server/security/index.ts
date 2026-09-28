@@ -5,8 +5,6 @@
  *   stages.ts         — `ConnectionGuard` / `Authenticator` / ... signatures + result types
  *   defaults.ts       — transport-aware defaults + `resolveSecurity()`
  *   built-ins/        — production-ready stages (bearer, roleBased, slidingWindow, allowList)
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md §5
  */
 
 export { evaluateConnectionGuard, isMcpSecurityError } from "./pipeline.js";

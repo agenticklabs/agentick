@@ -48,7 +48,7 @@ interface ContextSpec {
 
 One entry kind. Array order IS the order; there is no `position` field and no reorder hint. `MessageEntry.role` is an OPEN string so an application can tag its own turns, and two of its values are agentick-semantic rather than provider vocabulary: `grounding` (context that is neither an instruction nor a human turn) and `event` (a record of something that happened). Adapters lower those to their own vocabulary at their own boundary; nothing casts.
 
-A **section** is not an entry. It is content that lowers into the blocks of the message containing it — or, written on its own, into an anonymous `grounding` message at its own position (ADR 94). What a section used to carry survives one level down: its stable `id` on the blocks it produced, and its cache boundary (a `CacheBoundary`) as `BaseContentBlock.cache`, which the projection forwards onto the message part.
+A **section** is not an entry. It is content that lowers into the blocks of the message containing it — or, written on its own, into an anonymous `grounding` message at its own position. What a section used to carry survives one level down: its stable `id` on the blocks it produced, and its cache boundary (a `CacheBoundary`) as `BaseContentBlock.cache`, which the projection forwards onto the message part.
 
 ## The augmentation seams
 
@@ -388,7 +388,7 @@ const tree = rollupTree(await store.list({ appId }, ctx), rootSessionId);
 tree?.cost; // complete | partial, across the whole subtree
 ```
 
-The honesty rule extends: a tree is `partial` if any descendant is partial _or_ has usage with no cost at all. See [`docs/proposals/v2/usage-cost.md`](../../docs/proposals/v2/usage-cost.md) for the full contract.
+The honesty rule extends: a tree is `partial` if any descendant is partial _or_ has usage with no cost at all.
 
 ### Errors
 

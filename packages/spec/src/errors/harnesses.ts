@@ -2,8 +2,7 @@
  * Per-harness error classes — execution (loop / compiler / executor /
  * timeline) + domain (tool-executor / prompts / skills / knobs / mcp-server).
  *
- * Migrated from POJO `_tag` unions to the `AgentickError` class
- * hierarchy per ADR 41 (clusters 3 + 4). Each domain has an abstract
+ * Part of the `AgentickError` class hierarchy. Each domain has an abstract
  * intermediate plus concrete subclasses; single-tag unions
  * (`NormalizeError`) become concrete classes directly under
  * `AgentickError`.
@@ -69,7 +68,7 @@ export class MaxTicksExceeded extends LoopExecutorError {
 registerAgentickError("MaxTicksExceeded", MaxTicksExceeded);
 
 /**
- * Structured-output terminal-tool NAME collision (three-audiences-plan §B2).
+ * Structured-output terminal-tool NAME collision.
  * The terminal tool binds by NAME; a model-exposed tool (tree/compiler,
  * precedence ≥ execution) of the same name would silently SHADOW it. Rather
  * than shadow, the loop fails the send at tick 1. Loop-side because only the
@@ -91,8 +90,7 @@ export class TerminalToolNameCollision extends LoopExecutorError {
 registerAgentickError("TerminalToolNameCollision", TerminalToolNameCollision);
 
 /**
- * A required structured-output terminal tool was never called
- * (three-audiences-plan §B2). Raised after the natural path AND the forced
+ * A required structured-output terminal tool was never called. Raised after the natural path AND the forced
  * wrap-up tick (`toolChoice: { tool }`) fail to elicit the terminal call —
  * the honest-failure sliver the guarantees chain documents. Loop-side: the
  * loop owns terminal detection + the wrap-up rung.
@@ -124,8 +122,7 @@ export class StructuredOutputIncomplete extends LoopExecutorError {
 registerAgentickError("StructuredOutputIncomplete", StructuredOutputIncomplete);
 
 /**
- * More than one tree-level `<Output>` declaration was rendered
- * (three-audiences-plan §B2). Multi-output extraction is not supported yet —
+ * More than one tree-level `<Output>` declaration was rendered. Multi-output extraction is not supported yet —
  * one execution produces one shape. Fail loud rather than silently picking the
  * first. (A send-level `SendInput.output` overrides the tree entirely, so this
  * only fires when the tree alone declares 2+ outputs.)
@@ -445,7 +442,7 @@ registerAgentickError("StreamFailed", StreamFailed);
  * argument JSON does not parse, a provider finish reason that reports the
  * generation itself as malformed. Distinct from {@link ProviderRejected} because
  * the request was fine: this is nondeterministic model output, and re-issuing an
- * identical request is a promising recovery (ADR 99). Only the adapter can tell
+ * identical request is a promising recovery. Only the adapter can tell
  * the two apart, which is why it is classified there.
  */
 export class MalformedModelOutput extends ExecuteError {
@@ -572,7 +569,7 @@ export class CompactHandlerFailed extends TimelineError {
 registerAgentickError("CompactHandlerFailed", CompactHandlerFailed);
 
 /**
- * The timeline's GENESIS seam threw (ADR 93 landmine 2). A hydrator failing is
+ * The timeline's GENESIS seam threw. A hydrator failing is
  * not recoverable at session-open: a half-genesis session would render against a
  * partial conversation, so session CREATION fails with this instead. Carries the
  * hydrator's own error as `cause`.
@@ -590,7 +587,7 @@ registerAgentickError("TimelineHydrateFailed", TimelineHydrateFailed);
 /**
  * `compact()` was invoked with no strategy argument and no
  * construction-bound default (`TimelineHarnessOptions.compact` /
- * `withTimeline({ compact })`). The no-arg signal form (ADR 51 — the
+ * `withTimeline({ compact })`). The no-arg signal form (the
  * form that crosses the inbox/wire) requires a configured default.
  */
 export class CompactStrategyMissing extends TimelineError {
@@ -644,7 +641,7 @@ const VALIDATION_ISSUES_IN_MESSAGE = 3;
  *
  * Same discipline as {@link causeMessage}: `message` is what every consumer
  * reads, and here one of those consumers is the MODEL (the loop renders this
- * text into the failed `tool_result` it persists, ADR 99 slice 4b), which
+ * text into the failed `tool_result` it persists), which
  * cannot correct an argument the message never names. Bounded, because a
  * hundred-issue schema failure would otherwise become the turn's largest
  * message.
@@ -966,7 +963,7 @@ export class PromptsBackendError extends PromptsError {
 registerAgentickError("PromptsBackendError", PromptsBackendError);
 
 /**
- * The prompts GENESIS seam threw (ADR 93 landmine 2). A hydrator failing is not
+ * The prompts GENESIS seam threw. A hydrator failing is not
  * recoverable at session-open: a half-genesis catalog would leave the session
  * rendering against a partial prompt library, so session CREATION fails with
  * this instead. Carries the hydrator's own error as `cause`.
@@ -1204,7 +1201,7 @@ registerAgentickError("SkillIsolationUnavailable", SkillIsolationUnavailable);
 /**
  * `skills.run` was called on a skills harness with no bound send runner. The
  * runner is a session capability late-bound at session install (`bindRunner` —
- * the C-core injection seam); a standalone harness constructed outside a
+ * the injection seam); a standalone harness constructed outside a
  * session has no way to reach `session.send`, so `run` fails loud rather than
  * dereferencing an undefined runner.
  */
@@ -1224,7 +1221,7 @@ export class SkillRunnerUnbound extends SkillsError {
 registerAgentickError("SkillRunnerUnbound", SkillRunnerUnbound);
 
 /**
- * The skills GENESIS seam threw (ADR 93 landmine 2). A hydrator failing is not
+ * The skills GENESIS seam threw. A hydrator failing is not
  * recoverable at session-open: a half-genesis library would leave the model
  * discovering a partial skill set, so session CREATION fails with this instead.
  * Carries the hydrator's own error as `cause` — an unreachable tier catalog, an

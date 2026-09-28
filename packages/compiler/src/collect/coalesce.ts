@@ -6,7 +6,7 @@ export type CollectItem =
   | { readonly kind: "block"; readonly value: SemanticContentBlock };
 
 /**
- * Inline grouping rule (ADR 22 §D5): contiguous text + semantic-node items
+ * Inline grouping rule: contiguous text + semantic-node items
  * coalesce into ONE TextBlock (carrying a `semanticNode` sidecar when any
  * semantic item appeared in the run); a native block breaks the run.
  */

@@ -87,7 +87,7 @@ describe("toDeclaration", () => {
     const tool = createClientTool({
       name: "navigate_to",
       description: "Navigate this tab",
-      summary: "Take the user to a screen in the Knowify app.",
+      summary: "Take the user to a screen in the Acme app.",
       group: ["The user's screen"],
       inputSchema: schema,
       handler: async () => "ok",
@@ -95,7 +95,7 @@ describe("toDeclaration", () => {
 
     const declaration = toDeclaration(tool);
 
-    expect(declaration.summary).toBe("Take the user to a screen in the Knowify app.");
+    expect(declaration.summary).toBe("Take the user to a screen in the Acme app.");
     expect(declaration.group).toEqual(["The user's screen"]);
   });
 });

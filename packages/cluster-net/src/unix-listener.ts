@@ -17,7 +17,7 @@
  *      listener tears down and the error propagates rather than
  *      leaving a world-readable socket.
  *
- * Phase 4.7 — thin wrapper around `createSocketListener`. Composes
+ * A thin wrapper around `createSocketListener`. Composes
  * Unix-specific pre-bind cleanup + post-bind chmod hooks; the shared
  * server-acceptance machinery lives in socket-listener.ts.
  */

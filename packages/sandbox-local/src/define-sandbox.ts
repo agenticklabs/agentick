@@ -9,8 +9,6 @@
  *
  * Adopters who want to compose at a coarser granularity import the generic
  * `defineSandbox` from `@agentick/sandbox` and pass `localProvider()` explicitly.
- *
- * @see docs/proposals/v2/code-runtime-composition.md §"granularity by import"
  */
 
 import { defineSandbox as defineSandboxBase, type SandboxDefinition } from "@agentick/sandbox";

@@ -56,7 +56,6 @@
  * reads never await, writes stay off the critical path — {@link flush} is the
  * only place a previously-swallowed write error is observed.
  *
- * @see docs/proposals/v2/store.md
  * @verifiedBy packages/store/src/__tests__/view.spec.ts
  */
 

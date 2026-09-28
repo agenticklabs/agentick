@@ -41,8 +41,7 @@ registerAgentickError("UnknownTaskError", UnknownTaskError);
 
 /**
  * Thrown by `TasksHarness.submit` when `opts.executorKind` names a
- * {@link TaskExecutor} that isn't in this harness's registry (ADR 68
- * Build B). Mirrors {@link UnknownTaskError} — developer misuse (typo,
+ * {@link TaskExecutor} that isn't in this harness's registry. Mirrors {@link UnknownTaskError} — developer misuse (typo,
  * or an executor the app didn't inject), not a task outcome. Also the
  * signal at hydration that a stored record's `executorKind` isn't loaded
  * in this process (that path treats the record as non-reattachable →
@@ -65,7 +64,7 @@ registerAgentickError("UnknownTaskExecutorError", UnknownTaskExecutorError);
 /**
  * Thrown by `TasksHarness.submit` when a task is routed to a by-ref
  * executor (`TaskExecutor.byRef === true`, e.g. `"child-process"`) but no
- * `handlerRef` was supplied (ADR 68 Build B). A by-ref executor resolves
+ * `handlerRef` was supplied. A by-ref executor resolves
  * the work from a handler registry on the far side — a closure can't
  * cross the process boundary — so the reference is mandatory. Developer
  * misuse, caught at `submit` before anything is persisted / forked.
@@ -89,21 +88,19 @@ registerAgentickError("TaskHandlerRefRequiredError", TaskHandlerRefRequiredError
 /**
  * Thrown when a `detached: true` task attempts to request input from the
  * client — via `TaskWorkContext.elicit` or the underlying
- * `TaskWorkContext.awaitingInput` (ADR 69). Escalation to the client
+ * `TaskWorkContext.awaitingInput`. Escalation to the client
  * requires a live ancestor chain (the owning session's inbox), and a
  * detached task is by definition *not* guaranteed one: it may outlive the
  * session that spawned it. Rather than hang against a dead inbox, the
  * attempt fails loud and immediately — `interactive ⊥ detached`. Detached
  * means non-interactive, fire-and-forget, durable-result work.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md §`interactive ⊥ detached`
  */
 export class DetachedTaskCannotElicitError extends AgentickError {
   readonly _tag = "DetachedTaskCannotElicitError" as const;
   readonly taskId: string;
   constructor(args: { readonly taskId: string; readonly cause?: unknown }) {
     super(
-      `detached task ${args.taskId} cannot elicit: a detached task has no live ancestor chain to reach the client (interactive ⊥ detached, ADR 69)`,
+      `detached task ${args.taskId} cannot elicit: a detached task has no live ancestor chain to reach the client (interactive ⊥ detached)`,
       { cause: args.cause },
     );
     this.taskId = args.taskId;
@@ -298,7 +295,7 @@ registerAgentickError("SandboxConnectionError", SandboxConnectionError);
  * A capability-tiered handle method the provider does not support
  * (e.g. runtime `addMount` on a docker container that can't remount a
  * running container). Providers throw this instead of faking — a
- * fabricated success is worse than an honest "unsupported" (ADR 59).
+ * fabricated success is worse than an honest "unsupported".
  */
 export class SandboxUnsupportedError extends SandboxError {
   readonly _tag = "SandboxUnsupportedError" as const;
@@ -329,7 +326,7 @@ export type SandboxErrorChannel =
 // ============================================================================
 
 /**
- * Authentication failures at the ingress edge (ADR 61). An `AuthSource`
+ * Authentication failures at the ingress edge. An `AuthSource`
  * throws one of these to REJECT a crossing; the transport edge maps the
  * rejection to its native failure (WS/HTTP 401, connector drop) and
  * NEVER falls through to the local pole (fail-closed invariant).
@@ -373,7 +370,7 @@ registerAgentickError("IngressAuthFailed", IngressAuthFailed);
 /**
  * The AuthSource does not support the presented credential shape — e.g.
  * a `platform` credential handed to the static-token source (that is the
- * federated connector path, ADR 61 slice 2). Fail-closed, not a silent
+ * federated connector path). Fail-closed, not a silent
  * pass-through.
  */
 export class IngressCredentialUnsupported extends IngressAuthError {
@@ -544,8 +541,6 @@ registerAgentickError("WireExtensionDefinitionError", WireExtensionDefinitionErr
  * point fact, not input validation: caught at the steer-join point (an idle
  * session degrades a steer to a fresh send, where structured output is legal).
  * Single-tag — concrete class directly under {@link AgentickError}.
- *
- * @see docs/proposals/v2/three-audiences-plan.md §B2
  */
 export class SteerCannotCarryStructuredOutput extends AgentickError {
   readonly _tag = "SteerCannotCarryStructuredOutput" as const;
@@ -563,7 +558,7 @@ registerAgentickError("SteerCannotCarryStructuredOutput", SteerCannotCarryStruct
 
 /**
  * Raised when a structured-output execution completed but its captured value
- * failed the retained `output` schema (three-audiences-plan §B2). The terminal
+ * failed the retained `output` schema. The terminal
  * tool's raw input (tool strategy) or the final assistant text (responseFormat
  * strategy) is carried on {@link raw}; the Standard-Schema {@link issues} say
  * why. Session-side: the session is the validation authority — it retains the

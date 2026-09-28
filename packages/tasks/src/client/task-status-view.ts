@@ -14,12 +14,10 @@
  * The subscription OPENS with a `kind: "snapshot"` frame (the harness's
  * {@link ChannelSnapshotProvider}) carrying the full current task set — so a
  * late/reconnecting subscriber renders the existing list, not just tasks that
- * transition after it joined (the K8s watch-list model, ADR 87). Live deltas
+ * transition after it joined (the K8s watch-list model). Live deltas
  * that follow are bare {@link TaskInfo} (one task's current state); the fold
  * discriminates structurally on `kind`.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
- * @see docs/proposals/v2/blueprint/85-ui-packages.md (the `useTasks` family)
  * @verifiedBy packages/tasks/src/client/__tests__/task-status-view.spec.ts
  */
 

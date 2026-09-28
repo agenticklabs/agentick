@@ -8,7 +8,7 @@
  *
  * The classes live in this package rather than in `@agentick/spec` because
  * nothing outside `@agentick/code` names them: spec stays neutral about which
- * harnesses exist (ADR 27), and the app reaches this harness as an opaque
+ * harnesses exist, and the app reaches this harness as an opaque
  * namespace value. They still extend `AgentickError` and register with the
  * shared codec registry, so `instanceof`, `_tag` matching and serialization
  * behave exactly as they do for a spec-resident family — the registration is a

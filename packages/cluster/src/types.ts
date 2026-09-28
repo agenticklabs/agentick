@@ -4,8 +4,6 @@
  * The cluster protocol's seams (transport, membership, partitioning,
  * codec, durable journal) all reference these. Adapter authors and
  * adopters writing custom seams import from here.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md
  */
 
 /**

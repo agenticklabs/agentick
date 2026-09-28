@@ -1,8 +1,8 @@
 /**
  * `TimelineStore` — the durable backing for the timeline **persisted tier**
- * (ADR 49, "stores, not snapshots"). The flagship instance of the LOG
- * archetype: `TimelineStore extends LogStore<TimelineEntry>` (data-layer plan
- * §6-D — the port home is @agentick/spec, unifying it with `TaskStore`).
+ * ("stores, not snapshots"). The flagship instance of the LOG archetype:
+ * `TimelineStore extends LogStore<TimelineEntry>` (the port home is
+ * @agentick/spec, unifying it with `TaskStore`).
  *
  * **Its `logKey` IS the `sessionId`.** One store instance serves every session
  * the harness hosts; entries are keyed by `sessionId` and ordered by the
@@ -12,7 +12,7 @@
  * destructive operation ({@link LogStore.prune}) is for retention / GDPR-class
  * erasure, **never called by compaction**.
  *
- * Reference adapters ship as separate packages (ADR 49 §"reference adapters"):
+ * Reference adapters ship as separate packages:
  * `@agentick/timeline-fs` (JSONL, local pole), `-sqlite` (recommended
  * first durable), `-postgres` (cloud pole). The bundled default is
  * `MemoryTimelineStore` (`@agentick/timeline`), a thin binding of the
@@ -23,9 +23,6 @@
  * sessionId` convention. It exists so adopters and adapters name the concrete
  * timeline port (`TimelineStore`) rather than the raw archetype, exactly as
  * `TaskStore extends CollectionStore<…>` names the concrete task port.
- *
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
- * @see docs/proposals/v2/data-layer-plan.md §2.7, §6-D
  */
 
 import type { TimelineEntry } from "./session-harness.js";

@@ -5,8 +5,6 @@
  * Owns the integration between JSX agent + compiler + loop executor.
  * The user-facing entry point: `session.send({ messages })` runs one
  * agent execution and returns a `SessionExecutionHandle`.
- *
- * @see docs/proposals/v2/blueprint/08-session-harness.md
  */
 
 import { Effect, Fiber, ManagedRuntime, Stream } from "effect";
@@ -252,8 +250,6 @@ declare module "@agentick/runtime" {
  * Re-export the canonical `SessionSubstrateParent` from spec so
  * adopters can write portable factory types without importing the
  * spec package directly.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §Two-phase construction
  */
 export type { SessionSubstrateParent };
 
@@ -305,46 +301,44 @@ export interface SessionHarnessOptions<P = unknown> {
    * app's bus (fan-in writes, isolated reads). Adopter metadata flows
    * through `parent.metadata` so the factory can branch on
    * per-session context (e.g. an adopter-defined `tenant` key).
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   readonly bus?: EventBus | EventBusFactory<SessionSubstrateParent>;
   readonly inbox?: MessageInbox | MessageInboxFactory<SessionSubstrateParent>;
   readonly journal?: OperationJournal | OperationJournalFactory<SessionSubstrateParent>;
   /**
-   * Timeline durability + policy slots (ADR 49 / A2.2), threaded to the
+   * Timeline durability + policy slots, threaded to the
    * per-session `TimelineHarness`:
    *   - `store` — the shared durable append-log adapter (one instance
    *     serves all sessions, keyed by scope).
-   *   - `hydrate` — the GENESIS seam (ADR 93). Defaults to
-   *     `hydrateFromStore()` when a store is present (ADR 49
-   *     open-or-rehydrate, preserved); `hydrateTail(n)` bounds it.
+   *   - `hydrate` — the GENESIS seam. Defaults to
+   *     `hydrateFromStore()` when a store is present
+   *     (open-or-rehydrate); `hydrateTail(n)` bounds it.
    *   - `writePolicy` — `"behind"` (default) | `"through"`.
    *   - `compact` — the construction-bound default compaction
-   *     (ADR 51 signal form): `timeline.compact()` with no argument —
+   *     (signal form): `timeline.compact()` with no argument —
    *     including a bare `timeline:compact` verb over the inbox/wire —
    *     runs it. Takes the `(entries, ctx)` sugar or a `CompactStrategy`.
    *   - `hooks` / `guards` — namespace-local interceptor bags with
    *     drop-layer keys (`onBeforeAppend`, `guards: { append }`).
    *
-   * Flows from the TOP-LEVEL `createApp({ timeline })` slot (ADR 93) via
+   * Flows from the TOP-LEVEL `createApp({ timeline })` slot via
    * SessionDefaults — `createApp({ session: { timeline } })` is GONE.
    */
   readonly timeline?: TimelineDefinition;
   /**
-   * Knob VALUE durability (ADR 93 slot), threaded to the per-session
+   * Knob VALUE durability, threaded to the per-session
    * `KnobsHarness`. Flows from the top-level `createApp({ knobs })`, whose
    * default is one app-scoped in-memory store — the lifetime an evict/resume
-   * cycle needs (checkpointing §4).
+   * cycle needs.
    */
   readonly knobs?: KnobsDefinition;
-  /** Adopter-stash durability (ADR 93 slot). Same shape and lifetime as {@link knobs}. */
+  /** Adopter-stash durability. Same shape and lifetime as {@link knobs}. */
   readonly state?: StateDefinition;
-  /** Scope ceiling (#199) — construction-bound, checked at the wire
+  /** Scope ceiling — construction-bound, checked at the wire
    *  dispatch gate. See SessionHarnessProtocol.requiredScopes. */
   readonly requiredScopes?: readonly string[];
   /**
-   * Model registry (#206) — provider→prefix→ModelInfo, merged over
+   * Model registry — provider→prefix→ModelInfo, merged over
    * SEED_MODELS. The session resolves the active model's contextWindow
    * from it for `useContextInfo` (dispatched as tick-start lifecycle
    * metadata). Federated: adapters export fragments, the adopter/app
@@ -356,8 +350,6 @@ export interface SessionHarnessOptions<P = unknown> {
    * through to `ExecutionRunInput.costResolver` on every send. The loop
    * consults it per tick at settlement, where it WINS over the resolved
    * target's declared `rates`.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.3
    */
   readonly costResolver?: CostResolver;
   /**
@@ -368,7 +360,7 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly metadata?: Readonly<Record<string, unknown>>;
   /**
-   * Construction-bound owning principal (ADR 48) — the identity axis of the
+   * Construction-bound owning principal — the identity axis of the
    * session's structural identity. Forwarded to {@link BaseHarness} (so the
    * wire dispatch gate reads `session.principal` for the same-principal rule)
    * and folded into the durable `SessionRecord`. Threaded by the App from
@@ -418,14 +410,14 @@ export interface SessionHarnessOptions<P = unknown> {
   /** Default per-execution max tick bound. Default: 8. */
   readonly defaultMaxTicks?: number;
   /**
-   * Hard cap on CONSECUTIVE failed ticks (ADR 99 slice 2), sibling of
+   * Hard cap on CONSECUTIVE failed ticks, sibling of
    * {@link defaultMaxTicks} and threaded onto every execution. Bounds
    * {@link tickFailurePolicy} — raise it before raising a retry budget past
    * it, or the cap silently truncates the budget. Default: 3 (the loop's).
    */
   readonly maxConsecutiveFailedTicks?: number;
   /**
-   * Which failed ticks are re-issued (ADR 99 slice 3). Absent, the bundled
+   * Which failed ticks are re-issued. Absent, the bundled
    * policy retries a `MalformedModelOutput` once and stops on everything else.
    * Supplying either form — a per-class retry budget or the live predicate —
    * REPLACES that default; both stay bounded by
@@ -457,7 +449,7 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly signal?: AbortSignal;
   /**
-   * Spawn lineage (SP5) — ancestor session ids, root-first
+   * Spawn lineage — ancestor session ids, root-first
    * (`[root, …, parent]`). Empty / absent for a root session; its length is
    * this session's spawn depth. Set by the App's `createChildSession` when
    * this session is itself a spawned child. Stamped onto the
@@ -474,7 +466,7 @@ export interface SessionHarnessOptions<P = unknown> {
   /** The parent TOOL CALL that asked for the spawn (EX1), when there was one. */
   readonly originCallId?: string;
   /**
-   * Spawn depth ceiling (SP4) — the maximum `spawnPath.length` a session
+   * Spawn depth ceiling — the maximum `spawnPath.length` a session
    * may have and still spawn a child. A session already AT this depth
    * throws {@link SpawnDepthExceededError} from `spawn()` (fail-closed —
    * prevents unbounded self-spawn recursion). App-uniform: the App stamps
@@ -521,7 +513,7 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly tasks?: import("@agentick/spec").TasksHarnessProtocol;
   /**
-   * Optional pre-constructed resources harness (ADR 62). Same wiring
+   * Optional pre-constructed resources harness. Same wiring
    * rationale as `elicitation` / `tasks` — the AppHarness shares ONE
    * instance between the per-session `ToolExecutorHarness`
    * (`ctx.resource`), the session bridges (`bridges.resources`), and
@@ -538,13 +530,13 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly spawnContext?: SpawnContext<P>;
   /**
-   * The LIVE parent session (SP6 / ADR 69) — subordination, not lineage: it is
+   * The LIVE parent session — subordination, not lineage: it is
    * what an escalation forwards one hop up and what the app's spawn registry
    * tracks. Set for a spawned child. The DURABLE edge is {@link from}.
    */
   readonly parentSessionId?: string;
   /**
-   * Where this session branched from (ADR 100) — the durable edge, resolved
+   * Where this session branched from — the durable edge, resolved
    * COMPLETE (`seq` included) by whoever held the source. `inherited` drives
    * the genesis branch fan-out below; the whole bag lands on the record.
    */
@@ -556,7 +548,6 @@ export interface SessionHarnessOptions<P = unknown> {
    * NO projection: `void store.put(record).catch(...)`, like tasks' persist).
    * Injected app-singleton by the AppHarness (mirrors `TasksHarness.store`);
    * omitted for ephemeral / standalone sessions, which then persist nothing.
-   * @see docs/proposals/v2/data-layer-plan.md §E11
    */
   readonly sessionStore?: SessionStore;
   /**
@@ -577,11 +568,11 @@ export interface SessionHarnessOptions<P = unknown> {
   readonly title?: string;
   readonly description?: string;
   /**
-   * Telemetry runtime (ADR 77 Stage 4 / ADR 78). The app-scoped
+   * Telemetry runtime. The app-scoped
    * `ManagedRuntime` built ONCE from the adopter's `telemetry` Layer.
    * The session runs the composed execution (`loop.fx.runExecution`) on
    * it so the whole fiber's `Effect.withSpan` annotations reach the
-   * configured tracer — and, because the loop is now one fiber (Stage 3),
+   * configured tracer — and, because the loop is one fiber,
    * every downstream span (executor / tool / compiler) nests under the
    * execution span via FiberRef `parentOpId` auto-threading. Forwarded by
    * the AppHarness; `undefined` (standalone / test) → the default runtime,
@@ -605,17 +596,17 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly telemetryNamespace?: string;
   /**
-   * Resolved telemetry provider (ADR 64/78) — its `meter` lights `ctx.metrics`
+   * Resolved telemetry provider — its `meter` lights `ctx.metrics`
    * on this session's interceptor ctx (a session/app hook or guard reaching
    * metrics). Forwarded from the app; undefined ⇒ off-path no-op. (`ctx.trace`
    * / `ctx.log` / `ctx.run` need no provider — they ride the ambient runtime +
    * this harness's own emit/runOperation.)
    */
   readonly telemetryProvider?: TelemetryProvider;
-  /** Low-cardinality default metric labels (ADR 78) — e.g. `{ app }`. Forwarded from the app. */
+  /** Low-cardinality default metric labels — e.g. `{ app }`. Forwarded from the app. */
   readonly defaultMetricLabels?: Readonly<Record<string, string>>;
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment —
+   * Resolved interceptor snapshot (tier 3 —
    * structural interception inheritance as a construction-fold). The app's
    * resolved interceptors PLUS the session's declarative `createSession({ hooks
    * })` (adapted to op-scoped middleware), computed once by `createSessionBody`
@@ -628,7 +619,7 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness. The session is
+   * LIVE interceptor parent — the AppHarness. The session is
    * constructed by the app and seeded from `app.resolvedInterceptors()`; passing
    * `interceptorParent: app` keeps that live so a LATER `app.use()` /
    * `app.guard()` / `app.hook()` (and gateway hooks, once the gateway links)
@@ -670,7 +661,7 @@ const TICK_UNPRICED_METRIC = "session.tick.unpriced";
  * the rate cards price in — so the `kind` label on the tokens histogram joins
  * directly to a `RateCard.perMTok` key.
  *
- * **Absent ≠ zero** (usage-cost §2) holds here too: an unreported kind emits
+ * **Absent ≠ zero** holds here too: an unreported kind emits
  * NOTHING. A `0` observation claims "this model did no cache writes", which is
  * a different statement from "this provider does not tell us" — and in a
  * histogram the difference is a bucket that drags every percentile down.
@@ -736,7 +727,7 @@ export class SessionHarness<P = unknown>
   private readonly mountId: string;
   private readonly compiler: CompilerProtocol;
   private readonly loop: LoopExecutorProtocol;
-  /** The session-default model-executor; `session.model.setModel` replaces it (ADR 89 §2). */
+  /** The session-default model-executor; `session.model.setModel` replaces it. */
   private modelExecutor: SessionHarnessOptions<P>["modelExecutor"];
   private readonly modelFacade: SessionModelFacade;
   private readonly realizeModel: ModelRealizer | undefined;
@@ -760,7 +751,7 @@ export class SessionHarness<P = unknown>
    */
   readonly toolExecutor: ToolExecutorProtocol;
   /**
-   * The ADR 89 §4 lifecycle projection: the session-registered
+   * The lifecycle projection: the session-registered
    * command-hook forwarders (loop + tool executor, tier 2) plus the
    * per-send `model:generate[_stream]` tier-4 call middleware.
    * `undefined` when the compiler exposes no
@@ -768,7 +759,7 @@ export class SessionHarness<P = unknown>
    */
   private readonly lifecycleProjection: LifecycleProjection | undefined;
   /**
-   * The ADR 89 §4 TREE-SIDE interceptor forwarder — one tier-4 middleware,
+   * The TREE-SIDE interceptor forwarder — one tier-4 middleware,
    * added to every send's `withCallMiddleware` list, that at each operation
    * pulls this mount's in-tree `guard`/`transform` interceptors (by `ctx.op`)
    * from the compiler's {@link TreeInterceptionSource}, orders them
@@ -776,7 +767,7 @@ export class SessionHarness<P = unknown>
    * `useGuardToolDispatch` veto / `useTransformModelInput` injection runs
    * IN-PATH on the model's tool + generate calls. `undefined` when the
    * compiler exposes no `TreeInterceptionSource` capability. It rides the
-   * SAME one-fiber tier-4 spine the §2 model facade + §4 lifecycle model
+   * SAME one-fiber tier-4 spine the model facade + lifecycle model
    * forwarders use, so it reaches WHICHEVER executor a per-tick `<Model>`
    * swap resolves; per-mount isolation is automatic (it closes over THIS
    * mount's id and pulls only THIS mount's registry).
@@ -794,15 +785,15 @@ export class SessionHarness<P = unknown>
   private readonly agentRoot: unknown;
   private readonly parentSessionId: string | undefined;
   /**
-   * Spawn lineage (SP5) — ancestor session ids, root-first. `[]` for a root
-   * session; `length` is this session's spawn depth (the SP4 bound reads it).
+   * Spawn lineage — ancestor session ids, root-first. `[]` for a root
+   * session; `length` is this session's spawn depth (the depth ceiling reads it).
    * A child's lineage is `[...this.spawnPath, this.runtime.id]`.
    */
   private readonly spawnPath: readonly string[];
-  /** Spawn depth ceiling (SP4). Default 10 (v1 `MAX_SPAWN_DEPTH`). */
+  /** Spawn depth ceiling. Default 10 (v1 `MAX_SPAWN_DEPTH`). */
   private readonly maxSpawnDepth: number;
   /**
-   * Ids of the children THIS session spawned (SP6). Disposed on parent
+   * Ids of the children THIS session spawned. Disposed on parent
    * close / construction-signal abort — a spawned child is a parent-owned
    * resource with no independent lifecycle.
    */
@@ -822,7 +813,7 @@ export class SessionHarness<P = unknown>
    */
   private _snapshotProviders: Map<string, ChannelSnapshotProvider> | null = null;
   /**
-   * Telemetry runtime (ADR 77 Stage 4). The composed execution runs on
+   * Telemetry runtime. The composed execution runs on
    * it so spans export + nest; `undefined` → default runtime (no-op
    * tracer, behavior-preserving). See {@link SessionHarnessOptions.telemetryRuntime}.
    */
@@ -845,14 +836,14 @@ export class SessionHarness<P = unknown>
    */
   private readonly telemetryEnabled: boolean;
   /**
-   * Single-slot escalation interceptor (ADR 69 T2a). `undefined` =
-   * forward/resolve as T1 did (parity); set via `interceptEscalation`.
+   * Single-slot escalation interceptor. `undefined` =
+   * forward/resolve by default; set via `interceptEscalation`.
    */
   private escalationInterceptor: EscalationInterceptor | undefined;
   private readonly defaultMaxTicks: number;
   /** See {@link SessionHarnessOptions.maxConsecutiveFailedTicks}. */
   private readonly maxConsecutiveFailedTicks: number | undefined;
-  /** The resolved tick-failure predicate (ADR 99 slice 3) — bundled or supplied. */
+  /** The resolved tick-failure predicate — bundled or supplied. */
   private readonly tickFailurePolicy: TickFailurePredicate;
   private readonly defaultStreaming: boolean | undefined;
   private readonly narrate: boolean | undefined;
@@ -869,25 +860,25 @@ export class SessionHarness<P = unknown>
   private _closed = false;
   private _mountReady: Promise<void>;
   /**
-   * GENESIS barrier (ADR 93) — resolves once every store-bearing namespace's
+   * GENESIS barrier — resolves once every store-bearing namespace's
    * `hydrate(ctx)` has run (or immediately, when none is configured or this is a
    * fork/spawn-inherit). The App AWAITS this at `createSession`, so a hydrator
    * that throws fails session CREATION with its typed error instead of surfacing
-   * later as a mount rejection: landmine 2, "no half-genesis session".
+   * later as a mount rejection (no half-genesis session).
    *
    * Distinct from {@link mountReady} on purpose. Genesis must complete before
    * the first render (the mount chains behind it), but the mount itself stays
    * un-awaited at create — that latency is deliberate.
    */
   private readonly _genesisReady: Promise<void>;
-  /** #199 — structural scope ceiling, surfaced for the dispatch gate. */
+  /** Structural scope ceiling, surfaced for the dispatch gate. */
   readonly requiredScopes?: readonly string[] | undefined;
-  /** Injected model registry (#206) — window resolution for useContextInfo. */
+  /** Injected model registry — window resolution for useContextInfo. */
   private readonly models: ModelRegistry | undefined;
   /** App-injected pricing seam — forwarded verbatim onto every run input. */
   private readonly costResolver: CostResolver | undefined;
   private _currentExecution: Promise<unknown> | null = null;
-  /** In-flight handle — join target for steering sends (ADR 53 §5). */
+  /** In-flight handle — join target for steering sends. */
   private _currentHandle: import("@agentick/spec").SessionExecutionHandle | null = null;
   /**
    * The in-flight handle's emit sink. Held beside {@link _currentHandle} so
@@ -937,10 +928,10 @@ export class SessionHarness<P = unknown>
    * steer, a `setModel`), and the flat total routinely mixes rate tiers.
    */
   private _executionRollup: UsageRollup | undefined;
-  /** Input entries the running execution has observed (ADR 53 live check). */
+  /** Input entries the running execution has observed (live check). */
   private _inputEntriesSeen = 0;
   /**
-   * A fold ran during this execution and changed nothing (ADR 97).
+   * A fold ran during this execution and changed nothing.
    *
    * `rollingSummary` returns its input unchanged in three cases — nothing older
    * than the verbatim tail, only summaries left to fold, a truncated summary —
@@ -957,7 +948,7 @@ export class SessionHarness<P = unknown>
    */
   private _compactRefusedThisExecution = false;
   /**
-   * Per-execution STEER queue (ADR 53 §5). A `send({ onBusy: "steer" })`
+   * Per-execution STEER queue. A `send({ onBusy: "steer" })`
    * that joins an in-flight execution pushes its messages here instead of
    * appending them to the timeline immediately; the loop drains them at the
    * next tick boundary (in {@link notifyLifecycle}) — after the tick's tool
@@ -970,11 +961,9 @@ export class SessionHarness<P = unknown>
   // TODO(client-queue-read): NO CLIENT READ SURFACE. This queue and the
   // `onBusy: "queue"` deferral are both server-private, so a UI cannot show a
   // user what their racing sends are waiting behind, or let them cancel one.
-  // The first real consumer hit it immediately: knowify's assistant had a
-  // "queued messages" bar over its own client-side queue, and porting to
-  // `onBusy` correctly DELETED that queue — which left the bar with nothing to
-  // read (nx-knowify k-assistant-v3, documented as a deliberate degrade rather
-  // than rebuilt client-side).
+  // The first real consumer hit it immediately: an adopter's "queued messages"
+  // bar over its own client-side queue lost its data source when porting to
+  // `onBusy` correctly deleted that queue.
   //
   // The shape this wants is the one `timeline:history` established: a declared
   // wire-exposed READ command (`session:queued`), grant-gated, bus-only
@@ -986,8 +975,8 @@ export class SessionHarness<P = unknown>
   // above are different things.
   private _steerQueue: SendMessageInput[] = [];
   /**
-   * FULL-quiesce signal (queue-item 4b — the "settled ≠ agent_end" fix).
-   * Resolves in the current send's result `.finally` — AFTER the ADR-49
+   * FULL-quiesce signal (settled ≠ agent_end).
+   * Resolves in the current send's result `.finally` — AFTER the
    * durability barrier (endTurn + flush) AND after the reservation clears and
    * the status returns to idle — NOT at the loop terminal (which fires
    * earlier, inside `_currentExecution`). `whenQuiescent()` and a
@@ -1016,7 +1005,7 @@ export class SessionHarness<P = unknown>
    * The positional+options shape is intentional — it makes the
    * "substrate flows from parent by default" semantic visible at
    * every call site without forcing every adopter to construct the
-   * options bag with substrate fields. ADR 31 Phase 3 documented this.
+   * options bag with substrate fields.
    */
   constructor(
     journal: OperationJournal,
@@ -1385,7 +1374,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * GENESIS barrier (ADR 93) — resolves once every store-bearing namespace's
+   * GENESIS barrier — resolves once every store-bearing namespace's
    * `hydrate(ctx)` has completed, REJECTING with the namespace's typed error
    * (e.g. `TimelineHydrateFailed`) if a hydrator threw. The App awaits this at
    * `createSession` so a failed genesis fails session creation rather than
@@ -1417,8 +1406,6 @@ export class SessionHarness<P = unknown>
    * agent-side asks) that don't have a tool ctx.
    *
    * Lazily constructed on first access; cached per session.
-   *
-   * @see docs/proposals/v2/blueprint/43-unified-tool-handler-ctx.md
    */
   get elicit(): import("@agentick/spec").Elicit {
     if (!this._elicit) {
@@ -1430,7 +1417,7 @@ export class SessionHarness<P = unknown>
 
   /**
    * Per-session tasks harness — same instance the tool-executor's
-   * TaskHandle-return detection routes against (#156) and that
+   * TaskHandle-return detection routes against and that
    * `bridges.tasks` exposes. Augmented onto `SessionHarnessProtocol`
    * via the `@agentick/tasks` package's module augmentation.
    */
@@ -1439,7 +1426,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Per-session resources harness (ADR 62) — the SAME instance the
+   * Per-session resources harness — the SAME instance the
    * tool-executor's `ctx.resource` reaches, that `bridges.resources`
    * exposes, and that `withMCP` proxy-registers remote resources into.
    * Augmented onto `SessionHarnessProtocol` via the
@@ -1479,14 +1466,14 @@ export class SessionHarness<P = unknown>
    * Resolve once this session has FULLY quiesced — the in-flight execution
    * (if any) has settled AND its post-terminal durability barrier (endTurn +
    * flush) has run AND the reservation has cleared / status returned to idle.
-   * Used by SP6 child disposal so a parent-abort teardown closes the child
+   * Used by child disposal so a parent-abort teardown closes the child
    * only AFTER its aborting loop has drained its tick-end lifecycle (closing
    * mid-tick would unmount the compiler out from under the loop →
    * `NotMounted`), and by `onBusy: "queue"` sends to wait for the true
    * idle point before starting a fresh execution.
    *
-   * Promoted in queue-item 4b from "await the loop terminal" to "await the
-   * result `.finally`" (the {@link _settled} signal): the loop terminal
+   * Awaits the result `.finally` (the {@link _settled} signal), not the loop
+   * terminal: the loop terminal
    * (`_currentExecution`) resolves BEFORE endTurn/flush + reservation clear,
    * so awaiting it alone leaves a window where a follow-up would fire against
    * a still-reserved session — the "settled ≠ agent_end" subtlety. The
@@ -1615,7 +1602,7 @@ export class SessionHarness<P = unknown>
 
   /**
    * The session's tools handle — the curated projection of the tool registry
-   * (three-audiences-plan §F). SYNC View reads (`list`/`get`/`has`), the
+   * SYNC View reads (`list`/`get`/`has`), the
    * host-door `dispatch(name, input, opts?)` (`via: "dispatch"` — this replaces
    * the removed `session.dispatch`), and the family topology-subscription pair.
    * Reads exactly like `session.knobs` / `session.state`.
@@ -1629,7 +1616,7 @@ export class SessionHarness<P = unknown>
     return this.toolExecutor.tools;
   }
 
-  /** The session default and the session-scoped model-call interceptors (ADR 89 §2). */
+  /** The session default and the session-scoped model-call interceptors. */
   get model(): ModelSelectionHandle {
     return this.modelFacade;
   }
@@ -1775,7 +1762,7 @@ export class SessionHarness<P = unknown>
     return tree;
   }
 
-  /** What a render knows about the model it assumes: identity and window (ADR 55). */
+  /** What a render knows about the model it assumes: identity and window. */
   private modelFacts(model: RegisteredModel | undefined): RenderContext {
     if (model === undefined) return {};
     const { target } = model;
@@ -1978,7 +1965,7 @@ export class SessionHarness<P = unknown>
     );
   }
 
-  /** The checkpoint contract's ctx over a given store ctx (checkpointing §3.2). */
+  /** The checkpoint contract's ctx over a given store ctx. */
   private checkpointCtxFrom(storeCtx: StoreCtx): PersistCtx {
     return {
       sessionId: this.runtime.id,
@@ -2011,7 +1998,7 @@ export class SessionHarness<P = unknown>
    * whether it is being opened, resumed after eviction, or restored explicitly.
    *
    * TODO(hydrate-ordering): bag order, no per-harness dependency declaration
-   * (checkpointing §8.3). The first harness whose `hydrate` reads a sibling's
+   * The first harness whose `hydrate` reads a sibling's
    * hydrated state is the trigger to introduce an ordering mechanism.
    */
   private async hydrateCheckpointBridges(ctx: HydrateCtx): Promise<void> {
@@ -2022,9 +2009,9 @@ export class SessionHarness<P = unknown>
 
   /**
    * Copy the source's durable scopes onto THIS session's own — the branch
-   * transport (checkpointing §5), run in genesis for an inherited branch. Each
+   * transport, run in genesis for an inherited branch. Each
    * {@link BranchCapable} bridge copies at its own store layer, bounded
-   * INCLUSIVELY by the anchor (ADR 100 law 1); no value crosses the seam, and
+   * INCLUSIVELY by the anchor; no value crosses the seam, and
    * genesis hydrates over the copy.
    */
   private async branchCheckpointBridges(from: SessionFrom): Promise<void> {
@@ -2036,7 +2023,7 @@ export class SessionHarness<P = unknown>
 
   /**
    * Delete every {@link DropCapable} bridge's durable scope — the destroy
-   * transport (checkpointing §6). Irreversible, and the counterpart to the
+   * transport. Irreversible, and the counterpart to the
    * `persist` fan-out: what a checkpoint wrote, this frees.
    *
    * Not a command of its own: `app:command:destroy-session` is the operation
@@ -2064,7 +2051,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Re-drive an interrupted execution (execution-resume.md §3.4) — the
+   * Re-drive an interrupted execution — the
    * stripped send: {@link runExecutionCore} with the crashed execution's OWN id
    * (the durable identity; the handle is per-invocation), no input append (the
    * interrupted attempt's input is already on the timeline), no
@@ -2153,13 +2140,10 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Shut down — the `session:command:close` OPERATION (ADR 92 Family 2 §5).
+   * Shut down — the `session:command:close` OPERATION.
    *
-   * The asymmetry this closes: `App.closeApp` and `Gateway.close` have been
-   * operations since ADR 84, while the session — the thing an adopter most
-   * wants a teardown seam on — tore down as a plain method. Now the whole
-   * lifecycle is one grammar: create is an op, close is an op, and
-   * `onBeforeSessionClose` is the hold-for-drain seam that had no home.
+   * The whole lifecycle is one grammar: create is an op, close is an op, and
+   * `onBeforeSessionClose` is the hold-for-drain seam.
    *
    * BUS-ONLY by policy (set in the constructor, and long anticipated by the
    * `"session:command:close"` override key there): the body reaches
@@ -2240,7 +2224,7 @@ export class SessionHarness<P = unknown>
 
   /**
    * The composable `applyExecutorResult` Effect — the state-applicator
-   * `fx` twin the loop composes in-fiber (ADR 77). {@link applyExecutorResult}
+   * `fx` twin the loop composes in-fiber. {@link applyExecutorResult}
    * is the facade.
    *
    * The body is Effect-native ALL THE WAY DOWN to the timeline write. It used to
@@ -2397,7 +2381,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Whether this tick's failure is worth re-issuing (ADR 99 slice 3). Only a
+   * Whether this tick's failure is worth re-issuing. Only a
    * `failed` terminal is eligible — the loop never folds `canceled` / `vetoed`.
    *
    * A failure OUTSIDE the `ExecuteError` family (projection, normalization, an
@@ -2417,7 +2401,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Ask the timeline whether it wants to fold, and fold if so (ADR 97).
+   * Ask the timeline whether it wants to fold, and fold if so.
    *
    * The THRESHOLD is not read here. `shouldCompact` is the strategy's own
    * policy, asked through the harness so the number lives in exactly one place
@@ -2475,8 +2459,7 @@ export class SessionHarness<P = unknown>
   // ──────── Extended interaction surface (block 5) ────────
 
   /**
-   * Spawn a child session — the `session:command:spawn` OPERATION (ADR 92
-   * Family 2 §4).
+   * Spawn a child session — the `session:command:spawn` OPERATION.
    *
    * Spawning is a state-mutating verb that creates a whole new session, so it
    * qualifies under the operation law on its own merits. Before the promotion
@@ -2486,7 +2469,7 @@ export class SessionHarness<P = unknown>
    * agent image" adopter-expressible, and the fan-out leaves an audit record.
    *
    * The pairing with `app:command:create-child-session` is deliberate and is
-   * the ADR's layering principle in miniature — two REAL layers, two linked
+   * the layering principle in miniature — two REAL layers, two linked
    * records. This layer owns the parent-side concerns (depth ceiling, lineage
    * extension, principal descent, child tracking for teardown cascade); the app
    * layer owns construction and registry admission. The link between them is
@@ -2494,7 +2477,7 @@ export class SessionHarness<P = unknown>
    * {@link SpawnContextChildInput.parentOpId} for why it cannot ride the
    * FiberRef).
    *
-   * A spawn is ALWAYS internal (ADR 100 reconciliation 1) — there is no
+   * A spawn is ALWAYS internal — there is no
    * non-internal spawn, and an agent-created session a person can see is a
    * {@link fork} or a {@link reply}. `SpawnInput.branch` continues the parent's
    * transcript from an entry; without it the worker starts clean.
@@ -2516,7 +2499,7 @@ export class SessionHarness<P = unknown>
     );
   }
 
-  /** The `session:command:spawn` BODY — a worker, always internal (ADR 100). */
+  /** The `session:command:spawn` BODY — a worker, always internal. */
   private async spawnBody(
     input: SpawnInput<P>,
     parentOpId: string | undefined,
@@ -2537,7 +2520,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * The ONE construction path behind every branch verb (ADR 100): `spawn` for a
+   * The ONE construction path behind every branch verb: `spawn` for a
    * worker, `fork` / `reply` / `branch` for a conversation. They differ only in
    * the `from` bag and the `internal` disposition they hand in — the depth
    * ceiling, lineage extension, principal descent, child tracking, and the
@@ -2545,7 +2528,7 @@ export class SessionHarness<P = unknown>
    *
    * An INHERITED branch takes {@link snapshot} FIRST: it is the flush barrier,
    * so every store-backed bridge has drained and the scopes the new session
-   * branches from are complete as of this instant (checkpointing §5). The copy
+   * branches from are complete as of this instant. The copy
    * itself happens in the child's genesis, over the durable stores.
    */
   private async createBranchSession(
@@ -2695,7 +2678,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Fork this conversation — a new direction from one of its entries (ADR 100),
+   * Fork this conversation — a new direction from one of its entries,
    * anchored nowhere: it stands BESIDE its source in the conversation list.
    * Defaults to the tip, which is the gesture the button makes.
    */
@@ -2704,8 +2687,8 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Reply to one entry — a side-thread that STAYS at the entry it came from
-   * (ADR 100), rendered under its anchor rather than beside it.
+   * Reply to one entry — a side-thread that STAYS at the entry it came from,
+   * rendered under its anchor rather than beside it.
    */
   reply(entryId: string, input: ReplyInput = {}): Promise<SessionHarnessProtocol<P>> {
     return this.branch({ ...input, entryId, anchored: true });
@@ -2757,8 +2740,7 @@ export class SessionHarness<P = unknown>
    * The alternative — pinning the tip at the moment the verb was called — is
    * not available to the CLIENT's `fork()`, which cannot know the tip from a
    * browser. Resolving it here would make one verb mean two different things
-   * depending on which pole invoked it, and ADR 100 gives both poles the same
-   * verbs.
+   * depending on which pole invoked it; both poles get the same verbs.
    *
    * @throws {BranchSourceEntryNotFoundError} the named entry is not here.
    */
@@ -2782,7 +2764,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * SP6 — dispose every child this session spawned, routing through the
+   * Dispose every child this session spawned, routing through the
    * app's `SpawnContext.disposeChildSession` (registry removal +
    * `session.close()`) so nothing leaks. Best-effort and idempotent: the set
    * is drained first (so a re-entrant close is a no-op), unknown ids are a
@@ -3039,7 +3021,7 @@ export class SessionHarness<P = unknown>
    * executor is a session-owned harness held OUTSIDE `bridges` (the `tools`
    * bridge slot is a render-time handler-resolver adapter, not the executor),
    * yet it OWNS the `tool_call` request channel and provides its pending-call
-   * snapshot (§6.1). Feature-detection still keeps the scan slot-agnostic — the
+   * snapshot. Feature-detection still keeps the scan slot-agnostic — the
    * executor and {@link statusSnapshotProvider} are just further candidates,
    * discovered by shape.
    */
@@ -3073,11 +3055,11 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Register this session's escalation interceptor (ADR 69 T2a). ONE
+   * Register this session's escalation interceptor. ONE
    * per session — a later registration replaces the current one. The
    * returned unsubscribe clears it only if it is still the current
    * handler (a stale unsubscribe from a replaced handler is a no-op).
-   * With none registered, escalation behaves exactly as T1 (parity).
+   * With none registered, escalation forwards or resolves by default.
    */
   interceptEscalation(handler: EscalationInterceptor): Unsubscribe {
     this.escalationInterceptor = handler;
@@ -3200,18 +3182,17 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Escalation hop (ADR 69). The `ask` return value IS the response — the
+   * Escalation hop. The `ask` return value IS the response — the
    * nested-`ask` stack is both the relay AND the reply route:
    *
-   *   - a registered **interceptor** (ADR 69 T2a) is consulted FIRST — it
+   *   - a registered **interceptor** is consulted FIRST — it
    *     may **answer** (`{ forward: false, response }` → short-circuit,
    *     this hop resolves), **deny** (throw → the ask rejects), or **fall
-   *     through** (`{ forward: true }`). With none registered, behavior is
-   *     byte-identical to T1 (parity).
+   *     through** (`{ forward: true }`). With none registered, the ask forwards
+   *     or resolves as below.
    *   - **spawned session** (`parentSessionId` set) → **forward** one hop
    *     up to `session:{parentSessionId}`, appending this session's
-   *     {@link EscalationHop} to `payload.lineage` first (provenance, ADR
-   *     69 §Provenance); the parent's eventual response threads back down
+   *     {@link EscalationHop} to `payload.lineage` first (provenance); the parent's eventual response threads back down
    *     through this `ask`'s return.
    *   - **root session** (no `parentSessionId`) → resolve **terminally**.
    *     Today the one implemented class is `"elicit"`: run the real client
@@ -3252,7 +3233,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * The forward-or-terminal half of an escalation hop (ADR 69). Split
+   * The forward-or-terminal half of an escalation hop. Split
    * out from {@link handleEscalation} so the interceptor consult composes
    * cleanly in front of it. Forwards to the spawner (appending a lineage
    * hop) when this is a spawned session; resolves terminally against the
@@ -3306,7 +3287,7 @@ export class SessionHarness<P = unknown>
 
   /**
    * Route a session verb's body through {@link BaseHarness.runOperation} so it
-   * fires the ADR-83 interceptor seam (guards / `.use()` middleware / command
+   * fires the interceptor seam (guards / `.use()` middleware / command
    * hooks) and the full phase contract (`requested` → `before` → terminal),
    * exactly as every other harness command does. Mints a fresh `opId` per call
    * (`session:<verb>:<id>`) — session verbs carry no caller-supplied
@@ -3504,8 +3485,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * The ONE loop-invocation path (execution-resume.md §3.4, commit 2 — a PURE
-   * extraction from {@link sendBody}): reservation, handle wiring, the composed
+   * The ONE loop-invocation path: reservation, handle wiring, the composed
    * `loop.fx.runExecution` call, and the settle chain (boundary record, flush
    * barrier, result assembly). `send` reaches it after minting semantics
    * (busy-send resolution); the resume re-drive becomes its second caller so
@@ -4395,7 +4375,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Drain the per-execution steer queue (queue-item 4b) — append every
+   * Drain the per-execution steer queue — append every
    * queued steer message to the timeline, in enqueue order, via the same
    * {@link appendInputMessage} path a fresh send uses (so string/blocks +
    * metadata normalize identically). Swaps the buffer out FIRST so a steer
@@ -4413,7 +4393,7 @@ export class SessionHarness<P = unknown>
   }
 
   /**
-   * Append a user-input message directly to the timeline (ADR 53 §2.1)
+   * Append a user-input message directly to the timeline
    * — the user's words are a fact the moment they arrive. `executionId` is
    * the execution the input OPENS, stamped in the same metadata slot the
    * assistant / tool entries carry theirs in, so a reader can tell an
@@ -4549,7 +4529,7 @@ function coerceSessionError(cause: unknown): SessionError {
 }
 
 /**
- * Build the ADR 89 §4 tree-side interceptor forwarder — ONE stable tier-4
+ * Build the tree-side interceptor forwarder — ONE stable tier-4
  * middleware that, at each operation, PULLS this mount's in-tree
  * `guard`/`transform` interceptors (keyed by the ambient op tag `ctx.op`)
  * from the compiler's {@link TreeInterceptionSource}, orders them

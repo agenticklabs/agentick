@@ -7,8 +7,6 @@
  * Listens on a caller-supplied socket path (`net.Server.listen(path)`).
  * Caller owns the path lifecycle (unlink on shutdown if not using
  * `net.Server`'s built-in cleanup).
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { createServer as netCreateServer, type Server, type Socket } from "node:net";
@@ -49,19 +47,19 @@ export interface UnixSocketServerOptions {
   readonly gateway: DispatchHost;
   /**
    * Stable id of the owning `ServerTransport`, threaded into the
-   * `gateway:accept` op's `ConnectionInfo.transportId` (ADR 84 §4). The
+   * `gateway:accept` op's `ConnectionInfo.transportId`. The
    * `unixSocketServerTransport` wrapper passes its own id; a direct caller may
    * override it. Defaults to `"unix"`.
    */
   readonly transportId?: string;
   /**
-   * Ingress authentication (ADR 61). A unix socket is host-local trust,
+   * Ingress authentication. A unix socket is host-local trust,
    * so the default crossing carries `credential.kind: "none"` — no
    * principal, the local pole. An adopter MAY supply an AuthSource for
    * parity with the network transports; a rejection destroys the socket
    * (fail closed).
    *
-   * TODO(#146): peer-credential enrichment (SO_PEERCRED → principal) is
+   * TODO: peer-credential enrichment (SO_PEERCRED → principal) is
    * a later ingress interceptor — the host verifies the connecting uid,
    * not a bearer token.
    */
@@ -253,7 +251,7 @@ class ConnectionContext {
     /** This connection's id, stable for the socket's life. */
     private readonly connectionId: string,
     /**
-     * Ingress identity for this connection (ADR 61). Undefined = the
+     * Ingress identity for this connection. Undefined = the
      * local pole (the host-local-trust default). Threaded into every
      * dispatch; never re-authenticated inward.
      */

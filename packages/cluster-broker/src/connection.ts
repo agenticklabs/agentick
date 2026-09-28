@@ -62,8 +62,7 @@ export interface Connection {
    * Single-handler semantics match how the base classes actually use
    * the Connection: `BaseBroker` attaches exactly one
    * `onClientMessage` per accepted connection; `BaseClusterClient`
-   * attaches exactly one `onInbound` per connection. Multi-handler
-   * support was dead-design code — removed in Phase 4a.2.
+   * attaches exactly one `onInbound` per connection.
    */
   onMessage(handler: (message: Uint8Array) => void): () => void;
 

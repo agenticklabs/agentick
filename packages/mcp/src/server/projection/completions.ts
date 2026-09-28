@@ -121,7 +121,7 @@ export interface CompletionsProjectionOptions {
    * back. Absent ⇒ a named ref completes empty.
    */
   readonly completionsSource?: Completions;
-  /** The crossing-operation runner for this connection (ADR 92 §Slice A). */
+  /** The crossing-operation runner for this connection. */
   readonly runCrossing: RunCrossing;
 }
 
@@ -153,12 +153,12 @@ export function installCompletionsHandlers(
         },
         params: { ref: ref.type, argument: argument.name },
         signal: extra.signal,
-        // ADR 91 — `resolvedArguments` is a BOUNDARY field of this crossing, so
+        // `resolvedArguments` is a BOUNDARY field of this crossing, so
         // it composes INTO the branded ctx mint instead of being spread over the
         // ctx inside the body. The spread it replaces erased the `Derived` brand
         // and eagerly forced the five lazy facet getters.
         ctxExtras: { resolvedArguments },
-        // The crossing threads its authenticated ctx (ADR 91 §2 / ADR 92 §Slice
+        // The crossing threads its authenticated ctx (
         // A) so the completion handler sees the SAME trunk the request carries —
         // the request's redacted `identity` plus the `log`/`trace`/`run` facets,
         // with `ctx.run` minting CHILD ops of this crossing. It also carries the
@@ -230,7 +230,7 @@ async function completeViaSeam(
   const visible = projectPrompts(source.list(), options.promptsFilter, ctx);
   if (!visible.some((p) => p.name === ask.prompt)) return undefined;
 
-  // ON THE CROSSING'S FIBER (ADR 92 §Slice A) — the declaration's resolver sees
+  // ON THE CROSSING'S FIBER — the declaration's resolver sees
   // an `OperationCtx` carrying this caller's identity + the `mcp` boundary facet
   // (credential included). Through the Promise facade `complete` would mint from
   // the harness's own construction scope and the resolver would see the session

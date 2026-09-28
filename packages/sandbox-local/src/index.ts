@@ -6,12 +6,10 @@
  * atomically, mounts host dirs dynamically, and routes egress through a
  * 127.0.0.1 proxy. Deps the base package `@agentick/sandbox` and
  * implements its `SandboxProvider` — mirroring
- * `@agentick/model-openai → @agentick/model` (ADR 59). The base re-exports the
+ * `@agentick/model-openai → @agentick/model`. The base re-exports the
  * spec wire types, the
  * `applyEdits` transform, and the `matchRequest` matcher, so this
  * provider has ONE import source.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 export { defineSandbox, type LocalSandboxOptions } from "./define-sandbox.js";

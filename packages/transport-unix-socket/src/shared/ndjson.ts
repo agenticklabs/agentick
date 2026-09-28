@@ -8,8 +8,6 @@
  * long as a peer withholds one. {@link NdjsonDecoder} caps the bytes it will
  * hold for a single line and refuses past that — see
  * {@link DEFAULT_MAX_LINE_BYTES}.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import {

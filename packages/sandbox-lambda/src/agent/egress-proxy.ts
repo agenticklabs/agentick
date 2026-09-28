@@ -1,5 +1,5 @@
 /**
- * In-VM egress proxy for the sandbox-agent (ADR 60).
+ * In-VM egress proxy for the sandbox-agent.
  *
  * A forward HTTP proxy + CONNECT tunnel, bound inside the microVM, that
  * enforces domain-level {@link NetworkRule}s via the base's shared
@@ -8,7 +8,7 @@
  * through it; each request is logged as a {@link ProxiedRequest} for the
  * `onProxiedRequest` audit hook.
  *
- * This is the ADR-60 answer to what docker's coarse `NetworkMode` cannot
+ * This is the answer to what docker's coarse `NetworkMode` cannot
  * express: Lambda's VPC egress connectors govern IP/port/CIDR (security
  * groups + NACLs) but have NO per-domain rules — so PER-DOMAIN enforcement
  * lives here, in-VM, exactly as the local provider does it. The coarse outer
@@ -19,8 +19,6 @@
  * passthrough tunnel, denied ones are rejected. No TLS interception — HTTPS
  * content is opaque (ported faithfully from `sandbox-local`'s proxy; the base
  * exports the matcher, not the proxy, so a same-shape server lives here).
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { createServer, request as httpRequest } from "node:http";

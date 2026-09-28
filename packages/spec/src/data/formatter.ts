@@ -4,9 +4,6 @@
  * The formatter harness turns semantic content into rendered content
  * (markdown / XML / text / JSON). Formatter identity is data
  * ({@link FormatterRef}); behavior lives behind the harness.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §Renderer protocol types
- * @see docs/proposals/v2/blueprint/04-formatters.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -123,9 +120,8 @@ export interface FormattedContent {
 }
 
 /**
- * Alias preserved for symmetry with the source proposals — `FormatResult`
- * and `FormattedContent` are the same shape; both names appear in the
- * blueprint and may be used interchangeably.
+ * `FormatResult` and `FormattedContent` are the same shape and may be used
+ * interchangeably.
  */
 export type FormatResult = FormattedContent;
 
@@ -151,9 +147,6 @@ export type FormatResult = FormattedContent;
  *
  * Formatters are stateless. Middleware (caching, golden capture,
  * logging) composes via plain function wrappers — no harness needed.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D2
- * @see docs/proposals/v2/blueprint/04-formatters.md
  */
 export type Formatter = (
   blocks: readonly SemanticContentBlock[],

@@ -1,6 +1,6 @@
 /**
  * `runIngressAuthnConformance` — the ingress-authentication conformance
- * suite (ADR 61 slice 1). Every transport runs it against a REAL server.
+ * suite. Every transport runs it against a REAL server.
  *
  * The suite is credential-model aware:
  *
@@ -18,8 +18,6 @@
  * factory installs on the gateway — it records the principal of every
  * authorized dispatch and always allows, isolating the authn seam under
  * test from any authorization policy.
- *
- * @see docs/proposals/v2/blueprint/61-ingress-authentication.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -55,8 +53,7 @@ export function ingressAuthnAuthSource(opts?: { readonly allowAnonymous?: boolea
 }
 
 /**
- * Collect every `gateway:admission:failed` event a gateway publishes (ADR 92
- * §Family 1.3). Attach at server setup, BEFORE any crossing — the events are
+ * Collect every `gateway:admission:failed` event a gateway publishes. Attach at server setup, BEFORE any crossing — the events are
  * observed live, not replayed.
  *
  * Each transport factory wires this and returns `admissionFailures` on its
@@ -136,7 +133,7 @@ export interface IngressAuthnServer {
   crossing(token?: string): Promise<{ principal?: string }>;
   /**
    * Every `gateway:admission:failed` event this server's gateway has
-   * published so far (ADR 92 §Family 1.3), in order. Required of every edge:
+   * published so far, in order. Required of every edge:
    * a refused crossing that leaves no trace is the gap this closes, so the
    * law is asserted at every transport rather than one.
    */

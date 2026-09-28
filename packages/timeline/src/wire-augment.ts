@@ -11,10 +11,10 @@
  *
  * Every row here is a DECLARED COMMAND on the harness (`exposure: "wire"`), not a
  * gateway-resident porcelain method: one declaration produces the inbox message
- * type, the op name, the authz scope label, and this wire method (ADR 51 §2).
+ * type, the op name, the authz scope label, and this wire method.
  * Reaching any of them therefore requires a GRANT on the verb's scope label —
  * `timeline:history`, `timeline:compact` — and the same-principal target rule
- * gates the addressed session (ADR 48). Deny by default: no grant, no read.
+ * gates the addressed session. Deny by default: no grant, no read.
  *
  * The exported types below are load-bearing beyond their own use: without a
  * top-level import/export this file would be a SCRIPT, and
@@ -22,8 +22,6 @@
  * declaration that SHADOWS the real spec module (every export vanishes). They
  * make it a module, so the block is a merging augmentation. Do not leave this
  * file export-less.
- *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md §"The client read doors"
  */
 
 import type { CommandInfo, LogHistoryOptions, SeqTagged, TimelineEntry } from "@agentick/spec";
@@ -33,7 +31,7 @@ import type { CommandInfo, LogHistoryOptions, SeqTagged, TimelineEntry } from "@
  * {@link LogHistoryOptions} window verbatim (`fromSeq` / `toSeq` / `limit`), so
  * the wire read cannot drift from the read underneath it. Every field is a
  * serializable scalar, which is what makes this read addressable at all (the
- * signal-form rule, ADR 51 §1.2).
+ * signal-form rule).
  *
  * Both directions ride the ONE shape, via the port's anchor rule: `{ fromSeq,
  * limit }` pages FORWARD from a lower bound, `{ limit }` reads the log's LAST
@@ -71,7 +69,7 @@ declare module "@agentick/spec" {
   interface WireMethods {
     /**
      * Read a cursored, bounded page of this session's DURABLE timeline log — the
-     * client scroll-back door (ADR 93 §"The client read doors"). Side-effect-free
+     * client scroll-back door. Side-effect-free
      * req-res; the harness flushes its write-behind buffer first, so a page
      * reflects every completed append.
      *

@@ -16,8 +16,6 @@
  * captured span stack trace — the frames of whatever built the message, which
  * for a `compiler:mount` is the session. Ten thousand of those was a
  * gigabyte-scale leak in production.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The MessageInbox
  */
 
 import { Effect, Exit, Fiber } from "effect";
@@ -122,8 +120,6 @@ export class LocalInbox implements MessageInbox {
    * fan-in to a parent would misroute messages across tenants.
    * Isolation is the only meaningful semantic, and that's what this
    * factory produces.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   static createFactory<P extends LocalInboxFactoryParent>(
     configFn?: (parent: P) => LocalInboxOptions,

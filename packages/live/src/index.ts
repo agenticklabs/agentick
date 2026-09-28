@@ -1,19 +1,17 @@
 /**
- * @agentick/live — LiveHarness (ADR 88).
+ * @agentick/live — LiveHarness.
  *
  * The real-time media plane: stream mic audio / video frames UP over a
  * session-scoped `MediaSession` keyed by `(sessionId, streamId)` and media
  * DOWN, with a `MediaTransport` capability, stream routing, and the
  * `session.live` client handle. v0 ships the PIPES (transport contract + handle
  * + routing + `live/*` wire + `onStream` hook); the STT/TTS engine,
- * `TurnArbiter`, and realtime-provider integration are ADR 88 Future directions
- * the adopter composes from existing primitives (`session.send`, `guard`,
+ * `TurnArbiter`, and realtime-provider integration are future directions the
+ * adopter composes from existing primitives (`session.send`, `guard`,
  * steering, tasks).
  *
  * OPTIONAL extension — installed separately, NOT bundled into the `agentick`
  * metapackage.
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 // Side-effect import — registers the `bridges.live` + `session.live` slots on

@@ -1,6 +1,6 @@
 /**
  * `@agentick/prompts/client` — the client-side projection of the prompt
- * library (ADR 87). The wire twin of the server `session.prompts`.
+ * library. The wire twin of the server `session.prompts`.
  *
  * RPC-backed: `list()`/`get()` read a local snapshot polled from `prompts/list`
  * (eager seed + re-poll after each mutation), and the verbs ride the `prompts/*`
@@ -27,5 +27,5 @@ export {
   type PromptsCommandClient,
 } from "./prompts-handle.js";
 
-// Side-effect: contribute `session.prompts` to the client SessionHandle (ADR 87).
+// Side-effect: contribute `session.prompts` to the client SessionHandle.
 import "./register.js";

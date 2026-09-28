@@ -7,8 +7,6 @@
  * supply a custom one. Live: the ring rebuilds on membership
  * change events, so `nodeFor(key)` reflects the current live
  * membership.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §7
  */
 
 import type { ClusterMembership } from "../membership.js";

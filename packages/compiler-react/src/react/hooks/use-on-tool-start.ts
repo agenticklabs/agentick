@@ -4,7 +4,7 @@ import { useLifecycleDispatch } from "../lifecycle-context.js";
 
 /**
  * `useOnToolStart` — register a callback fired when a tool dispatch
- * starts (ADR 55). Drives spinners, "searching…" affordances, and
+ * starts. Drives spinners, "searching…" affordances, and
  * per-tool side-effects.
  *
  * No catch-up. Components that mount AFTER tool-start fired for a call

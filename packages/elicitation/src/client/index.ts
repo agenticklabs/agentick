@@ -10,7 +10,7 @@
  * Importing this subpath contributes the `client.session(id).elicitations`
  * property (an `ElicitationsHandle` — `list()`/`get(id)` the pending asks,
  * `subscribe(cb)`, reply via `.respond(id, body)` or a listed item's
- * `.accept`/`.decline`/`.cancel`) to the client `SessionHandle` (ADR 87). It
+ * `.accept`/`.decline`/`.cancel`) to the client `SessionHandle`. It
  * also exports the `respondToElicitation` free function — the by-`correlationId`
  * reply escape hatch for code not holding the handle.
  */

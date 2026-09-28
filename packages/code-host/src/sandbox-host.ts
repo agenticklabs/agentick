@@ -4,7 +4,7 @@
  * `hostRuntime()` runs model-authored code as a child of the host app, with the
  * app's own reach. `sandboxHost()` runs the SAME engine, spawning its
  * subprocess INSIDE a jail via the spawn port, so what a program can touch is
- * what the sandbox allows. The fd-3 control channel survives the jail (#285),
+ * what the sandbox allows. The fd-3 control channel survives the jail,
  * so bindings and results cross unchanged.
  *
  * Two forms, one code path, told apart by whether a provider is supplied:

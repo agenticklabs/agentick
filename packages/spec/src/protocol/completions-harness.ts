@@ -12,7 +12,7 @@
  *
  * A completion fires per keystroke and is an ephemeral QUERY, not a thing that
  * happened. Routing it through tool dispatch would flood the journal, wrap a
- * plain string list in the ADR 70 result envelope, and leak completion plumbing
+ * plain string list in the tool result envelope, and leak completion plumbing
  * into every tools-enumeration surface. Hence its own seam — and hence
  * `resolve` is NOT a declared command (no operation is minted per keystroke).
  *
@@ -23,9 +23,6 @@
  * pattern) and the registry holds the function. Spec owns the currency
  * ({@link CompletionResult}), the ctx shape ({@link CompletionCtx}), and the
  * protocol; `@agentick/completions` owns the registry and the sugar builders.
- *
- * @see docs/proposals/v2/completions.md
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md §2 — the ctx spine this seam rides
  */
 
 import type { Effect } from "effect";
@@ -68,7 +65,7 @@ export type CompletionValues = readonly string[] | CompletionResult;
 // ============================================================================
 
 /**
- * The ctx a completion resolver receives: the ADR 91 spine
+ * The ctx a completion resolver receives: the operation spine
  * ({@link OperationCtx} — the trunk's `sessionId` / `opId` / identity plus the
  * `log` / `trace` / `metrics` / `run` facets) with two boundary facets composed
  * in. Same "`OperationCtx` & boundary facets" pattern as `ResourceResolver` and
@@ -124,7 +121,7 @@ export interface CompletionsResolveInput {
 // Errors
 // ============================================================================
 
-/** Migrated to the class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to the class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   CompletionNotFound,
   CompletionResolveFailed,
@@ -151,7 +148,7 @@ export {
  * INSIDE the `mcp:command:complete` crossing operation. Through the Promise
  * facade the resolver's ctx is minted from the harness's CONSTRUCTION-bound
  * scope, so it carries the owning session's identity and knows nothing of the
- * connection that asked (ADR 92 §Slice A, the residual ADR 91 stop-rule #2).
+ * connection that asked.
  * Composed on the crossing's captured runtime, the trunk connection → crossing →
  * `resolver(value, ctx)` stays intact, and the resolver reads the CALLER's
  * `ctx.mcp.user` exactly as a `PromptDeclaration.render` does.
@@ -210,7 +207,7 @@ export interface CompletionsHarnessProtocol {
   /**
    * Bind a resolver to a name. A plain synchronous registry insert returning its
    * own removal — the resolver is a REQUIRED function argument, so this is an
-   * in-process method and never a wire-addressable command (ADR 51 §1.2).
+   * in-process method and never a wire-addressable command.
    *
    * UPSERT, not insert: re-registering a name replaces the resolver. The
    * declarative path auto-registers inline resolvers under derived names on
@@ -240,7 +237,7 @@ export type Completions = CompletionsHarnessProtocol;
 
 /**
  * Structural type guard for a live `Completions` instance. Discriminates the
- * ADR 42 dichotomy — a `defineCompletions` MAP (whose values are resolvers)
+ * declarative-vs-live dichotomy — a `defineCompletions` MAP (whose values are resolvers)
  * versus a live harness — by the protocol method surface; mirrors
  * {@link isPromptsInstance}. Test for the instance form first, then treat the
  * value as the definition map.

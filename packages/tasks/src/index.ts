@@ -10,10 +10,6 @@
  *
  * Private workspace package. Bundled into the `agentick` metapackage;
  * not published independently.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §Tasks
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Side-effect import — registers the `bridges.tasks` slot on

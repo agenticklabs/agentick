@@ -1,6 +1,6 @@
 /**
- * `anthropic(model?, options?)` — the Anthropic `LanguageModelAdapter`
- * (ADR 52), backed by the Messages API (`@anthropic-ai/sdk`).
+ * `anthropic(model?, options?)` — the Anthropic `LanguageModelAdapter`,
+ * backed by the Messages API (`@anthropic-ai/sdk`).
  *
  * A plain Promise/AsyncIterable-shaped object consumed by
  * `LanguageModelExecutor` — zero Effect, zero substrate. Anthropic
@@ -8,9 +8,6 @@
  * user/assistant alternation (custom `project`), native `thinking` /
  * `redacted_thinking` blocks for reasoning, per-block `cache_control`
  * via providerMetadata, separate `cache_*_input_tokens` usage fields.
- *
- * @see docs/proposals/v2/anthropic-adapter-plan.md
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
@@ -170,8 +167,6 @@ export interface AnthropicAdapterOptions {
    *
    * The framework ships NO prices: without a card the tick is UNPRICED,
    * which rolls up as explicitly unpriced rather than as zero.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.2
    */
   readonly rates?: RateCard;
   /**
@@ -794,7 +789,7 @@ function toAnthropicParams(
 }
 
 /** Read `providerOptions.anthropic.cacheControl` from an INPUT part as a
- *  validated SDK `cache_control` value, or undefined. (ADR 57 §2 — the
+ *  validated SDK `cache_control` value, or undefined. (The
  *  adopter-stamped per-block knob rides `providerOptions` on the send
  *  path; projected from the block's `providerMetadata`.) */
 function readBlockCacheControl(part: {
@@ -811,7 +806,7 @@ function readBlockCacheControl(part: {
 const FIVE_MINUTES_MS = 5 * 60_000;
 
 /**
- * A canonical {@link CacheBoundary} as Anthropic's `cache_control` (#185): the
+ * A canonical {@link CacheBoundary} as Anthropic's `cache_control`: the
  * shortest tier that covers the requested lifetime, the hour when nothing does.
  * Explicit per-block `providerMetadata.anthropic.cacheControl` always wins.
  */

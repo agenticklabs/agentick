@@ -1,6 +1,6 @@
 /**
  * `gatesHandle` — the client-side gates resource handle, on the unified
- * `ClientHandle` contract (ADR 87). The wire twin of the server
+ * `ClientHandle` contract. The wire twin of the server
  * `session.gates` (`GatesHandle`): nouns + verbs over one session's gate
  * registry.
  *

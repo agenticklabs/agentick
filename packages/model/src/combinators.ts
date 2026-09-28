@@ -1,6 +1,6 @@
 /**
- * Adapter combinators (#183) — resilience and routing as pure function
- * composition. Adapters are plain Promise-shaped values (ADR 52), so
+ * Adapter combinators — resilience and routing as pure function
+ * composition. Adapters are plain Promise-shaped values, so
  * retry, failover, and observability taps are wrappers, not subsystems:
  *
  * ```ts
@@ -9,7 +9,7 @@
  * model: tapModel(adapter, { onCall, onResult })
  * ```
  *
- * Semantics (ratified on #183):
+ * Semantics:
  * - `withRetry` retries the non-streaming call and the stream START
  *   (open + first chunk — generator-shaped adapters surface start
  *   failures only on first pull) on transient errors; once a chunk has

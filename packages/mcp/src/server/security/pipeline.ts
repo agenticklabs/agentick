@@ -3,11 +3,11 @@
  *
  * `evaluateConnectionGuard(security, info)` runs once per transport
  * connection, BEFORE the `mcp:command:initialize` crossing op — a refused
- * connection is admission, not work (ADR 92 §Family 1.3). Trusted transports
+ * connection is admission, not work. Trusted transports
  * (stdio, in-memory) skip the guard.
  *
- * The four PER-REQUEST stages no longer live here. ADR 92 §Slice A mapped
- * them onto the crossing op's seams: `Authenticator` runs pre-op inside
+ * The four PER-REQUEST stages no longer live here. They map
+ * onto the crossing op's seams: `Authenticator` runs pre-op inside
  * `runCrossing` (admission), and `Authorizer` / `RateLimiter` /
  * `InputSanitizer` are interceptors on the crossing's guard seam — see
  * `securityStageInterceptors` in `../projection/crossing.ts`. There is ONE

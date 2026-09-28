@@ -4,14 +4,12 @@
  * problem, it writes a reusable skill document so it never forgets
  * how. Skills are searchable, shareable, persist across sessions.
  *
- * Shape: full harness (per ADR 32 §Shape 1).
+ * Shape: full harness.
  *   - Audit envelopes for skill register / update / invoke / remove
  *   - Persistent state via journal — skills survive session close
  *   - Swappable backend (in-memory, sqlite-backed, agentskills.io
  *     remote registry) via the protocol
  *   - Multi-tenant scoping via per-session substrate factories
- *
- * @see docs/proposals/v2/blueprint/32-extension-shape-spectrum.md
  */
 
 import type { Effect } from "effect";
@@ -64,8 +62,6 @@ export interface Skill {
    * the provenance stamp `run` puts on the messages it composes, so "which
    * revision of this skill drove this turn" is answerable from the timeline entry
    * alone. Set nothing and everything works, minus that one string.
-   *
-   * @see docs/proposals/v2/materialization-provenance.md §3
    */
   readonly version?: string;
   /** Adopter-defined metadata (author, source URL, etc.). */
@@ -133,7 +129,7 @@ export interface SkillsSearchInput {
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   SkillAlreadyExists,
   SkillIsolationUnavailable,
@@ -167,7 +163,7 @@ export {
  * suite.
  */
 /**
- * The skills harness's **canonical** async surface (ADR 77): the composable
+ * The skills harness's **canonical** async surface: the composable
  * Effect twins of its declared WRITE commands. An in-process caller composes
  * `yield* skills.fx.register(...)` and stays in ONE fiber tree, so the op
  * keeps the ambient `tickId` / `parentOpId`; the Promise methods on
@@ -220,7 +216,7 @@ export interface SkillsHarnessProtocol extends HarnessEdge<SkillsFx> {
  * APIs and `withX` slot signatures; reserve `SkillsHarnessProtocol` for
  * internal/framework code that wants to speak in spec-vocabulary. The
  * two are structurally identical — `Skills` is the noun-form chosen
- * for ergonomics per ADR 42 (the `Harness`-word stays out of adopter
+ * for ergonomics (the `Harness`-word stays out of adopter
  * surfaces).
  */
 export type Skills = SkillsHarnessProtocol;

@@ -1,6 +1,6 @@
 /**
  * `promptsHandle` — the client-side prompts resource handle, on the unified
- * `ClientHandle` contract (ADR 87). The wire twin of the server
+ * `ClientHandle` contract. The wire twin of the server
  * `session.prompts` (`PromptsHandle`): nouns + verbs over one session's prompt
  * library.
  *

@@ -26,7 +26,6 @@
  *     `TaskInfo` lives in `task-bridge.ts` so the codec stays a thin
  *     vocab layer over the SDK schemas.
  *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §Tasks
  * @see https://github.com/modelcontextprotocol/typescript-sdk
  *      (`packages/core/src/types/schemas.ts` — Tasks section)
  */

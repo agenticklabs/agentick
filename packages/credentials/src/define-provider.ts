@@ -1,6 +1,5 @@
 /**
- * `defineCredentialProvider` — the authoring door, mirroring `defineConnector`
- * (ADR 104/107).
+ * `defineCredentialProvider` — the authoring door, mirroring `defineConnector`.
  *
  * Validates at definition time and freezes, so a malformed provider fails where
  * it is written rather than at the first credential read on a live crossing.

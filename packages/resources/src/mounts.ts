@@ -15,8 +15,6 @@
  *
  * The projection rewrites ADDRESSES, never content: a leaf body that names an
  * internal id is the store's to scrub, not this seam's.
- *
- * @see packages/resources/README.md §Mounting stores as a resource tree
  */
 
 import { ResourceNotFound } from "@agentick/spec";

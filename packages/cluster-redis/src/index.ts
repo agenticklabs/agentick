@@ -10,8 +10,6 @@
  *
  * Symmetric — every node speaks the same protocol; no broker/client
  * role distinction. Redis IS the broker.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §10
  */
 
 export { createRedisTransport, type RedisTransportOptions } from "./redis-transport.js";

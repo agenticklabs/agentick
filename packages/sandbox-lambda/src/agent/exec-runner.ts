@@ -1,5 +1,5 @@
 /**
- * In-VM exec runner for the sandbox-agent (ADR 60).
+ * In-VM exec runner for the sandbox-agent.
  *
  * Spawns `bash -c <command>` inside the microVM and streams stdout/stderr to
  * the caller frame-by-frame, then reports the terminal `{exitCode, signaled,
@@ -12,8 +12,6 @@
  * Ported faithfully from `LocalSandbox.exec` — the agent IS a local sandbox
  * from the microVM's point of view; only the transport (WS frames vs an
  * in-process callback) differs.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { type ChildProcess, spawn } from "node:child_process";

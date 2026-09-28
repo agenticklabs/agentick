@@ -1,8 +1,6 @@
 /**
  * `ClusterMembership` — the seam adapters implement to expose who
  * is currently in the cluster and emit transition events.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2
  */
 
 import type { MembershipChange, NodeId } from "./types.js";

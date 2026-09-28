@@ -1,5 +1,5 @@
 /**
- * §The {@link Ops} facet contract (ADR 19/83) — `ctx.run` + `ctx.runner`, the
+ * The {@link Ops} facet contract — `ctx.run` + `ctx.runner`, the
  * ad-hoc-operation ladder rungs. Any ctx surface carrying the facet passes
  * this suite for the SURFACE-INDEPENDENT invariants: both `run` overloads
  * execute `fn` and resolve with its value, and `runner` is a run-only view.
@@ -8,8 +8,6 @@
  * parents under the enclosing op, is observed by a string-keyed hook, and can
  * be vetoed by a guard — require a real harness and live in the owning
  * package's tests (see `@agentick/tool-executor` `ctx-run.spec.ts`).
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md
  */
 
 import { describe, expect, it } from "vitest";

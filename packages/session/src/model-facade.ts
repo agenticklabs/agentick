@@ -1,6 +1,6 @@
 /**
  * `session.model` — the session's default model and the session-scoped
- * interceptors on the model call (ADR 89 §2). The interceptors ride the
+ * interceptors on the model call. The interceptors ride the
  * tier-4 call-middleware seam around every send, not an executor instance,
  * so they reach whichever model answers a step and survive every swap.
  */
@@ -78,7 +78,7 @@ const GENERATE_STREAM_OP = deriveHookNames("model:command:generate_stream")[0].s
   "onBefore".length,
 );
 
-/** True when the ambient op is one of the model-call commands (ADR 89 §1). */
+/** True when the ambient op is one of the model-call commands. */
 const isModelGenerateOp = (op: string | undefined): boolean =>
   op === GENERATE_OP || op === GENERATE_STREAM_OP;
 
@@ -168,7 +168,7 @@ export class SessionModelFacade implements ModelSelectionHandle {
 declare module "@agentick/spec" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface SessionHarnessProtocol<P> {
-    /** The session's default model and model-call interceptors (ADR 89 §2). */
+    /** The session's default model and model-call interceptors. */
     readonly model: ModelSelectionHandle;
   }
 }

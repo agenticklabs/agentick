@@ -29,13 +29,11 @@
  * by the client / app asynchronously — like credentials, not like the knobs
  * synchronous read-model. There is deliberately no `CollectionProjection` here.
  *
- * Port home is @agentick/spec (data-layer plan §6-D): the cross-package contract —
+ * Port home is @agentick/spec: the cross-package contract —
  * the app populates it, adapter packages implement it, only @agentick/spec is a
  * shared dep. The bundled `InMemorySessionStore` (composing `MemoryCollection`)
  * and the `runSessionStoreConformance` suite live in `@agentick/session`,
  * mirroring `TaskStore` / `InMemoryTaskStore`.
- *
- * @see docs/proposals/v2/data-layer-plan.md §E11
  */
 
 import type { UsageStats } from "../data/execution-result.js";
@@ -49,14 +47,12 @@ import type { StoreCtx } from "./store-ctx.js";
 // ============================================================================
 
 /**
- * Where a session came from — the ONE edge (ADR 100). Absent on the record ⇒
+ * Where a session came from — the ONE edge. Absent on the record ⇒
  * a root session.
  *
  * `inherited` and `anchored` are the same category of descriptor:
  * birth-declared, immutable adjectives about the branch's standing
  * relationship to its origin — what it carried away, and whether it left.
- *
- * @see docs/proposals/v2/blueprint/100-conversation-branches.md
  */
 export interface SessionFrom {
   /** The session it branched from. */
@@ -77,7 +73,7 @@ export interface SessionFrom {
   readonly seq: number;
   /**
    * It took the source's state up to {@link seq} — timeline AND knobs AND
-   * state (the branch fan-out, checkpointing §5). A store satisfies this
+   * state (the branch fan-out). A store satisfies this
    * invariant its own way: copy at genesis, or stitch at read.
    */
   readonly inherited: boolean;
@@ -96,7 +92,7 @@ export interface SessionFrom {
 export type SessionFromInput = Omit<SessionFrom, "seq">;
 
 /**
- * What a session IS, folded from `internal` + `from` (ADR 100) — README
+ * What a session IS, folded from `internal` + `from` — README
  * vocabulary for lists, UI, and logs. Derived on read, stored nowhere.
  */
 export type SessionRelation = "conversation" | "fork" | "reply" | "worker" | "forked-worker";
@@ -141,7 +137,7 @@ export interface SessionRecord {
   readonly updatedAt: number;
   readonly status: SessionStatus;
   /**
-   * Where this session came from (ADR 100) — the one edge every branch rides:
+   * Where this session came from — the one edge every branch rides:
    * a fork, a reply, and a spawned worker differ only in this bag plus
    * {@link internal}. Absent ⇒ a root session. See {@link relation}.
    *
@@ -181,7 +177,7 @@ export interface SessionRecord {
   /** Owning app id — the primary `list` scope dimension. */
   readonly appId?: string;
   /**
-   * Construction-bound owning principal (ADR 48) — the durable projection of
+   * Construction-bound owning principal — the durable projection of
    * the session harness's `principal`. Stamped at construction (from
    * {@link CreateSessionInput.principal}, itself set host-door or from the wire
    * caller's authenticated identity) and inherited by spawned / forked
@@ -201,14 +197,14 @@ export interface SessionRecord {
    * the model still reads it, and the bus/journal stay whole). The top of the
    * stamp spine, set from {@link CreateSessionInput.internal}.
    *
-   * At SESSION granularity (ADR 100 laws 2 + 3): an internal session renders
+   * At SESSION granularity: an internal session renders
    * nowhere in a principal-facing list, and its record is written at genesis —
    * lineage is not speculative, so the create-early/persist-late rule that
    * spares an abandoned conversation a blank row does not apply to plumbing.
    *
    * NOTE (downstream store adapters): persist + round-trip this — it is a durable
    * session-level disposition, and losing it un-hides a session's whole history
-   * from the client on reload. `KnowifySessionStore` needs the column.
+   * from the client on reload.
    */
   readonly internal?: boolean;
 
@@ -221,13 +217,11 @@ export interface SessionRecord {
    * idle. Written with `currentExecutionId` in the execution-start delta and
    * cleared with it at the settle, but NOT wiped by the hydrate merge or the
    * interruption mark, so `resumeExecution` re-drives a crashed turn as the
-   * person who started it rather than as the owner. See
-   * `docs/proposals/v2/execution-resume.md` §3.4 and `identity-axes.md`.
+   * person who started it rather than as the owner.
    *
    * NOTE (downstream store adapters): persist + round-trip this beside
    * `currentExecutionId` — an adapter that drops it resumes every interrupted
    * turn as the owner, which for a staff-initiated turn is a privilege change.
-   * `KnowifySessionStore` keeps it on the executions row (`executions.actor`).
    */
   readonly currentExecutionActor?: string;
   /**
@@ -235,7 +229,7 @@ export interface SessionRecord {
    * a crash mid-turn (a durable `running` can only be a crash: eviction refuses
    * in-flight sessions). Set as `currentExecutionId` is cleared and `status` goes
    * to `idle`; the queryable handle a resume policy keys on. Cleared when the
-   * execution is resumed-to-completion or dropped. See `docs/proposals/v2/execution-resume.md`.
+   * execution is resumed-to-completion or dropped.
    *
    * NOTE (downstream store adapters): persist + round-trip this alongside the
    * other accounting slots — a resume policy reads it off the reloaded record, so
@@ -250,7 +244,6 @@ export interface SessionRecord {
    * NOTE (downstream store adapters): persist + round-trip this — an adapter that
    * drops it silently resets the crash-loop budget on every reload, defeating its
    * purpose (a poisoned execution re-drives into the same crash forever).
-   * `KnowifySessionStore` is the live adapter that needs the column.
    */
   readonly resumeAttempts?: number;
   /** Number of executions started against this session. */
@@ -280,8 +273,6 @@ export interface SessionRecord {
    * Attribution across an agent tree is a QUERY over {@link spawnPath},
    * never a write-time rollup — write-time double-counts, and freezes
    * one scope answer while destroying the others.
-   *
-   * @see docs/proposals/v2/usage-cost.md §7.1
    */
   readonly cost?: import("../data/usage-cost.js").CostRollup;
 
@@ -306,7 +297,7 @@ export interface SessionRecord {
 }
 
 // ============================================================================
-// Execution-resume policy — the crashed-execution decision (execution-resume.md §3.2)
+// Execution-resume policy — the crashed-execution decision
 // ============================================================================
 
 /**
@@ -357,7 +348,7 @@ export type OnInterruptedExecution = (
  *     ms-epoch (`>=`).
  *
  * The conversation list is the composed predicate
- * `{ internal: false, anchored: false, principal }` (ADR 100 law 2). There is
+ * `{ internal: false, anchored: false, principal }`. There is
  * no `root` dimension: a root session is one with no `from`, which is not what
  * a conversation list is asking for — a fork of a conversation is a
  * conversation.
@@ -374,7 +365,7 @@ export interface SessionStoreQuery {
    *
    * // TODO(trail-spawn-tree-query): a `spawnPathContains?: string` ancestor
    * // predicate is what cost attribution across an agent tree needs (see
-   * // `SessionRecord.cost` and docs/proposals/v2/usage-cost.md §7.1); today
+   * // `SessionRecord.cost`); today
    * // that means walking this field level by level, which is N+1 and does
    * // not page. It has to go in the QUERY for the same reason `principal`
    * // does — a filter the store doesn't know about is applied after the
@@ -399,7 +390,7 @@ export interface SessionStoreQuery {
   /** Recency: `record.updatedAt >= updatedAfter`. */
   readonly updatedAfter?: number;
   /**
-   * Owning principal (ADR 48) — a STORE dimension rather than a caller-side
+   * Owning principal — a STORE dimension rather than a caller-side
    * filter for one specific reason: once a store pages
    * ({@link SessionStore.page}), any filter the store does not know about has to
    * be applied AFTER the page is cut, which hands back pages shortened by rows
@@ -407,7 +398,7 @@ export interface SessionStoreQuery {
    * already discarded. Scoping has to be inside the query, or paging and scoping
    * cannot both be correct.
    *
-   * **Matches a record owned by this principal OR owned by nobody** — the ADR 48
+   * **Matches a record owned by this principal OR owned by nobody** — the ownership
    * rule verbatim, not a strict equality. A record with no `principal` asserts no
    * ownership (principal-less deployment, the local pole) and is visible to
    * everyone; that posture is the framework's, and moving the filter into the
@@ -441,7 +432,7 @@ export interface SessionStoreQuery {
  * index.
  *
  * A `CollectionStore<SessionRecord, SessionStoreQuery, number>` (the collection
- * archetype, data-layer plan §2.1) — the prune argument is the ms-epoch cutoff
+ * archetype) — the prune argument is the ms-epoch cutoff
  * for GC of closed sessions. The method declarations below narrow the
  * archetype's contract to the session-specific shape (parameter names, and
  * `delete` → `Promise<void>`); they MUST stay assignable to

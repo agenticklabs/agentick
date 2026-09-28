@@ -13,15 +13,15 @@
  *   - An {@link ElicitOutcome} discriminated union (`try*` variants).
  *
  * Coverage:
- *   - Form-mode (#171d.2.1): text, confirm, boolean, number, select,
+ *   - Form-mode: text, confirm, boolean, number, select,
  *     multiSelect, and `form` (whole-object, Standard-Schema-driven —
  *     the general shape the single-field helpers wrap).
- *   - URL mode (#171d.2.2): `url(spec)` — single URL consent;
+ *   - URL mode: `url(spec)` — single URL consent;
  *     `requireUrls(specs)` — throws `UrlElicitationRequired` (-32042
  *     JSON-RPC) for the OAuth-style deferred-auth retry pattern.
  *   - `try*` variants for every throwing form-mode method + `tryUrl`.
  *
- * Deferred to #171d.2.3:
+ * Deferred:
  *   - Per-call `timeoutMs` enforcement (server-side AbortController
  *     wiring).
  */

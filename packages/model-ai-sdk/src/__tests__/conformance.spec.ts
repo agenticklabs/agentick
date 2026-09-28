@@ -115,9 +115,9 @@ function throwingModel(cause: unknown): MockLanguageModelV2 {
 
 /** The SDK's own shape: an `Error` whose `name` carries the class. */
 function invalidToolInput(name: string): Error {
-  const err = new Error("Invalid arguments for tool knowify__query: Unexpected end of JSON input");
+  const err = new Error("Invalid arguments for tool acme__query: Unexpected end of JSON input");
   err.name = name;
-  Object.assign(err, { toolName: "knowify__query", toolInput: '{"table":"Alloc' });
+  Object.assign(err, { toolName: "acme__query", toolInput: '{"table":"Alloc' });
   return err;
 }
 

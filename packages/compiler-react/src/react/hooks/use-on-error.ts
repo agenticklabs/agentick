@@ -4,7 +4,7 @@ import { useLifecycleDispatch } from "../lifecycle-context.js";
 
 /**
  * `useOnError` — register a callback fired when a failure is projected
- * from the command-hook system (ADR 89 §4): a FAILED model-executor
+ * from the command-hook system: a FAILED model-executor
  * terminal (`phase: "model"`, from the session's `onAfterLoopTick`
  * forwarder) or a HARD tool-handler failure (`phase: "tool"`, from the
  * `tool:dispatch` around forwarder's catch). `event.phase` names where

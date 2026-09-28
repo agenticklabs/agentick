@@ -1,7 +1,7 @@
 /**
  * Conformance suite for `LanguageModelExecutor` implementations.
  *
- * Validates the invariants in `docs/proposals/v2/blueprint/06-executor-harness.md`.
+ * Validates the executor-harness invariants.
  *
  * Run from any vitest test file:
  *
@@ -66,7 +66,7 @@ export interface ExecutorConformanceFactoryInput {
  *
  * Required, total, and keyed off the tag union, so adding a class to the
  * taxonomy breaks every adapter's conformance file at compile time — the
- * taxonomy propagates itself (ADR 99, Verification). `mapProviderError` stays
+ * taxonomy propagates itself. `mapProviderError` stays
  * optional at runtime; this is where silence becomes a decision.
  */
 export type ExecutorErrorFixtures = {
@@ -569,7 +569,7 @@ export function runExecutorConformance(
   // `model:*` op names (the pre-1B `executor:*` surface is gone).
   // ============================================================================
 
-  describe("ExecutorProtocol — command-ified model call (ADR 89 §1)", () => {
+  describe("ExecutorProtocol — command-ified model call", () => {
     // The interceptor surface every conformant executor inherits from
     // BaseHarness. The registry augmentation that types the model verbs lives in
     // the executor package (not here), so the hook keys are supplied untyped.
@@ -654,7 +654,7 @@ export function runExecutorConformance(
       expect(afterFired).toBe(true);
     });
 
-    it("onModelGenerateStreamChunk taps each streamed chunk (ADR 80 Phase 2 sink-wrap)", async () => {
+    it("onModelGenerateStreamChunk taps each streamed chunk", async () => {
       const { executor } = await factory({
         harnessId: "ex-cmd-chunk",
         scripted: mkScripted("chunked"),
@@ -777,7 +777,7 @@ export function runExecutorConformance(
     (entry): entry is [string, readonly unknown[]] => entry[1] !== "not-applicable",
   );
 
-  describe("ExecutorProtocol — provider-error classification (ADR 99)", () => {
+  describe("ExecutorProtocol — provider-error classification", () => {
     for (const tag of unclassified) {
       it.skip(`${tag}: this executor classifies nothing to it`, () => {});
     }

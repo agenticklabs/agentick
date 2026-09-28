@@ -6,7 +6,7 @@ import type { ToolDispatchPolicy, ToolDispatchVerdict } from "@agentick/spec";
  * carries no `actor`, so it proceeds exactly as before. Scaffolding by
  * design — once credentials follow the actor a non-owner call fails at the
  * server on its own, and an adopter can replace this with `proceed` or with
- * judgment of its own (see `docs/proposals/v2/identity-axes.md` §3.5 R2).
+ * judgment of its own.
  */
 export const speakOnlyForNonOwners: ToolDispatchPolicy = ({ ctx }) =>
   ctx.actor === undefined || ctx.actor === ctx.principal

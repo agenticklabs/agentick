@@ -10,8 +10,7 @@
  * bytes 4-7 = payload length (big-endian uint32).
  *
  * Ported verbatim from v1 `@agentick/sandbox-docker/src/docker-api.ts`
- * (the wire client is provider-neutral — it predates the ADR 59 contract
- * split and needed no change). Only `probe()` is new: the availability
+ * (the wire client is provider-neutral and needed no change). Only `probe()` is new: the availability
  * check the gated conformance suite uses.
  */
 

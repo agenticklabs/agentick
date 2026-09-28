@@ -10,9 +10,6 @@
  * Lowercase agent intrinsics (`<message>`, `<tool>`, …) type-check only in
  * files on this package's JSX runtime (`@agentick/compiler-react/jsx-runtime`,
  * re-exported as `agentick/react/jsx-runtime`).
- *
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md
  */
 
 // React-specific host config layer (binds @agentick/compiler's

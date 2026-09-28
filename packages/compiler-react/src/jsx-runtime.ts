@@ -1,8 +1,6 @@
 /**
  * React's JSX runtime with the agent intrinsics in scope. The functions are
  * React's, unchanged; only the `JSX` namespace differs.
- *
- * @see docs/site/specs/jsx-runtime.md §5
  */
 
 import type { JSX as ReactJSX } from "react";

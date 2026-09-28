@@ -1,10 +1,10 @@
 /**
- * The `image-model` and `embedding-model` executor families (ADR 105) — the
+ * The `image-model` and `embedding-model` executor families — the
  * non-streaming siblings of `LanguageModelExecutor`, on the same shape: a
  * `BaseHarness<"model">` whose one call is a declared command, so journal,
  * spans, the inherited `guard()`/`use()` cascade, and cost attribution ride
  * the spine the language-model family built. The adapter owns the provider
- * call; this owns orchestration and the error taxonomy (ADR 52).
+ * call; this owns orchestration and the error taxonomy.
  *
  * One generic core, two named families: the families differ only in their
  * input/result types, command name, and span attributes.
@@ -122,7 +122,7 @@ abstract class ModalityExecutor<I, R> extends BaseHarness<typeof SURFACE> {
     return defaultMapProviderError(cause, (c) => c instanceof Error && c.name === "AbortError");
   }
 
-  /** The family's own span identity (ADR 78: the harness owns identity). */
+  /** The family's own span identity (the harness owns identity). */
   protected abstract familyAttributes(input: I | undefined): Readonly<Record<string, unknown>>;
 
   protected override spanAttributes(

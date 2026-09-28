@@ -1,5 +1,5 @@
 /**
- * Fan ADR 64 progress SIGNALS onto a caller's progress token.
+ * Fan progress SIGNALS onto a caller's progress token.
  *
  * A harness reports progress by emitting `<surface>:signal:progress` on the bus
  * — it knows nothing about wires. Reaching the caller is a subscription for the
@@ -40,7 +40,7 @@ export function fanOutProgressSignals(
         reporter.push(envelope);
       }
     } catch {
-      /* best-effort — progress is never a control path (ADR 64) */
+      /* best-effort — progress is never a control path */
     }
   })();
   return {

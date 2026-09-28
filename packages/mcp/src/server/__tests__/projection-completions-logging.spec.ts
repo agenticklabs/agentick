@@ -106,7 +106,7 @@ function logToolDeclaration(): ToolDeclaration {
 const logHandlerResolver: ToolHandlerResolver = (ref) => {
   if (ref !== "handler:emit_logs") return null;
   return async (_input, ctx) => {
-    // ADR 64 — `ctx.log` is a universal always-present slot; it emits a
+    // `ctx.log` is a universal always-present slot; it emits a
     // bus event the log projection forwards to `notifications/message`.
     ctx.log("info", { msg: "info-line" }, "test-logger");
     ctx.log("debug", { msg: "debug-line" });
@@ -541,7 +541,7 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
     client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
       received.push(n);
     });
-    // ADR 64 — `ctx.log` is always present, so the handler still emits a
+    // `ctx.log` is always present, so the handler still emits a
     // bus event. But `installLogProjection` is gated on `loggingEnabled`,
     // so with logging opted out there's no subscriber (the emit is a
     // cheap no-op probe) and nothing reaches the wire.

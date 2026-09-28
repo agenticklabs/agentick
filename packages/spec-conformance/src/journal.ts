@@ -1,8 +1,7 @@
 /**
  * Conformance suite for `OperationJournal` implementations.
  *
- * Validates the invariants in `docs/proposals/v2/blueprint/19-foundation.md`
- * §The OperationJournal contract. Run from any vitest test file:
+ * Validates the OperationJournal contract. Run from any vitest test file:
  *
  * ```ts
  * import { describe } from "vitest";

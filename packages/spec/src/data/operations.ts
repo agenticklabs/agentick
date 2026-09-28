@@ -6,8 +6,6 @@
  *   - Operations:    typed commands with phase lifecycle and outcomes
  *   - Discrete:      notifications, no command lifecycle
  *   - Channel:       named per-session streams with retention
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The mental model
  */
 
 import type { EventEnvelope, EventScope, EventSurface } from "./events.js";
@@ -78,8 +76,6 @@ export interface Operation<I, R = unknown, E = unknown> {
  *   compiler:suspended
  *   cluster:node:joined
  *   gateway:transport:connected
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §Discrete event envelope
  */
 export interface DiscreteEvent {
   /** Unique envelope id. */
@@ -105,8 +101,6 @@ export interface DiscreteEvent {
  *
  * Channels are subscribed with offset semantics (`from: "latest" |
  * "beginning" | { sequence }`) and have configurable retention.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The Channel event envelope
  */
 export interface ChannelEvent<T = unknown> extends EventEnvelope {
   readonly surface: "session";

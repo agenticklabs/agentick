@@ -18,8 +18,6 @@
  * short of sending (the provider-native request, for inspection). Implementations MAY collapse phases internally
  * for performance, but the **harness boundary preserves the phases as
  * observable events and interceptor seams**.
- *
- * @see docs/proposals/v2/blueprint/06-executor-harness.md
  */
 
 import type { HarnessFx } from "./middleware.js";
@@ -57,13 +55,13 @@ import type { AsyncStream } from "./async-stream.js";
  * own slice. `run`'s E channel is the union — see `ExecutorError` in
  * `data/execution-result.ts`.
  */
-/** Single-tag projection failure — migrated to a class (ADR 41). Local
+/** Single-tag projection failure — migrated to a class. Local
  * alias form (mirrors {@link NormalizeError}) so the name is usable
  * in-file — a bare `export type { … as … }` re-export creates no local
  * binding. */
 export type ProjectionError = import("../errors/harnesses.js").ProjectionFailed;
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   ExecuteError,
   type ExecuteErrorChannel,
@@ -239,7 +237,7 @@ export interface LanguageModelInput {
   /**
    * Request-level provider escape hatch — the folded result of
    * `RenderedTree.providerOptions` **over** `ExecutionTarget.providerOptions`
-   * (tree/per-render wins), computed at project time (#176). Mirrors the
+   * (tree/per-render wins), computed at project time. Mirrors the
    * `config` + `providerOptions` siblings on `RenderedTree`. Adapters read
    * this (merged over `target.providerOptions` defensively) for
    * thinking config, seed, safetySettings, cache_control, etc. Keep
@@ -255,7 +253,7 @@ export interface LanguageModelInput {
  * (non-conversational context) and `event` (a record of something that
  * happened). Every adapter maps those two to its own vocabulary at its own
  * boundary — OpenAI has `developer`, Anthropic and Google do not — and an
- * unrecognized role is an error there, never a coercion (ADR 94).
+ * unrecognized role is an error there, never a coercion.
  */
 export type LanguageModelMessageRole =
   | "system"
@@ -271,17 +269,17 @@ export interface LanguageModelMessage {
   readonly toolCallId?: string;
   readonly name?: string;
   /**
-   * Message-level provider knobs — the **input** channel (ADR 57 §2:
-   * "what you send"). Carried from `MessageEntry.metadata.providerMetadata`
-   * at projection (#173), mirroring how per-block `providerMetadata`
-   * projects onto a part's `providerOptions`. Adapters map it where the
-   * SDK has a message-level slot (AI SDK `ModelMessage.providerOptions`
-   * is 1:1); providers without a message-level knob ignore it.
+   * Message-level provider knobs — the **input** channel (what you
+   * send). Carried from `MessageEntry.metadata.providerMetadata` at
+   * projection, mirroring how per-block `providerMetadata` projects
+   * onto a part's `providerOptions`. Adapters map it where the SDK has
+   * a message-level slot (AI SDK `ModelMessage.providerOptions` is
+   * 1:1); providers without a message-level knob ignore it.
    */
   readonly providerOptions?: ProviderOptions;
   /**
-   * Canonical prompt-cache hint carried from `MessageEntry.metadata.cache`
-   * (#185). Normalize → translate → escape hatch: adapters translate to
+   * Canonical prompt-cache hint carried from `MessageEntry.metadata.cache`.
+   * Normalize → translate → escape hatch: adapters translate to
    * their dialect (Anthropic `cache_control` on the message's last
    * block; providers with automatic prefix caching no-op); explicit
    * per-block `providerMetadata.<ns>` always wins over this hint.
@@ -297,8 +295,7 @@ export interface LanguageModelMessage {
  * `tool_result`) get a first-class variant so adapters can emit the
  * provider's native structural representation; **textual blocks**
  * (`json`/`xml`/`csv`/`html`/`code`/`custom`/events) are flattened to
- * `text` by the format harness before reaching the executor (ADR 57
- * §Taxonomy).
+ * `text` by the format harness before reaching the executor.
  */
 /**
  * Per-part provider metadata carrier — the **output** channel. Mirrors
@@ -307,13 +304,12 @@ export interface LanguageModelMessage {
  * `thoughtSignature` as returned, etc.). Keyed by provider namespace.
  *
  * The **input** channel is `providerOptions` (what you send). See the
- * per-variant fields below and ADR 57 §2 for the send/return split.
+ * per-variant fields below for the send/return split.
  */
 export type ProviderMetadataBag = Record<string, Record<string, unknown>>;
 
 /**
- * The provider-knob input/output split carried on every message part
- * (ADR 57 §2):
+ * The provider-knob input/output split carried on every message part:
  *   - `providerOptions` — **what you send.** Adopter-stamped per-block
  *     knobs (Anthropic `cacheControl`) and model-produced opaque data
  *     replayed verbatim (Gemini `thoughtSignature`) both ride here on
@@ -327,7 +323,7 @@ export type LanguageModelMessagePart =
       readonly text: string;
       readonly providerOptions?: ProviderOptions;
       readonly providerMetadata?: ProviderMetadataBag;
-      /** Canonical cache hint for THIS part (per-section system boundaries, #185). */
+      /** Canonical cache hint for THIS part (per-section system boundaries). */
       readonly cache?: import("../data/content-blocks.js").CacheBoundary;
     }
   | {
@@ -527,7 +523,7 @@ export interface LanguageModelParameters {
  */
 /**
  * The executor's **canonical** composable surface: the Effect twins of
- * its operations (ADR 77, the dual-typed edge). An in-process caller —
+ * its operations (the dual-typed edge). An in-process caller —
  * the loop executor composing a tick — reaches these via `executor.fx`
  * to stay in one fiber tree (`yield* executor.fx.run(...)`); the plain
  * Promise methods on {@link ExecutorProtocol} are the derived edge facade
@@ -540,10 +536,9 @@ export interface LanguageModelParameters {
  *
  * SCOPE: `run` only for now — the composition unit the loop's non-stream
  * path consumes. `project` / `execute` / `normalize` / `abort` and the
- * streaming `executeStream` twin migrate here as Stage 3 composes them;
- * the streaming twin (Effect `Stream` vs `Effect<ExecutorStream>`) is a
- * deliberate Stage-3 decision, made where the loop's delta consumption is
- * known. See TODO(stage-2) on the harness.
+ * streaming `executeStream` twin migrate here as the loop composes them;
+ * the streaming twin's shape (Effect `Stream` vs `Effect<ExecutorStream>`)
+ * is decided where the loop's delta consumption is known.
  */
 export interface ExecutorFx<
   TInput = unknown,
@@ -610,7 +605,7 @@ export interface ExecutorProtocol<
   TResult extends ExecutionResult = ExecutionResult,
 > extends PromiseView<Pick<ExecutorFx<TInput, TOutput, TResult>, "run" | "project" | "normalize">> {
   /**
-   * The Effect-canonical composable surface (ADR 77, the dual-typed edge)
+   * The Effect-canonical composable surface (the dual-typed edge)
    * — the twins the spine composes in-fiber (`yield* executor.fx.run(...)`).
    * On the protocol so a protocol-typed ref (e.g. the loop's
    * `RunExecutionInput.modelExecutor`) can compose without severing the fiber
@@ -801,7 +796,7 @@ export interface EmbeddingModelExecutorProtocol {
   embed(input: EmbedInput, opts?: ModalityCallOptions): Promise<EmbedResult>;
 }
 
-/** Structural guards for the `images:` / `embeddings:` app slots (ADR 42). */
+/** Structural guards for the `images:` / `embeddings:` app slots. */
 export function isImageModelAdapter(v: unknown): v is ImageModelAdapter {
   return (
     typeof v === "object" &&
@@ -862,7 +857,6 @@ export function isDecisionModelAdapter(v: unknown): v is DecisionModelAdapter {
 /**
  * Substrate dependencies a `LanguageModelExecutor` is constructed with.
  * Mirrors the args every `BaseHarness` subclass takes.
- *
  */
 export interface ExecutorFactoryDeps {
   /**

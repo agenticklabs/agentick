@@ -23,9 +23,9 @@ import { aisdk, mapProviderError } from "../ai-sdk-adapter.js";
 
 /** The SDK's own shape: an `Error` whose `name` carries the class. */
 function invalidToolInputError(): Error {
-  const err = new Error("Invalid arguments for tool knowify__query: Unexpected end of JSON input");
+  const err = new Error("Invalid arguments for tool acme__query: Unexpected end of JSON input");
   err.name = "AI_InvalidToolInputError";
-  Object.assign(err, { toolName: "knowify__query", toolInput: '{"table":"Alloc' });
+  Object.assign(err, { toolName: "acme__query", toolInput: '{"table":"Alloc' });
   return err;
 }
 
@@ -39,7 +39,7 @@ describe("mapProviderError", () => {
   it("carries the tool and the offending text for a recovery policy to read", () => {
     const mapped = mapProviderError(invalidToolInputError());
     if (mapped._tag !== "MalformedModelOutput") throw new Error("expected MalformedModelOutput");
-    expect(mapped.toolName).toBe("knowify__query");
+    expect(mapped.toolName).toBe("acme__query");
     expect(mapped.rawArguments).toBe('{"table":"Alloc');
     // Redacted on the way out — model output may carry user data.
     expect("rawArguments" in mapped.toJSON()).toBe(false);
@@ -92,7 +92,7 @@ function truncatedToolCallModel(): MockLanguageModelV2 {
           controller.enqueue({
             type: "tool-input-start",
             id: "call_1",
-            toolName: "knowify__query",
+            toolName: "acme__query",
           });
           controller.enqueue({ type: "tool-input-delta", id: "call_1", delta: '{"table":"Alloc' });
           controller.enqueue({ type: "tool-input-end", id: "call_1" });
@@ -185,7 +185,7 @@ describe("an error PART on the streaming path", () => {
     const stream = exec.executeStream({ targetInput: projected, target });
     await expect(drain(stream)).rejects.toMatchObject({
       _tag: "MalformedModelOutput",
-      toolName: "knowify__query",
+      toolName: "acme__query",
     });
   });
 

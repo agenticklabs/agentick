@@ -3,13 +3,10 @@
  * projects the `session/*` namespace over the Agentick client↔gateway
  * wire.
  *
- * Part of the ADR 46 eat-our-own-dogfood commitment (#295 Phase C +
- * #303 streaming primitives). Post-#303, `session/send` uses
+ * Every framework-supplied wire method is a `WireExtension`. `session/send` uses
  * `ctx.wire.progress(...)` and `ctx.wire.registerCancel(...)`
  * to bridge to the connection's `DispatchSink` — no direct sink
  * access needed.
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  */
 
 import {

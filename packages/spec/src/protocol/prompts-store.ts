@@ -1,7 +1,6 @@
 /**
  * `PromptStore` — the durable backing port for the prompts library (the
- * **definition-library** archetype's first **augmented instance**, data-layer
- * plan §6-C / §3 disposition).
+ * **definition-library** archetype's first **augmented instance**).
  *
  * Prompts is skills PLUS a runtime augmentation. The store holds only the
  * **serializable slice** — a {@link PromptDeclarationRecord} ({@link PromptStore}
@@ -14,14 +13,13 @@
  * dual-key uri/uriTemplate query — those are resources-specific extensions of
  * THIS shape).
  *
- * Port home is @agentick/spec (§6-D): the cross-package contract — the harness
+ * Port home is @agentick/spec: the cross-package contract — the harness
  * consumes it, adapter packages implement it, only @agentick/spec is a shared dep.
  * The bundled in-memory default ({@link import("@agentick/prompts").InMemoryPromptStore})
  * and the `runPromptStoreConformance` suite live in `@agentick/prompts`
  * (mirrors `SkillStore`; @agentick/spec stays vitest-free). A durable adapter conforms
  * to this SAME port.
  *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  * @see ./prompts-harness.ts
  * @see ./skills-store.ts
  */
@@ -50,7 +48,7 @@ export interface PromptStoreQuery {
  * `@agentick/prompts`), exactly like `SkillStore` / the timeline stores.
  *
  * A `CollectionStore<PromptDeclarationRecord, PromptStoreQuery>` (the collection
- * archetype, data-layer plan §2.1). The method declarations below narrow the
+ * archetype). The method declarations below narrow the
  * archetype's contract to the prompt-record shape; they MUST stay assignable to
  * {@link CollectionStore} so any generic collection-store tooling accepts a
  * `PromptStore`. The record is the SERIALIZABLE slice only — `template`/`render`

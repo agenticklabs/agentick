@@ -1,5 +1,5 @@
 /**
- * `<Compaction>` — declare the fold from the agent tree (ADR 97).
+ * `<Compaction>` — declare the fold from the agent tree.
  *
  * The second door. A compaction strategy is configurable where the app is
  * composed:

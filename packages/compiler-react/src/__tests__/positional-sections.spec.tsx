@@ -69,7 +69,7 @@ const codesOf = (tree: RenderedTree): readonly string[] =>
 // ---------------------------------------------------------------------------
 
 describe("conservation", () => {
-  it("leaves an ernesto-style semantic-HTML system prompt byte-identical", async () => {
+  it("leaves a production-style semantic-HTML system prompt byte-identical", async () => {
     // The shape adopters use TODAY to route around the next.17 drop: headings
     // and paragraphs directly inside `<System>`, no `<Section>` anywhere.
     // These bytes were captured from the pipeline before ADR 94 landed.
@@ -77,7 +77,7 @@ describe("conservation", () => {
       <>
         <System>
           <H1>Identity</H1>
-          <Paragraph>You are Ernesto.</Paragraph>
+          <Paragraph>You are Acme.</Paragraph>
           <H2>Rules</H2>
           <Paragraph>Be terse.</Paragraph>
         </System>
@@ -87,15 +87,15 @@ describe("conservation", () => {
     const [system] = entries(tree);
     expect(system?.role).toBe("system");
     expect(system?.content).toHaveLength(1);
-    expect(textOf(system!)).toBe("# Identity\n\nYou are Ernesto.\n\n## Rules\n\nBe terse.");
+    expect(textOf(system!)).toBe("# Identity\n\nYou are Acme.\n\n## Rules\n\nBe terse.");
   });
 
   it("lowers a title+text section to the exact bytes the old sectionText produced", async () => {
     // `sectionText` was `["# " + title, ...texts].join("\n")`. One heading
     // line, single newline, no blank line. Anything else re-tokenizes every
     // prompt that ever contained a section.
-    const tree = await compile(<Section title="Identity">You are Ernesto.</Section>);
-    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Ernesto.");
+    const tree = await compile(<Section title="Identity">You are Acme.</Section>);
+    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Acme.");
   });
 
   it("joins two sections in one message the way the old system blob did", async () => {
@@ -149,12 +149,12 @@ describe("a section inside a message becomes that message's content", () => {
     // so the message's content walker ignored it.
     const tree = await compile(
       <System>
-        <Section title="Identity">You are Ernesto.</Section>
+        <Section title="Identity">You are Acme.</Section>
       </System>,
     );
     expect(entries(tree)).toHaveLength(1);
     expect(entries(tree)[0]?.role).toBe("system");
-    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Ernesto.");
+    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Acme.");
   });
 
   it("inside <User> — same structure, no special case for the role", async () => {
@@ -344,13 +344,13 @@ describe("the dialect in scope decides how a section reads", () => {
     const tree = await compile(
       <XML>
         <System>
-          <Section title="Identity">You are Ernesto.</Section>
+          <Section title="Identity">You are Acme.</Section>
         </System>
       </XML>,
     );
     const [system] = entries(tree);
     expect(system?.role).toBe("system");
-    expect(textOf(system!)).toBe("<identity>\nYou are Ernesto.\n</identity>");
+    expect(textOf(system!)).toBe("<identity>\nYou are Acme.\n</identity>");
   });
 
   it("drops the heading marker under <PlainText> — text has no heading syntax", async () => {
@@ -386,12 +386,12 @@ describe("the dialect in scope decides how a section reads", () => {
     // the rendered prose another. One lowering, one block.
     const tree = await compile(
       <Section title="Identity">
-        <Paragraph>You are Ernesto.</Paragraph>
+        <Paragraph>You are Acme.</Paragraph>
       </Section>,
     );
     const [entry] = entries(tree);
     expect(entry?.content).toHaveLength(1);
-    expect(textOf(entry!)).toBe("# Identity\nYou are Ernesto.");
+    expect(textOf(entry!)).toBe("# Identity\nYou are Acme.");
   });
 
   it("lowers a NESTED section in the same dialect as its parent", async () => {
@@ -451,10 +451,10 @@ describe("a section that declares its own dialect is an island", () => {
   it("leaves same-dialect nesting alone — the stamp usually names the container", async () => {
     const tree = await compile(
       <System>
-        <Section title="Identity">You are Ernesto.</Section>
+        <Section title="Identity">You are Acme.</Section>
       </System>,
     );
-    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Ernesto.");
+    expect(textOf(entries(tree)[0]!)).toBe("# Identity\nYou are Acme.");
   });
 
   it("obeys a purpose-scoped FormatScope, which used to stamp a ref and ignore it", async () => {
@@ -509,7 +509,7 @@ describe("diagnostics", () => {
   it("stays quiet for a section INSIDE <System> — it never leaves the message", async () => {
     const tree = await compile(
       <System>
-        <Section title="Identity">You are Ernesto.</Section>
+        <Section title="Identity">You are Acme.</Section>
       </System>,
     );
     expect(codesOf(tree)).not.toContain("SECTION_WITHOUT_SYSTEM");

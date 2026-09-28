@@ -153,7 +153,7 @@ describe("definePrompt — the complete dichotomy", () => {
         },
         { name: "markup_pct", complete: completeFromList(["10", "15", "20"]) },
         // The reusable form — a string crosses the spec firewall, a function never does.
-        { name: "cost_code", complete: "knowify.cost_codes" },
+        { name: "cost_code", complete: "acme.cost_codes" },
       ],
       render: (args) => {
         // A `complete` resolver does not change what `render` sees — the value is

@@ -75,12 +75,12 @@ export interface TestHarnessOptions {
   /**
    * Inject a custom tasks harness. When omitted, a real
    * `TasksHarness` is constructed on the same substrate so
-   * TaskHandle-return integration tests (#156) see live status +
+   * TaskHandle-return integration tests see live status +
    * progress envelopes on the bus.
    */
   readonly tasks?: TasksHarnessProtocol;
   /**
-   * Opaque `ctx` extension bag (ADR 66) — spread onto every handler's
+   * Opaque `ctx` extension bag — spread onto every handler's
    * `ctx` as top-level fields. Used to exercise the generic
    * dispatch-resolved extension seam (e.g. `ctx.sandbox`).
    */

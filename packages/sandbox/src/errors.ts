@@ -1,7 +1,7 @@
 /**
  * Tagged errors for the sandbox harness.
  *
- * **Migrated to `AgentickError` class hierarchy (ADR 41).** Classes
+ * **Migrated to `AgentickError` class hierarchy.** Classes
  * live in `@agentick/spec/errors/remaining.ts`; this module
  * re-exports them at the existing import path so adopter code doesn't
  * change. New code SHOULD import directly from `@agentick/spec`.
@@ -9,9 +9,6 @@
  * Convenience constructors (`sandboxExecError`, `sandboxIoError`,
  * `sandboxPermissionDenied`) survive as thin wrappers that delegate
  * to the class constructors.
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
- * @see docs/proposals/v2/blueprint/41-error-hierarchy.md
  */
 
 export {

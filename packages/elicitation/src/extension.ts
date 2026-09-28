@@ -1,9 +1,9 @@
 /**
- * `withElicitation()` — `SessionExtension` factory (no-op as of #159).
+ * `withElicitation()` — `SessionExtension` factory (a no-op).
  *
  * The AppHarness constructs the per-session {@link ElicitationHarness}
- * BEFORE session-extension installs run (single-construction-site,
- * #159) and exposes it on `installer.elicitation`. `withElicitation()`
+ * BEFORE session-extension installs run (single-construction-site)
+ * and exposes it on `installer.elicitation`. `withElicitation()`
  * therefore does NOT construct a harness; constructing one against
  * the same substrate would collide on the inbox address
  * (`elicitation:${sessionId}:elicitation`) and cause
@@ -20,13 +20,11 @@
  *      lands (e.g., `defaultTimeoutMs`, `onElicit` middleware), this
  *      is the documented surface.
  *
- * Open question (#159): the `defaultTimeoutMs` option was removed —
+ * Open question: the `defaultTimeoutMs` option was removed —
  * the host owns construction now. Reinstating it requires a new
  * config seam at AppHarness construction time
  * (`createApp({ elicitation: { defaultTimeoutMs } })`). Tracked
  * separately.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import type { SessionExtension } from "@agentick/spec";

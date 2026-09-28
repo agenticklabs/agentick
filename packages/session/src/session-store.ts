@@ -21,8 +21,6 @@
  * Records are stored as-is (already plain serializable data — no live handles
  * live on a {@link SessionRecord}). `list` returns a fresh array each call so
  * callers can't mutate the backing map by reference.
- *
- * @see docs/proposals/v2/data-layer-plan.md §E11
  */
 
 import type {

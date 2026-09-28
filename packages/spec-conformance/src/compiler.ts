@@ -11,10 +11,10 @@
  *      produces the same IR fragment shape across renders.
  *   4. **Sectioning.** A free-floating section intrinsic surfaces as a
  *      `role: "grounding"` message entry carrying the section id; the
- *      message intrinsic keeps its own role (ADR 94 — a section is
- *      content, not an entry kind).
+ *      message intrinsic keeps its own role (a section is content, not
+ *      an entry kind).
  *   5. **Lifecycle projection capability (optional).** When the impl
- *      exposes `dispatchLifecycle` (ADR 89 §4 `LifecycleProjectionTarget`),
+ *      exposes `dispatchLifecycle` (`LifecycleProjectionTarget`),
  *      it routes events per mount and rejects NotMounted for unknown
  *      mounts.
  *   6. **Snapshot round-trip.** snapshot → JSON → restore preserves
@@ -220,7 +220,7 @@ export function runCompilerConformance(factory: CompilerConformanceFactory): voi
     });
   });
 
-  describe("LifecycleProjectionTarget — optional capability (ADR 89 §4)", () => {
+  describe("LifecycleProjectionTarget — optional capability", () => {
     it("when exposed, dispatchLifecycle routes tick-start / tick-end without throwing", async () => {
       const compiler = await factory.createCompiler();
       if (!supportsLifecycleProjection(compiler)) return; // capability absent — nothing to conform

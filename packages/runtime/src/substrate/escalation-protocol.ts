@@ -1,5 +1,5 @@
 /**
- * Substrate escalation wire constants (ADR 69).
+ * Substrate escalation wire constants.
  *
  * "Escalate a request up the ownership chain until handled" is a thin
  * forwarding discipline over the inbox's *existing* addressed
@@ -22,8 +22,6 @@
  * spec protocol referenced would be a dependency cycle). We re-export
  * them here so existing `@agentick/runtime` importers are
  * unaffected.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
  */
 
 // Contract types live in spec (payload contracts + the interception seam
@@ -48,7 +46,7 @@ export type SessionEscalationMessageType = typeof SESSION_ESCALATION_MESSAGE_TYP
 /**
  * Wait bound for an escalation `inbox.ask`. The default 30s `ask` timeout
  * is wrong for a human-in-the-loop request; escalation asks use a
- * long/effectively-unbounded bound (ADR 69) and rely on the origin's
+ * long/effectively-unbounded bound and rely on the origin's
  * `signal` (ttl / cancel) to tear the chain down early via
  * `Effect.runPromise(effect, { signal })` fiber interruption. The terminal
  * elicitation resolver enforces its own (shorter) human-scale timeout, so

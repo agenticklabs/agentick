@@ -21,7 +21,6 @@
  * observe loss; `onOverflow` fires once when the stream terminates
  * under `"close-on-overflow"`.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy src/__tests__/multiplexed-stream-backpressure.spec.ts
  */
 

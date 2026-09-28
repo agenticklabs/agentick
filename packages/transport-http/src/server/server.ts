@@ -39,8 +39,6 @@
  *     here would double-respond against the adopter's framework (a
  *     "headers already sent" clobber) — the same bad-citizen class as the WS
  *     upgrade-destroy bug.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { Server as HttpServerNode, IncomingMessage, ServerResponse } from "node:http";
@@ -85,7 +83,7 @@ export interface HttpServerOptions extends WebSecurityOptions {
   /** Idle ping interval on the persistent GET stream (ms). Default 30s. */
   readonly heartbeatIntervalMs?: number;
   /**
-   * Ingress authentication (ADR 61) — HTTP is stateless, so this runs
+   * Ingress authentication — HTTP is stateless, so this runs
    * PER REQUEST: each POST authenticates from its OWN
    * `Authorization: Bearer ...` header and that request's identity
    * governs only that request's dispatch (no cross-request bleed). The
@@ -550,7 +548,7 @@ async function handleGet(
  * Release a session's server-side fan-out state (subscriptions, in-flight
  * registry, notification stream).
  *
- * Authenticated like POST and the GET stream open (ADR 61): teardown is a
+ * Authenticated like POST and the GET stream open: teardown is a
  * mutation with a real blast radius, so a configured `AuthSource` governs who
  * may perform it. A refused DELETE answers `401` and leaves the session
  * untouched. No `AuthSource` → the local pole, admitted as ever.
@@ -587,7 +585,7 @@ async function handleDelete(
 // ============================================================================
 
 /**
- * Authenticate one HTTP crossing (ADR 61). Extracts the bearer token
+ * Authenticate one HTTP crossing. Extracts the bearer token
  * from THIS request's `Authorization` header and runs the shared
  * ingress helper. Returns `{ ok: false }` on rejection (fail closed);
  * `{ ok: true, identity }` otherwise (identity undefined = local pole).

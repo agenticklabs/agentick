@@ -1,9 +1,9 @@
 /**
- * Persistent-task substrate (ADR 68) — the durable **record** the task
+ * Persistent-task substrate — the durable **record** the task
  * FSM lives in, the CRUD **store** port that persists it, and the
  * pluggable **executor** seam that runs the work and reports transitions.
  *
- * The pivot (ADR 68): today a task IS an in-process fiber and the record
+ * The pivot: today a task IS an in-process fiber and the record
  * is a view. Inverted here — the task is a persisted {@link TaskRecord}
  * state machine in a {@link TaskStore}; **how it runs** is a swappable
  * {@link TaskExecutor} strategy behind the record; the `TasksHarness`
@@ -27,8 +27,6 @@
  * store and the `runTaskStoreConformance` suite live in
  * `@agentick/tasks` (mirrors `TimelineStore` / the timeline
  * store-conformance home; @agentick/spec stays vitest-free).
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
  */
 
 import type { Effect } from "effect";
@@ -60,7 +58,7 @@ import type { Elicit, ElicitFn } from "./elicit-api.js";
  */
 export interface TaskRecord {
   readonly taskId: string;
-  /** FSM state — includes `"interrupted"` (orphan accounting, ADR 68). */
+  /** FSM state — includes `"interrupted"` (orphan accounting). */
   readonly status: TaskStatus;
   /** Owner coordinates — session / execution / principal. Scope-filtered by the store. */
   readonly scope: EventScope;
@@ -113,7 +111,7 @@ export interface TaskStoreQuery {
 /**
  * Adopter-pluggable durable backing for the task FSM — a CRUD port keyed
  * by `taskId`, queryable by scope / status. Upsert-on-every-transition;
- * NO `subscribe` (liveness is the bus, ADR 68). Swappable +
+ * NO `subscribe` (liveness is the bus). Swappable +
  * conformance-parameterized (`runTaskStoreConformance(factory)` in
  * `@agentick/tasks`), exactly like the timeline stores.
  *
@@ -121,7 +119,7 @@ export interface TaskStoreQuery {
  * `@agentick/tasks-store-postgres` conforms to this SAME protocol later.
  *
  * A `CollectionStore<TaskRecord, TaskStoreQuery, number>` (the collection
- * archetype, data-layer plan §2.1) — the prune argument is the ms-epoch
+ * archetype) — the prune argument is the ms-epoch
  * cutoff. The method declarations below narrow the archetype's contract to the
  * task-specific shape (parameter names, and `delete` → `Promise<void>`); they
  * MUST stay assignable to {@link CollectionStore} so any generic
@@ -179,20 +177,18 @@ export interface TaskTransition {
 export type TaskReport = (transition: TaskTransition) => void;
 
 /**
- * Builds the {@link Elicit} sugar surface over a raw {@link ElicitFn}
- * (ADR 69). Injected into the executor's ctx-build so the tasks package
+ * Builds the {@link Elicit} sugar surface over a raw {@link ElicitFn}.
+ * Injected into the executor's ctx-build so the tasks package
  * can hang `ctx.elicit` on a task WITHOUT depending on
  * `@agentick/elicitation` — the sugar (schema construction, throw-
  * on-decline, `try*` variants) lives in the elicitation package and is
  * passed in. `buildElicitSugar` from `@agentick/elicitation` has
  * exactly this shape.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
  */
 export type TaskElicitFactory = (elicit: ElicitFn) => Elicit;
 
 /**
- * Optional per-task escalation wiring (ADR 69) handed to
+ * Optional per-task escalation wiring handed to
  * {@link TaskExecutor.start} alongside `report`. Both are undefined for a
  * bare tasks harness with no escalation configured (the ctx's `elicit`
  * then throws a clear "not configured" error on use); a session-wired
@@ -221,7 +217,7 @@ export interface TaskExecution {
 }
 
 /**
- * The swappable execution strategy behind a record (ADR 68). In-process
+ * The swappable execution strategy behind a record. In-process
  * fiber now; child-process / sandbox / distributed-worker later — each is
  * a new implementation of THIS seam, not a harness rewrite.
  */
@@ -246,11 +242,11 @@ export interface TaskExecutor {
    * — a synchronous `cancel()` right after `submit` relies on it. Drive
    * `report` for every transition; observe `signal` for cancellation.
    *
-   * `hooks` (optional, ADR 69) carries the escalation wiring the executor
+   * `hooks` (optional) carries the escalation wiring the executor
    * composes into `ctx.elicit`. Omitted for executors / call sites with
    * no escalation configured — the ctx's `elicit` then throws on use.
    *
-   * `deriveCtx` (optional, ADR 91 §2) composes the executor's locally-built
+   * `deriveCtx` (optional) composes the executor's locally-built
    * {@link TaskWorkVerbs} OVER the submitting op's branded trunk+facets to
    * form the full {@link TaskWorkContext} the work body receives — so a task
    * reads its `sessionId` and can `ctx.log(...)`. The harness always supplies

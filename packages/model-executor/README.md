@@ -355,7 +355,7 @@ This package sees `model:*` and nothing else — it cannot write
 `onAfterCompilerRenderTree` at all. `@agentick/session` depends on every harness
 it integrates, which is why cross-harness work belongs there.
 
-See `packages/session/README.md` and `docs/proposals/v2/observability.md`.
+See `packages/session/README.md`.
 
 ## API
 

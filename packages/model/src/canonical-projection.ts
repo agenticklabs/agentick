@@ -5,7 +5,7 @@
  * `defineExecutor`'s `CallbackLanguageModelExecutor`. Concrete provider
  * executors override `projectImpl` only when their wire shape genuinely
  * differs — per-section cache breakpoints no longer require one, because a
- * section is a BLOCK now and a block is a part (ADR 94).
+ * section is a BLOCK now and a block is a part.
  *
  * The fold:
  *   - `system` entries → merged, in order, into ONE leading system message.
@@ -18,8 +18,6 @@
  * `tree.context.entries` is its index in `messages`, system aside.
  *
  * Pure / deterministic. No provider dependencies.
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  */
 
 import type {
@@ -180,7 +178,7 @@ export function buildMessages(tree: RenderedTree): ReadonlyArray<LanguageModelMe
  * way. One level down it covers every case, and it agrees with the string exit
  * by construction: `blocksToText` has always joined blocks with `\n\n`.
  *
- * **A hint IS a boundary** — the #185 rule, restated one more level down where
+ * **A hint IS a boundary** — the same rule, restated one more level down where
  * it always belonged. A part carrying `cache` marks a prompt-cache breakpoint
  * at a position in the prompt text; a part carrying `providerOptions` /
  * `providerMetadata` carries per-part provider knobs. Both are properties OF A

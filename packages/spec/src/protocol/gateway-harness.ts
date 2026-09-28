@@ -1,13 +1,11 @@
 /**
  * `GatewayHarnessProtocol` — top-level harness in the v2 hierarchy.
  *
- * Per ADR 31, the harness graph is `GatewayHarness → AppHarness →
- * SessionHarness`. Gateway is the **runtime root** — owns the
- * top-level substrate (bus/inbox/journal) that Apps and Sessions
- * below inherit or wrap.
+ * The harness graph is `GatewayHarness → AppHarness → SessionHarness`.
+ * Gateway is the **runtime root** — owns the top-level substrate
+ * (bus/inbox/journal) that Apps and Sessions below inherit or wrap.
  *
- * Per `blueprint/12-gateway.md`, Gateway is useful in every
- * deployment tier:
+ * Gateway is useful in every deployment tier:
  *   - Tier 0 (embedded library) — constructed in-process, no transports
  *   - Tier 1 (local single-user agent) — OpenClaw / Hermes style
  *   - Tier 2 (single-tenant cloud) — co-located gateway + runtime
@@ -17,11 +15,6 @@
  * Gateway itself. This protocol defines the runtime-root surface;
  * each transport / plugin ships as its own package satisfying the
  * `GatewayExtension` shape (see `app-extension.ts`).
- *
- * Phase 4 of the v2 build ships the thin GatewayHarness — items
- * GG1–GG4 + GE1–GE2 in V1-GATEWAY-PARITY-TRACKER.md. Transports,
- * plugins, auth, methods, etc. defer to Phase 5+ in their own
- * packages.
  */
 
 import type { EventQuery, ProtocolEvent } from "../data/events.js";
@@ -129,8 +122,7 @@ export type AppOptionsOpaque<P = unknown> = unknown & { readonly __appOptionsBra
 // ============================================================================
 
 /**
- * Gateway error envelope — migrated to class hierarchy (ADR 41
- * cluster 2). Re-exports from `../errors/lifecycle.js`.
+ * Gateway error envelope — migrated to class hierarchy. Re-exports from `../errors/lifecycle.js`.
  */
 export {
   AppAlreadyExistsError,
@@ -201,7 +193,7 @@ export type RemoteParentPolicy = "ignore" | "link" | "parent";
  * dispatch whose authority comes from an authenticated identity rather than
  * from being the host. This handle is that boundary without the framing:
  * calls route through the gateway's wire dispatch seam (`wire:app/…` op →
- * `onBeforeWire…` hooks → authorizer → ADR-48 principal stamp), then land on
+ * `onBeforeWire…` hooks → authorizer → principal stamp), then land on
  * the LOCAL harness — so the session that comes back keeps full local powers
  * (structured `output`, handler-carrying `tools`) that the serialized wire
  * cannot carry. One policy chokepoint, both doors.
@@ -259,7 +251,7 @@ export interface GatewayHarnessProtocol {
 
   /**
    * The built-in credentials harness — what identities act WITH, the twin of
-   * the auth seam's who-is-acting (ADR 107). Always present, even with nothing
+   * the auth seam's who-is-acting. Always present, even with nothing
    * configured, seeded with an in-memory provider under `ephemeral`. Populated
    * via `credentials: [...]` or `credentials.register(provider)`.
    */
@@ -358,8 +350,6 @@ export interface GatewayHarnessProtocol {
    * {@link AppHarnessProtocol.listSessions}: the whole point of the index seam
    * is that paging reaches the source, and a snapshot-returning verb would have
    * to read everything before the index could help.
-   *
-   * @see docs/proposals/v2/blueprint — `SessionIndex` and the gateway-index pattern.
    */
   listSessions(
     query?: SessionStoreQuery,
@@ -367,10 +357,10 @@ export interface GatewayHarnessProtocol {
   ): Promise<CursorPage<GatewaySessionRecord>>;
 
   /**
-   * The gateway's identity-authorization policy (ADR 51 §4). The wire
+   * The gateway's identity-authorization policy. The wire
    * dispatch choke point reads it — EVERY wire method (porcelain and
    * dynamic) is authorized with its verb-derived scope label before the
-   * handler runs (§3.3 anti-bypass: one gate, both lanes).
+   * handler runs (anti-bypass: one gate, both lanes).
    */
   readonly authorizer?: import("../wire/authorizer.js").Authorizer;
 
@@ -422,7 +412,7 @@ export interface GatewayHarnessProtocol {
   readonly remoteParent?: RemoteParentPolicy;
 
   /**
-   * The **fine contextual** authorization layer (ADR 84 §5). Wraps
+   * The **fine contextual** authorization layer. Wraps
    * {@link authorizer}.authorize in the hookable `authorizer:authorize` op,
    * so `onBeforeAuthorizerAuthorize` can augment the {@link AuthorizeInput}
    * from request context (grant a contextual scope) or throw to deny, and
@@ -442,7 +432,7 @@ export interface GatewayHarnessProtocol {
   authorize(input: AuthorizeInput): Promise<AuthorizeResult>;
 
   /**
-   * Per-connection admission (ADR 84 §4). Fired ONCE per newly-accepted
+   * Per-connection admission. Fired ONCE per newly-accepted
    * persistent connection by a connection-oriented transport (WebSocket, Unix
    * socket) — AFTER ingress-authn and BEFORE the connection is wired to receive
    * frames. Wraps a `gateway:accept` op through `runOperation`, so
@@ -465,7 +455,7 @@ export interface GatewayHarnessProtocol {
   // ─── Lifecycle ──────────────────────────────────────────────────
 
   /**
-   * Bind the gateway's server transports and flip ready (ADR 84 §1). The
+   * Bind the gateway's server transports and flip ready. The
    * canonical server start verb — pairs with {@link close}, reads identically
    * to each `transport.listen()`. Fans out to every owned `ServerTransport`
    * (that abstraction lands in a later arc); `listen()` on zero transports is
@@ -478,13 +468,11 @@ export interface GatewayHarnessProtocol {
    * Rejects with `AuthorizerRequiredError` when a transport authenticates
    * callers and no `authorizer` was configured. Apps may be created before or
    * after it.
-   *
-   * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md
    */
   listen(): Promise<void>;
 
   /**
-   * Terminal teardown, symmetric with {@link listen} (ADR 84 §1). The sole
+   * Terminal teardown, symmetric with {@link listen}. The sole
    * terminal verb: closes every App, runs substrate teardown, and emits
    * `gateway:lifecycle:closed`. Takes the graceful-vs-forced `{ drain }`
    * argument: `close({ drain: false })` forces teardown. Drain-by-default.
@@ -500,7 +488,7 @@ export interface GatewayHarnessProtocol {
 
   /**
    * Subscribe to events across every App. Same shape as
-   * `app.events(filter, options)` — Phase C's cursor surface
+   * `app.events(filter, options)` — the cursor surface
    * (`SubscribeOptions.fromCursor`) flows through.
    */
   events(filter?: EventQuery, options?: SubscribeOptions): AsyncIterable<ProtocolEvent>;
@@ -520,32 +508,29 @@ export interface GatewayHarnessProtocol {
    *
    * The returned registry is sealed by construction time — callers
    * cannot register new extensions post-hoc.
-   *
-   * @see docs/proposals/v2/blueprint/46-wire-extensions.md
    */
   wireExtensions?(): WireExtensionRegistry;
 
   /**
-   * Run a wire (JSON-RPC) dispatch through the gateway's operation seam
-   * (ADR 83 §"Wire dispatch through the seam"). The transport dispatcher
-   * routes the resolved handler call through this so the wire method
-   * fires the gateway's interceptor seam (gateway-scoped guards/hooks)
-   * — op name = the `wire:`-prefixed wire method (`wire:session/send`),
-   * which `deriveHookNames` Pascalizes to `WireSessionSend`, minting
-   * `onBeforeWireSessionSend` at the gateway scope.
+   * Run a wire (JSON-RPC) dispatch through the gateway's operation seam.
+   * The transport dispatcher routes the resolved handler call through
+   * this so the wire method fires the gateway's interceptor seam
+   * (gateway-scoped guards/hooks) — op name = the `wire:`-prefixed wire
+   * method (`wire:session/send`), which `deriveHookNames` Pascalizes to
+   * `WireSessionSend`, minting `onBeforeWireSessionSend` at the gateway
+   * scope.
    *
    * `authorizeDispatch` stays the un-waivable pre-gate: it runs BEFORE
    * this op, so authz composes ahead of any userland wire hook. The
-   * `wire:` prefix (ADR 83 wire section) keeps the wire boundary op name
-   * DISTINCT from the `session:send` op it delegates to, so a gateway
-   * `onBeforeSessionSend` (which now folds down LIVE to the session,
-   * ADR 83 §4) fires once at the session op and the wire hook
-   * `onBeforeWireSessionSend` fires once at the boundary — two distinct
-   * seams, no collision.
+   * `wire:` prefix keeps the wire boundary op name DISTINCT from the
+   * `session:send` op it delegates to, so a gateway
+   * `onBeforeSessionSend` (which folds down LIVE to the session) fires
+   * once at the session op and the wire hook `onBeforeWireSessionSend`
+   * fires once at the boundary — two distinct seams, no collision.
    *
    * The `ctx` handed to the resolved handler is enriched IN-FIBER here with the
    * gateway's {@link import("../data/observability.js").Observability} +
-   * {@link import("../data/ops.js").Ops} facets (ADR 64/78/19/83), built from
+   * {@link import("../data/ops.js").Ops} facets, built from
    * the captured op runtime + the gateway's telemetry provider: the wire
    * handler's `ctx.trace` then parents under this wire dispatch op and its
    * `ctx.metrics` reaches the gateway meter with the ambient `{ method }` label.
@@ -577,15 +562,15 @@ export interface GatewayHarnessProtocol {
 
   /**
    * Emit the control-plane signal that the gateway's wire-extension
-   * set changed (ADR 47). Appends a {@link GATEWAY_CAPABILITIES_CHANGED}
+   * set changed. Appends a {@link GATEWAY_CAPABILITIES_CHANGED}
    * event to the gateway bus on the gateway scope; clients subscribed
    * to the gateway control-plane scope (every `@agentick/client-core`
    * does so on connect) receive it via `notifications/subscription/event`
    * and refetch `_extensions/list`.
    *
-   * Optional on the protocol so lightweight stubs need not implement
-   * it — real gateways always do. #308 (dynamic wire extensions) is
-   * the primary caller; today it's driven manually / in tests.
+   * Optional on the protocol so lightweight stubs need not implement it
+   * — real gateways always do. Dynamic wire extensions are the primary
+   * caller; today it's driven manually / in tests.
    *
    * Replaces the ripped-out `notify` / `acceptConnection` bespoke
    * fan-out: server→client reactive signals ride the bus, delivered
@@ -597,9 +582,9 @@ export interface GatewayHarnessProtocol {
 
   /**
    * Publish the {@link GATEWAY_ADMISSION_FAILED} event for an ingress crossing
-   * that was REFUSED at admission (ADR 92 §Family 1.3). A transport edge calls
-   * this from its rejection path — `authenticateIngress` reports the failure to
-   * the caller, which forwards it here.
+   * that was REFUSED at admission. A transport edge calls this from its
+   * rejection path — `authenticateIngress` reports the failure to the caller,
+   * which forwards it here.
    *
    * Deliberately an EVENT, not an operation: admission denied means no work
    * unit exists, so there is nothing to journal as one. But the audit trail
@@ -615,7 +600,7 @@ export interface GatewayHarnessProtocol {
 }
 
 /**
- * Event name for the ingress admission-failure signal (ADR 92 §Family 1.3).
+ * Event name for the ingress admission-failure signal.
  * Published on `surface: "gateway"` with `phase: "terminal"` /
  * `outcome: "failed"`; payload is {@link IngressAdmissionFailure}.
  */
@@ -656,7 +641,7 @@ export interface IngressAdmissionFailure {
 
 /**
  * Event name for the control-plane "wire-extension set changed"
- * signal (ADR 47). Published on `surface: "gateway"`. Clients match
+ * signal. Published on `surface: "gateway"`. Clients match
  * on this to trigger an `_extensions/list` refetch.
  */
 export const GATEWAY_CAPABILITIES_CHANGED = "gateway:capabilities:changed";

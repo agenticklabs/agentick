@@ -25,8 +25,6 @@
  *
  *   - **adopter-provided** (`deltaTransform` option, future) — markdown
  *     buffering, citation rewriting, latency-shaping, etc.
- *
- * @see docs/proposals/v2/blueprint/06-executor-harness.md
  */
 
 import type { AdapterDelta } from "@agentick/spec";

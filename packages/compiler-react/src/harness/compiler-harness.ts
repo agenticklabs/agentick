@@ -4,9 +4,6 @@
  * the fiber root, render-until-stable over `useData`, the context providers,
  * error-boundary and Suspense diagnostics, and the tree's lifecycle hooks and
  * interceptors.
- *
- * @see docs/site/specs/render-rule.md §3.4
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md
  */
 
 import React, { type ReactNode } from "react";
@@ -49,7 +46,7 @@ interface ReactMount extends CompilerMount {
   readonly compiler: Compiler;
   readonly root: FiberRoot;
   readonly lifecycle: LifecycleDispatch;
-  /** The tree's in-path interceptors (ADR 89 §4), pulled per op by the session. */
+  /** The tree's in-path interceptors, pulled per op by the session. */
   readonly commandInterceptors: CommandInterceptorRegistry;
   /** First non-Promise render error of the current iteration. */
   renderError: unknown;
@@ -201,7 +198,7 @@ export class CompilerHarness
     state.container.children.length = 0;
   }
 
-  /** `LifecycleProjectionTarget` (ADR 89 §4): route one projected event to this mount's `useOn*` handlers. */
+  /** `LifecycleProjectionTarget`: route one projected event to this mount's `useOn*` handlers. */
   async dispatchLifecycle(input: DispatchLifecycleInput): Promise<void> {
     const state = this.tryMountState(input.mountId);
     if (!state) throw new NotMounted({ mountId: input.mountId });
@@ -209,7 +206,7 @@ export class CompilerHarness
   }
 
   /**
-   * `TreeInterceptionSource` (ADR 89 §4): the tree's interceptors for one op,
+   * `TreeInterceptionSource`: the tree's interceptors for one op,
    * pulled per operation, so an unmounted tree's registrations never fire.
    */
   collectTreeInterceptors(

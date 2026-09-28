@@ -3,13 +3,11 @@
  *
  * A test that needs to hand a framework seam a ctx (an interceptor ctx, a
  * dispatch ctx) must produce the {@link Derived} brand — a hand-assembled bag
- * fails to compile at the seam (ADR 91 §Enforcement). This is the test-side
+ * fails to compile at the seam. This is the test-side
  * producer: it routes through the real {@link deriveContext} with an off-path
  * telemetry facet (no-op `log`, passthrough `trace`, no-op `metrics`) and a
  * throwing `runOperation` (so `ctx.run` / `ctx.runner` fail loudly if a test
  * reaches for the operation ladder without wiring one).
- *
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md
  */
 
 import { Effect } from "effect";

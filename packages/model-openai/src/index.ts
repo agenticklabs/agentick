@@ -1,14 +1,12 @@
 /**
  * `@agentick/model-openai` — OpenAI `LanguageModelAdapter` for
- * Agentick v2 (ADR 52).
+ * Agentick v2.
  *
  * Ships `openai(model?, options?)`, a factory producing the
  * provider-normalization part consumed by the ONE
  * `LanguageModelExecutor` in `@agentick/model-executor`. Zero Effect,
  * zero substrate — Promise/AsyncIterable-shaped against the OpenAI
  * Chat Completions API.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 export { openai, type OpenAIAdapterOptions, type CustomBlockDefinition } from "./openai-adapter.js";

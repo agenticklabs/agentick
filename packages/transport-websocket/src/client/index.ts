@@ -4,8 +4,6 @@
  * browser, Bun, Deno, edge runtimes). Accepts a constructor override
  * for adopters who want `ws` on older Node versions or need custom
  * headers in Node.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export {

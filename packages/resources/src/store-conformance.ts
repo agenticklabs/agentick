@@ -1,6 +1,6 @@
 /**
- * Conformance suite for {@link ResourceStore} implementations (data-layer plan
- * §6-C, the definition-library archetype's richest instance — run #9).
+ * Conformance suite for {@link ResourceStore} implementations (the
+ * definition-library archetype's richest instance).
  *
  * Every adapter — the bundled {@link InMemoryResourceStore}, a future durable
  * backing, any adopter store — MUST pass this suite. The behaviors pinned here

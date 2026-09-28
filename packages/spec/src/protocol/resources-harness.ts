@@ -1,6 +1,6 @@
 /**
  * `ResourcesHarnessProtocol` — a read-projection seam over existing
- * content, NOT a store (ADR 62).
+ * content, NOT a store.
  *
  * A **resource** is a `URI → resolver` binding. The harness holds a
  * registry of those bindings (and `uriTemplate → resolver` bindings for
@@ -25,12 +25,10 @@
  * **Provider / consumer asymmetry.** This is the PROVIDER seam —
  * agentick's own resources projected OUT (agentick-as-MCP-server).
  * Reading an *external* server's resources is a `McpClientHarness`
- * concern (`readResource`, Wave 2); a resolver may wrap such a read
+ * concern (`readResource`); a resolver may wrap such a read
  * (`register("proxy://…", () => client.readResource(uri))`) so the
  * compiler consumes external content through the same interface —
  * composition, not conflation.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import type { Effect } from "effect";
@@ -52,11 +50,11 @@ import type { HarnessFx } from "./middleware.js";
  * it. May be sync or async.
  *
  * The optional second parameter is the invoking crossing's {@link
- * OperationCtx} (ADR 91 §2) — the trunk (sessionId / opId / `mcp.user`
+ * OperationCtx} — the trunk (sessionId / opId / `mcp.user`
  * identity) plus the `log` / `trace` / `metrics` / `run` facets. Optional in
  * the SIGNATURE so a resolver declaration stays pure and trivially testable;
  * REQUIRED in the LAW — the framework read path always threads the ctx of the
- * op that invoked `read`. A `knowify://me` resolver reads `ctx?.user` /
+ * op that invoked `read`. An `acme://me` resolver reads `ctx?.user` /
  * `ctx?.mcp?.user` to resolve identity-scoped content.
  */
 export type ResourceResolver = (
@@ -103,7 +101,7 @@ export interface ResourceMeta {
    *
    * The case this exists for: a registrar that RENAMES a uri to keep two sources
    * from shadowing each other. `withMCP` namespaces every remote resource
-   * (`knowify://me` → `mcp://knowify/knowify://me`) so two servers publishing
+   * (`acme://me` → `mcp://acme/acme://me`) so two servers publishing
    * `config://app` cannot collide. But a uri is not a name — unlike a tool name,
    * it is DOCUMENTED, by the server's own instructions and by prose the model
    * reads. Rewriting it makes the model's most reliable source of truth wrong: it
@@ -177,7 +175,7 @@ export interface ResourcesListTemplatesResult {
  * (async, journaled, paginated) `list` command, mirroring how the
  * timeline harness exposes a sync `read()` alongside its async surface.
  *
- * Used by the compiler-surfacing `resources` default projection (ADR 63)
+ * Used by the compiler-surfacing `resources` default projection
  * which must fold the catalog into the IR synchronously during render.
  */
 export interface ResourcesSnapshot {
@@ -210,7 +208,7 @@ export interface ResourcesListTemplatesInput {
 
 /**
  * The resources harness's **canonical** read surface: the composable Effect
- * twins of its three declared read commands (ADR 77, the dual-typed edge).
+ * twins of its three declared read commands (the dual-typed edge).
  * Each method returns the operation Effect un-run, so an in-process caller
  * composes it with `yield*` and stays in ONE fiber tree; the positional
  * Promise methods on {@link ResourcesHarnessProtocol} (`read(uri)`) are the
@@ -224,7 +222,7 @@ export interface ResourcesListTemplatesInput {
  * through the Promise facade would re-enter Effect on a fresh ROOT fiber that
  * inherits no FiberRef, which severs the trunk — the read would journal as an
  * orphaned root and the {@link ResourceResolver} would receive a ctx with no
- * connection identity (ADR 92 §Slice A, the residual ADR 91 stop-rule #2).
+ * connection identity.
  * Composing `fx.read` on the crossing's captured runtime keeps the chain
  * connection → crossing → `resources:command:read` → resolver intact. Same
  * rationale as `ExecutorProtocol.fx` for the loop executor.
@@ -270,7 +268,7 @@ export interface ResourcesHarnessProtocol {
   /** Backend discriminator (e.g. `"memory"`). Diagnostic. */
   readonly backend: string;
   /**
-   * The Effect-canonical read surface (ADR 77, the dual-typed edge) — the
+   * The Effect-canonical read surface (the dual-typed edge) — the
    * twins an in-fiber caller composes with `yield*`. On the PROTOCOL so a
    * protocol-typed ref (the MCP server's resources projection) can compose
    * without severing the fiber at the Promise facade. See {@link ResourcesFx}.
@@ -324,7 +322,7 @@ export interface ResourcesHarnessProtocol {
   has(uri: string): boolean;
   /**
    * Synchronous, unpaginated snapshot of the whole registry. Powers the
-   * `resources` compiler-surfacing default projection (ADR 63), which
+   * `resources` compiler-surfacing default projection, which
    * folds the catalog into the IR during a synchronous render.
    */
   snapshot(): ResourcesSnapshot;

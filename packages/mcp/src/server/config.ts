@@ -12,12 +12,10 @@
  * names once.
  *
  * Tools projection lives ALONGSIDE the canonical registry under a
- * single `tools` field. Same for `prompts` when #171d lands. This
+ * single `tools` field. Same for `prompts`. This
  * keeps related concerns together and removes the v1-style shadowing
  * where `tools` could mean "registry" or "projection" depending on
  * scope.
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md §1, §2
  */
 
 import {
@@ -88,7 +86,7 @@ export type ToolsFilter = (tool: ToolDeclaration, ctx: McpRequestContext) => boo
  * blocked on `DispatchInput.ctxOverride` (spec evolution): the
  * `ToolExecutorProtocol` builds its OWN `ToolHandlerCtx` per dispatch
  * and would clobber the MCP-server `transport` / `mcp.*` fields.
- * Filed as a follow-up; see ADR 42 audit row.
+ * Filed as a follow-up.
  */
 export interface McpServerToolsConfig {
   /** Inline tools — server builds an internal handler registry from each. */
@@ -113,9 +111,8 @@ export interface McpServerToolsConfig {
 }
 
 /**
- * The tools slot accepts two shapes (per ADR 42 §"slot trichotomy" —
- * Form B / instance shorthand is deferred; see {@link McpServerToolsConfig}
- * for the rationale):
+ * The tools slot accepts two shapes (Form B / instance shorthand is
+ * deferred; see {@link McpServerToolsConfig} for the rationale):
  *
  *   1. `readonly ToolDefinition[]` — array shorthand. Server builds the
  *      underlying registry + handler resolver internally and owns its
@@ -295,7 +292,7 @@ export interface McpServerCompletionsConfig {
    * `use` form, mirroring how the `resources` slot receives its instance.
    *
    * A projected prompt argument may name a registry source
-   * (`complete: "knowify.jobs"`) instead of inlining a resolver. The prompts
+   * (`complete: "acme.jobs"`) instead of inlining a resolver. The prompts
    * harness will not chase that name (it holds resolvers, it does not own the
    * registry), so it hands the name back and whoever asked resolves the second
    * hop. Wire the registry here and this server can. Omit it and a named ref
@@ -325,7 +322,7 @@ export type McpServerCompletionsOptions = McpServerCompletionsConfig;
  *   elicit: false  →  ctx.elicit is always undefined, even for
  *                     clients that advertised the capability.
  *
- * Per ADR 42 §"What this ADR does NOT decide": elicit is sugar over
+ * Elicit is sugar over
  * per-request `sdkServer.request("elicitation/create")` calls, not a
  * harness-backed source. The trichotomy convention does not apply
  * (no declarations / no instance / no shorthand) — boolean opt-out
@@ -410,7 +407,7 @@ export interface McpServerOptions {
    * `_meta["agentick/group"]`). Ignored by group-unaware clients.
    */
   readonly toolGroups?: readonly ToolGroupInfo[];
-  /** Prompts registry + per-connection projection. Absent = prompts capability NOT advertised. Lands #171d. */
+  /** Prompts registry + per-connection projection. Absent = prompts capability NOT advertised. */
   readonly prompts?: McpServerPromptsOptions;
   /**
    * Elicit opt-OUT. Elicitation is ON by default — tool handlers
@@ -423,7 +420,7 @@ export interface McpServerOptions {
   readonly elicit?: boolean | McpServerElicitOptions;
   /**
    * Resources slot — a `ResourcesHarness` (or `{ use, filter }` config)
-   * whose registry the server projects over `resources/*` (ADR 62).
+   * whose registry the server projects over `resources/*`.
    * Absent = resources capability NOT advertised. Adopter-owned: unlike
    * `prompts`, there is no declarative-array shorthand — a resource
    * binding needs a resolver function, so the adopter builds the source
@@ -852,7 +849,7 @@ export interface ResolvedToolsOptions {
    * Pattern-B-aware handler resolver. Returns the projection-internal
    * discriminated union — `kind: "inline"` for the common case
    * (returns `ContentBlock[]`), `kind: "task"` when the handler
-   * returned a `TaskHandle` (Pattern B over MCP, #171d.3). Returns
+   * returned a `TaskHandle` (Pattern B over MCP). Returns
    * `null` for unknown handlerRefs (the projection surfaces this as
    * a tool-not-found `CallToolResult`).
    */
@@ -869,7 +866,7 @@ export interface ResolvedToolsOptions {
  *
  * Both forms — array shorthand and config object — collapse to the
  * same pair `{ registry, resolveHandler }`. The handler is invoked
- * with the LIVE `McpRequestContext` (ADR 43: same shape as in-process
+ * with the LIVE `McpRequestContext` (same shape as in-process
  * `ToolHandlerCtx`, just discriminated by `transport: "mcp"`).
  */
 export function resolveToolsOption(option: McpServerToolsOptions): ResolvedToolsOptions {
@@ -960,11 +957,11 @@ function resolveFromToolDefinitions(
     const h = handlersByRef.get(handlerRef);
     if (!h) return null;
     return async (input, ctx) => {
-      // ADR 43: McpRequestContext IS a ToolHandlerCtx (with
+      // McpRequestContext IS a ToolHandlerCtx (with
       // `transport: "mcp"` discriminator). Pass directly; no stub /
       // adapter needed.
       const result = await h(input, { ctx, use: {} });
-      // Pattern B (#171d.3) — the handler returned a TaskHandle (via
+      // Pattern B — the handler returned a TaskHandle (via
       // `ctx.tasks!.submit(...)`). The projection layer registers the
       // handle in the per-connection server-task registry, returns
       // CreateTaskResult on the wire, and emits
@@ -974,7 +971,7 @@ function resolveFromToolDefinitions(
       if (isTaskHandle(result)) {
         return { kind: "task", handle: result };
       }
-      // ADR 70 — the result currency: `string` (text sugar),
+      // The result currency: `string` (text sugar),
       // `ContentBlock[]`, or a `{ content, structuredContent?, isError? }`
       // envelope. Normalize to one inline result and thread
       // structuredContent + isError onto the wire `CallToolResult`.

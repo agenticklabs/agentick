@@ -1,18 +1,5 @@
 /**
  * Protocol interfaces — contracts between harnesses and substrates.
- *
- * Phase 1c landed: substrate protocols (journal, bus, inbox).
- * Phase 3.1 landed: compiler protocol + hook bridges.
- * Phase 4a.1 landed: tool-executor protocol.
- *
- * Future phases will add:
- *   - formatter.ts       FormatterProtocol + I/O types
- *   - loop-executor.ts   LoopExecutorProtocol
- *   - executor.ts        ExecutorProtocol, LanguageModelExecutor
- *   - session-harness.ts SessionHarnessProtocol
- *   - app-harness.ts     AppHarnessProtocol
- *
- * @see docs/proposals/v2/blueprint/01-harness-principle.md
  */
 
 export * from "./factory.js";

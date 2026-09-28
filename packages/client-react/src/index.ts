@@ -20,9 +20,6 @@
  * This is the BROWSER binding for the wire client — NOT the server-side JSX
  * surface (`@agentick/compiler-react` / `BridgeProvider`), which compiles
  * JSX to IR. Different React, different direction.
- *
- * @see docs/proposals/v2/client-handles.md §7b (React bindings)
- * @see docs/proposals/v2/north-star.md §2 (the React appendix)
  */
 
 export { useHandle } from "./use-handle.js";

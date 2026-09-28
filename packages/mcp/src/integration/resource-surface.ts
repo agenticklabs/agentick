@@ -1,5 +1,5 @@
 /**
- * `withMCP` resource surfacing (ADR 62 §Provider/consumer asymmetry).
+ * `withMCP` resource surfacing (the provider/consumer asymmetry).
  *
  * A connected MCP server's resources are CONSUMER-side content
  * (`client.readResource`). To let the model / adopter / our own
@@ -25,8 +25,6 @@
  * `readResource` is always called with the ORIGINAL uri (the resolver
  * closes over it for fixed resources; strips the alias prefix for
  * templates, whose resolver receives the concrete matched uri).
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import type { ResourceContents, Resources, Unsubscribe } from "@agentick/spec";
@@ -44,7 +42,7 @@ const ALIAS_SCHEME = "mcp";
  * An EMPTY alias surfaces the uri verbatim — the opt-out for a first-party server
  * whose uri scheme the adopter owns, and whose own documentation names those uris.
  * Rewriting them makes the model's most reliable source of truth wrong: the server
- * says to read `knowify://me`, the registry holds `mcp://knowify/knowify://me`, and
+ * says to read `acme://me`, the registry holds `mcp://acme/acme://me`, and
  * the read misses. (Without this branch an empty alias would mint `mcp:///…`, which
  * is a third uri matching nothing.)
  */
@@ -115,7 +113,7 @@ export async function surfaceRemoteResources(
         // Namespacing keeps two servers from shadowing each other, but a uri is not
         // a name: unlike a tool name it is DOCUMENTED — by the server's own
         // instructions, by its resource descriptions, by prose the model reads. A
-        // model that reads `knowify://me` in the docs and gets "not found" concludes
+        // model that reads `acme://me` in the docs and gets "not found" concludes
         // the resource is broken, which is exactly what happened.
         //
         // Resolvable, not listed: the catalog still shows the namespaced uri alone,

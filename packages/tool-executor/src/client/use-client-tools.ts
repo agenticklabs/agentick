@@ -6,8 +6,6 @@
  * always answers. This takes whole tools, so the declaration published to the
  * server and the handler that runs are the same object, and it knows how to
  * stay silent.
- *
- * @see packages/tool-executor/README.md §"When the user has several tabs open"
  */
 
 import type { ClientRuntimeContext, ToolResultInput, Unsubscribe } from "@agentick/spec";

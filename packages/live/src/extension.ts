@@ -1,6 +1,6 @@
 /**
  * `withLive({ onStream })` — the `SessionExtension` that installs the live
- * media surface (ADR 88).
+ * media surface.
  *
  * `live` is an OPTIONAL extension (like sandbox / mcp), so — unlike the bundled
  * built-ins (tasks / knobs, whose per-session harness the AppHarness constructs
@@ -19,7 +19,6 @@
  *
  * @see packages/tasks/src/extension.ts
  * @see packages/sandbox/src/extension.ts
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import type {
@@ -45,7 +44,7 @@ export interface WithLiveOptions {
   /**
    * The downlink sink — where `stream.sendFrame` delivers server→client frames.
    * Injected by the media-transport server half. Omit in v0 core (frames are
-   * dropped until the reference transport lands — an ADR 88 Future direction).
+   * dropped until a reference transport lands).
    */
   readonly downlinkSink?: (ref: MediaSessionRef, frame: MediaFrame) => void | Promise<void>;
 }

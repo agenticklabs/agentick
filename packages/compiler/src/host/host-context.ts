@@ -13,8 +13,6 @@
  * on descendants. The host config reads those props in
  * `getChildHostContext` and produces a new `HostScope` via
  * `withFormatter` for the subtree.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer A
  */
 
 import type { FormatPurpose, FormatterRef } from "@agentick/spec";

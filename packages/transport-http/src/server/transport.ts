@@ -1,6 +1,6 @@
 /**
  * `httpServerTransport(config)` — the {@link ServerTransport} wrapper over
- * {@link httpServer} (ADR 84 §2).
+ * {@link httpServer}.
  *
  * `httpServer` mounts on a caller-supplied Node `http.Server` (it attaches an
  * `on("request")` handler and never binds a port itself). The transport wrapper
@@ -16,8 +16,6 @@
  * listener (every `request` listener fires per request, so a 404 would
  * double-respond). The `{ port }` branch passes `ownsServer: true`: it owns the
  * listener, so a non-matching request is safely 404'd.
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import { createServer, type Server as NodeHttpServer } from "node:http";
@@ -33,7 +31,7 @@ export interface HttpServerTransportPortConfig extends Omit<
   readonly port: number;
   /**
    * Bind address for the created server. Default: `127.0.0.1` (loopback only)
-   * — the security boundary (STATUS A2 §4c). Widen to a public interface
+   * — the security boundary. Widen to a public interface
    * (`0.0.0.0` / a specific NIC) deliberately, behind a reviewed auth story.
    */
   readonly host?: string;

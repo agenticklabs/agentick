@@ -1,5 +1,5 @@
 /**
- * `generateObject()` — typed structured output over any adapter (#184).
+ * `generateObject()` — typed structured output over any adapter.
  *
  * Sets `responseFormat: { type: "json_schema" }` from a Standard Schema
  * (the same currency the command registry uses), runs a single-shot
@@ -30,8 +30,8 @@
  * `@agentick/spec` — extracted so the eventual session-tier
  * structured-output path can reuse the exact same text→typed pipeline.
  *
- * // TODO(trail-object-repair): compose a repair strategy (#179's
- * // repair-hook shape) — on parse/validation failure, one cheap-model
+ * // TODO(trail-object-repair): compose a repair strategy (a repair
+ * // hook) — on parse/validation failure, one cheap-model
  * // repair round before throwing.
  * // trail-response-format-send: the declarative `SendInput.responseFormat`
  * // directive landed at the session tier (`@agentick/session`). The

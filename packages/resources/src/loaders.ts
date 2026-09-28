@@ -1,8 +1,7 @@
 /**
- * `ResourceLoader` — `Loader<ResourceLoaderItem>` factories (data-layer plan
- * Phase 5 run #9). The **durable source resources lacks today**: a read-only
- * source (array / module / DB / fs) that FEEDS the store with declarations and
- * the harness sidecar with resolvers.
+ * `ResourceLoader` — `Loader<ResourceLoaderItem>` factories. The durable
+ * source for resources: a read-only source (array / module / DB / fs) that
+ * FEEDS the store with declarations and the harness sidecar with resolvers.
  *
  * A loaded item carries BOTH halves of the split — the serializable
  * {@link import("@agentick/spec").ResourceDeclarationRecord} (→ the store) AND the
@@ -21,7 +20,6 @@
  * (`register("proxy://…", () => fetch(…))`) — the resolver, not the source, is
  * where the network lives.
  *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  * @see packages/prompts/src/loaders.ts
  */
 

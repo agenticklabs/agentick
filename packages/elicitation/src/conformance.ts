@@ -338,7 +338,7 @@ export function runElicitationHarnessConformance(factory: ElicitationConformance
       }
     });
 
-    it("wire payload carries `relatedTaskId` when the request sets it (#173)", async () => {
+    it("wire payload carries `relatedTaskId` when the request sets it", async () => {
       // Per-task UI surfaces (devtools task panels, agentick-react
       // task hooks) filter elicits by `payload.relatedTaskId`. The
       // contract is: whatever a caller passes on the request lands
@@ -366,7 +366,7 @@ export function runElicitationHarnessConformance(factory: ElicitationConformance
       }
     });
 
-    it("wire payload omits `relatedTaskId` when the request does not set it (#173)", async () => {
+    it("wire payload omits `relatedTaskId` when the request does not set it", async () => {
       const shell = await factory({ harnessId: "elic-no-related-task-1" });
       try {
         const envP = shell.nextEnvelope();

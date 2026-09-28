@@ -12,8 +12,6 @@
  * Session affinity via the `Mcp-Session-Id` header per MCP convention.
  *
  * Uses universal `fetch` (Node 22+, browser, Bun, Deno, edge).
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { ClientTransport, JsonRpcFrame, TransportCapabilities } from "@agentick/spec";
@@ -72,7 +70,7 @@ class HttpTransport extends BaseClientTransport {
   private notificationAbort: AbortController | null = null;
   /**
    * Per-process CSRF token issued by the server on the bootstrap handshake
-   * (the GET notification-stream open, STATUS A2 §4c). Echoed in the custom
+   * (the GET notification-stream open). Echoed in the custom
    * {@link CSRF_HEADER} on every mutation (POST / DELETE). `null` until the
    * stream opens or the server does not require CSRF.
    */

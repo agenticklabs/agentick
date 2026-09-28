@@ -1,12 +1,10 @@
 /**
  * `@agentick/timeline/testing` — stub factory for tests.
  *
- * Per ADR 27, each harness package ships its own `/testing` subpath
+ * Each harness package ships its own `/testing` subpath
  * with a stub factory. Adopters compose their test bridges by importing
  * from each harness's testing subpath, or use the convenience
  * `fakeBridges()` from `agentick/testing`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -25,7 +23,7 @@ import { TimelineHarness, type TimelineHarnessOptions } from "../harness.js";
  * written back to the store.
  *
  * `options` threads through to the harness constructor — pass `{ store }` /
- * `{ writePolicy }` (ADR 49) to exercise durable-backing behavior.
+ * `{ writePolicy }` to exercise durable-backing behavior.
  */
 export function stubTimelineHarness(
   initial: readonly TimelineEntry[] = [],

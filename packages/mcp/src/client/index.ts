@@ -17,7 +17,7 @@ export {
   type McpSpecEra,
   type McpToolDescriptor,
   type ReconnectPolicy,
-  // Wave 2 (#146) — resources / prompts / completion / sampling / roots / logging
+  // resources / prompts / completion / sampling / roots / logging
   type McpSamplingHandler,
   type McpRoot,
   type McpRootsSource,

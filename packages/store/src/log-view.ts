@@ -14,7 +14,7 @@
  * tick loop. `LogView` is that machine, extracted verbatim and made generic
  * over the entry type `T`.
  *
- * ## One in-memory tier — the projection; the log lives in the store (§2.7)
+ * ## One in-memory tier — the projection; the log lives in the store
  *
  *   - **the log** — durable, append-only, and held ONLY by the {@link LogStore}.
  *     {@link append} writes it (per the write policy); once an entry lands it
@@ -44,14 +44,13 @@
  * view is Promise-shaped and never reads ambient context. The ctx passed to
  * {@link append} is captured for the pump batch it kicks.
  *
- * ## Genesis is the caller's (ADR 93)
+ * ## Genesis is the caller's
  *
  * The view does NOT read the store to initialize itself. {@link seed} installs
  * entries the consuming harness's `hydrate(ctx)` seam produced — the whole log,
  * a bounded tail, a journal fold, synthetic ephemera. The view holds the machine;
  * the harness owns the policy.
  *
- * @see docs/proposals/v2/data-layer-plan.md
  * @see View — the collection-archetype sibling projection.
  * @verifiedBy packages/store/src/__tests__/log-view.spec.ts
  */
@@ -230,7 +229,7 @@ export class LogView<T> {
   }
 
   /**
-   * SEED the projection from supplied entries — the genesis path (ADR 93).
+   * SEED the projection from supplied entries — the genesis path.
    *
    * The caller decides WHAT the view opens on (the whole durable log, a bounded
    * tail, a journal fold, synthetic ephemera): genesis authority belongs to the
@@ -243,7 +242,7 @@ export class LogView<T> {
    *
    * Replaces the projection with `entries`, bumps the version, refreshes the
    * snapshot, and pings once. The durable log itself lives in the STORE — the
-   * view holds no second copy of it (data-layer §2.7).
+   * view holds no second copy of it.
    */
   seed(entries: readonly T[] | readonly SeqTagged<T>[]): void {
     this._seqs.clear();

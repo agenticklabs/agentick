@@ -1,7 +1,7 @@
 /**
  * Dispatch provenance — maps the dispatch DOOR ({@link DispatchContext.via})
  * to the {@link OperationOrigin} stamped on the command's Operation at its
- * gate (ADR 51 §5/§6).
+ * gate.
  *
  * A declared command stamps origin at the gate; the tool executor's public
  * `dispatch` method is that gate for in-process dispatches. The mapping is
@@ -9,7 +9,7 @@
  *
  *   - `via: "model"`    → origin `"model"` — a model-originated tool call.
  *     Inside the process it is intentionally UNTRUSTED: the capability-policy
- *     subject (ADR 51 §5/§6). The loop executor's tool-call path dispatches
+ *     subject. The loop executor's tool-call path dispatches
  *     with `via: "model"`, so every model-driven dispatch is journaled with
  *     `origin: "model"`.
  *   - `via: "dispatch"` → origin `"host"` — a direct in-process call by the
@@ -20,8 +20,6 @@
  * delivered over the inbox is stamped by its delivering gate (`msg.origin ??
  * "inbox"`) in `BaseHarness.invokeRegisteredCommand`, because origin names the
  * GATE the operation entered through, not the `via` the payload claims.
- *
- * @see docs/proposals/v2/blueprint/51-declared-commands.md
  */
 
 import type { DispatchContext, OperationOrigin } from "@agentick/spec";

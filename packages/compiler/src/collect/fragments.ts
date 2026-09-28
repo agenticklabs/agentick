@@ -5,8 +5,6 @@
  * element instance, and folds the resulting fragments into a
  * `RenderedTree`. This split keeps the collector small (~50 lines of
  * dispatch) and primitive logic local (one contributor per JSX type).
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer B
  */
 
 import type {
@@ -34,7 +32,7 @@ export type EntryFragment =
   | { readonly kind: "context-entry"; readonly entry: MessageEntry }
   /**
    * A `<section>`'s content blocks — one `sectionNode` carrier holding the
-   * section's structure, still unlowered (ADR 94). NOT an entry: where these
+   * section's structure, still unlowered. NOT an entry: where these
    * land is the CONTAINER's call — spliced into the content of the
    * `<message>` that contains them, or, at entry level, wrapped in an
    * anonymous `role: "grounding"` message at this tree position. WHICH
@@ -92,8 +90,6 @@ type OtherFragment =
    * coalesces contiguous semantic-node + text contributions into a
    * single `TextBlock` (with `semanticNode` sidecar). Native ContentBlock
    * fragments (Image, Code, etc.) break the run.
-   *
-   * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D5
    */
   | { readonly kind: "semantic-node"; readonly node: SemanticNode };
 

@@ -3,7 +3,7 @@
  *
  * Compiles a `ReactNode` to `RenderedTree` via `compileTemplate` and hands
  * back the tree's context entries unchanged: `ContextSpec.entries` is already
- * `MessageEntry[]` in authoring order (ADR 94), so there is nothing left to
+ * `MessageEntry[]` in authoring order, so there is nothing left to
  * project. A `<Section>` lowers into the content of whatever message contains
  * it; free-floating it arrives as its own `role: "grounding"` entry.
  *

@@ -1,10 +1,10 @@
 /**
- * `liveWireExtension` — the `live/*` control-plane `WireExtension` (ADR 88).
+ * `liveWireExtension` — the `live/*` control-plane `WireExtension`.
  *
  * The client→server control commands of a live session ride the existing
- * Agentick wire (ADR 46): `live/start` opens a stream, `live/stop` ends it,
+ * Agentick wire: `live/start` opens a stream, `live/stop` ends it,
  * `live/interrupt` signals barge-in. Server→client events (transcripts, state)
- * ride ADR 33 channels; the media plane rides the separate `MediaTransport`
+ * ride channels; the media plane rides the separate `MediaTransport`
  * sidecar. Mirror of `tasksWireExtension`.
  *
  * Session resolution mirrors `tasksWireExtension`: iterate the gateway's apps,
@@ -13,11 +13,10 @@
  * **Registration is OPTIONAL, not built-in.** `live` is an optional extension
  * (like sandbox / mcp), so this is NOT added to `builtinWireExtensions`. The
  * adopter registers it via `withLive()`'s `ExtensionBundle.wire` (distributed to
- * the ADR 46 registry by `createGateway({ extensions })`) or by passing it in
+ * the wire registry by `createGateway({ extensions })`) or by passing it in
  * `wireExtensions` directly.
  *
  * @see packages/tasks/src/wire.ts
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  * @verifiedBy packages/live/src/__tests__/wire.spec.ts
  */
 

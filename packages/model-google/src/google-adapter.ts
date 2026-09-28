@@ -1,6 +1,6 @@
 /**
- * `google(model?, options?)` — the Gemini `LanguageModelAdapter`
- * (ADR 52), backed by the `@google/genai` SDK. Supports the Gemini
+ * `google(model?, options?)` — the Gemini `LanguageModelAdapter`,
+ * backed by the `@google/genai` SDK. Supports the Gemini
  * Developer API (apiKey path) and Vertex AI (project/location/auth
  * path).
  *
@@ -16,8 +16,6 @@
  * - `thoughtsTokenCount` + `cachedContentTokenCount` usage surfacing
  * - Synthesized block boundaries (Gemini chunks carry none) — see
  *   `mapChunk`
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import {
@@ -160,8 +158,6 @@ export interface GoogleAdapterOptions {
    *
    * The framework ships NO prices: without a card the tick is UNPRICED,
    * which rolls up as explicitly unpriced rather than as zero.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.2
    */
   readonly rates?: RateCard;
   /**
@@ -1539,7 +1535,7 @@ function mapFinishReason(
  * The four finish reasons that mean *the model tried to call a tool and Google
  * rejected the attempt*. Not a stop reason: these never reach
  * {@link mapFinishReason}, because both entry points raise
- * {@link MalformedModelOutput} first (ADR 99 slice 1).
+ * {@link MalformedModelOutput} first.
  */
 function isMalformedToolCallReason(reason: FinishReason | string | null | undefined): boolean {
   return (

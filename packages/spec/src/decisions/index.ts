@@ -1,5 +1,5 @@
 /**
- * Question constructors for the decision-model family (ADR 112) — the SDK's
+ * Question constructors for the decision-model family — the SDK's
  * own argument order, so a call site reads the same with either import.
  */
 

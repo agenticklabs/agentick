@@ -11,8 +11,6 @@
  *
  * Two users prove the abstraction: tool confirmation (refactored onto
  * it) and `session.request(...)` for app-level RPC.
- *
- * @see docs/proposals/v2/IMPLEMENTATION-PLAN.md (block 5 — request/response primitive)
  */
 
 import { Deferred, Effect, Fiber } from "effect";
@@ -57,8 +55,7 @@ export interface RegisterOptions<TSnapshot = unknown> {
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
   /**
-   * Projectable pending-state snapshot for this request (§6.1, the Design-B
-   * watch-list). Retained ALONGSIDE the pending Deferred for exactly as long as
+   * Projectable pending-state snapshot for this request. Retained ALONGSIDE the pending Deferred for exactly as long as
    * the request is in flight, then evicted atomically with it (same
    * `Effect.ensuring` that removes the Deferred). A channel-snapshot provider
    * reads it back via {@link RequestResponseRegistry.pending} to seed a fresh
@@ -94,7 +91,7 @@ export interface RegisteredRequest<TResp> {
 export class RequestResponseRegistry<TResp = unknown, TSnapshot = unknown> {
   private readonly pending = new Map<string, Deferred.Deferred<TResp, RequestError>>();
   /**
-   * Projectable pending-state, keyed by correlationId (§6.1). Populated only
+   * Projectable pending-state, keyed by correlationId. Populated only
    * for requests registered WITH a `snapshot`; an entry lives exactly as long
    * as its Deferred (evicted in the same `Effect.ensuring`). Insertion order is
    * preserved, so {@link pendingSnapshots} enumerates asks oldest-first.
@@ -240,7 +237,7 @@ export class RequestResponseRegistry<TResp = unknown, TSnapshot = unknown> {
 
   /**
    * Enumerate the projectable snapshots of every in-flight request registered
-   * WITH a `snapshot` (§6.1 — the read-side projection). Oldest-first
+   * WITH a `snapshot` (the read-side projection). Oldest-first
    * (insertion order). This is the pending-state a channel-snapshot provider
    * folds into the opening frame a mid-ask subscriber receives; the registry
    * already holds the truth, this merely reads it out. Requests registered

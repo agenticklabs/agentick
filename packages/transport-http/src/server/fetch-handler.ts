@@ -1,5 +1,5 @@
 /**
- * `fetchServerTransport(options)` — the EMBEDDED gateway entry door (C4.5).
+ * `fetchServerTransport(options)` — the EMBEDDED gateway entry door.
  * A {@link ServerTransport} whose wire is a web-standard `(req: Request) =>
  * Promise<Response>`, mountable inside any fetch-native HTTP framework (Hono,
  * Nitro, Next.js route handlers, Bun/Deno servers, or Node via a framework's
@@ -22,8 +22,8 @@
  * The `handler` is constructed BEFORE the gateway exists (so the adopter can
  * mount it in their framework's route table at setup time) and closes over a
  * host slot that `transport.listen(host)` fills — the one thing only the
- * gateway can supply (ADR 84 §2: wire config binds at construction, the host
- * at listen). Requests that arrive before `listen()` or after `close()` get an
+ * gateway can supply (wire config binds at construction, the host at
+ * listen). Requests that arrive before `listen()` or after `close()` get an
  * honest `503` (pre-listen traffic is a host-app ordering bug, never a silent
  * queue).
  *
@@ -54,9 +54,6 @@
  * the adopter attests their host framework gates access, and requests then
  * run as the local pole (silent relaxation is the opencode CVE class, so it
  * must be named).
- *
- * @see docs/proposals/v2/north-star.md — the embedded-mode block (C4.5)
- * @see docs/proposals/v2/STATUS.md — ROADMAP C4.5
  */
 
 import {
@@ -86,7 +83,7 @@ import { SERVER_DESCRIPTOR } from "./descriptor.js";
 /**
  * The resolved caller identity the host's auth hands us — the SAME shape as
  * every other ingress edge stamps ({@link IngressIdentity}): `principal`
- * (ADR-48 event stamping), `user` (the adopter-shaped `RuntimeContextUser`,
+ * (event stamping), `user` (the adopter-shaped `RuntimeContextUser`,
  * `ctx.user` everywhere), `scopes` (fed to the authorizer). NEVER tokens —
  * token material stays in the adopter's `identity` callback; only the
  * resolved identity crosses into dispatch.
@@ -607,7 +604,7 @@ function acquire(
  * The structural slice of a web `Request` the security policy reads. `socket`
  * is deliberately absent: an embedded handler has no TCP peer to inspect, so
  * forwarded-header trust is inert (the adopter's framework owns the network
- * boundary — the C4.5 trust handoff).
+ * boundary — the embedded trust handoff).
  */
 function toWebRequestLike(req: Request): WebRequestLike {
   const headers: Record<string, string> = {};

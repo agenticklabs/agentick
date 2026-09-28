@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute the elicitation surface to the client `SessionHandle`.
+ * Contribute the elicitation surface to the client `SessionHandle`.
  *
  * Importing `@agentick/elicitation/client` both TYPES the slot
  * (`declare module`) and REGISTERS the runtime factory, so the

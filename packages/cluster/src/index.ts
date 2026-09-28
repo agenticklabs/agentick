@@ -7,9 +7,9 @@
  *     {@link ClusterPartitioning}, {@link DurableJournal},
  *     {@link ClusterCodec})
  *   - The materialized {@link Cluster} value and its {@link ClusterFactory}
- *     shape (per ADR 31's `Factory<R, P>` primitive)
- *   - `defineClusterX(impl)` adapter-authoring helpers (Phase 2)
- *     and `defineCluster(spec)` top-level factory (Phase 2)
+ *     shape (the `Factory<R, P>` primitive)
+ *   - `defineClusterX(impl)` adapter-authoring helpers
+ *     and `defineCluster(spec)` top-level factory
  *
  * Does NOT provide:
  *   - Transport implementations — those ship as separate adapter
@@ -17,9 +17,6 @@
  *     `@agentick/cluster-redis`, `@agentick/cluster-nats`).
  *   - Wire serialization other than JSON — additional codecs ship
  *     as `@agentick/cluster-codec-msgpack`, etc.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md
- * @see docs/proposals/v2/blueprint/11-cluster.md
  */
 
 // ────────── Shared protocol types ──────────

@@ -1,5 +1,5 @@
 /**
- * Wave 2 (#146) — client protocol completeness conformance.
+ * Wave 2 — client protocol completeness conformance.
  *
  * Stands up a REAL in-memory MCP `Server` (SDK) with resource / prompt
  * / completion / sampling / roots / logging handlers wired, pairs it to
@@ -351,7 +351,7 @@ describe("wave2 client — roots", () => {
     expect(second.roots).toEqual([{ uri: "file:///v2" }]);
   });
 
-  // ADR 65 — the "roots works standalone" guarantee: a static list AND a
+  // the "roots works standalone" guarantee: a static list AND a
   // plain provider fn are served on `roots/list` with NO sandbox anywhere
   // in the graph. The sandbox is the FLAGSHIP source, never a prerequisite.
   it("serves roots standalone — static list and provider fn, no sandbox in the graph", async () => {

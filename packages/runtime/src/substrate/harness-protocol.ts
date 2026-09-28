@@ -3,13 +3,11 @@
  * concrete harness surface uses to project its Effect-canonical operation bodies
  * onto the Promise / AsyncStream shapes application code consumes.
  *
- * Extracted from `base-harness.ts` (A2.4) as a NEUTRAL leaf module so both
+ * A NEUTRAL leaf module so both
  * {@link BaseHarness} and `command-runner.ts` can import them without a cycle
  * (the runner produces the public command faces, which are exactly these
  * projections). Neither function touches harness state — they are pure bridges
  * over a caller-supplied Effect.
- *
- * @see docs/proposals/v2/blueprint/77-effect-spine.md
  */
 
 import { Cause, Effect, Exit, Fiber, ManagedRuntime, Option, Queue, Runtime } from "effect";
@@ -28,7 +26,7 @@ import type { AsyncStream } from "@agentick/spec";
  * Defects (interrupts, unhandled throws) reject with a normal `Error`
  * carrying `Cause.pretty(cause)`.
  *
- * Optionally runs on a caller-provided `ManagedRuntime` (ADR 78) instead of
+ * Optionally runs on a caller-provided `ManagedRuntime` instead of
  * the default runtime — this is how the app-/node-scoped telemetry runtime
  * gets its tracer onto the substrate's `Effect.withSpan` annotations. When
  * `runtime` is omitted the behavior is identical to before (default runtime),
@@ -63,8 +61,6 @@ export async function runHarnessProtocol<R>(
  * The Exit is normalized exactly as in {@link runHarnessProtocol}, so the
  * rejection reason is the body's own typed error and error identity survives
  * the crossing (`instanceof` / `_tag` checks downstream still hold).
- *
- * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md §Slice A
  */
 export async function runHarnessProtocolOn<R>(
   runtime: Runtime.Runtime<never>,
@@ -78,7 +74,7 @@ export async function runHarnessProtocolOn<R>(
  * Bridge a streaming operation's Effect-canonical form to the JS
  * {@link AsyncStream} facade — the streaming sibling of
  * {@link runHarnessProtocol}, and the singular concept behind EVERY
- * streaming edge (ADR 77).
+ * streaming edge.
  *
  * The canonical form is a **sink-fold**: `build(sink)` returns the Effect
  * that drives the work once, invoking `sink(item)` per emitted item and

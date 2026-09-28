@@ -66,7 +66,7 @@ export interface ToolCallRequestPayload {
 
 /**
  * The client's answer to a `requiresResponse` tool-call request — the
- * ADR 70 result currency (`string` | `ContentBlock[]` | envelope). The
+ * result currency (`string` | `ContentBlock[]` | envelope). The
  * executor runs it through `normalizeToolResult`, so a bare array/string
  * is accepted. Delivered back as a `request-response` inbox envelope
  * keyed by the request's correlationId.
@@ -75,7 +75,7 @@ export type ToolCallResponse = ToolResultInput;
 
 /**
  * One outstanding CLIENT-HANDLED tool call awaiting a response, as it appears
- * in the channel's opening SNAPSHOT frame (§6.1 — the Design-B watch-list).
+ * in the channel's opening SNAPSHOT frame (the watch-list model).
  * Carries the fields a subscriber lifts off a LIVE relay delta
  * (`metadata.correlationId` / `.replyTo`, the wire `payload`), so a client
  * seeding from the snapshot reconstructs a pending call identical to a live
@@ -89,7 +89,7 @@ export interface PendingToolCall {
 }
 
 /**
- * Opening frame of the `tool_call` request channel (§6.1 / the K8s watch-list
+ * Opening frame of the `tool_call` request channel (the K8s watch-list
  * model, twin of the elicitation snapshot frame). A fresh subscriber receives
  * this FIRST — every client-handled call currently awaiting a response —
  * before any live delta, so a client that connects mid-call renders the

@@ -3,10 +3,9 @@
  *
  * The client-side timeline is `fold(session event stream)` — NOT a bespoke
  * channel, NOT a read RPC. Every `timeline.append(...)` runs through the
- * harness command path (ADR 51): the declared verb `"timeline:append"` maps
+ * harness command path: the declared verb `"timeline:append"` maps
  * to the emitted op-name `"timeline:command:append"` (the
- * `<surface>:command:<rest>` derivation — see `../protocol/command.ts` §op-name
- * root), and the `requested`-phase envelope of that lifecycle carries the
+ * `<surface>:command:<rest>` derivation), and the `requested`-phase envelope of that lifecycle carries the
  * operation's INPUT as `envelope.payload` — the {@link TimelineAppendInput}
  * `{ entries }`. That is the ONE envelope that carries the appended entries
  * (the `terminal` phase carries only the void `result`), so the fold selects
@@ -15,9 +14,6 @@
  * This module is the SUBSCRIBER side — the one query a client-side timeline
  * fold needs — mirroring `channelEventQuery()` (`./channels.ts`) and
  * `logEventQuery()` / `progressEventQuery()` (`./signals.ts`).
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  */
 
 import type { EventQuery } from "./events.js";
@@ -53,7 +49,7 @@ export const TIMELINE_COMPACT_EVENT_NAME = "timeline:command:compact" as const;
  * Subscriber-side query selecting the append events that carry entries for a
  * session. Narrows to the `requested` phase — the ONLY phase whose
  * `envelope.payload` is the {@link TimelineAppendInput} `{ entries }` (the
- * argument-bound phase, per the blueprint phase contract). Combine with a
+ * argument-bound phase). Combine with a
  * `SubscriptionScope` (e.g. `{ kind: "session", id }`) at the
  * `transport.subscribe` call to narrow to one session.
  *

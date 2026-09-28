@@ -1,5 +1,5 @@
 /**
- * `runKillResumeAcceptance` — the ADR 49 "open-or-rehydrate" acceptance
+ * `runKillResumeAcceptance` — the "open-or-rehydrate" acceptance
  * suite, parameterized over a {@link TimelineStore} backing.
  *
  * This is the end-to-end proof that the framework's resume pipe works
@@ -33,8 +33,6 @@
  * process/replica opening the same durable state. (Memory: return the
  * same instance. fs: same `dir`. pg: same table + pool.) The suite calls
  * it once per "process".
- *
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  */
 
 import { Effect } from "effect";
@@ -64,7 +62,7 @@ import { SessionHarness } from "../harness.js";
 
 /**
  * The durable persisted log, read from the LIVE handle. The timeline is
- * CheckpointCapable (checkpointing §3.2): it persists to its own store, which
+ * CheckpointCapable: it persists to its own store, which
  * is the only read surface there is — no value crosses the checkpoint seam.
  */
 function persistedOf(session: SessionHarness): readonly TimelineEntry[] {
@@ -180,7 +178,7 @@ class SpyLanguageModelExecutor extends FakeLanguageModelExecutor {
   }
 
   /**
-   * ADR 77 — the loop composes the `.fx` twins, NOT the public facades, so
+   * The loop composes the `.fx` twins, NOT the public facades, so
    * the capture must intercept there too (a facade override alone is
    * bypassed once internal calls go through `fx`). Mirrors the facade
    * overrides: `fx.project` captures the projected input; `fx.run`
@@ -322,7 +320,7 @@ export function runKillResumeAcceptance(opts: KillResumeAcceptanceOptions): void
     executor: FakeLanguageModelExecutor;
   }): Promise<Rig> => buildRig({ ...args, compiler: opts.compiler, agent: opts.agent });
 
-  suite(`kill-and-resume acceptance — ${opts.label} (ADR 49)`, () => {
+  suite(`kill-and-resume acceptance — ${opts.label}`, () => {
     it("real kill→resume: a completed turn survives a fresh open on the same backing", async () => {
       const sessionId = `kr-resume-${Math.random().toString(36).slice(2)}`;
 

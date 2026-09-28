@@ -7,8 +7,6 @@
  *
  * The wire is the language-agnostic contract; this is the TypeScript
  * surface on top.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { Observability, SpanContext } from "../data/observability.js";
@@ -34,8 +32,8 @@ import type { ClientReadiness, ClientState } from "./state.js";
 import type { ClientTransport } from "./transport.js";
 
 /**
- * Auth surface seed. ADR 34 widens this; for now it's `unknown` so the
- * type compiles without forcing ADR 34's shape.
+ * Auth surface seed. The auth value is `unknown` until a typed auth shape
+ * lands.
  */
 export interface ClientAuthSurface {
   current(): unknown;
@@ -93,8 +91,6 @@ export interface ClientProtocol {
    * Server identity + protocol version + connection id, populated by
    * the `initialize` handshake in `connect()`. `undefined` before
    * connect resolves and after disconnect.
-   *
-   * @see docs/proposals/v2/blueprint/46-wire-extensions.md §"Capability discovery"
    */
   readonly serverInfo: ServerInfo | undefined;
 
@@ -153,7 +149,7 @@ export interface ClientProtocol {
    * Subscribe to capability-set changes. Fires whenever the client
    * swaps its `capabilities` snapshot — after the initial handshake,
    * after a post-reconnect handshake, and after every inbound
-   * `notifications/capabilities/changed` refetch (#311).
+   * `notifications/capabilities/changed` refetch.
    *
    * Payload is the fresh snapshot (equivalent to `client.capabilities`
    * at the moment the listener fires). Cleared subscribers on `close()`.
@@ -224,7 +220,7 @@ export interface ClientProtocol {
    *
    * **Resolve-on-success only.** It does not resolve because an attempt
    * finished; it resolves because an attempt worked. A handshake that fails
-   * while the wire stays up leaves this pending and retries underneath (#263) —
+   * while the wire stays up leaves this pending and retries underneath —
    * the alternative, resolving anyway, is what let adopters `await` their way
    * into an open wire with empty capabilities and no stated reason.
    *

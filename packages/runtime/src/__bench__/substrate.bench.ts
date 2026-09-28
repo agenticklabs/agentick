@@ -1,9 +1,7 @@
 /**
  * Substrate hot-path benchmarks.
  *
- * Tracks the budgets documented in
- * `docs/proposals/v2/blueprint/17-open-questions.md` §Substrate
- * scalability + observability. Run with:
+ * Tracks the substrate hot-path budgets. Run with:
  *
  *   pnpm vitest bench --run packages/runtime/src/__bench__/substrate.bench.ts
  *

@@ -379,7 +379,7 @@ const stop = session.onProgress(
 
 The session does, at **tick end** — not the tree. A component runs during the render that produces the prompt whose size it wants to know, so it can only read the _previous_ request's count, and a fold does not change that number: the tick that triggered the fold had already sent the unfolded prompt. A trigger built in the tree folds the same thread twice. At tick end the measurement describes the request that just went out, and arrives exactly once.
 
-You configure the policy; the session asks for it through `strategy.shouldCompact(...)`, so the threshold lives in one place instead of being copied into a trigger. See [ADR 97](../../docs/proposals/v2/blueprint/97-measuring-the-request.md).
+You configure the policy; the session asks for it through `strategy.shouldCompact(...)`, so the threshold lives in one place instead of being copied into a trigger.
 
 #### Numbers that are functions
 

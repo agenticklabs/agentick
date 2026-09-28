@@ -2,7 +2,7 @@
  * Client-side elicitation resource handle — the far side of the
  * `session:channel:elicitation` request channel plus the
  * `session/respond_to_elicitation` reply command, on the unified `ClientHandle`
- * contract (B2 slice 3, `docs/proposals/v2/client-handles.md`).
+ * contract.
  *
  * `elicitationsHandle` folds the elicitation channel into the set of PENDING
  * asks and presents them as ITEM HANDLES: `list()` returns
@@ -12,7 +12,7 @@
  * SNAPSHOT frame (pending before this client connected — the live-only fix) or a
  * live request delta: ONE constructor, both sources. So a client connecting
  * mid-ask sees the outstanding prompt in `list()` and `list()[0].accept(value)`
- * round-trips exactly like a live one (north-star §1's dialog-button line).
+ * round-trips exactly like a live one.
  *
  * The contract:
  *   - CORE — `subscribe(cb)` (zero-arg store contract; fires when the pending set
@@ -23,7 +23,7 @@
  *     for code not holding an item handle (the item's `.accept`/… route the same
  *     wire path). Replying — by verb or by id — removes the ask from `list()`.
  *
- * Async iteration is REMOVED (principle #4 — no handle is `AsyncIterable`;
+ * Async iteration is REMOVED (no handle is `AsyncIterable`;
  * iterate BOUNDED things, observe UNBOUNDED ones). The frame feed survives only
  * internally, as the fold's input.
  *

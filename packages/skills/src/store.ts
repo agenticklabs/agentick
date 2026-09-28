@@ -1,6 +1,5 @@
 /**
- * Skill store — durable backing for the skills library (data-layer plan §6-C,
- * Phase 5 "the definition-library PURE floor").
+ * Skill store — durable backing for the skills library.
  *
  * A `Skill` is entirely serializable (name / description / content are strings,
  * tags a string array, metadata plain data), so — unlike knobs (values only,
@@ -12,8 +11,6 @@
  * store's `matchQuery` (the async `list(query)` path — hydrate, cross-process
  * adapters) and the harness's synchronous `search()` over its projection cache,
  * so the two can never drift.
- *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  */
 
 import type {

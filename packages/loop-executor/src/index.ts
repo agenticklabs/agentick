@@ -4,8 +4,6 @@
  * Orchestrates one agent execution by composing the compiler,
  * executor, and tool-executor harnesses through the canonical tick
  * loop.
- *
- * @see docs/proposals/v2/blueprint/05-loop-executor.md
  */
 
 export { LoopExecutorHarness } from "./harness.js";

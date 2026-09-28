@@ -2,7 +2,7 @@
  * Telemetry enrichment defaults (telemetry rung 1) — the cross-cutting POLICY
  * the `createApp({ telemetry })` switch registers when enrichment is ON.
  *
- * The division of labor (ADR 78): a harness OWNS its op's IDENTITY, the app
+ * The division of labor: a harness OWNS its op's IDENTITY, the app
  * owns cross-cutting POLICY.
  *   - Cheap, INPUT/SCOPE-derived identity (model id, tool name, tick index) is
  *     stamped by each harness's own `spanAttributes` override — ALWAYS-ON,
@@ -38,8 +38,6 @@
  * Every bag is an open `Record<string, unknown>` — a new dimension is a new
  * key, never a framework change. Adopter `attributes` keys are stamped verbatim
  * (their namespace, we don't police it).
- *
- * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
  */
 
 import { Effect, Layer } from "effect";

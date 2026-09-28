@@ -13,8 +13,6 @@
  * Each instance carries a stable `hostId` (assigned at create-time and
  * preserved across rerenders) and an inherited `HostScope` captured
  * from `getChildHostContext` at the moment of creation.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer A
  */
 
 import type { HostScope } from "./host-context.js";

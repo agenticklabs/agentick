@@ -9,7 +9,7 @@
  * index on {@link MessageMetadata} already permits the key; this type is
  * what makes it *typed* and *discoverable*).
  *
- * **Empty-seed, per ADR 27 (modular built-ins).** Mirroring the
+ * **Empty-seed.** Mirroring the
  * `HookBridges` / `ProviderOptions` / `EventScopeExtensions` pattern, the
  * spec ships an empty surface and platform packages contribute slots via
  * TypeScript module augmentation. The spec hardcodes no platform shape:
@@ -46,8 +46,7 @@
  * **MATERIALIZATION provenance uses the same seam.** A definition library that
  * puts rendered content into the timeline (prompts `invoke`, skills `run`) stamps
  * its own key with what it held when it acted — the declaration name, the
- * invoking `opId`, the adopter's declared `version`. Same convention, same seed;
- * see `docs/proposals/v2/materialization-provenance.md` §3.
+ * invoking `opId`, the adopter's declared `version`. Same convention, same seed.
  *
  * TODO(source-grammar): the task-wake path stamps `metadata.source` as the bare
  * STRING `"task-wake"` (`TASK_WAKE_SOURCE`, with a sibling `metadata.taskId`) —
@@ -67,16 +66,12 @@
  * **Provenance, NOT identity.** `MessageSource` answers "which surface /
  * handle did this arrive on"; it is *unauthenticated* transport
  * coordinates. It is deliberately distinct from `RuntimeContextUser`
- * (ADR 45, `@agentick/runtime`) — the authenticated actor a piece of
+ * (`@agentick/runtime`) — the authenticated actor a piece of
  * work runs *on behalf of*. A connector today stamps `MessageSource`
  * provenance while attributing the work to its construction-bound
  * service-account principal; the per-message authenticated actor is
- * backfilled when `interceptIngress` lands (ADR 34 / #302). Do not
+ * backfilled when `interceptIngress` lands. Do not
  * conflate the two: one is where it came from, the other is who it's for.
- *
- * @see docs/proposals/v2/blueprint/58-connectors.md §MessageSource
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
  */
 
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type

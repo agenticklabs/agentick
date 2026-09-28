@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.live` to the client `SessionHandle`.
+ * Contribute `session.live` to the client `SessionHandle`.
  *
  * Importing `@agentick/live/client` (which re-exports this) both TYPES the
  * slot (the `declare module` below) and REGISTERS the runtime factory, so

@@ -30,8 +30,6 @@
  *   - Block-level rendering: subscribe to `content` and `tool-call`
  *
  * No filtering-and-assembling required.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §Streaming
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -303,7 +301,7 @@ export type ToolDispatchStartEvent = {
    * Backlog F — the called tool is `internal` (`ToolAnnotations.internal`):
    * its activity is model-visible and client-hidden. Stamped on all three
    * dispatch events so a client can hide the call without a registry lookup;
-   * the delivery edge (§5) will drop the frame for connections that may not
+   * the delivery edge will drop the frame for connections that may not
    * see internal work.
    */
   readonly internal?: boolean;
@@ -401,7 +399,7 @@ export type TickStartEvent = {
   readonly type: "tick-start";
   readonly tickIndex: number;
   /**
-   * The index of the failed tick this one re-issues (ADR 99 slice 2). A failed
+   * The index of the failed tick this one re-issues. A failed
    * tick persists nothing, so the retry is an identical model request — a UI
    * collapses the failed attempt off this instead of rendering dead air.
    */
@@ -513,7 +511,7 @@ export type ResultStreamEvent = {
 // ============================================================================
 
 /**
- * ONE {@link ProgressUpdate} frame from the runtime signal family (ADR 64),
+ * ONE {@link ProgressUpdate} frame from the runtime signal family,
  * carried on the same stream as the turn's events.
  *
  * **Why it is here at all.** A turn's `events()` stream has TWO producers: the

@@ -1,12 +1,12 @@
 /**
- * Inbound client-roots ingest (ADR 65 — the server ← client direction).
+ * Inbound client-roots ingest (the server ← client direction).
  *
  * When a connecting client advertises the `roots` capability, the server
  * pulls its `file://` roots via `roots/list` after initialize and re-pulls
  * on `notifications/roots/list_changed`. The result is surfaced,
  * per-connection, on `ctx.mcp.clientRoots`.
  *
- * This is COMPOSITION, not a harness (ADR 65): the roots belong to the
+ * This is COMPOSITION, not a harness: the roots belong to the
  * connecting peer — the server only reads them; there is no local mount
  * state to own. The ingest is scoped to ONE connection (one SDK `Server`
  * instance), so connection A's roots can never appear on connection B's
@@ -16,14 +16,11 @@
  * or lying about its capability) NEVER propagates into a request path. The
  * current value simply stays at its last-known state (or `undefined`).
  *
- * TODO(#237-4b / ADR-65): roots-registry upgrade path — if a unified,
+ * TODO(roots-registry): upgrade path — if a unified,
  * inspectable, cross-source mount registry is ever needed, a RootsHarness
  * slots UNDER this seam: the ingest writes INTO it instead of onto a
  * per-connection holder, and a wire enumerate+subscribe surface is added.
- * The `current()` accessor + the ctx read survive unchanged. See ADR 65
- * for the trigger + rationale.
- *
- * @see docs/proposals/v2/blueprint/65-roots-as-projection.md
+ * The `current()` accessor + the ctx read survive unchanged.
  */
 
 import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";

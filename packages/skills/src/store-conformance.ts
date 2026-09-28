@@ -1,6 +1,5 @@
 /**
- * Conformance suite for {@link SkillStore} implementations (data-layer plan
- * §6-C, the definition-library archetype).
+ * Conformance suite for {@link SkillStore} implementations.
  *
  * Every adapter — the bundled {@link InMemorySkillStore}, a future
  * `@agentick/skills-store-postgres`, a filesystem source, any adopter store
@@ -119,7 +118,7 @@ export function runSkillStoreConformance(opts: SkillStoreConformanceOptions): vo
       });
 
       /**
-       * `version` is a DECLARED CONTRACT, not an incidental field (#249). It is
+       * `version` is a DECLARED CONTRACT, not an incidental field. It is
        * the string the run's provenance stamp copies verbatim into the timeline,
        * so "which revision of this skill produced this message" is answerable
        * from the entry alone — and that answer is only as good as the store's

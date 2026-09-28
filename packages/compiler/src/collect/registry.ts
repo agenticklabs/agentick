@@ -2,8 +2,7 @@
  * ContributorRegistry — type-keyed lookup for the collector.
  *
  * Built-in registrations live in `built-ins.ts`. Users register
- * additional contributors via `harness.registerContributor(...)` (added
- * in Phase 3.10).
+ * additional contributors via `harness.registerContributor(...)`.
  */
 
 import type { Contributor } from "./contributor.js";

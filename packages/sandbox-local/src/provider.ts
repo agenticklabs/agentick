@@ -1,5 +1,5 @@
 /**
- * `localProvider` — the reference {@link SandboxProvider} (ADR 59).
+ * `localProvider` — the reference {@link SandboxProvider}.
  *
  * `create()` detects the host's isolation capability and selects a jail
  * strategy (darwin→seatbelt, linux→bwrap/unshare, else→honest passthrough),
@@ -12,10 +12,8 @@
  * ceiling — the provider just does the work.
  *
  * `restore` is intentionally absent: no local checkpoint exists, and the
- * bridge only ever calls `create` (TODO(#223) — hibernate/restore deferred
- * to a remote/CRIU-style provider, per ADR 59).
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
+ * bridge only ever calls `create` (TODO — hibernate/restore deferred
+ * to a remote/CRIU-style provider).
  */
 
 import { randomBytes } from "node:crypto";
@@ -37,7 +35,7 @@ export interface LocalProviderConfig {
   /**
    * Isolation strategy. `"auto"` (default) picks the strongest jail the host
    * supports. An explicit strategy the host cannot honor THROWS at `create`
-   * (never silently downgrades to passthrough — ADR 59).
+   * (never silently downgrades to passthrough).
    */
   readonly strategy?: SandboxStrategy | "auto";
   /** Egress proxy configuration (port binding, audit hooks). */

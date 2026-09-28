@@ -1,12 +1,10 @@
 /**
- * OperationRunner (ADR 19/76/83 + Tier 2) — the operation-execution substrate
- * as a standalone, per-harness deployable instance.
+ * OperationRunner — the operation-execution substrate as a standalone,
+ * per-harness deployable instance.
  *
- * A2.4 extracted the command-DECLARATION layer ({@link createCommandRunner});
- * it left the operation-EXECUTION layer (the heavy path everything downstream of
- * a manufactured {@link Operation} routes through) fused to {@link BaseHarness},
- * earmarked as this Tier-2 `createOperationRunner`. This module completes the
- * split: it owns the phase contract, idempotency replay, the interceptor
+ * The command-DECLARATION layer is {@link createCommandRunner}; this module is
+ * the operation-EXECUTION layer (the heavy path everything downstream of a
+ * manufactured {@link Operation} routes through). It owns the phase contract, idempotency replay, the interceptor
  * cascade, identity stamping, journaling/bus routing, and the terminal
  * machinery. `createCommandRunner` composes on top via the injected
  * {@link RunOperation} capability — one bound `runOperation` per harness.
@@ -19,14 +17,14 @@
  * because they are the CONSTRUCTION-TREE state that lives on the harness:
  *
  *   - {@link OperationRunnerDeps.interceptors} — the tier-2 (`.use`/`.guard`/
- *     `.hook`) + tier-3 (inherited, LIVE per ADR 83 §4) middleware snapshot.
+ *     `.hook`) + tier-3 (inherited, LIVE) middleware snapshot.
  *     Live inheritance (`interceptorParent`, the descendant Set, push-on-
  *     register) is inherently the harness's position in the construction tree;
  *     it CANNOT move to a per-op executor. The runner reads the assembled
  *     construction-tree list through this closure each op and composes the
  *     tier-4 FiberRef list (which it DOES own) outermost of it.
  *   - {@link OperationRunnerDeps.spanAttributes} — the harness's `protected`,
- *     override-designed `spanAttributes(op)` seam (ADR 78). Kept on the harness
+ *     override-designed `spanAttributes(op)` seam. Kept on the harness
  *     so the override point is preserved; the runner calls it via the closure.
  *
  * Each `createOperationRunner` call yields an isolated instance — the module
@@ -63,11 +61,6 @@
  * execution path. A harness's `get fx()` command proxy therefore still routes
  * through `CommandRunner.commandEffect` → this `runOperation`, unchanged by the
  * extraction.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §`BaseHarness`
- * @see docs/proposals/v2/blueprint/76-interceptor-tiers.md
- * @see docs/proposals/v2/blueprint/83-interceptor-collapse.md
- * @see docs/proposals/v2/STATUS.md — ROADMAP Tier 2 (createOperationRunner)
  */
 
 import { Effect, Tracer, type Runtime } from "effect";
@@ -153,7 +146,7 @@ export interface OperationRunner {
   /**
    * Build a {@link ProtocolEvent} from an operation — the identity stamp
    * (`opId`/`parentOpId`/`surface`, and the AUTHORITATIVE construction-bound
-   * `principal`, ADR 48). Shared by the heavy path (requested/before/terminal)
+   * `principal`). Shared by the heavy path (requested/before/terminal)
    * and the light path (`emitDelta`).
    */
   makeEvent(
@@ -165,7 +158,7 @@ export interface OperationRunner {
   /** Publish to bus + (conditionally) journal per {@link JournalingPolicy}. */
   publish(envelope: ProtocolEvent): Effect.Effect<void, JournalError, never>;
   /**
-   * The bus this fiber's emissions land on (ADR 102): the ambient per-call
+   * The bus this fiber's emissions land on: the ambient per-call
    * target when one is scoped, else the harness's own.
    */
   readonly emissionBus: Effect.Effect<EventBus, never, never>;
@@ -188,7 +181,7 @@ export interface OperationRunnerDeps {
   /** The declaring harness's event surface — the default `surface` on emitted events. */
   readonly surface: string;
   /**
-   * Construction-bound owning principal (ADR 48), stamped AUTHORITATIVELY onto
+   * Construction-bound owning principal, stamped AUTHORITATIVELY onto
    * every emitted event scope by {@link OperationRunner.makeEvent}. `undefined`
    * for principal-less deployments.
    */
@@ -216,18 +209,18 @@ export interface OperationRunnerDeps {
   readonly journal: OperationJournal;
   /** The event bus — every emitted envelope appends here. */
   readonly bus: EventBus;
-  /** Journaling policy (ADR — `DEFAULT_JOURNALING_POLICY` unless overridden). */
+  /** Journaling policy (`DEFAULT_JOURNALING_POLICY` unless overridden). */
   readonly policy: JournalingPolicy;
   /**
    * The harness's CONSTRUCTION-TREE interceptor snapshot (tier 2 own +
    * tier 3 inherited), assembled fresh per op. Injected as a closure because
-   * live inheritance (ADR 83 §4) is harness state the runner cannot own; the
+   * live inheritance is harness state the runner cannot own; the
    * runner composes the tier-4 call-scoped list (which it DOES own) outermost
    * of this. Ordered root-outermost (`[...inherited, ...own]`).
    */
   readonly interceptors: () => readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * The harness's overridable {@link OperationRunner} span attributes (ADR 78)
+   * The harness's overridable {@link OperationRunner} span attributes
    * — kept on the harness as a `protected` override seam and reached here via
    * this closure, so subclass overrides still take effect.
    */
@@ -236,7 +229,7 @@ export interface OperationRunnerDeps {
   ) => Readonly<Record<string, unknown>>;
   /**
    * Build the facet-decorated {@link InterceptorCtx} handed to this op's
-   * interceptor cascade (ADR 64/78/19/83) — the harness owns it because the
+   * interceptor cascade — the harness owns it because the
    * facets need harness-level deps (`emitLog`, the telemetry provider, the
    * bound `runOperation`). The runner captures the op runtime IN-FIBER (inside
    * the op span) and calls this so `ctx.trace` / `ctx.run` parent under the op;
@@ -450,8 +443,6 @@ class OperationRunnerImpl implements OperationRunner {
    * `=== originalError` identity check on the outer failure object will see a
    * different reference. Adopters who need such identity matching should reach
    * for `_tag` or `instanceof` instead.
-   *
-   * @see docs/proposals/v2/blueprint/17-open-questions.md §L5
    */
   private withOperationSpan<A, E>(
     op: Operation<unknown, unknown, unknown>,
@@ -568,7 +559,7 @@ class OperationRunnerImpl implements OperationRunner {
   }
 
   /**
-   * Map a guard-raised {@link OperationSignal} to its terminal (ADR 83).
+   * Map a guard-raised {@link OperationSignal} to its terminal.
    * `veto` → terminal `vetoed` + `OperationOutcomeError`; `replace` → terminal
    * `replaced` + success(`result`); `defer` → terminal `deferred` +
    * `OperationOutcomeError`. The interceptor-seam twin of the old before-phase
@@ -667,7 +658,7 @@ const NON_INHERITED_TRUNK_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Compose a child op's effective {@link EventScope} (ADR 92 §Slice A): the
+ * Compose a child op's effective {@link EventScope}: the
  * ambient fiber trunk's work-path + identity dimensions, overlaid by the op's
  * own declared scope. Undefined values on either side are dropped so a
  * declared-but-absent dim never erases the inherited one.
@@ -709,7 +700,7 @@ function matchOverride(
  * `OperationOutcomeError`. Veto / canceled / deferred / the replay path for
  * cached failed terminals use this error class so the caller can pattern-match.
  *
- * Class home is `@agentick/runtime` (ADR 41); referenced structurally by
+ * Class home is `@agentick/runtime`; referenced structurally by
  * the spec-side `SubstrateError` union. Subclass of {@link AgentickError} —
  * `err instanceof AgentickError` narrows to the framework-error root.
  */

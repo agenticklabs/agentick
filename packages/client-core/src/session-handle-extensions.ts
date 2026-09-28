@@ -1,5 +1,5 @@
 /**
- * Client sub-handle registry (ADR 87) — the client-side twin of the server's
+ * Client sub-handle registry — the client-side twin of the server's
  * `HookBridges` assembly. Harness `/client` packages call
  * {@link registerSessionHandleExtension} (a side-effect on import) to contribute a
  * typed sub-handle (`session.tasks`, `session.knobs`, …); `makeSessionHandle`
@@ -8,7 +8,6 @@
  * touched, and cached thereafter. Client-core stays agnostic — it holds the
  * registry, not the slots.
  *
- * @see docs/proposals/v2/blueprint/87-client-sub-handles.md
  * @verifiedBy packages/client-core/src/__tests__/session-handle-extensions.spec.ts
  * @verifiedBy packages/client-core/src/__tests__/sub-handle-import-diagnostics.spec.ts
  */

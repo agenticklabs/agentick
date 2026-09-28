@@ -1,5 +1,5 @@
 /**
- * The ops facet (ADR 19/76/83) — `ctx.run` + `ctx.runner`, the third and
+ * The ops facet — `ctx.run` + `ctx.runner`, the third and
  * fourth rungs of the observability→operation LADDER. Landed FLAT on every
  * ctx surface as a SIBLING of {@link import("./observability.js").Observability}
  * (kept separate so the observability facet stays honest — `run` is not a
@@ -35,12 +35,9 @@
  * checkpoint. Adopters coming from Restate/Inngest will assume `run`
  * memoizes: that on retry a completed step is skipped and its result
  * replayed. **It does not.** Re-invoking `ctx.run` re-executes `fn`. Durable
- * kill/resume rides the store protocols (ADR 49), not this. The journal entry
+ * kill/resume rides the store protocols, not this. The journal entry
  * shape (a standard requested/terminal envelope carrying the input) does not
  * PRECLUDE a future replay story, but none is built.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md
- * @see docs/proposals/v2/blueprint/83-interceptor-collapse.md
  */
 
 import type { Effect } from "effect";
@@ -102,7 +99,7 @@ export interface RunOptions {
 
 /**
  * The ambient {@link import("../protocol/index.js")} OperationRunner, exposed
- * on ctx as a **run-only view** (ADR 42 dichotomy — the live instance, not a
+ * on ctx as a **run-only view** (the live instance, not a
  * config blob). The escape hatch for when {@link RunOptions} is too small:
  * `ctx.runner.runOperation(op, body)` is the primitive undiluted — tier-4
  * call-scoped middleware included (it composes outermost of the fold), the
@@ -171,7 +168,7 @@ export interface Ops {
  * Off-path {@link Observability} + {@link Ops} facets, pre-seeded onto a
  * dispatch ctx that is built BEFORE its operation starts — so the ctx
  * satisfies its type at construction time. A host that routes the dispatch
- * through its op seam (`runWireDispatch`, ADR 64/78) OVERWRITES all five
+ * through its op seam (`runWireDispatch`) OVERWRITES all five
  * in-fiber with live facets bound to the op runtime.
  *
  * Two tempers, deliberately: `log`/`trace`/`metrics` are the shared frozen

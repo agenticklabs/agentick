@@ -1,6 +1,6 @@
 /**
- * `lambdaProvider` — a {@link SandboxProvider} backed by AWS Lambda MicroVMs
- * (ADR 60). The PROD remote runtime (local/docker are dev/staging).
+ * `lambdaProvider` — a {@link SandboxProvider} backed by AWS Lambda MicroVMs.
+ * The PROD remote runtime (local/docker are dev/staging).
  *
  * `create()` orchestrates the control plane, then hands off to the in-VM
  * agent:
@@ -22,12 +22,10 @@
  *     `runHookPayload`); the coarse VPC egress connector (if configured) is
  *     attached for the outer allow. NOT an error.
  *
- * `restore` is intentionally absent — the hibernate fast-follow (#223) adds
+ * `restore` is intentionally absent — the hibernate fast-follow adds
  * `suspend`/`resume`, `SandboxSnapshot = { microvmId }`, and the
  * retain-on-`destroy` choice. Lambda MicroVMs is the first provider that can
  * honestly checkpoint (native `suspend`/`resume` preserve memory + disk).
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import type {
@@ -154,7 +152,7 @@ interface ResolvedNetwork {
 }
 
 /**
- * Map the ADR 59 network policy onto Lambda's connectors + the in-VM proxy.
+ * Map the sandbox network policy onto Lambda's connectors + the in-VM proxy.
  * Unlike docker, a `NetworkRule[]` is SUPPORTED (domain enforcement in-VM).
  */
 function resolveNetwork(

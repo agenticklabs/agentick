@@ -38,7 +38,6 @@
  * The bridges this function provides are minimal — knob/state/timeline
  * slots are absent, the session bridge reports a stub identity.
  *
- * @see docs/proposals/v2/STATUS.md — ADR 39 compiler-experiment post-mortem
  * @see packages/compiler-react/src/harness/compiler-harness.ts
  *      (the full harness that this strips down)
  */

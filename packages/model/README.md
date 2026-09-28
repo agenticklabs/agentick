@@ -220,7 +220,7 @@ It closes open blocks, closes tool calls that never saw an explicit end, emits `
 
 One raise it makes for you: a tool call whose accumulated argument buffer is non-empty and unparseable throws `MalformedModelOutput` at finalize — the model's own garbage never silently becomes a `{}` dispatch, on any adapter, with no adapter code.
 
-### Error classification (ADR 99)
+### Error classification
 
 Everything downstream of an adapter — the failed-tick retry policy, `stopCause`, every log line and UI — reads one typed vocabulary, the `ExecuteError` family. Your provider's failure shapes map into it through ONE pure function:
 
@@ -285,11 +285,11 @@ Failover is per-adapter all the way down: each adapter runs its own `prepareRequ
 
 Three retry layers exist, each owning a different failure shape — a layer that defaults must assume the layers below already defaulted, so none of them overlap:
 
-| Layer                                                    | Owns                                                                            | Default                                                        |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Provider SDK (`clientOptions`)                           | 408/429/5xx with `Retry-After`-honoring backoff, per HTTP request               | ON — Anthropic/OpenAI SDKs retry twice; ai-sdk `maxRetries: 2` |
-| `withRetry`                                              | The same transient class, when the SDK default is not enough; stream START only | opt-in composition                                             |
-| Tick retry (`tickFailurePolicy`, session-level — ADR 99) | Failures no HTTP layer can replay: malformed model output, mid-stream death     | ON for `MalformedModelOutput`, once                            |
+| Layer                                           | Owns                                                                            | Default                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Provider SDK (`clientOptions`)                  | 408/429/5xx with `Retry-After`-honoring backoff, per HTTP request               | ON — Anthropic/OpenAI SDKs retry twice; ai-sdk `maxRetries: 2` |
+| `withRetry`                                     | The same transient class, when the SDK default is not enough; stream START only | opt-in composition                                             |
+| Tick retry (`tickFailurePolicy`, session-level) | Failures no HTTP layer can replay: malformed model output, mid-stream death     | ON for `MalformedModelOutput`, once                            |
 
 A 429 killing a run means the SDK's retries were exhausted — reach for `clientOptions.maxRetries` or `withRetry`, never `tickFailurePolicy`: the tick loop re-issues immediately (no backoff, no `Retry-After`), and a tick re-renders and re-bills full context — the right price for a garbage generation, the wrong one for "wait 800ms and resend." The inverse also holds: once a stream has produced a chunk, only the tick layer can retry it (`{ StreamFailed: 1 }` as policy), because no lower layer replays a started stream.
 

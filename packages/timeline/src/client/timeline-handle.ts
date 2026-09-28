@@ -1,8 +1,8 @@
 /**
  * `timelineHandle` — the client-side timeline resource handle, on the unified
- * `ClientHandle` contract (B2 slice 3, `docs/proposals/v2/client-handles.md`).
+ * `ClientHandle` contract.
  * The re-home of the free {@link timelineView} factory as the `session.timeline`
- * sub-handle (ADR 87) — the factory stays exported as the IMPL; this is the
+ * sub-handle — the factory stays exported as the IMPL; this is the
  * blessed path over it.
  *
  * The timeline handle is nouns + verbs over one session's conversation window:
@@ -10,16 +10,16 @@
  *   - {@link Enumerable} — `list()` is the current window (`readonly
  *     TimelineEntry[]`), `get(id)` looks a message entry up by `message.id`.
  *   - WINDOW verbs (LOCAL view mutations — no visual distinction from wire
- *     verbs, Q2 RESOLVED): `seed` (replace the window — the hydration line),
+ *     verbs): `seed` (replace the window — the hydration line),
  *     `prepend` (older history at the HEAD), `append` (optimistic/manual at the
  *     TAIL), `clear` (reset to empty).
  *   - READ RPC — `history({ fromSeq, toSeq, limit })` over the grant-gated
- *     `timeline/history` command (ADR 93): one cursored page of durable history,
+ *     `timeline/history` command: one cursored page of durable history,
  *     seq-tagged, no view mutation. `loadOlder(limit?)` is its stateful sugar —
  *     it opens on the log's TAIL, walks BACKWARD by `toSeq`, and splices each
  *     page at the HEAD.
  *
- * ## Two postures (both first-class — §5b)
+ * ## Two postures (both first-class)
  *
  * - **Posture A — the handle IS your state**: bind a UI directly to
  *   `list()`/`subscribe()`; the quick-app path.
@@ -75,7 +75,7 @@ export interface TimelineCommandClient {
   readonly transport: Pick<ClientTransport, "subscribe" | "request">;
 }
 
-/** Options for a minted timeline view (B2 slice 4) — `filter` only this slice. */
+/** Options for a minted timeline view — `filter` only. */
 export interface TimelineViewOpts {
   /**
    * Keep predicate applied to the shared window — e.g.
@@ -131,10 +131,10 @@ export interface TimelineHandle extends ClientHandle, Enumerable<TimelineEntry> 
    */
   loadOlder(limit?: number): Promise<LoadOlderResult>;
   /**
-   * Mint an ADDITIONAL concurrent view over the SAME window (B2 slice 4) — a
+   * Mint an ADDITIONAL concurrent view over the SAME window — a
    * filtered projection sharing this handle's ONE wire subscription (no second
    * `subscribe`). The minted view closes independently; closing the handle closes
-   * it too. Opts: `filter` only this slice (window ops stay on the handle).
+   * it too. Opts: `filter` only (window ops stay on the handle).
    */
   view(opts?: TimelineViewOpts): FilteredView<TimelineEntry>;
   /** Tear down the underlying timeline subscription (and every minted view). */

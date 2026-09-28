@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Executable entry for the in-VM sandbox-agent (ADR 60).
+ * Executable entry for the in-VM sandbox-agent.
  *
  * The microVM image's Dockerfile `CMD` runs this. It reads its configuration
  * from the environment (`run-microvm` delivers per-session env), starts the
@@ -9,8 +9,6 @@
  *   - `SANDBOX_AGENT_PORT` — bind port (default: 8080)
  *   - `SANDBOX_AGENT_HOST` — bind host (default: 0.0.0.0)
  *   - `SANDBOX_NET_RULES`  — JSON `NetworkRule[]` for domain-level egress
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import type { NetworkRule } from "@agentick/sandbox";

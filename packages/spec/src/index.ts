@@ -14,8 +14,7 @@
  *                          streaming, tool handler/result, `RuntimeContext`,
  *                          observability, stores.
  *   - `errors/`            the `AgentickError` root, its `_tag` registry, the
- *                          JSON codec, and the concrete per-domain classes
- *                          (ADR 41).
+ *                          JSON codec, and the concrete per-domain classes.
  *   - `protocol/`          the harness + substrate INTERFACES: journal / bus /
  *                          inbox, compiler, tool- and model- and loop-executor,
  *                          session, app, gateway, and one file per built-in and
@@ -45,11 +44,7 @@
  * Spec is also the AUGMENTATION target: `HookBridges`, `NamespaceSlots`, and
  * `ToolHandlerCtxExtensions` are seeded EMPTY here and filled by each harness
  * package via `declare module "@agentick/spec"` (the runtime's `CommandRegistry`
- * works the same way, one layer up). Spec never hardcodes a harness's slot
- * (ADR 27).
- *
- * @see docs/proposals/v2/blueprint/ for the architectural blueprint.
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md for the augmentation law.
+ * works the same way, one layer up). Spec never hardcodes a harness's slot.
  */
 
 export { SPEC_VERSION, type SpecVersion } from "./version.js";

@@ -1,5 +1,5 @@
 /**
- * macOS Seatbelt (SBPL) profile generation (ADR 59, #240).
+ * macOS Seatbelt (SBPL) profile generation.
  *
  * Compiles {@link SpawnOptions} into Apple Seatbelt Profile Language for
  * `sandbox-exec -f`. Security model: **safe by default**.

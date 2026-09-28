@@ -5,8 +5,6 @@
  * machinery. The substrate applies whichever scope field this sets and knows
  * nothing about the policy; encoding the decision in WHICH field is what keeps
  * that separation.
- *
- * @see docs/proposals/v2/client-tools.md §"Wire propagation"
  */
 
 import { formatTraceparent, parseTraceparent, type RemoteParentPolicy } from "@agentick/spec";

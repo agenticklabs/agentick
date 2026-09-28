@@ -9,13 +9,10 @@
  * (Mode B). The harness implementation is identical between modes —
  * only the surrounding shell differs.
  *
- * **Scope (#171c).** No cluster, no app-spawning, no gateway shell —
+ * **Scope.** No cluster, no app-spawning, no gateway shell —
  * a single in-process server. Adopters who want multi-process /
  * clustered deployments use Mode B via `createGateway({ mcpServers })`
- * when that lands (currently filed as a top-level slot per ADR 40 §2;
- * actual wiring follows from #254 + gateway integration).
- *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md §10
+ * when that lands.
  */
 
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -30,11 +27,10 @@ import { McpServerHarness } from "./harness.js";
  *  - `scopeId` overrides the default `srv:<id>` for tests + custom
  *    naming.
  *
- * The `tools` field accepts the same trichotomic
- * {@link McpServerToolsOptions} shape as the harness itself (per ADR
- * 42 Slice 2). The array shorthand `tools: [Calculator, ...]` is the
- * common case — the harness builds the internal registry + handler
- * resolver from each `ToolDefinition`.
+ * The `tools` field accepts the same trichotomic {@link McpServerToolsOptions} shape as
+ * the harness itself. The array shorthand `tools: [Calculator, ...]` is the common case
+ * — the harness builds the internal registry + handler resolver from each
+ * `ToolDefinition`.
  */
 export interface SpawnStandaloneOptions extends McpServerOptions {
   readonly scopeId?: string;

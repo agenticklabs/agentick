@@ -113,7 +113,7 @@ const model = anthropic("claude-sonnet-5", {
 });
 ```
 
-Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero. See [`docs/proposals/v2/usage-cost.md`](../../docs/proposals/v2/usage-cost.md).
+Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero.
 
 ## The Anthropic dialect
 

@@ -18,7 +18,6 @@
  * runs. Net behavior on the MCP wire is unchanged (≤100 values, `hasMore` on
  * truncation); a builder called directly no longer truncates.
  *
- * @see docs/proposals/v2/completions.md §2.4
  * @see ../server/projection/completions.ts — where the cap is enforced
  */
 
@@ -30,7 +29,7 @@ import type { CompletionCtx, CompletionValues, McpRequestExtras } from "@agentic
 
 /**
  * Context surfaced to an MCP completion handler: spec's {@link CompletionCtx}
- * (the ADR 91 trunk + `log`/`trace`/`metrics`/`run` facets +
+ * (the trunk + `log`/`trace`/`metrics`/`run` facets +
  * `resolvedArguments` + `signal`) with ONE boundary facet MCP adds.
  *
  * A DB-backed completion reads the identity to scope its query; a simple

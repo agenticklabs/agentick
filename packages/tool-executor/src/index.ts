@@ -6,12 +6,6 @@
  * inputs against per-tool validators, resolves `handlerRef` to a
  * concrete handler, and runs the dispatch through the canonical
  * BaseHarness phase contract.
- *
- * Phase 4a.4 — happy path + abort + handler errors land here.
- * Confirmation flow, middleware, lifecycle handler hooks, and inbox
- * dispatch are subsequent sub-phases.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 // Harness

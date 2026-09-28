@@ -22,7 +22,7 @@ declare module "@agentick/spec" {
   interface EventScopeExtensions {
     /**
      * Subscription identifier — the per-intent routing dimension for the
-     * subscription surface (ADR 92 Family 1 §2). Stamped on every
+     * subscription surface. Stamped on every
      * `subscriptions:command:dispatch` envelope so an observer filters one
      * intent's fires out of the stream:
      *
@@ -31,9 +31,6 @@ declare module "@agentick/spec" {
      * The id is the adopter-chosen `SubscriptionIntent.id` (`<Cron id="…">`),
      * unique within one bridge — it is the same key `bridge.dispatch(id, …)`
      * routes on, so an audit record joins straight back to the declaration.
-     *
-     * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
-     * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md
      */
     readonly subscriptionId?: string;
   }

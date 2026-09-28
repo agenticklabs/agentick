@@ -11,9 +11,7 @@
  * e.g. `@agentick/sandbox-local` — against real temp dirs + a real shell).
  *
  * Ships from `@agentick/sandbox/testing` — the double lives WITH the
- * `SandboxProvider` contract it implements (ADR 59).
- *
- * @see packages/sandbox/README.md
+ * `SandboxProvider` contract it implements.
  */
 
 import type {

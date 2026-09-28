@@ -6,14 +6,12 @@
  * contract guarantees this slot exists; adopters who want a custom
  * implementation pass a configured `withKnobs({ ... })`.
  *
- * **Wiring status (ADR 26 Step 8 — pending).** SessionInstaller exists
+ * **Wiring status.** SessionInstaller exists
  * in the spec; SessionHarness doesn't drive session-targeted extensions
  * through it yet. Today the SessionHarness constructs KnobsHarness
- * directly in `session-bridges.ts`. When Step 8 lands, this factory is
+ * directly in `session-bridges.ts`. Once it does, this factory is
  * the default session extension and adopters override by passing a
  * configured `withKnobs({ ... })` in `AppHarnessOptions.extensions`.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import type { CollectionMutation, Store, SessionExtension, SessionInstaller } from "@agentick/spec";
@@ -28,7 +26,7 @@ export interface WithKnobsOptions {
    */
   readonly initial?: Readonly<Record<string, string | number | boolean>>;
   /**
-   * Durable backing for knob VALUES (data-layer plan §3.5, Phase 3). Passed
+   * Durable backing for knob VALUES. Passed
    * through to the {@link KnobsHarness}; when omitted the harness defaults to a
    * fresh in-memory store, which a rebuilt harness does not share — so knob
    * values survive an evict/resume cycle exactly when the store injected here

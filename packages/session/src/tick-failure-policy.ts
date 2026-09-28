@@ -1,13 +1,11 @@
 /**
- * The bundled tick-failure policy (ADR 99 slice 3) — the flippable opinion
+ * The bundled tick-failure policy — the flippable opinion
  * about which failed ticks are worth re-issuing.
  *
  * A failed tick persists nothing, so a retry is an identical model request.
  * That is promising for nondeterministic model garbage and futile (and billed)
  * for a deterministically bad request, and only the adapter can tell the two
  * apart — which is why this reads the `_tag` the adapters emit.
- *
- * @see docs/proposals/v2/blueprint/99-tick-failure-recovery.md
  */
 
 import type { ExecuteErrorChannel, TickFailureInfo, TickFailurePolicy } from "@agentick/spec";
@@ -34,7 +32,7 @@ const bundledPolicy: TickFailurePredicate = (error, info) =>
     : "stop";
 
 /**
- * Normalize the dual-form option into the live predicate (ADR 42 — the
+ * Normalize the dual-form option into the live predicate (the
  * config-object form is sugar over the live form, not a third form).
  *
  * A supplied policy REPLACES the bundled default rather than layering under

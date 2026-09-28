@@ -2,7 +2,7 @@
  * The connect/close pairing for IN-PROCESS MCP connections, pinned at the
  * server's own ledger. The v2 server has no idle TTL — cleanup is exclusively
  * close-driven (`transport.onclose`) — so a host that connects per session
- * (knowify's shape: a `transport` factory over `inMemoryServerTransport().connect()`)
+ * (the common host shape: a `transport` factory over `inMemoryServerTransport().connect()`)
  * leaks server-side connection state unless EVERY session teardown path closes
  * its client. The chain under test: session evict/close → session-scoped
  * `withMCP` onClose → client harness teardown → SDK client close → in-memory
@@ -78,7 +78,7 @@ describe("withMCP — in-process connection lifecycle", () => {
           servers: [
             {
               serverId: "lifecycle",
-              // knowify's production shape: a fresh in-process connection per
+              // the common host shape: a fresh in-process connection per
               // session construction — including every rehydrate.
               transport: async () => await transport.connect(),
               auth: new NoneAuth(),

@@ -3,8 +3,8 @@
  *
  * Two ways to configure a session's timeline, one type:
  *
- *   - `createApp({ timeline: defineTimeline({...}) })` — the top-level SLOT
- *     (ADR 93), lit by this package's `augment.ts`. The normal path: the
+ *   - `createApp({ timeline: defineTimeline({...}) })` — the top-level SLOT,
+ * lit by this package's `augment.ts`. The normal path: the
  *     definition flows down to the ONE harness the session constructs for its
  *     required bridge set.
  *   - `extensions: [withTimeline({...})]` — the fully-dynamic escape hatch
@@ -13,12 +13,11 @@
  *     session's own. Prefer the slot unless you need the dynamism.
  *
  * Both take the SAME {@link TimelineDefinition} — "the definition IS the
- * options" (ADR 93 §Composition ruling). A live `TimelineHarnessProtocol` is
+ * options". A live `TimelineHarnessProtocol` is
  * also accepted: the BYO / single-session escape hatch, whose lifecycle the
  * adopter owns (so it is NOT closed on session close, and genesis is NOT run —
  * an instance the adopter built is an instance the adopter has already prepared).
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./augment.ts — the top-level slot registration
  */
 
@@ -29,8 +28,8 @@ import { isTimelineHarnessInstance, type TimelineDefinition } from "./definition
 import { timelineScopeKey } from "./store.js";
 
 /**
- * What `withTimeline` / the `timeline` slot accept — the ADR-42 dichotomy, no
- * third form: a DEFINITION (declarative, inert until install, constructed
+ * What `withTimeline` / the `timeline` slot accept — the declarative-vs-live
+ * dichotomy, no third form: a DEFINITION (declarative, inert until install, constructed
  * per-session) or a LIVE INSTANCE (the adopter owns its lifecycle).
  */
 export type TimelineConfig = TimelineDefinition | TimelineHarnessProtocol;
@@ -40,7 +39,7 @@ export type TimelineConfig = TimelineDefinition | TimelineHarnessProtocol;
  * as a name because `withX` options types are part of the adopter vocabulary,
  * but structurally identical: there is one shape, not a parallel one.
  *
- * `initial` is GONE (ADR 93): seeding is genesis. `withTimeline({ initial:
+ * `initial` is GONE: seeding is genesis. `withTimeline({ initial:
  * entries })` becomes `withTimeline({ hydrate: async () => entries })` — the
  * same effect, through the one seam, and now composable with a store, a
  * principal, and the journal.

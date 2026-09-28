@@ -116,7 +116,7 @@ const model = aisdk(openai("gpt-4o"), {
 });
 ```
 
-Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero. See [`docs/proposals/v2/usage-cost.md`](../../docs/proposals/v2/usage-cost.md).
+Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero.
 
 There is no `clientOptions` and no `client`: the AI SDK handle _is_ the client, so API keys, base URLs, and fetch overrides stay where you already configure them.
 

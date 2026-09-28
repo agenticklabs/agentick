@@ -8,10 +8,7 @@
  * Pure type-only augmentation (zero runtime), so a browser bundle importing
  * it as a side effect pulls no server code.
  *
- * ADR 51 slice 5 (#141) — `knobs/set` is the ratified user-facing wire row
- * (v1 precedent: knob_set + UI).
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
+ * `knobs/set` is the user-facing wire row for knob writes.
  */
 
 import type { CommandInfo } from "@agentick/spec";

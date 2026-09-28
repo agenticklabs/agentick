@@ -3,7 +3,7 @@
  * connections PER SESSION + auto-registers each server's discovered
  * tools into the session's ToolExecutor.
  *
- * Per-session architecture (#151) — the architectural floor for MCP
+ * Per-session architecture — the architectural floor for MCP
  * in v2. Each (session, server) gets its own `McpClientHarness`:
  *
  *   - **Multi-tenant correct**: MCP binds OAuth tokens, Mcp-Session-Id,
@@ -31,7 +31,7 @@
  *        b. Records the tool's declaration + handlerRef via
  *           `installer.registerExtensionTool(...)` with binding
  *           `{ scope: "extension", level: "session" }`.
- *   3b. Surfaces the server's RESOURCES (ADR 62): discovers
+ *   3b. Surfaces the server's RESOURCES: discovers
  *      `resources/list` + `resources/templates/list` and proxy-registers
  *      each into the session's `ResourcesHarness` (`installer.resources`)
  *      under the adopter alias (`mcp://<serverId>/<originalUri>`), so the
@@ -58,9 +58,8 @@
  * principals → connection isolation (wire-correct). `Mcp-Session-Id`
  * makes Streamable HTTP cleanly resumable across check-outs. Nothing
  * above this file changes when the pool is introduced. Documented
- * in `packages/mcp/README.md` "Connection lifecycle" and
- * `blueprint/23-mcp-as-harness.md`. Defer until production load
- * demands it.
+ * in the package README's "Connection lifecycle". Defer until production
+ * load demands it.
  *
  * ## Failure modes
  *
@@ -74,7 +73,6 @@
  *     prefix disambiguates).
  *
  * @see ./content-mapper.ts for the CallToolResult → ContentBlock[] mapping
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
  */
 
 import type {
@@ -138,7 +136,7 @@ export interface McpServerConfig {
   readonly serverId: string;
 
   /**
-   * Transport for this server. Two shapes (#154):
+   * Transport for this server. Two shapes:
    *
    *   - `Transport` — pre-built SDK transport instance (stdio,
    *     pre-authenticated HTTP, in-memory). Single-session use is
@@ -183,7 +181,7 @@ export interface McpServerConfig {
    *
    * Set `""` for bare names when there is one server and the prompts are user-facing:
    * `/jobs_over_budget` reads better in a command list than
-   * `/knowify__jobs_over_budget`.
+   * `/acme__jobs_over_budget`.
    */
   readonly promptPrefix?: string;
 
@@ -198,8 +196,8 @@ export interface McpServerConfig {
    * But a uri is not a name: unlike a tool, a resource's uri is frequently
    * DOCUMENTED — by the server's own instructions, by its resource descriptions,
    * by prose the model reads. Rewriting it makes the model's most reliable source
-   * of truth wrong. `knowify://me` becomes `mcp://knowify/knowify://me`, the server
-   * still tells the model to read `knowify://me`, `resource_read` misses, and the
+   * of truth wrong. `acme://me` becomes `mcp://acme/acme://me`, the server
+   * still tells the model to read `acme://me`, `resource_read` misses, and the
    * agent concludes the resource is broken.
    *
    * So: alias when hosting several third-party servers; pass `""` for a
@@ -266,8 +264,8 @@ export interface WithMCPOptions {
    * readable from the active {@link RuntimeContext} (typed via
    * `RuntimeContextUser` augmentation):
    *
-   *     // Adopter app augments first (ADR 91 — the trunk + its user seed
-   *     // live in @agentick/spec now):
+   *     // Adopter app augments first (the trunk + its user seed
+   *     // live in @agentick/spec):
    *     declare module "@agentick/spec" {
    *       interface RuntimeContextUser {
    *         readonly tenantId: string;
@@ -284,7 +282,7 @@ export interface WithMCPOptions {
    *
    * ## Multi-tenant — recommended pattern
    *
-   * Per ADR 45 (the runtime context model), the cleanest multi-tenant
+   * Under the runtime context model, the cleanest multi-tenant
    * approach is **structural identity** — encode the principal in the
    * harness's `serverId` itself rather than reading from ambient
    * context. Each principal gets its own `McpClientHarness` instance:
@@ -309,8 +307,6 @@ export interface WithMCPOptions {
    * (`readContext()` returns `EMPTY_CONTEXT` inside Effect fibers
    * unless ctx was bound via `withContext` at the call boundary) and
    * prefer structural identity when feasible.
-   *
-   * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
    */
   readonly credentialKey?: (
     ctx: RuntimeContext,
@@ -533,7 +529,7 @@ async function mkClient(
   });
 
   // Resolve the initial transport — optimistic build (interactive=false).
-  // Per #154, `config.transport` may be a pre-built `Transport` or a
+  // `config.transport` may be a pre-built `Transport` or a
   // `TransportFactory`. The factory path is the canonical way to wire
   // OAuth-over-HTTP.
   const transport = isTransportFactory(config.transport)
@@ -655,7 +651,7 @@ async function discoverAndRegisterTools(
       //     task wire. Handler always submits via `ctx.tasks.submit`;
       //     the executor's Pattern A/B branching governs whether the
       //     model sees a `task_ref` or the eventual blocks.
-      //   "optional" (= local "supported", #174) — server CAN run as a
+      //   "optional" (= local "supported") — server CAN run as a
       //     task; client picks per call. Handler reads the resolved
       //     dispatch task mode from `ctx.task`:
       //       - `"ref"`              → use task wire + return TaskHandle.
@@ -727,7 +723,7 @@ async function discoverAndRegisterTools(
 
 /**
  * Per-call-opt-in handler for an MCP `taskSupport: "optional"` /
- * local `"supported"` tool (#174). The dispatch's resolved task mode
+ * local `"supported"` tool. The dispatch's resolved task mode
  * (`ctx.task`) decides whether to route through the MCP task wire or
  * just call the tool inline. Default `"auto"` keeps inline behavior.
  *
@@ -791,7 +787,7 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         // call (not once per session) so request-scoped principals
         // (e.g. `ctx.user?.tenantId` after adopter augments
         // `RuntimeContextUser`) compose correctly. Caveat: readContext()
-        // returns EMPTY_CONTEXT inside Effect fibers — see ADR 45.
+        // returns EMPTY_CONTEXT inside Effect fibers.
         // Prefer structural identity (per-principal serverId) when
         // feasible; this hook is for cases where harnesses are shared.
         const serverKeyOf = (field: CredentialField): string =>
@@ -820,10 +816,10 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         }
         // Track per-harness tool registration teardowns so the
         // reactive re-discovery path can swap in a fresh set when
-        // the MCP server pushes `notifications/tools/list_changed`
-        // (#309). Also caches the teardowns for session close.
+        // the MCP server pushes `notifications/tools/list_changed`.
+        // Also caches the teardowns for session close.
         let currentUnsubs: readonly Unsubscribe[] = [];
-        // Symmetric teardown set for surfaced remote RESOURCES (ADR 62).
+        // Symmetric teardown set for surfaced remote RESOURCES.
         // The server's resources are proxy-registered into the session's
         // ResourcesHarness (`installer.resources`) under the adopter
         // alias — see `surfaceRemoteResources`.

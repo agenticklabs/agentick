@@ -1,5 +1,5 @@
 /**
- * The crossing operation (ADR 92 §Slice A, Family 1) — every inbound MCP
+ * The crossing operation — every inbound MCP
  * request handler runs as a named, journaled, guardable, span-parented
  * operation.
  *
@@ -24,7 +24,7 @@
  *
  * Authentication stays PRE-OP deliberately: admission denied means no work unit
  * exists, so there is nothing to journal as an operation. Its failure becomes
- * visible as a discrete admission-failure EVENT instead (ADR 92 §Family 1.3).
+ * visible as a discrete admission-failure EVENT instead.
  * Everything downstream of admission — the three per-operation stages — maps
  * onto the op's guard seam, so the staged `auth: {...}` config is now SUGAR
  * over guard registration rather than a parallel enforcement mechanism.
@@ -35,8 +35,6 @@
  * `runOperation` re-raises verbatim after publishing `terminal:failed`. The
  * JSON-RPC frame a client sees is byte-identical to the pre-op path; the
  * envelope is additive.
- *
- * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md
  */
 
 import { Effect } from "effect";
@@ -117,7 +115,7 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
    * complete cancellation source for a crossing — a projection passing
    * it through is all the wiring `ctx.signal` needs.
    *
-   * Absent ⇒ the ctx carries a signal that never aborts (the pre-#254
+   * Absent ⇒ the ctx carries a signal that never aborts (the pre-cancellation
    * behavior), which is also what the off-connection contexts get.
    */
   readonly signal?: AbortSignal;
@@ -126,10 +124,9 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
    * typed onto the body's `ctx` as `Derived<McpRequestContext & X>`.
    *
    * The generalization of what `progressToken` did by hand. It exists because the
-   * alternative a projection reaches for — `{ ...ctx, extra }` inside the body —
-   * ERASES the `Derived` brand and eagerly forces the five lazy facet getters
-   * (ADR 91 §Phase-2 brand totalization). A field known before the body runs
-   * belongs in the mint, and every field a completion crossing adds
+   * alternative a projection reaches for — `{ ...ctx, extra }` inside the body — ERASES the
+   * `Derived` brand and eagerly forces the five lazy facet getters. A field known before the
+   * body runs belongs in the mint, and every field a completion crossing adds
    * (`resolvedArguments`) is known from the request params.
    *
    * Boundary fields only: these land on the ctx the body and the seams it invokes
@@ -163,7 +160,7 @@ export interface McpHandlerExtra {
 
 /**
  * Run a harness's Effect-canonical (`.fx`) twin ON THE CROSSING'S FIBER —
- * the capability a projection body needs to keep the trunk (ADR 92 §Slice A).
+ * the capability a projection body needs to keep the trunk.
  *
  * The SDK hands us a Promise-shaped request handler, so a projection body is
  * plain async code sitting INSIDE the crossing operation's fiber but unable to
@@ -194,9 +191,9 @@ export type RunCrossing = <R, X extends object = Record<never, never>>(
 
 /**
  * Map the three PER-OPERATION security stages onto tier-4 call-scoped
- * interceptors for one crossing op (ADR 92 §Family 1.1 — "the staged
+ * interceptors for one crossing op: the staged
  * `auth: {...}` API stays as sugar over guard registration, not a parallel
- * mechanism").
+ * mechanism.
  *
  * `Authorizer` and `RateLimiter` are `guard`-kind: they admit or reject and
  * never touch the input. `InputSanitizer` is `transform`-kind: it rewrites the

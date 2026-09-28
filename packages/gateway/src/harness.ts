@@ -1,22 +1,13 @@
 /**
  * `GatewayHarness` — top-level harness in the v2 hierarchy.
  *
- * Per ADR 31 + `blueprint/12-gateway.md`, Gateway is the **runtime
- * root**: owns the top-level substrate (bus/inbox/journal) Apps below
+ * Gateway is the **runtime root**: owns the top-level substrate (bus/inbox/journal) Apps below
  * inherit or wrap, hosts one or more Apps, is the lifecycle root.
  *
  * Useful in every deployment tier — local single-user agents
  * (OpenClaw / Hermes style), single-tenant cloud, multi-tenant
  * distributed cloud. Network transports, plugins, auth are
  * extensions; the core harness ships only the runtime-root surface.
- *
- * Phase 4 deliverable — Tier 0 only (in-process; no transports;
- * no plugins; no auth). Cluster substrate, transports, plugins land
- * in Phase 5+ as their own packages.
- *
- * @see docs/proposals/v2/blueprint/12-gateway.md
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
- * @see docs/proposals/v2/V1-GATEWAY-PARITY-TRACKER.md
  */
 
 import { Effect, type ManagedRuntime } from "effect";
@@ -218,7 +209,7 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
    */
   readonly remoteParent?: import("@agentick/spec").RemoteParentPolicy;
   /**
-   * Identity-authorization policy (ADR 51 §4), consulted for every wire
+   * Identity-authorization policy, consulted for every wire
    * method. No default: without one every call is allowed, and `listen()`
    * refuses a transport that authenticates. Bundled: `allowAll()`,
    * `ownerOnly()`, `staticGrants({ grants })`, `claims()`.
@@ -228,7 +219,7 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   readonly compiler?: CompilerProtocol | CompilerFactory<R>;
   /**
    * Truncate oversized tool results in the copy sent to CLIENTS over the
-   * wire (ROADMAP A3) — STRICTLY OPT-IN. When enabled, bounds oversized
+   * wire — STRICTLY OPT-IN. When enabled, bounds oversized
    * tool-result content on every client-facing frame (RPC results +
    * progress/subscription notifications) at the wire dispatch boundary. The
    * model and the durable store ALWAYS receive the full content — only the
@@ -251,7 +242,7 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   /** Stable gateway id; defaults to `gateway:${generateId()}`. */
   readonly gatewayId?: string;
   /**
-   * Where a caller's sessions live in the scope-node tree (ADR 102) —
+   * Where a caller's sessions live in the scope-node tree —
    * the path their own events land on and, by default, the only path
    * they may attach to.
    *
@@ -288,8 +279,8 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
    * the adopter holds.
    *
    * An instance of the general **gateway-index** pattern (see `SessionIndex`'s
-   * module docs) — the same lift ADR 68 made when it moved the task store from
-   * session scope to app scope, applied one scope further up. `gateway/list_tasks`
+   * module docs) — the same lift that moved the task store from session scope
+   * to app scope, applied one scope further up. `gateway/list_tasks`
    * is the anticipated second tenant and gets a `taskIndex` slot beside this one.
    */
   readonly sessionIndex?: import("@agentick/spec").SessionIndex;
@@ -315,26 +306,26 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   readonly tools?: ReadonlyArray<ToolDeclaration>;
 
   /**
-   * Connectors (ADR 104) — external event sources bound to hosted apps,
-   * run by the gateway's built-in `connectors` harness. The ADR 42 slot
-   * trichotomy: a `ConnectorSpec[]` shorthand (the advertised form), a
+   * Connectors — external event sources bound to hosted apps,
+   * run by the gateway's built-in `connectors` harness. The slot takes a
+   * `ConnectorSpec[]` shorthand (the advertised form), a
    * `{ connectors: [...] }` config, or a pre-built `Connectors` instance.
    * Specs register at construction and START at `listen()` — ingress opens
    * when the gateway opens — and stop FIRST at `close()`.
    */
   readonly connectors?: import("@agentick/spec").ConnectorsSlot;
   /**
-   * Credential providers (ADR 107) — one per namespace, each resolving what a
+   * Credential providers — one per namespace, each resolving what a
    * principal acts WITH. Shared by every app this gateway hosts.
    */
   readonly credentials?: readonly import("@agentick/spec").CredentialProvider[];
 
   /**
-   * Adopter-supplied wire extensions (ADR 46) installed on this
+   * Adopter-supplied wire extensions installed on this
    * gateway. Each contributes a JSON-RPC namespace (`crm/*`,
    * `myOrg/*`, ...) that the wire dispatcher can route to. Package
    * self-install (`withMCP(...)` returning a composite extension
-   * with a `wire` slot) will layer on top of this in Phase E.
+   * with a `wire` slot) layers on top of this via {@link extensions}.
    *
    * The registry is sealed once `gateway.ready` resolves — extensions
    * cannot be registered post-hoc.
@@ -342,13 +333,13 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   readonly wireExtensions?: ReadonlyArray<WireExtension>;
 
   /**
-   * Gateway + composite extensions (ADR 50). Accepts bare
+   * Gateway + composite extensions. Accepts bare
    * {@link GatewayExtension} / {@link AppExtension} /
    * {@link SessionExtension}, or {@link ExtensionBundle} composites.
    * Distribution:
    *   - `gateway` parts install during gateway construction (before the
    *     wire registry seals);
-   *   - `wire` parts register into the ADR 46 registry now;
+   *   - `wire` parts register into the wire registry now;
    *   - `app` / `session` parts become cascaded defaults for every
    *     `gateway.createApp` / `createSession` beneath this gateway
    *     (composed BEFORE per-call extensions).
@@ -359,7 +350,7 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   readonly extensions?: ReadonlyArray<AnyExtension>;
 
   /**
-   * Server transports the gateway owns (ADR 84 §2). Each is a
+   * Server transports the gateway owns. Each is a
    * {@link ServerTransport} whose wire config (port/path/tls) is bound at
    * its own construction; `gateway.listen()` fans out to
    * `transport.listen(this)` (injecting the gateway as the dispatch host)
@@ -374,7 +365,7 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
   readonly transports?: readonly ServerTransport[];
 
   /**
-   * Telemetry switch (ADR 78, telemetry rung 1) — STRICTLY OPT-IN. Two roles at
+   * Telemetry switch — STRICTLY OPT-IN. Two roles at
    * the gateway:
    *
    *   1. **Gateway's own ops export.** The gateway builds an app-scoped
@@ -392,13 +383,11 @@ export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<u
    * (enrichment defaults), an Effect `Layer` (BYO OTel backend), or a
    * `{ serviceName?, attributes?, layer? }` object. Omitted / `false` → OFF:
    * no runtime, no inheritance, zero overhead.
-   *
-   * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
    */
   readonly telemetry?: TelemetrySetting;
 
   /**
-   * Model-family DEFAULTS for hosted apps (ADR 105), on the telemetry rule: an
+   * Model-family DEFAULTS for hosted apps, on the telemetry rule: an
    * app that omits the slot inherits the gateway's; one that supplies it wins.
    * ADAPTERS only — each app builds its own executor on its own substrate, so
    * spans and the interceptor cascade attribute to the app that made the call
@@ -420,14 +409,14 @@ export class GatewayHarness<R = unknown>
   implements GatewayHarnessProtocol
 {
   private readonly _apps = new Map<string, AppHarnessProtocol>();
-  /** ADR 51 §4 — read by the wire dispatch choke point (every method,
+  /** Read by the wire dispatch choke point (every method,
    *  both lanes) and by commands/list's visibility filter. */
   readonly authorizer: import("@agentick/spec").Authorizer | undefined;
-  /** ROADMAP A3 — client tool-output projection, read by the wire dispatch
+  /** Client tool-output projection, read by the wire dispatch
    *  boundary (`dispatchRequest`). `undefined` = OFF (opt-in; the boundary
    *  then skips projection — zero overhead). */
   readonly clientProjection?: import("@agentick/spec").ToolOutputBounder;
-  /** ADR 92 — the remote-parent policy, read by `remoteTrace` at wire dispatch. */
+  /** The remote-parent policy, read by `remoteTrace` at wire dispatch. */
   readonly remoteParent?: import("@agentick/spec").RemoteParentPolicy;
   /**
    * The cross-app session door (the gateway-index pattern). `undefined` = no
@@ -435,7 +424,7 @@ export class GatewayHarness<R = unknown>
    */
   private readonly sessionIndex?: import("@agentick/spec").SessionIndex;
   /**
-   * ADR 102 node-resolution seams. Read through {@link sessionNodeFor} /
+   * Scope-node resolution seams. Read through {@link sessionNodeFor} /
    * {@link attachableNodesFor}, which apply the documented defaults —
    * nothing else reads these directly.
    */
@@ -454,7 +443,7 @@ export class GatewayHarness<R = unknown>
   /** Idempotency latch for {@link listen} — a second `listen()` is a no-op. */
   private gatewayStarted = false;
   /**
-   * Server transports this gateway owns (ADR 84 §2). Bound in {@link listen}
+   * Server transports this gateway owns. Bound in {@link listen}
    * via `transport.listen(this)`, torn down in {@link closeBody} via
    * `transport.close()`. Empty when {@link GatewayHarnessOptions.transports}
    * was omitted — the fan-out is then a clean no-op.
@@ -464,19 +453,19 @@ export class GatewayHarness<R = unknown>
   private ownerRecordsIncomplete = false;
 
   /**
-   * The built-in connectors harness (ADR 104) — always present, empty when
+   * The built-in connectors harness — always present, empty when
    * no connectors are configured. Constructed as this gateway's own child
    * (substrate + live interceptor cascade flow in at construction) unless
    * the adopter handed a pre-built instance via the `connectors:` slot.
    */
   readonly connectors: import("@agentick/spec").Connectors;
-  /** ADR 107 — always present, seeded with the `ephemeral` in-memory provider. */
+  /** Always present, seeded with the `ephemeral` in-memory provider. */
   readonly credentials: CredentialsHarness;
   /** Set when THIS gateway constructed the harness — it then owns `close()`. */
   private readonly ownedConnectors: ConnectorsHarness | undefined;
 
   /**
-   * Gateway-extension bridges (ADR 50) — the `gateway.bridges.<name>`
+   * Gateway-extension bridges — the `gateway.bridges.<name>`
    * bag. Hard singleton: `registerNamespace` throws on an occupied slot.
    */
   private readonly _bridges: Record<string, unknown> = {};
@@ -518,20 +507,20 @@ export class GatewayHarness<R = unknown>
   private readonly _wireExtensions: WireExtensionRegistry;
 
   /**
-   * Raw telemetry setting supplied at construction (ADR 78). Retained for
+   * Raw telemetry setting supplied at construction. Retained for
    * SUBSTRATE INHERITANCE — {@link createAppBody} default-chains it into every
    * hosted app that does not specify its own `telemetry`. `undefined` when the
    * gateway ships no telemetry.
    */
   private readonly telemetrySetting: TelemetrySetting | undefined;
-  /** ADR 105 — adapter defaults default-chained into every hosted app that omits the slot. */
+  /** Adapter defaults default-chained into every hosted app that omits the slot. */
   private readonly modelDefaults: {
     readonly model?: AppHarnessOptions["model"];
     readonly images?: ImageModelAdapter;
     readonly embeddings?: EmbeddingModelAdapter;
   };
   /**
-   * Gateway-scoped telemetry runtime (ADR 78) — the tracer twin of
+   * Gateway-scoped telemetry runtime — the tracer twin of
    * `AppHarness.telemetryRuntime`. Built ONCE in {@link initTelemetryExport}
    * from {@link telemetrySetting}; every gateway operation runs on it (via
    * {@link runGatewayOp}) so the op's `Effect.withSpan` span exports. Disposed
@@ -539,7 +528,7 @@ export class GatewayHarness<R = unknown>
    * export is wired. Set async (before `gatewayReady`), hence not `readonly`.
    *
    * The gateway also owns a `ctx.metrics` surface — the wire-extension handler
-   * ctx (ADR 64/78): `runWireDispatch` attaches the meter behind `ctx.metrics`
+   * ctx: `runWireDispatch` attaches the meter behind `ctx.metrics`
    * from {@link telemetryProvider}. A `MetricReader` an app inherits binds to
    * exactly one `MeterProvider`, so this is safe against double-binding only
    * because `buildTelemetryExport` MEMOIZES one `MeterProvider` per reader-set
@@ -548,7 +537,7 @@ export class GatewayHarness<R = unknown>
    */
   private telemetryRuntime: ManagedRuntime.ManagedRuntime<never, never> | undefined;
   /**
-   * Releases the gateway's hold on the shared metrics `MeterProvider` (ADR 78),
+   * Releases the gateway's hold on the shared metrics `MeterProvider`,
    * built alongside {@link telemetryRuntime}. Refcounted in `buildTelemetryExport`
    * — the last holder out shuts the provider down. Called in {@link close}.
    */
@@ -820,7 +809,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Run a gateway operation on the gateway's telemetry runtime (ADR 78). The
+   * Run a gateway operation on the gateway's telemetry runtime. The
    * SECOND `runHarnessProtocol` arg routes the op's `Effect.withSpan` span to
    * the configured tracer; `undefined` (no telemetry) falls through to the
    * default runtime — behavior-preserving. Every gateway op call site uses this
@@ -831,7 +820,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Gateway-extension bridges (ADR 50) — `gateway.bridges.<name>`.
+   * Gateway-extension bridges — `gateway.bridges.<name>`.
    * Typed via {@link GatewayBridges} module augmentation.
    */
   get bridges(): Readonly<GatewayBridges> {
@@ -902,7 +891,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Gateway-side wire-extension registry (ADR 46). The transport
+   * Gateway-side wire-extension registry. The transport
    * dispatcher consults this to route incoming JSON-RPC frames to
    * extension-registered handlers before falling back to the
    * hardcoded built-in switch.
@@ -913,7 +902,7 @@ export class GatewayHarness<R = unknown>
 
   /**
    * Route a wire (JSON-RPC) dispatch through this gateway's operation
-   * seam (ADR 83 §"Wire dispatch through the seam"). The transport
+   * seam. The transport
    * dispatcher calls this AROUND the resolved handler so the wire
    * method fires the gateway's interceptor seam — `runOperation` runs
    * the phase contract + composed guards/hooks around `run`.
@@ -921,8 +910,7 @@ export class GatewayHarness<R = unknown>
    * The op name is the `wire:`-prefixed wire method (`wire:session/send`),
    * so `deriveHookNames` Pascalizes it to `WireSessionSend` and a
    * gateway-scoped `onBeforeWireSessionSend` hook fires — DISTINCT from
-   * the inner `session:send` op's `onBeforeSessionSend` (ADR 83 wire
-   * section, `wire:` prefix): the wire boundary and the session op are
+   * the inner `session:send` op's `onBeforeSessionSend`: the wire boundary and the session op are
    * separate seams, one fire each, no collision. A FRESH unique `opId`
    * (`wire:<method>:<id>`) guarantees the idempotency replay never
    * triggers — the pre-seam wire path had no opId at all.
@@ -1003,7 +991,7 @@ export class GatewayHarness<R = unknown>
 
   /**
    * Build the tier-4 call-scoped interceptors for a wire op from its
-   * define-time {@link WireOpConfig} (ADR 42 method dichotomy, normalized by
+   * define-time {@link WireOpConfig} (the method dichotomy, normalized by
    * `defineWireExtension`). The guard desugars to a `guard`-kind interceptor
    * (raising an {@link import("@agentick/runtime").signalFromVerdict}
    * control-signal on veto/defer/replace); each middleware to a `transform`;
@@ -1083,8 +1071,8 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Emit the control-plane "wire-extension set changed" signal
-   * (ADR 47). Appends a {@link GATEWAY_CAPABILITIES_CHANGED} event to
+   * Emit the control-plane "wire-extension set changed" signal.
+   * Appends a {@link GATEWAY_CAPABILITIES_CHANGED} event to
    * the gateway bus on the gateway scope. Clients subscribed to the
    * gateway control-plane scope (every `@agentick/client-core` on
    * connect) receive it via `notifications/subscription/event` and
@@ -1095,8 +1083,8 @@ export class GatewayHarness<R = unknown>
    * (per-tenant / per-principal child bus) isolation are the bus's
    * job — not a bespoke connection registry with a runtime filter.
    *
-   * #308 (dynamic wire extensions) is the primary caller. Fire it
-   * after mutating the extension set.
+   * Dynamic wire extensions are the primary caller. Fire it after
+   * mutating the extension set.
    */
   emitCapabilitiesChanged(): void {
     this.runDetached(
@@ -1115,7 +1103,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Publish an ingress admission failure (ADR 92 §Family 1.3) — a crossing a
+   * Publish an ingress admission failure — a crossing a
    * transport edge REFUSED before any work unit existed. Called by the edge's
    * rejection path (`authenticateIngress`'s reporter), so the audit trail sees
    * probing that never got past 401 instead of nothing at all.
@@ -1154,7 +1142,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * ADR 102 — the scope-node path this caller's sessions live on, and
+   * The scope-node path this caller's sessions live on, and
    * the default (often only) node they may attach to. `[]` is the root:
    * an unauthenticated caller at the local pole sees everything.
    */
@@ -1163,7 +1151,7 @@ export class GatewayHarness<R = unknown>
     return identity?.principal !== undefined ? [identity.principal] : [];
   }
 
-  /** ADR 102 — every node this caller may subscribe to. */
+  /** Every node this caller may subscribe to. */
   attachableNodesFor(identity: IngressIdentity | undefined): readonly (readonly string[])[] {
     if (this.attachableNodesResolver !== undefined) {
       return this.attachableNodesResolver(identity ?? {});
@@ -1171,7 +1159,7 @@ export class GatewayHarness<R = unknown>
     return [this.sessionNodeFor(identity)];
   }
 
-  /** ADR 102 — hold a node of the shared tree open for one attachment. */
+  /** Hold a node of the shared tree open for one attachment. */
   attachScopeNode(path: readonly string[]): ScopeNodeLease {
     return this.scopeNodes.node(path);
   }
@@ -1199,7 +1187,7 @@ export class GatewayHarness<R = unknown>
 
   /**
    * The `as()` door's create terminal — `app.as(identity).createSession` behind
-   * ADR 100 law 4, the same guard the wire handler runs and the same refusal.
+   * the branch-from rule, the same guard the wire handler runs and the same refusal.
    *
    * A door that carries an identity carries the rule that identity is FOR. This
    * one claims an identity the way the wire does, hands the input to the same
@@ -1235,13 +1223,13 @@ export class GatewayHarness<R = unknown>
    * `wire:app/…` op fires the adopter's `onBeforeWire…` hooks with
    * `ctx.identity` populated and honors their param reshaping. Only the
    * terminal differs: `run` lands on the LOCAL harness (`app.as(identity)`,
-   * which owns the ADR-48 stamp), because the local pole keeps what the
+   * which owns the principal stamp), because the local pole keeps what the
    * serialized wire cannot carry — structured `output`, handler-carrying
    * `tools`, the live session handle.
    *
    * `runOnce` rides the same `app/create_session` crossing: a run-once IS
    * create → send → dispose, and the create is the identity-relevant crossing
-   * (ownership is construction-bound, ADR 48). The send happens session-side
+   * (ownership is construction-bound). The send happens session-side
    * on the just-created session under the same-principal rule's own terms.
    *
    * Structural ceiling note: `authorizeDispatch`'s un-waivable
@@ -1277,7 +1265,7 @@ export class GatewayHarness<R = unknown>
    * `publish` is a silent no-op (nobody to notify), the `wire` slot's progress
    * writer discards, and subscriptions are refused. The five Observability +
    * Ops facet placeholders are overwritten IN-FIBER by `runWireDispatch`
-   * (ADR 64/78) exactly as on the transport path.
+   * exactly as on the transport path.
    */
   private identityDispatchCtx(
     identity: IngressIdentity,
@@ -1457,7 +1445,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Mount body for the {@link createApp} op (ADR 84 §4). Receives the
+   * Mount body for the {@link createApp} op. Receives the
    * normalized — and possibly `onBeforeGatewayCreateApp`-transformed — input.
    * The `appId` default, duplicate-id check, substrate inheritance,
    * tool/extension cascade, and app registration all live here so the
@@ -1597,7 +1585,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Bind the gateway's server transports and flip ready (ADR 84 §1). The
+   * Bind the gateway's server transports and flip ready. The
    * canonical server `listen()` — pairs with {@link close}. Runs as the
    * hookable `gateway:start` op through `runOperation`, so a gateway
    * `onBeforeGatewayStart` guard can gate/feature-flag transports and an
@@ -1606,10 +1594,8 @@ export class GatewayHarness<R = unknown>
    * Idempotent: a second call is a safe no-op (the started-latch short-circuits
    * before the op fires, so owned transports are NOT re-listened). Fans out to
    * every owned {@link ServerTransport} via `transport.listen(this)`, injecting
-   * the gateway as the dispatch host (ADR 84 §2). Zero transports → the fan-out
+   * the gateway as the dispatch host. Zero transports → the fan-out
    * is a no-op that just flips ready.
-   *
-   * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md
    */
   get ownerRecordsComplete(): boolean {
     return !this.ownerRecordsIncomplete;
@@ -1661,11 +1647,11 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Terminal teardown (ADR 84 §1) — symmetric with {@link listen}. The SOLE
+   * Terminal teardown — symmetric with {@link listen}. The SOLE
    * terminal verb, gaining the graceful-vs-forced `{ drain }` argument:
    * `close({ drain: false })` is the forced variant. Drain-by-default. There is
    * deliberately NO `destroy()` twin — graceful-vs-forced is a parameter, not a
-   * second verb (ADR 84 §1). Idempotent: a second call is a safe no-op.
+   * second verb. Idempotent: a second call is a safe no-op.
    */
   async close(opts: { drain?: boolean } = {}): Promise<void> {
     if (this.gatewayClosed) {
@@ -1706,7 +1692,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * The FINE contextual authorization layer (ADR 84 §5). Wraps
+   * The FINE contextual authorization layer. Wraps
    * {@link authorizer}.authorize in the hookable `authorizer:authorize` op via
    * `runOperation`, so `onBeforeAuthorizerAuthorize` can augment the
    * {@link AuthorizeInput} from request context (grant a contextual scope) or
@@ -1740,7 +1726,7 @@ export class GatewayHarness<R = unknown>
   }
 
   /**
-   * Per-connection admission (ADR 84 §4). Wraps the hookable `gateway:accept`
+   * Per-connection admission. Wraps the hookable `gateway:accept`
    * op via `runOperation` (mirroring {@link authorize} / {@link close}): the
    * before-hook (`onBeforeGatewayAccept`) sees the {@link ConnectionInfo} and
    * gates / rate-limits / observes — throwing REJECTS the connection, which the
@@ -1787,7 +1773,7 @@ export class GatewayHarness<R = unknown>
   // ============================================================================
 
   /**
-   * Start-op body (ADR 84 §1 + §2). Ensures the gateway is ready, then fans
+   * Start-op body. Ensures the gateway is ready, then fans
    * out to every owned {@link ServerTransport}, binding each with the gateway
    * as its dispatch host. Ready is awaited FIRST so the wire registry has
    * sealed before any transport begins accepting frames it would route back
@@ -2013,7 +1999,7 @@ function splitExtensions(extensions: readonly AnyExtension[]): {
  * verb is a query, not an event" in its own vocabulary, and the gateway — which
  * owns the `wire:` op-naming convention — is the only party that can say which
  * envelope name that becomes. So a high-cadence verb keeps its traffic out of
- * the journal without the gateway ever naming a namespace (ADR 27).
+ * the journal without the gateway ever naming a namespace.
  *
  * TODO(wire-journal-late-registration): a wire extension registered by a GATEWAY
  * EXTENSION's `install()` (via `registerWireExtension`) arrives after the policy

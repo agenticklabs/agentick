@@ -29,7 +29,7 @@
  * `complete` whose body re-asks the ORIGIN server (`completion/complete`), and the
  * resolver's `ctx.resolvedArguments` — the siblings the composer has filled — rides
  * along as MCP's `context.arguments`. That is what makes "which phase of *that* job?"
- * answerable through the native seam (completions.md §2.4, the inward direction). Four
+ * answerable through the native seam (the inward direction). Four
  * completion surfaces, one seam.
  */
 
@@ -123,7 +123,7 @@ function forwardCompletion(
  * `job_profitability`, and a collision that silently kept one would leave a prompt simply
  * missing from a user's palette. Pass `""` for bare names when there is one server and the
  * prompts are user-facing: `/jobs_over_budget` reads better than
- * `/knowify__jobs_over_budget`.
+ * `/acme__jobs_over_budget`.
  */
 export async function surfaceRemotePrompts(
   prompts: Prompts,

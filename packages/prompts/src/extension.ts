@@ -3,23 +3,22 @@
  *
  * Two ways to configure a session's prompts, one type:
  *
- *   - `createApp({ prompts: definePrompts({...}) })` — the top-level SLOT
- *     (ADR 93), lit by this package's `augment.ts`. The normal path.
+ *   - `createApp({ prompts: definePrompts({...}) })` — the top-level
+ *     SLOT, lit by this package's `augment.ts`. The normal path.
  *   - `extensions: [withPrompts({...})]` — the fully-dynamic escape hatch
  *     (runtime-built arrays, conditional composition). Installs the same
  *     harness; an explicit entry here OVERRIDES the slot, because extensions run
  *     after the slot-minted install and namespace registration is
  *     last-writer-wins.
  *
- * Both take the SAME {@link PromptsDefinition} — "the definition IS the options"
- * (ADR 93 §Composition ruling). A live `Prompts` instance is also accepted: the
+ * Both take the SAME {@link PromptsDefinition} — "the definition IS the options".
+ * A live `Prompts` instance is also accepted: the
  * BYO / single-session escape hatch, whose lifecycle the adopter owns (so it is
  * NOT closed on session close, and genesis is NOT run).
  *
  * For single-framework adopters, prefer the framework binding's convenience
  * extension (`withReactPrompts`), which pre-bakes the renderer.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./augment.ts — the top-level slot registration
  */
 
@@ -40,7 +39,7 @@ import { wirePromptProjection } from "./projection.js";
  * name because `withX` options types are part of the adopter vocabulary, but
  * structurally identical: there is one shape, not a parallel one.
  *
- * GONE (ADR 93): `initial` and `loaders`, the parallel source-config vocabulary.
+ * GONE: `initial` and `loaders`, the parallel source-config vocabulary.
  * Sources are named hydrators now — `withPrompts({ initial: prompts })` becomes
  * `withPrompts({ hydrate: hydrateFrom(prompts) })`, and
  * `withPrompts({ loaders: [a, b] })` becomes
@@ -48,12 +47,11 @@ import { wirePromptProjection } from "./projection.js";
  * live-instance escape hatch is the DICHOTOMY's second arm
  * (`withPrompts(myHarness)`), not a nested slot.
  *
- * NEW (ADR 93 rendered-moot #4): `store`. The withPrompts-lacks-a-store asymmetry
- * against `withSkills` is over.
+ * Includes `store`, matching `withSkills`.
  */
 export type WithPromptsOptions = PromptsDefinition;
 
-// TODO(tools-sweep / three-audiences-plan §D): a `src/tools.ts` shipping
+// TODO(tools-sweep): a `src/tools.ts` shipping
 // model-facing `prompt_*` tools (e.g. `prompt_list` / `prompt_get`) would slot in
 // here behind a `registerModelTools` option, same shape as
 // `resources/src/tools.ts` + `skills/src/tools.ts`. DEFERRED: prompts are
@@ -77,15 +75,15 @@ export function withPrompts(config: PromptsConfig = {}): SessionExtension {
         // TODO(D-phase): the live-instance arm carries no `exposeAsResources`
         // toggle, because the dichotomy's second arm is an INSTANCE, not a config
         // bag — and nesting install options beside it is the config-wrapper
-        // ADR 93 kills. The door is therefore default-on for a BYO harness.
+        // the definition model rejects. The door is therefore default-on for a BYO harness.
         wirePromptProjection(installer, config);
         return;
       }
 
       // ── Definition arm: construct THIS session's harness from the plan.
       //
-      // The session's timeline, as a PROVIDER — read at append time, never here
-      // (#257). Install runs before the session exists, so its `bridges.timeline`
+      // The session's timeline, as a PROVIDER — read at append time, never here.
+      // Install runs before the session exists, so its `bridges.timeline`
       // is not yet in the namespace map and an eager read resolves `undefined`
       // permanently: `invoke()` would render and silently append nothing in every
       // default `createApp` deployment. The app publishes the host timeline into
@@ -113,7 +111,7 @@ export function withPrompts(config: PromptsConfig = {}): SessionExtension {
           ...config,
           timeline,
           elicit,
-          // ADR 93 landmine 11 — the cascade must be TOTAL. An extension-installed
+          // The cascade must be TOTAL. An extension-installed
           // namespace inherits the app/session interceptor cascade through the
           // installer's handle, exactly like a session-constructed bridge does;
           // without this an app `guard`/`hook` silently skips it.
@@ -122,7 +120,7 @@ export function withPrompts(config: PromptsConfig = {}): SessionExtension {
       );
       await harness.ready;
 
-      // GENESIS (ADR 93) — before the harness is visible to any renderer. A no-op
+      // GENESIS — before the harness is visible to any renderer. A no-op
       // when the definition names no hydrator, so the zero-config path stays
       // zero-cost. A throw fails the install, which fails session creation with
       // `PromptsHydrateFailed` — no half-genesis catalog.

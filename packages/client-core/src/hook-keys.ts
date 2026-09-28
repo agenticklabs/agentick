@@ -9,8 +9,6 @@
  * `client.use(...)` seam (`AgentickClient`) — there is no second interception
  * path, and no hook store: this module holds only the shared method→command
  * derivation both the hook adapter and the type layer need.
- *
- * @see docs/proposals/v2/blueprint/83-one-interceptor-primitive.md
  */
 
 import { deriveHookNames } from "@agentick/spec";

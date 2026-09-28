@@ -1,6 +1,6 @@
 /**
  * `runTaskWorker` — the child-process **IPC driver** for by-ref tasks
- * (ADR 68 Build B). The child-side bootstrap the adopter's worker module
+ * The child-side bootstrap the adopter's worker module
  * calls after registering its handlers:
  *
  * ```ts
@@ -33,8 +33,6 @@
  * message and leave the parent's `result()` hung forever. Every send
  * here awaits the send callback (the OS accepted the frame) BEFORE the
  * next step, and the terminal send is awaited before `process.exit`.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md §"Executor 2"
  */
 
 import { Effect } from "effect";
@@ -93,12 +91,12 @@ function reviveElicitError(wire: WireElicitError): unknown {
 }
 
 /**
- * Build the child's `ctx.elicit` (ADR 69 T2b) — a generic marshaling
+ * Build the child's `ctx.elicit` — a generic marshaling
  * {@link Elicit} Proxy. The child has a SEPARATE inbox, so it CANNOT
  * nest-`ask` the parent session directly. Instead each sugar method call
  * `(…args)` marshals a serializable INTENT `{method, args}` to the parent
  * over IPC; the parent reconstructs the live-schema request via the
- * injected sugar and escalates through the existing T1/T2a chain. The
+ * injected sugar and escalates through the existing escalation chain. The
  * `input_required` flip flows over IPC via `awaitingInput` (origin-side
  * flip; the `interactive ⊥ detached` guard applies through it).
  *
@@ -152,7 +150,7 @@ function buildIpcElicit(deps: {
 }
 
 /**
- * The live-schema boundary guard (ADR 69 T2b). A `StandardSchemaV1`'s
+ * The live-schema boundary guard. A `StandardSchemaV1`'s
  * `validate()` is a function → not structured-cloneable → it cannot cross
  * fork IPC. `structuredClone` (the same algorithm as the executor's
  * `serialization: "advanced"`) is the honest pre-send probe; on failure we

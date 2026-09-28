@@ -56,7 +56,6 @@
  * /schema failures the MCP spec doesn't surface, discriminated by
  * `failure.kind`.
  *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  * @see https://modelcontextprotocol.io/specification/draft/client/elicitation
  */
 
@@ -163,7 +162,7 @@ export interface FormElicitationRequest<TSchema extends StandardSchemaV1 = Stand
    * association rather than seeing a global firehose.
    *
    * Mirrors MCP's `_meta["io.modelcontextprotocol/related-task"].taskId`
-   * convention (#173) — the MCP bridge extracts inbound elicits'
+   * convention — the MCP bridge extracts inbound elicits'
    * related-task meta and stamps this field on the harness request.
    *
    * Pure routing hint; the harness performs no lifetime coupling

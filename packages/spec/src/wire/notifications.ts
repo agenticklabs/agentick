@@ -3,8 +3,6 @@
  *
  * All notification methods use the `notifications/` prefix per MCP /
  * LSP convention. Notifications carry no `id` and expect no response.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Wire protocol"
  */
 
 import type { EventEnvelope } from "../data/events.js";
@@ -66,7 +64,7 @@ export interface SubscriptionEventParams {
  *
  * The shape is kept because it is what the eviction frame WILL carry once
  * retention lands, and the client already discriminates it (a
- * `cursorEvicted` transport error, ADR 29 Phase C). See the
+ * `cursorEvicted` transport error). See the
  * `TODO(wire-resume)` trailhead on `subscriptionsWireExtension` in
  * `@agentick/gateway` for the design this is the last step of.
  */

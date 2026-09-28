@@ -1,5 +1,5 @@
 /**
- * `unshare` argument builder (ADR 59, #240).
+ * `unshare` argument builder.
  *
  * Lighter isolation than bubblewrap — Linux namespaces directly: mount + PID
  * (with `--fork`), a network namespace ONLY when egress is denied (so the

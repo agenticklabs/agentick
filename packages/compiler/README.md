@@ -37,7 +37,7 @@ const { tree, diagnostics } = collect({
 });
 
 // A `<section>` on its own is content with no message to belong to, so it
-// becomes one at its own position (ADR 94).
+// becomes one at its own position.
 tree.context.entries; // [{ kind: "message", role: "grounding", id, content: [{ type: "text", text: "# Guidance\nAnswer concisely." }] }]
 ```
 

@@ -1,5 +1,5 @@
 /**
- * `@agentick/model-executor` — THE executor harness (ADR 52).
+ * `@agentick/model-executor` — THE executor harness.
  *
  * Ships the ONE `LanguageModelExecutor` — `BaseHarness<"model">`
  * plus the entire Effect execution engine — consuming a
@@ -12,8 +12,6 @@
  * zero Effect, standalone-usable. Provider adapters
  * (`@agentick/model-openai`, …) implement that contract and never
  * depend on this package.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 export {

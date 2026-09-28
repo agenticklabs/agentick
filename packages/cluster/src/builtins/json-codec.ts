@@ -6,8 +6,7 @@
  * Encode: `new TextEncoder().encode(JSON.stringify(env))`
  * Decode: `JSON.parse(new TextDecoder().decode(raw))`
  *
- * Uniform `Uint8Array` interface across all transports — see ADR 35
- * §2 for the codec seam contract.
+ * Uniform `Uint8Array` interface across all transports.
  */
 
 import type { EventEnvelope, MessageEnvelope } from "@agentick/spec";

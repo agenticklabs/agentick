@@ -9,8 +9,6 @@
  *
  * Declaration → IR → snapshot. Connection → bridge → bridge consumers
  * (tools that proxy to MCP, resource queries, sampling callbacks).
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md
  */
 
 import type { MCPDeclaration } from "./declarations.js";

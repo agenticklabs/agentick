@@ -9,12 +9,9 @@
  *   3. `AgentContext.knob`              → register-and-read, what a
  *                                          render calls.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the
- * spec's empty seeds with its own slot.
+ * Each harness package augments the spec's empty seeds with its own slot.
  *
  * Loaded as a side effect when anything imports from `@agentick/knobs`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -39,7 +36,7 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `knobs` config slot: `createApp({ knobs: { store } })`.
+   * The top-level `knobs` config slot: `createApp({ knobs: { store } })`.
    * Knobs is HOST-CONSTRUCTED (the session builds the harness for its required
    * bridge set), so the slot names the definition only; there is no live-instance
    * arm to discriminate.

@@ -1,13 +1,9 @@
 /**
- * `InProcessTaskExecutor` — the bundled default {@link TaskExecutor}
- * (ADR 68). The CURRENT `TasksHarness` fiber execution refactored to
- * drive the uniform `report` callback instead of mutating a private
- * record. Behavior is byte-identical to the pre-ADR-68 harness for the
- * caller — this is a mechanical lift of the runner internals onto the
- * record/report seam, not a semantics change.
+ * `InProcessTaskExecutor` — the bundled default {@link TaskExecutor}.
+ * Runs the task as a fiber in this process and drives the uniform `report`
+ * callback.
  *
- * **Two work runners — Promise-flavor and Effect-flavor** (unchanged from
- * the prior `runPromiseWork` / `runEffectWork`):
+ * **Two work runners — Promise-flavor and Effect-flavor:**
  *
  *   - **Promise path.** Direct `workPromise.then().catch()`; cancellation
  *     is the harness-owned `AbortController` (observed by the work fn).
@@ -25,9 +21,7 @@
  *
  * `reattach` returns `undefined` — a lost in-process fiber cannot be
  * re-attached, so on restart the harness marks its orphaned `working`
- * record `interrupted` (ADR 68 honest accounting).
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
+ * record `interrupted` (honest accounting).
  */
 
 import { Cause, Effect, Fiber } from "effect";

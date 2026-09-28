@@ -1,5 +1,5 @@
 /**
- * Modality data shapes (ADR 105) — the inputs and results of the
+ * Modality data shapes — the inputs and results of the
  * `image-model` and `embedding-model` executor families. Adapter + executor
  * PROTOCOLS live beside the language-model family in
  * `protocol/executor.ts`; these are the wire-safe values they exchange.

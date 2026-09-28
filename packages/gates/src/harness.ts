@@ -9,7 +9,7 @@
  * `<surface>:commands` meta-verb — i.e. {@link BaseHarness} machinery. This
  * harness supplies exactly that, and nothing more.
  *
- * **The ownership inversion (ADR 27).** The controller USED to be constructed
+ * **The ownership inversion.** The controller USED to be constructed
  * loose in `session-bridges.ts` and stapled onto the bridge bundle. Now the
  * harness CONSTRUCTS AND OWNS the ONE controller and exposes it as
  * {@link controller}; `session-bridges` staples `harness.controller` onto
@@ -18,7 +18,7 @@
  * The controller's behavior is untouched — the harness only adds a command
  * front-end that delegates to it.
  *
- * **Still deliberately NOT snapshot-visible (ADR 27).** A gate owns no
+ * **Still deliberately NOT snapshot-visible.** A gate owns no
  * independent state — the gate's value IS a knob value, snapshot-captured by
  * `KnobsHarness`. So the harness does not augment `HookBridges` and is not
  * checkpoint hooks; it is a pure verb surface. See {@link augment}.
@@ -39,9 +39,6 @@
  *                        and the latch-gate throw stay in the controller).
  *
  * A missing gate rejects with a typed {@link GateNotFound} (errors over nulls).
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  */
 
 import { Effect } from "effect";

@@ -8,16 +8,11 @@
  * messages — either injected directly into the session timeline
  * (`invoke`) or returned for caller-managed handling (`get`).
  *
- * The design intentionally mirrors MCP's `prompts/*` shape (per
- * [ADR 23 — MCP as harness](../../docs/proposals/v2/blueprint/23-mcp-as-harness.md))
- * so an MCP server harness (#171) can project our prompts onto the
- * wire without translation.
+ * The design intentionally mirrors MCP's `prompts/*` shape so an MCP server harness can project our
+ * prompts onto the wire without translation.
  *
- * Shape 1 harness per [ADR 32](../../docs/proposals/v2/blueprint/32-extension-shape-spectrum.md):
- * substrate participation, audit envelopes, swappable backend,
+ * Full harness: substrate participation, audit envelopes, swappable backend,
  * snapshot/restore.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §Prompts
  */
 
 import type { Effect } from "effect";
@@ -41,10 +36,9 @@ import type { HarnessFx } from "./middleware.js";
  * required args fail with `PromptArgumentMissing`, schema mismatches
  * fail with `PromptArgumentInvalid`.
  *
- * `schema` is Standard-Schema-compliant (per
- * [Task #118](../../../../docs/proposals/v2/STATUS.md)). When
- * omitted, no shape validation runs — the arg's value passes through
- * to `render(args)` as-is.
+ * `schema` is Standard-Schema-compliant. When omitted, no shape
+ * validation runs — the arg's value passes through to `render(args)`
+ * as-is.
  */
 export interface PromptArgument {
   /** Argument name. Used as the key in the args object. */
@@ -57,14 +51,14 @@ export interface PromptArgument {
   readonly required?: boolean;
   /**
    * How this argument COMPLETES — what a composer offers while the user types.
-   * Either form of the ADR 42 dichotomy:
+   * Either form of the declarative-vs-live dichotomy:
    *
    *   - an INLINE {@link CompletionResolver} — the declarative shorthand, and the
    *     common case. A function, so it follows the `render` precedent exactly: it
    *     lives in the harness's augmentation sidecar and never reaches durability
    *     (the record carries a `completeRef` string instead, see
    *     {@link PromptArgumentRecord}).
-   *   - a NAMED REF (`"knowify.jobs"`) into the completions registry — the
+   *   - a NAMED REF (`"acme.jobs"`) into the completions registry — the
    *     reusable form. A string crosses the spec firewall the way `handlerRef`
    *     does; the resolver itself stays registry-resident.
    *
@@ -75,8 +69,6 @@ export interface PromptArgument {
    * conditional completion possible (the phases of *that* job), and it is why a
    * resolver declared here is not interchangeable with a free-standing query:
    * the sibling scope is the prompt's argument list, nothing wider.
-   *
-   * @see docs/proposals/v2/completions.md §2.1
    */
   readonly complete?: CompletionResolver | string;
 }
@@ -111,7 +103,7 @@ export type PromptArgumentRecord = Omit<PromptArgument, "complete"> & {
   /**
    * Sibling arguments that must be filled before this one is completable, from a
    * `completeDependent({ requires })` resolver's readable metadata. The
-   * PROJECTABLE half of that declaration (completions.md §4): a composer reads
+   * PROJECTABLE half of that declaration: a composer reads
    * it to grey out a slot instead of issuing a doomed request per keystroke.
    *
    * Populated at normalization from the INLINE form only. A named ref leaves it
@@ -208,7 +200,7 @@ export interface PromptDeclaration {
    * adapter layer (React: `(args) => ReactNode`).
    *
    * The optional second parameter is the invoking crossing's {@link
-   * PromptRenderCtx} (ADR 91 §2) — the trunk (sessionId / opId / identity), the
+   * PromptRenderCtx} — the trunk (sessionId / opId / identity), the
    * `log` / `trace` / `metrics` / `run` facets, and the optional `elicit`.
    * Optional in the SIGNATURE (a declaration stays pure and trivially testable);
    * REQUIRED in the LAW — the harness `render` path and the MCP `prompts/get`
@@ -230,8 +222,6 @@ export interface PromptDeclaration {
    *
    * Serializable, so it rides {@link PromptDeclarationRecord} everywhere records
    * already go — `list`, snapshots, the client handle — with no new plumbing.
-   *
-   * @see docs/proposals/v2/materialization-provenance.md §3
    */
   readonly version?: string;
   /** Adopter-defined metadata (tags, source URL, etc.). */
@@ -257,7 +247,7 @@ export interface PromptsRemoveInput {
 
 /**
  * Invoke a prompt — renders AND appends the messages directly to the
- * session timeline (ADR 53: input appends the moment it exists; there
+ * session timeline (input appends the moment it exists; there
  * is no queue/drain tier). Nothing RUNS on invoke: the entries sit in
  * the durable timeline until the next `session.send` — which may be a
  * bare send with no messages of its own — starts an execution whose
@@ -360,7 +350,7 @@ export interface PromptsGetResult {
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   PromptAlreadyExists,
   PromptArgumentInvalid,
@@ -394,7 +384,7 @@ export {
  */
 /**
  * The prompts harness's **canonical** render surface: the composable Effect
- * twin of the `prompts:render` command (ADR 77, the dual-typed edge). Returns
+ * twin of the `prompts:render` command (the dual-typed edge). Returns
  * the operation Effect un-run, so an in-process caller composes it with
  * `yield*` and stays in ONE fiber tree; `prompts.render(input)` is the derived
  * Promise facade.
@@ -406,7 +396,7 @@ export {
  * INSIDE the `mcp:command:get-prompt` crossing operation. Through the Promise
  * facade the render re-enters Effect on a fresh ROOT fiber inheriting no
  * FiberRef, so the declaration's `render(args, ctx)` receives a ctx with no
- * connection identity (ADR 92 §Slice A, the residual ADR 91 stop-rule #2).
+ * connection identity.
  * Composed on the crossing's captured runtime, the chain connection →
  * crossing → `prompts:command:render` → `render(args, ctx)` stays intact.
  *
@@ -484,7 +474,7 @@ export interface PromptsHarnessProtocol {
   readonly id: string;
   readonly ready: Promise<void>;
   /**
-   * The Effect-canonical render surface (ADR 77, the dual-typed edge) — the
+   * The Effect-canonical render surface (the dual-typed edge) — the
    * twin an in-fiber caller composes with `yield*`. On the PROTOCOL so a
    * protocol-typed ref (the MCP server's prompts projection) can compose
    * without severing the fiber at the Promise facade. See {@link PromptsFx}.
@@ -551,16 +541,14 @@ export interface PromptsHarnessProtocol {
 }
 
 /**
- * The **serializable slice** of a {@link PromptDeclaration} — the persisted
- * record the {@link import("./prompts-store.js").PromptStore} holds. It is `PromptDeclaration` MINUS its non-serializable
- * runtime-augmentation fields (`template`, `render`, and each argument's
- * `complete` resolver — see {@link PromptArgumentRecord}): the prompts harness is
- * the definition-library archetype's first **augmented instance** — skills' pure
- * record PLUS a non-persisted `{ template, render, completions }` sidecar
- * (data-layer plan §6-C / Phase 5). The store round-trips this record whole; the
- * augmentation lives in a parallel harness-local map and is re-registered by
+ * The **serializable slice** of a {@link PromptDeclaration} — the persisted record the
+ * {@link import("./prompts-store.js").PromptStore} holds. It is `PromptDeclaration` MINUS its
+ * non-serializable runtime-augmentation fields (`template`, `render`, and each argument's
+ * `complete` resolver — see {@link PromptArgumentRecord}): the prompts harness is the
+ * definition-library archetype's first **augmented instance** — skills' pure record PLUS a
+ * non-persisted `{ template, render, completions }` sidecar. The store round-trips this record
+ * whole; the augmentation lives in a parallel harness-local map and is re-registered by
  * re-declaration at mount (fns cannot survive serialization).
- *
  */
 export interface PromptDeclarationRecord {
   readonly name: string;

@@ -6,8 +6,6 @@
  * or lifecycle hooks to request loop behavior; whether the loop honors
  * the request is governed by the loop executor's handler/middleware
  * chain.
- *
- * @see packages/spec/src/protocol/hook-bridges.ts §LoopBridge
  */
 
 import type { LoopBridge } from "@agentick/spec";

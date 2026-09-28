@@ -9,9 +9,6 @@
  * Everything carried here is JSON-shaped. Renderer instances, tool
  * handlers, React fibers, Effect refs, provider SDK clients — none of
  * these may appear in this structure (the spec firewall).
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §RenderedTree
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -122,7 +119,7 @@ export interface SpecConfig {
  * {@link BaseContentBlock.providerMetadata} — that is the fourth
  * informal channel and is keyed by the same provider namespaces.
  *
- * Same augmentation pattern as {@link HookBridges} (ADR 26/27): the
+ * Same augmentation pattern as {@link HookBridges}: the
  * spec ships an empty surface, packages contribute slots, no central
  * registry of "known providers" exists in spec.
  */
@@ -144,7 +141,7 @@ export interface ProviderToolOptions {}
  *     during tree collection;
  *   - projection folds `RenderedTree.providerOptions` **over**
  *     `ExecutionTarget.providerOptions` into `LanguageModelInput`
- *     (#176 — tree/per-render wins);
+ *     (tree/per-render wins);
  *   - adapters fold `input.providerOptions` over `target.providerOptions`
  *     defensively in `buildParams`.
  *
@@ -176,7 +173,7 @@ export function mergeProviderOptions(
  * Initial registry of optional features a {@link RenderedTree} may declare.
  * Adapters reject unsupported required features.
  *
- * `[PLACEHOLDER]` — extensible; tracked in 17-open-questions.md.
+ * `[PLACEHOLDER]` — extensible.
  */
 export type SpecFeatureName =
   | "sections"
@@ -206,7 +203,7 @@ export type SurfacingProvenance = `authored:${string}`;
  * `tools[i]` tags `declarations.tools[i]`. Lives OUTSIDE the wire shapes
  * (`ContextEntry` / `ToolDeclaration`) so provenance never leaks to a
  * provider — it is IR-inspection metadata devtools reads to answer "what
- * did the model see, and which layer put it there?" (ADR 49's
+ * did the model see, and which layer put it there?" (the
  * inspectable-IR invariant).
  *
  * The alignment survives the harness's post-collect formatter pass
@@ -267,7 +264,7 @@ export interface RenderedTree {
   readonly metadata?: Record<string, unknown>;
 
   /**
-   * Surfacing provenance (ADR 63) — which layer (default vs authored)
+   * Surfacing provenance — which layer (default vs authored)
    * produced each context entry / tool declaration. Omitted when the
    * producing compiler does not track provenance. Never sent to a
    * provider; inspection-only.

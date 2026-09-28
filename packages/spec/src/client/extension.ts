@@ -8,8 +8,6 @@
  *      Effect-native authors).
  *   2. Lifecycle handlers — per-event verdict semantics.
  *   3. `install(installer)` — bus subscriber + namespace registration.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Extensions"
  */
 
 import type { EventBus } from "../protocol/bus.js";
@@ -93,7 +91,7 @@ export interface ClientLifecycleEvents {
   >;
   "auth:challenge": LifecycleEventSpec<
     { challengeId: string; method: string; acr?: string },
-    unknown, // proof — typed by ADR 34
+    unknown, // proof — adopter-typed
     "first-non-null-wins"
   >;
   "subscription:evicted": LifecycleEventSpec<

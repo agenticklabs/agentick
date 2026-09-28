@@ -1,6 +1,6 @@
 /**
- * `defineSandbox` — the sandbox NAMESPACE DEFINITION (ADR 93, the ADR-42
- * declarative arm). A placement choice plus the create-time shape:
+ * `defineSandbox` — the sandbox NAMESPACE DEFINITION (the declarative
+ * arm). A placement choice plus the create-time shape:
  *
  * ```ts
  * createApp(<Agent />, { sandbox: defineSandbox({ provider: localProvider() }) });
@@ -11,9 +11,6 @@
  * choice. Sandbox has no safe default provider — local vs docker vs lambda are
  * different trust postures — so the base `provider` is optional and a
  * provider-less definition mounts the bridge without spinning a jail.
- *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
- * @see docs/proposals/v2/code-runtime-composition.md
  */
 
 import type { SandboxProvider } from "./contract.js";

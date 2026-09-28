@@ -6,8 +6,6 @@
  *
  * Per-prop shapes mirror each contributor's props in
  * `packages/compiler/src/collect/contributors/`.
- *
- * @see docs/site/specs/jsx-runtime.md §5
  */
 
 import type {

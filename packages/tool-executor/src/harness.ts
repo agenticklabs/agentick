@@ -12,12 +12,6 @@
  * inside `runOperation`, so every dispatch produces the canonical
  * phase-contract envelope sequence
  * (`requested → before → terminal`) on `surface: "tool"`.
- *
- * Phase 4a.4 covers the happy path + abort. Confirmation flow (4a.5),
- * middleware + lifecycle handler hooks (4a.6), and inbox dispatcher
- * (4a.7) land in follow-up commits.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import { omitUndefined } from "@agentick/utils";
@@ -178,13 +172,13 @@ export class ToolExecutorHarness
   private readonly resources: Resources | undefined;
   /**
    * Opaque, harness-agnostic `ctx` extension bag spread onto every
-   * handler's `ctx` (ADR 66). Typed by `ToolHandlerCtxExtensions`
+   * handler's `ctx`. Typed by `ToolHandlerCtxExtensions`
    * augmentations; filled by the wiring layer. The executor never
    * inspects it.
    */
   private readonly ctxExtensions: Readonly<Record<string, unknown>>;
   /**
-   * Cancel an in-flight dispatch (ADR 51 / ADR 66). A declared command —
+   * Cancel an in-flight dispatch. A declared command —
    * so the same verb is reachable in-process (this method), over the
    * inbox (a `tool:abort` message auto-routes here via
    * `BaseHarness.dispatchMessage`), and — should a wire seam want it —
@@ -195,7 +189,7 @@ export class ToolExecutorHarness
   readonly abort: (input: AbortInput) => Promise<void>;
 
   /**
-   * The curated host handle — `session.tools` (three-audiences-plan §F). SYNC
+   * The curated host handle — `session.tools`. SYNC
    * View reads over this harness's registry, the host-door
    * `dispatch(name, input, opts?)` ({@link hostDispatch} — `via: "dispatch"`),
    * and the family topology-subscription pair (over the registry's
@@ -401,7 +395,7 @@ export class ToolExecutorHarness
    * Adds `<ns>.tool.name` (the dispatched tool) to the base identity ids on
    * the `tool:command:dispatch` span. Identity is input-derived and free, so
    * it rides the always-on `spanAttributes` seam rather than the switch-gated
-   * enrichment (ADR 78).
+   * enrichment.
    */
   protected override spanAttributes(
     op: Operation<unknown, unknown, unknown>,
@@ -586,7 +580,7 @@ export class ToolExecutorHarness
 
   /**
    * Dispatch a tool call through the declared `tool:dispatch` command.
-   * The public in-process gate stamps PROVENANCE (ADR 51 §5/§6): the
+   * The public in-process gate stamps PROVENANCE: the
    * dispatch DOOR (`input.context.via`) maps to the operation's `origin`
    * — a model-driven tool call is stamped `"model"` (the untrusted
    * capability subject), a host/session dispatch `"host"`. Inbox-delivered
@@ -594,9 +588,9 @@ export class ToolExecutorHarness
    * (see {@link viaToOrigin}).
    */
   /**
-   * The Effect-canonical `.fx` surface (ADR 77, the dual-typed edge). The
+   * The Effect-canonical `.fx` surface (the dual-typed edge). The
    * loop reaches `toolExecutor.fx.dispatch(...)` to compose a tool call
-   * into one fiber tree (Stage 3); the plain `dispatch(...)` Promise below
+   * into one fiber tree; the plain `dispatch(...)` Promise below
    * is the derived facade. `dispatch` IS a registry command, but the
    * facade maps the door → origin, which a bare `fxProxy` would drop — so
    * the twin hand-authors over `commandEffect`, preserving the door
@@ -694,8 +688,7 @@ export class ToolExecutorHarness
 
   /**
    * {@link ChannelSnapshotProvider} — every client-handled tool call currently
-   * awaiting a response as the channel's opening frame (§6.1, the live-only
-   * defect fix). Projects `BaseHarness.pendingRequests(TOOL_CALL_CHANNEL)` —
+   * awaiting a response as the channel's opening frame. Projects `BaseHarness.pendingRequests(TOOL_CALL_CHANNEL)` —
    * the suspended `requiresResponse` relays the registry already holds — into a
    * discriminated `kind: "snapshot"` frame. Fire-and-forget notifies register
    * no `request()`, so they are (correctly) absent — there is nothing pending

@@ -12,14 +12,14 @@
  *   4. stateApplicator.applyExecutorResult + applyToolResults
  *   5. the `loop:tick` command terminal settles (`onAfterLoopTick` runs
  *      in-cascade — the session's tick-end forwarder settles the tree +
- *      `useOnTickEnd` there, ADR 89 §4) THEN session.notifyTickEnd (the
- *      continuation decision) — ADR 67. The loop builds a typed
+ *      `useOnTickEnd` there) THEN session.notifyTickEnd (the
+ *      continuation decision). The loop builds a typed
  *      `TickResult`, then folds the session's `TickEndForwardDecision`
  *      into its two-tier resolution (stop-force > continue-force >
  *      abstain), bounded by maxTicks.
  *   6. loop
  *
- * ## ADR 89 §3 — the tick is a command (`loop:tick`)
+ * ## The tick is a command (`loop:tick`)
  *
  * Steps 1–4 are the body of a `loop:tick` command declared on THIS harness
  * (constructor `this.command`, reached in-fiber via `this.commandEffect` —
@@ -31,11 +31,10 @@
  * terminal IS the tick barrier the loop awaits — the next tick starts only
  * after this one settles.
  *
- * ADR-89 open question resolved: `loop:tick` lives on the LOOP harness (the
- * loop OWNS tick orchestration), NOT the model executor (which owns the single
- * model call, `model:generate` in ADR 89 §1).
+ * `loop:tick` lives on the LOOP harness (the loop OWNS tick orchestration),
+ * NOT the model executor (which owns the single model call, `model:generate`).
  *
- * ## ADR 89 §4 — lifecycle is the projected command-hook system
+ * ## Lifecycle is the projected command-hook system
  *
  * The loop feeds NO lifecycle store. The React `useOn*` hooks are a
  * projection the SESSION wires: forwarders on this harness's
@@ -46,7 +45,7 @@
  * the loop hand-feeding the compiler — is gone; the loop knows nothing
  * about the compiler's observation layer.
  *
- * ## ADR 77 — the fiber spine
+ * ## The fiber spine
  *
  * `runExecutionBody` is ONE `Effect.gen` fiber. Every downstream harness
  * call composes in-fiber via its `.fx` twin (`yield* compiler.fx
@@ -64,8 +63,6 @@
  * Per-phase events on `surface: "loop"` give a single subscriber the
  * full execution flow without having to compose four other harnesses'
  * events.
- *
- * @see docs/proposals/v2/blueprint/05-loop-executor.md
  */
 
 import { Effect, Either } from "effect";
@@ -175,8 +172,7 @@ declare module "@agentick/runtime" {
 interface InFlightEntry {
   readonly executionId: string;
   /**
-   * Per-execution abort controller (ADR 77 Stage 5 — structured
-   * cancellation). `abort()` fires it; its signal is merged with the
+   * Per-execution abort controller (structured cancellation). `abort()` fires it; its signal is merged with the
    * caller's `input.signal` and threaded to the executor + tool dispatch,
    * so an in-flight model call / tool handler is torn down IMMEDIATELY
    * rather than at the next tick boundary. The executor turns the signal
@@ -184,7 +180,7 @@ interface InFlightEntry {
    */
   readonly controller: AbortController;
   /**
-   * Execution-timeout timer (Stage 5). Fires the controller + sets the
+   * Execution-timeout timer. Fires the controller + sets the
    * aborted map after `input.timeoutMs`; cleared on every exit via
    * `Effect.ensuring`. Absent when no timeout was requested.
    */
@@ -206,7 +202,7 @@ interface TickAccumulator {
    * IS `rollup.usage`, so the flat total and the per-model partition can
    * never disagree. Absent until a tick reports usage — a run that
    * recorded none has no rollup, and therefore no cost, rather than a
-   * fabricated zero (usage-cost.md §6).
+   * fabricated zero.
    */
   rollup?: UsageRollup;
   lastStopReason?: LanguageModelStopReason;
@@ -225,19 +221,19 @@ const DEFAULT_MAX_CONSECUTIVE_FAILED_TICKS = 3;
 
 /**
  * Construction options for {@link LoopExecutorHarness}. Minimal today — the
- * loop takes its substrate positionally; this carries the ADR 76/83 resolved
+ * loop takes its substrate positionally; this carries the resolved
  * interceptor snapshot (the app-shared spine folds the APP's layer here).
  */
 export interface LoopExecutorHarnessOptions {
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * app's resolved interceptors (guards, `.use` transforms, AND declarative
    * `createApp({ hooks })` adapted to op-scoped middleware), folded in at
    * construction and forwarded to {@link BaseHarness}. Defaults to `[]`.
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4). The app passes `interceptorParent: this`
+   * LIVE interceptor parent. The app passes `interceptorParent: this`
    * alongside the snapshot so a LATER `app.use()` / `app.guard()` / `app.hook()`
    * reaches this app-shared spine harness too. Forwarded to {@link BaseHarness}.
    */
@@ -249,12 +245,11 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
   private readonly aborted = new Map<string, string | undefined>();
 
   /**
-   * The `loop:run-execution` STREAMING command (`commandStream`, ADR 51 §2 +
-   * ADR 77). Its chunks ARE the {@link LoopExecutionEvent}s the run produces;
+   * The `loop:run-execution` STREAMING command (`commandStream`). Its chunks ARE the {@link LoopExecutionEvent}s the run produces;
    * the body emits through the threaded sink. The session consumes the `.fx`
    * sink-fold face (in-fiber); the drain-only Promise facade
    * ({@link runExecution}) is the `.run` face (no-op sink). `exposure:
-   * "internal"` — `RunExecutionInput` carries live refs (ADR 51 §1.2).
+   * "internal"` — `RunExecutionInput` carries live refs.
    */
   private readonly runExecutionCmd: StreamCommand<
     RunExecutionInput,
@@ -345,7 +340,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
   /**
    * Adds `<ns>.tick.index` (1-based) to the base identity ids on the
    * `loop:command:tick` span only — `run-execution` carries no tick index.
-   * Input-derived and always-on (ADR 78 identity seam).
+   * Input-derived and always-on (the identity seam).
    */
   protected override spanAttributes(
     op: Operation<unknown, unknown, unknown>,
@@ -361,9 +356,9 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
   // ──────── LoopExecutorProtocol ────────
 
   /**
-   * The Effect-canonical `.fx` surface (ADR 77, the dual-typed edge). The
+   * The Effect-canonical `.fx` surface (the dual-typed edge). The
    * session harness reaches `loop.fx.runExecution(input, sink)` to compose an
-   * execution into one fiber tree (Stage 3) AND drain its events through
+   * execution into one fiber tree AND drain its events through
    * `sink`; the plain `loop.runExecution(...)` Promise below is the drain-only
    * facade (the `commandStream` `.run` face, no-op sink). Both drive the SAME
    * streaming command — `.fx` is the sink-fold twin, un-run.
@@ -412,7 +407,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
   // ──────── internals ────────
 
   /**
-   * The tick loop as ONE `Effect.gen` fiber (ADR 77). Every downstream
+   * The tick loop as ONE `Effect.gen` fiber. Every downstream
    * harness call composes in-fiber via its `.fx` twin — no `runPromise`
    * root between boundaries — the session's `notifyTickEnd` bridge callback
    * is Effect-canonical and composed directly (it carries no span).
@@ -424,7 +419,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
    * in-body via `Effect.either`, exactly as the Promise version try/caught
    * them). `inFlight`/`aborted` cleanup rides `Effect.ensuring`.
    *
-   * Streaming-up (ADR 51 §2): the body is the `commandStream` body, emitting
+   * Streaming-up: the body is the `commandStream` body, emitting
    * each {@link LoopExecutionEvent} through `sink` (in-fiber, in order) where
    * it used to call the retired `input.onEvent?.(...)`. The SAME `sink` is
    * threaded into each `loop:tick` via `TickInput.emit`, so the tick's own
@@ -1033,14 +1028,14 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
   }
 
   /**
-   * The `loop:tick` command body (ADR 89 §3) — ONE tick iteration:
+   * The `loop:tick` command body — ONE tick iteration:
    * render → per-tick model resolve → execute (stream | run) → tool
    * dispatch → state apply → build `TickResult`. Returns the
    * {@link TickResult}; the run-execution continuation accumulates from it
-   * and runs the ADR-67 DECIDE (continuation policy stays OUT of this
+   * and runs the DECIDE (continuation policy stays OUT of this
    * command — settle is IN, decide is OUT). The tick-end SETTLE (tree
-   * settle + `useOnTickEnd` effects) is NOT a loop concern anymore
-   * (ADR 89 §4): the session registers it as an in-cascade
+   * settle + `useOnTickEnd` effects) is NOT a loop concern anymore:
+   * the session registers it as an in-cascade
    * `onAfterLoopTick` hook, which runs over the returned `TickResult`
    * BEFORE the command terminal resolves — so the barrier the old inline
    * settle provided is preserved by the hook cascade. On a model-executor
@@ -1049,7 +1044,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
    * session's forwarder skips the settle for non-succeeded terminals).
    *
    * Reached via `commandEffect` from {@link runExecutionBody}, so it stays in
-   * the run-execution fiber (ADR 77 one-fiber) — `input.signal` (the merged
+   * the run-execution fiber (one-fiber) — `input.signal` (the merged
    * `execSignal`) interruption + `parentOpId` threading are preserved, and the
    * command terminal IS the tick barrier. Any uncaught twin failure rides the
    * command's `E` channel to the run-execution boundary's `Effect.catchAll`
@@ -1798,7 +1793,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
 // ============================================================================
 
 /**
- * Synthesized content for the terminal tool's `tool_result` (§B2). The call is
+ * Synthesized content for the terminal tool's `tool_result`. The call is
  * the completion event; there is no handler to run, so the result is a fixed
  * acknowledgement that pairs the tool_use in the persisted timeline.
  */
@@ -1806,7 +1801,7 @@ const TERMINAL_RESULT_CONTENT: readonly ContentBlock[] = [blocks.text("Result re
 
 /**
  * Derive an {@link OutputSpec} from the tree-level `<Output>` declaration
- * (§B2) — the first entry (multi-output is rejected upstream). Returns
+ * — the first entry (multi-output is rejected upstream). Returns
  * undefined when the tree declares no output, or an output with no schema
  * (nothing to extract).
  */
@@ -1864,7 +1859,7 @@ function streamTerminal(cause: unknown): ExecutorTerminal<LanguageModelExecution
  * Build a `TickResult` for a tick whose model executor did NOT succeed
  * (failed / canceled / vetoed). `toolResults` is empty and
  * `shouldContinue` false. A `failed` terminal reaches the run-execution
- * DECIDE carrying `consecutiveFailures` (ADR 99 slice 2) so a policy can
+ * DECIDE carrying `consecutiveFailures` so a policy can
  * re-issue the tick; `canceled` / `vetoed` break out before the fold.
  */
 function failedTickResult(

@@ -1,5 +1,5 @@
 /**
- * Pure network-rule matching (ADR 59).
+ * Pure network-rule matching.
  *
  * Evaluates an egress request against an ordered list of {@link NetworkRule}s.
  * First matching rule wins; the default action is **deny**. OS-free — no
@@ -12,7 +12,6 @@
  * Ported faithfully from v1 `@agentick/sandbox-local/network/rules.ts`,
  * retyped against the shared `@agentick/spec` wire vocabulary.
  *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  * @verifiedBy packages/sandbox/src/__tests__/net.spec.ts
  */
 

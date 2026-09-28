@@ -1,5 +1,5 @@
 /**
- * ModelInfo registry (#204) — ONE per-model reference table folding
+ * ModelInfo registry — ONE per-model reference table folding
  * pricing, context window, output cap, capabilities, and a token
  * estimator. Keyed `"<provider>/<modelId-prefix>"` — one flat key space,
  * the ecosystem's convention (OpenRouter, LiteLLM): the pricing
@@ -9,8 +9,8 @@
  *
  * Precedence for `effectiveModelInfo` (RATIFIED, extended to every
  * field): adopter registry > target self-description (`pricing`,
- * `capabilities`) > seed. The adapter is the authority on its own model
- * (#186); adopters override anything via the runtime `models` registry.
+ * `capabilities`) > seed. The adapter is the authority on its own model;
+ * adopters override anything via the runtime `models` registry.
  *
  * Seed numbers are APPROXIMATE convenience defaults migrated from v1's
  * `packages/shared/src/model-catalog.ts` — providers change prices and
@@ -22,7 +22,6 @@
  * // TODO(trail-seed-breadth): seed only the priced + headline models;
  * // widen toward v1's ~85-model catalog as consumers need them.
  *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  * @see packages/shared/src/model-catalog.ts (v1 prior art)
  */
 
@@ -57,8 +56,7 @@ export interface ModelInfo extends ModelFacts {
   /**
    * Token counter for the model. Defaults to the arithmetic in
    * `estimateTokenBreakdown`; adapters/adopters inject a real tokenizer
-   * (tiktoken, etc.) here rather than dragging the dep into this layer
-   * (#175).
+   * (tiktoken, etc.) here rather than dragging the dep into this layer.
    *
    * Reach for this only when better CONSTANTS are not enough — per-modality
    * rates belong on {@link mediaTokens}, which is data and therefore layerable.

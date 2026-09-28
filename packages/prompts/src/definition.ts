@@ -1,5 +1,5 @@
 /**
- * `definePrompts` — the prompts NAMESPACE DEFINITION (ADR 93 D3).
+ * `definePrompts` — the prompts NAMESPACE DEFINITION.
  *
  * A store-bearing namespace is configured by a **definition**: the durability
  * port (`store`), the genesis seam (`hydrate`), that namespace's shaping verbs
@@ -10,7 +10,7 @@
  * ## The store-option asymmetry is gone
  *
  * `withPrompts` used to have no `store` at all, while `withSkills` did — the same
- * archetype with half the port (ADR 93 rendered-moot #4). It has one now. What
+ * archetype with half the port. It has one now. What
  * the store holds is narrower than skills': ONLY the serializable
  * `PromptDeclarationRecord`. A prompt's `render(args, ctx)` function, its
  * `template`, and any inline `complete` resolver on its arguments live in the
@@ -38,7 +38,6 @@
  * **Genesis output is SEED, never re-registered.** No `prompts:register` op, no
  * store write.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./hydrators.ts — the named hydrators
  * @verifiedBy packages/prompts/src/__tests__/definition.spec.ts
  */
@@ -94,7 +93,7 @@ export type PromptSeed = PromptsRegisterInput;
  * {@link OperationCtx} (identity + causality + `log`/`trace`/`metrics`/`run`)
  * plus the definition's own store as a typed facet.
  *
- * `ctx.principal` (ADR 48) is the per-tenant-catalog seam — a hydrator returning
+ * `ctx.principal` is the per-tenant-catalog seam — a hydrator returning
  * a different prompt set per owner is a plain function of this ctx.
  */
 export interface PromptsHydrateCtx<
@@ -105,7 +104,7 @@ export interface PromptsHydrateCtx<
 }
 
 /**
- * The genesis seam (ADR 93): produce the prompts the session opens with. Runs on
+ * The genesis seam: produce the prompts the session opens with. Runs on
  * CREATE and RESUME, never on FORK / SPAWN-inherit. Runs after identity stamping
  * and before first render — and a rejection FAILS session creation with
  * `PromptsHydrateFailed` (no half-genesis session).
@@ -125,9 +124,8 @@ export type PromptsHydrator<TStore extends PromptsStore = PromptsStore> = (
 // ============================================================================
 
 /**
- * The prompts namespace definition — the CLOSED surface (ADR 93 §"Definition
- * surface — complete and closed"): the store, the genesis seam, this namespace's
- * shaping seams, and the two interceptor bags.
+ * The prompts namespace definition — the CLOSED surface: the store, the genesis seam, this
+ * namespace's shaping seams, and the two interceptor bags.
  *
  * This same type is what `withPrompts(...)` and `createApp({ prompts })` accept
  * inline — `definePrompts` adds identity + the brand, not a new shape.
@@ -137,8 +135,7 @@ export interface PromptsDefinition<
 > extends HarnessInterceptors<"prompts"> {
   /**
    * Durable backing for the prompt DECLARATION slice — the durability/query port,
-   * and the end of the withPrompts-lacks-a-store asymmetry (ADR 93 rendered-moot
-   * #4). Defaults to a fresh per-session in-memory `InMemoryPromptStore`.
+   * matching `withSkills`. Defaults to a fresh per-session in-memory `InMemoryPromptStore`.
    *
    * Only the serializable `PromptDeclarationRecord` is stored; `template` /
    * `render` stay in the harness sidecar. A store on its own loads nothing —
@@ -150,7 +147,7 @@ export interface PromptsDefinition<
    * nor a source hydrator opens an empty catalog.
    *
    * Declared as a METHOD signature, not a function-typed property, and
-   * deliberately so (ADR 93 landmine 6). `TStore` appears here in a PARAMETER
+   * deliberately so. `TStore` appears here in a PARAMETER
    * position, so a property declaration would make `PromptsDefinition` invariant
    * under `strictFunctionTypes` — and then `definePrompts({ store: myPgStore,
    * hydrate })` would not fit a slot typed at the PORT, which is every slot.
@@ -183,7 +180,7 @@ export type BrandedPromptsDefinition<TStore extends PromptsStore = PromptsStore>
   PromptsDefinition<TStore> & { readonly [PROMPTS_DEFINITION]: true };
 
 /**
- * Name a prompts definition (ADR 93). Identity + brand — it returns `options`
+ * Name a prompts definition. Identity + brand — it returns `options`
  * with the definition brand stamped; nothing is constructed, no store is opened,
  * no hydrator runs.
  *
@@ -218,8 +215,8 @@ export function isPromptsDefinition(value: unknown): value is BrandedPromptsDefi
 }
 
 /**
- * What `withPrompts` / the `prompts` slot accept — the ADR-42 dichotomy, no third
- * form: a DEFINITION (declarative, inert until install, constructed per-session)
- * or a LIVE INSTANCE (the adopter owns its lifecycle).
+ * What `withPrompts` / the `prompts` slot accept — the declarative-vs-live dichotomy,
+ * no third form: a DEFINITION (declarative, inert until install, constructed
+ * per-session) or a LIVE INSTANCE (the adopter owns its lifecycle).
  */
 export type PromptsConfig = PromptsDefinition | Prompts;

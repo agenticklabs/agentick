@@ -1,6 +1,6 @@
 /**
  * Model contributor — the `<model>` host element `<Model>` renders. A
- * `modelRef` declares the step's model (ADR 56); every other prop is a
+ * `modelRef` declares the step's model; every other prop is a
  * generation setting, forwarded by spread so a new `SpecConfig` field flows
  * through — the {@link _conformance} assertion fails `tsc` until it is
  * partitioned.

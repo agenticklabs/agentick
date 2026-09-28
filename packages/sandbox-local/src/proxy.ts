@@ -7,7 +7,7 @@
  * passthrough tunnel, denied ones are rejected. No MITM / TLS termination
  * — HTTPS content is opaque. This covers domain-level allow/deny without
  * CA generation. The provider injects `HTTP(S)_PROXY` into the spawned
- * env so child processes route through it (ADR 59).
+ * env so child processes route through it.
  *
  * Ported from v1 `@agentick/sandbox-local/network/proxy.ts`.
  */

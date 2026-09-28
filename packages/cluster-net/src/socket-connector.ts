@@ -9,7 +9,7 @@
  * `createTcpConnector` and `createUnixConnector` are now thin wrappers
  * that pass the right target shape + labels to this core.
  *
- * Phase 4.7 — DRY consolidation. The wire-specific files (tcp-connector
+ * The wire-specific files (tcp-connector
  * .ts, unix-connector.ts) keep their adopter-facing option types
  * (`TcpConnectorOptions`, `UnixConnectorOptions`) for type-precision at
  * the public API.

@@ -1,5 +1,5 @@
 /**
- * `filteredView` — the VIEW FACTORY's fan-out primitive (B2 slice 4). A handle IS
+ * `filteredView` — the VIEW FACTORY's fan-out primitive. A handle IS
  * its memoized default view (`list`/`get`/`subscribe`); `handle.view(opts)` mints
  * ADDITIONAL concurrent views. Every minted view is a filtered PROJECTION over the
  * default view's state and shares the default view's ONE wire subscription — there
@@ -12,12 +12,9 @@
  * INDEPENDENTLY (detaches its listener; the source keeps running for other views);
  * closing the source (the handle) is what tears the subscription down for all.
  *
- * Opts this slice: `filter` only (window options ride the handle's own verbs).
- * Bring-your-own `{ initial, reduce }` is deferred until a third real consumer
- * (the guide's Open section — the two-ways-to-do-it smell).
+ * Opts: `filter` only (window options ride the handle's own verbs).
+ * Bring-your-own `{ initial, reduce }` is deferred until a third real consumer.
  *
- * @see docs/proposals/v2/guide-wire-and-client.md §2
- * @see docs/proposals/v2/client-handles.md §"SLICE-4 SPEC v2"
  * @verifiedBy packages/client-core/src/__tests__/view-source.spec.ts
  */
 
@@ -45,7 +42,7 @@ export interface CollectionViewSource<T> {
   subscribe(cb: () => void): Unsubscribe;
 }
 
-/** Options for a minted view — `filter` only this slice (window ops ride the handle). */
+/** Options for a minted view — `filter` only (window ops ride the handle). */
 export interface FilteredViewOptions<T> {
   /** Keep predicate applied to the source list; omit → mirror the source. */
   readonly filter?: (item: T) => boolean;

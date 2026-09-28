@@ -20,9 +20,7 @@
  * {@link WireExtensionRegistry.resolve}. If a match is found, the
  * dispatcher builds a {@link WireExtensionContext} and invokes the
  * handler. If no match is found, the dispatcher falls back to its
- * hard-coded built-in path (`initialize`, `ping`, `_extensions/list`
- * during Phase B; everything else during Phase C after the framework
- * methods refactor lands).
+ * hard-coded built-in path (`initialize`, `ping`, `_extensions/list`).
  *
  * ## Enumeration
  *
@@ -38,8 +36,6 @@
  * override a framework-supplied namespace only by NOT installing the
  * framework extension in the first place (a future Phase-E composite
  * factory concern; not exposed today).
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  */
 
 import type { WireExtension } from "./extension.js";
@@ -49,11 +45,11 @@ import type { WireExtension } from "./extension.js";
  * namespace and the handler function for the requested method.
  */
 /**
- * Dynamic fallthrough resolver (ADR 51 §3.1, slice 5). Registered ONCE
+ * Dynamic fallthrough resolver. Registered ONCE
  * by the framework before seal; consulted only when no explicit
  * extension method matches (explicit-beats-dynamic — porcelain always
  * shadows the auto-route). Returns a resolution whose handler embeds
- * the Authorizer gate; the resolver MUST NOT ship without it (§4.3).
+ * the Authorizer gate; the resolver MUST NOT ship without it.
  */
 export type DynamicWireResolver = (method: string) => WireExtensionResolution | undefined;
 

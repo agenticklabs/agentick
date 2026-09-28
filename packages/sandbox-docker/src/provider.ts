@@ -1,6 +1,5 @@
 /**
- * `dockerProvider` — a {@link SandboxProvider} backed by Docker containers
- * (ADR 59, Wave 2b).
+ * `dockerProvider` — a {@link SandboxProvider} backed by Docker containers.
  *
  * `create()` allocates a workspace (docker volume for `true`/auto, host
  * bind for an explicit path), binds create-time `mounts` via `-v`, resolves
@@ -10,11 +9,11 @@
  * enforces the `mountAllow` ceiling.
  *
  * `restore` is intentionally absent: docker has no true checkpoint, and the
- * bridge only ever calls `create` (TODO(#223) — hibernate/restore deferred
- * to a remote/CRIU-style provider, per ADR 59).
+ * bridge only ever calls `create` (TODO — hibernate/restore deferred
+ * to a remote/CRIU-style provider).
  *
  * ## Network tier — coarse, honest (flagged for scrutiny)
- * Docker enforces egress via `NetworkMode` (ADR 59's three-layer split:
+ * Docker enforces egress via `NetworkMode` (the three-layer split:
  * the 127.0.0.1 proxy is local-only; docker uses the container network):
  *   - `allow.network === true`  → `NetworkMode: "bridge"` (egress allowed)
  *   - `false` / undefined       → the configured `networkMode` (default
@@ -26,8 +25,6 @@
  *     `bridge` would allow-all (violating the denies) and to `none` would
  *     deny-all (violating the allows) — both silent lies. v1 only ever did
  *     the coarse boolean tier; this makes the ceiling explicit.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 import { randomBytes } from "node:crypto";
@@ -167,7 +164,7 @@ export function dockerProvider(config?: DockerProviderConfig): SandboxProvider {
 }
 
 /**
- * Map the ADR 59 network policy onto a docker `NetworkMode`. The docker
+ * Map the sandbox network policy onto a docker `NetworkMode`. The docker
  * tier is coarse: boolean only. A per-domain rule list is unsupported here
  * (see the module doc for why coarse-mapping it would be a silent lie).
  */

@@ -6,8 +6,6 @@
  * gateway, indexed by full method name for O(1) dispatch lookup.
  * Populated during gateway construction; sealed once the gateway is
  * ready (`register` throws thereafter).
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  */
 
 import {

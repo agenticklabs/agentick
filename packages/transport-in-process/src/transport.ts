@@ -17,8 +17,6 @@
  * Optional `wireParity: true` test mode routes frame payloads through
  * `JSON.parse(JSON.stringify(...))` to catch wire-shape regressions
  * without paying the cost in production.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type {
@@ -76,7 +74,7 @@ export interface InProcessTransportOptions {
   readonly wireParity?: boolean;
   readonly id?: string;
   /**
-   * Optional media-plane implementation (ADR 88). When provided, the transport
+   * Optional media-plane implementation. When provided, the transport
    * advertises `capabilities.media = true` and delegates `openUplink` /
    * `openDownlink` to it — the control transport stays generic and knows nothing
    * about `live`; the live-aware in-process router (`inProcessLiveMedia` from

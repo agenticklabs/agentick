@@ -2,11 +2,11 @@
  * `EventLog<E>` — append-only log primitive that both {@link EventBus} and
  * {@link OperationJournal} are specialisations of.
  *
- * Phase C of ADR 29's bus overhaul. The primitive is one shape: an
- * append-only sequence with cursor-based reads. Local in-memory ring
- * buffer, durable SQLite/Postgres, and `@effect/cluster`-backed
- * distributed logs all satisfy the same contract. Adopter code that
- * targets `EventLog<E>` works against any backend.
+ * The primitive is one shape: an append-only sequence with cursor-based
+ * reads. Local in-memory ring buffer, durable SQLite/Postgres, and
+ * `@effect/cluster`-backed distributed logs all satisfy the same
+ * contract. Adopter code that targets `EventLog<E>` works against any
+ * backend.
  *
  * **Phase rollout for the spec extends:**
  *
@@ -18,9 +18,6 @@
  *     alignment is a separate pass).
  *   - C.3 — `OperationJournal extends EventLog<ProtocolEvent>` once the
  *     journal's read surface is aligned to the cursor primitive.
- *
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §The shape we want
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Phase C
  */
 
 import type { Effect, Stream } from "effect";
@@ -94,12 +91,9 @@ export type CompiledMatcher<E> = (event: E) => boolean;
  *      that incoming appends pushed retention past its cursor. The error
  *      is raised on the next pull after eviction crosses the cursor.
  *
- * Loud failure is intentional (ADR 29 Phase B/C design decision —
- * silent skip-ahead is the worse failure mode for an audit-shaped
- * substrate). Adopters who want skip-ahead semantics catch this error
- * and resubscribe with `oldestAvailable` as the new cursor.
- *
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Open design decisions §Cursor semantics on resubscribe past retention
+ * Loud failure is intentional (silent skip-ahead is the worse failure mode for an audit-shaped
+ * substrate). Adopters who want skip-ahead semantics catch this error and resubscribe with
+ * `oldestAvailable` as the new cursor.
  */
 export class CursorEvictedError extends AgentickError {
   readonly _tag = "CursorEvictedError" as const;
@@ -166,8 +160,8 @@ export interface LogMetrics {
 
 /**
  * Append-only log primitive. Both {@link EventBus} (live observation)
- * and {@link OperationJournal} (durable audit) become specialisations
- * of this interface in Phase C of ADR 29.
+ * and {@link OperationJournal} (durable audit) are specialisations
+ * of this interface.
  *
  * Parameterized by:
  *   - `E`            the event type
@@ -215,8 +209,6 @@ export interface LogMetrics {
  *      false negatives are correctness bugs.
  *   5. `metrics()` is a snapshot, not a transaction. Distributed
  *      backends MAY approximate.
- *
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md
  */
 export interface EventLog<E, AppendError = never> {
   append(event: E): Effect.Effect<void, AppendError, never>;

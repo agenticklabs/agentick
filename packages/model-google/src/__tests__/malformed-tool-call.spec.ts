@@ -30,7 +30,7 @@ import { emptyTree, makeExecutor } from "./executor-harness.js";
 const FINISH_MESSAGE =
   "Malformed function call: from datetime import date, timedelta\n\n" +
   "today = date.today()\nstart_of_week = today - timedelta(days=today.weekday())\n" +
-  'print(default_api.knowify__query(\n    _summary="Retrieving schedule",\n' +
+  'print(default_api.acme__query(\n    _summary="Retrieving schedule",\n' +
   '    table="Allocations",\n))';
 
 const adapter = google("gemini-2.5-flash");
@@ -67,7 +67,7 @@ describe("MALFORMED_FUNCTION_CALL — the adapter", () => {
       // ships often) still leaves evidence.
       expect((err as Error).message).toContain("MALFORMED_FUNCTION_CALL");
       expect((err as Error).message).toContain(FINISH_MESSAGE);
-      expect((err as Error).message).toContain("default_api.knowify__query");
+      expect((err as Error).message).toContain("default_api.acme__query");
       return;
     }
     throw new Error("expected normalize to raise");

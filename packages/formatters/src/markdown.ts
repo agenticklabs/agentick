@@ -1,5 +1,5 @@
 /**
- * Markdown formatter — default for v2 (ADR 111).
+ * Markdown formatter — default for v2.
  *
  * The formatter decides which mdast node a block or semantic node becomes;
  * `mdast-util-to-markdown` lays it out. Text is never escaped: markdown is the

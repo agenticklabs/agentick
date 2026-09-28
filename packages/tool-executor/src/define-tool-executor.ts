@@ -16,7 +16,7 @@
  *       toolCallId: input.toolCallId,
  *       name: input.name,
  *       content: [{ type: "text", text: result.text }],
- *       // isError?: true for a SOFT/domain error (ADR 70); throw for a HARD failure.
+ *       // isError?: true for a SOFT/domain error; throw for a HARD failure.
  *     };
  *   },
  * });
@@ -39,8 +39,6 @@
  * unregister callbacks (registry is then opaque to the harness).
  * Validation pipeline and confirmation flow are NOT replicated here;
  * adopters who want them should subclass `ToolExecutorHarness`.
- *
- * @see docs/proposals/v2/IMPLEMENTATION-PLAN.md (FAÇADE.6)
  */
 
 import { Effect } from "effect";
@@ -193,16 +191,15 @@ class CallbackToolExecutor extends BaseHarness<"tool"> implements ToolExecutorPr
   /**
    * Cancel an in-flight dispatch — a declared command (`tool:abort`),
    * identical to the reference `ToolExecutorHarness`. Declaring it here
-   * closes the #31 gap: a `defineToolExecutor` executor is now
-   * inbox-abortable (`BaseHarness.dispatchMessage` auto-routes a
-   * `tool:abort` message to this command), where its `handleMessage`
-   * previously rejected EVERY inbox message. Honors the adopter's custom
+   * makes a `defineToolExecutor` executor inbox-abortable
+   * (`BaseHarness.dispatchMessage` auto-routes a `tool:abort` message to
+   * this command). Honors the adopter's custom
    * `abort` callback when supplied; otherwise fires the in-flight
    * controller synchronously.
    */
   readonly abort: (input: AbortInput) => Promise<void>;
 
-  /** `session.tools` (three-audiences-plan §F) — over this executor's registry. */
+  /** `session.tools` — over this executor's registry. */
   readonly tools: ToolsHandle;
 
   constructor(
@@ -431,15 +428,15 @@ class CallbackToolExecutor extends BaseHarness<"tool"> implements ToolExecutorPr
 
   /**
    * Dispatch through the declared `tool:dispatch` command. The public
-   * in-process gate stamps PROVENANCE (ADR 51 §5/§6) off the dispatch
+   * in-process gate stamps PROVENANCE off the dispatch
    * door: `via: "model"` → `origin: "model"`, `via: "dispatch"` →
    * `origin: "host"`. Inbox-delivered `tool:dispatch` messages are
    * stamped by their delivering gate instead (see {@link viaToOrigin}).
    */
   /**
-   * The Effect-canonical `.fx` surface (ADR 77, the dual-typed edge). The
+   * The Effect-canonical `.fx` surface (the dual-typed edge). The
    * loop reaches `toolExecutor.fx.dispatch(...)` to compose a tool call
-   * into one fiber tree (Stage 3); `dispatch(...)` below is the derived
+   * into one fiber tree; `dispatch(...)` below is the derived
    * facade. The twin hand-authors over `commandEffect` (not `fxProxy`) to
    * preserve the door → origin mapping the facade applies.
    */

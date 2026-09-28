@@ -165,11 +165,11 @@ The reusable form names a resolver registered once instead of re-wrapping it per
 
 ```ts
 export default defineCompletions({
-  sources: { "knowify.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)) },
+  sources: { "acme.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)) },
 });
 
 // …and a declaration references it by name:
-{ name: "job", required: true, complete: "knowify.jobs" }
+{ name: "job", required: true, complete: "acme.jobs" }
 ```
 
 A string is durable and a function is not, so the two forms part ways at the store: a named ref persists verbatim, while an inline resolver moves to the same sidecar `render` lives in and the record keeps `completeRef` — `prompt:<promptName>:<argName>`, derived. A resolver from `defineCompletion(name, fn)` is both at once, and keeps the name it already has rather than being aliased under a derived one. The record also carries `completeRequires` for a dependent resolver, so a composer reading `prompts/list` can grey out the phase slot until a job is chosen instead of issuing a request that cannot succeed. `get(name)` re-joins the split and hands back what you declared. A library rebuilt from the store keeps the refs and the dependencies but not the functions, exactly as it keeps no `render`.
@@ -185,7 +185,7 @@ const outcome = await session.prompts?.complete({
   context: { arguments: { job: "Miller Residence" } },
 });
 // { kind: "resolved", result: { values: [...] } }  — an inline resolver ran
-// { kind: "ref", completeRef: "knowify.phases" }   — resolve that name yourself
+// { kind: "ref", completeRef: "acme.phases" }   — resolve that name yourself
 // { kind: "unavailable" }                          — nothing to ask
 ```
 
@@ -543,7 +543,7 @@ The snapshot fills itself: the handle polls once on construction and fires `subs
 - **No model-facing tools.** Prompts are user-directed, so a `prompt_list` / `prompt_get` pair needs its audience story told before it ships.
 - **A named ref is never validated.** An argument may name a completion source nobody bound, and registration does not check — the request answers with no candidates, so a typo looks exactly like an unmounted source.
 - **An MCP `prompts/get` render asks the SESSION's user, not the MCP client.** `ctx.elicit` is threaded from the session that owns the harness, and the MCP crossing does not yet publish its own per-connection elicit — so a prompt rendered over MCP that asks reaches the wrong human. The crossing already holds the right `Elicit` and the harness already yields to a crossing-published one; see `TODO(mcp-prompt-elicit)` in `packages/mcp/src/server/harness.ts`.
-- **MCP's `completion/complete` does not route through this door yet.** An MCP server's completion still resolves against its own per-server config with its own ctx ([`docs/proposals/v2/completions.md`](../../docs/proposals/v2/completions.md) §7 P3). Closing it needs an in-fiber twin of the door, so the completion parents under the MCP crossing and sees the connection's identity.
+- **MCP's `completion/complete` does not route through this door yet.** An MCP server's completion still resolves against its own per-server config with its own ctx. Closing it needs an in-fiber twin of the door, so the completion parents under the MCP crossing and sees the connection's identity.
 - **No transactions and no per-prompt ACL.** Each mutation is its own operation, and all session participants share one library.
 
 ## Verified by

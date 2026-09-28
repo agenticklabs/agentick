@@ -1,7 +1,7 @@
 {
   "name": "@agentick/skills",
   "version": "1.0.0-next.218",
-  "description": "SkillsHarness — durable library of reusable agent skills. OpenClaw / Hermes style: searchable, shareable, persistent across sessions. Shape 1 harness per ADR 32 (audit + swappable backend + cross-session persistence).",
+  "description": "SkillsHarness — durable library of reusable agent skills. OpenClaw / Hermes style: searchable, shareable, persistent across sessions. Audited, swappable backend, cross-session persistence.",
   "keywords": [
     "agent",
     "agentick",
@@ -108,7 +108,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node ../../scripts/build-package.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "oxlint src/",
     "format:check": "oxfmt --check src/",

@@ -14,8 +14,6 @@
  * interceptors / observers (`use()`), cross-session bus subscription
  * (`events()`), persistence and telemetry Layers are deferred to
  * follow-ups.
- *
- * @see docs/proposals/v2/blueprint/09-app-harness.md
  */
 
 import { Effect, ManagedRuntime } from "effect";
@@ -204,7 +202,7 @@ declare module "@agentick/spec" {
   // eslint-disable-next-line no-unused-vars
   interface CreateSessionInput<P> {
     /**
-     * Per-session command lifecycle hooks (ADR 82). Declarative
+     * Per-session command lifecycle hooks. Declarative
      * {@link CommandHooks}, or a LIST of them ({@link InterceptorLayers}) —
      * each element is its own layer, in list order. Folded over the app's
      * resolved layer at `createSession` and threaded into every per-session
@@ -327,13 +325,13 @@ export type ToolExecutorDefaults = Omit<
 >;
 
 /**
- * What a session's scope-node path is resolved from (ADR 102). The
+ * What a session's scope-node path is resolved from. The
  * facts the app holds about a session at construction — the adopter
  * maps them to a path of scope keys.
  */
 export interface SessionNodeContext {
   readonly sessionId: string;
-  /** The session's owning principal (ADR 48). Absent at the local/no-auth pole. */
+  /** The session's owning principal. Absent at the local/no-auth pole. */
   readonly principal?: string;
   readonly metadata: Readonly<Record<string, unknown>>;
 }
@@ -366,8 +364,8 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   /**
    * The model to call — a `LanguageModelAdapter` from any provider
    * package (`openai("gpt-4o")`, `anthropic(...)`,
-   * `google("gemini-2.5-pro")`, `aisdk(model)`). The standard path
-   * (ADR 52): the app wraps the adapter in the ONE
+   * `google("gemini-2.5-pro")`, `aisdk(model)`). The standard path:
+   * the app wraps the adapter in the ONE
    * `LanguageModelExecutor` on the app's substrate, so executor events
    * appear on `app.events(...)` with zero wiring.
    *
@@ -387,7 +385,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    *     constructed it with its own substrate; the app uses it as-is.
    *   - An `ExecutorFactory` — legacy substrate-deferred construction;
    *     survives only until the last factory producer converts to an
-   *     adapter. TODO(#151): drop once anthropic ships adapter-first.
+   *     adapter. TODO: drop once anthropic ships adapter-first.
    *
    * Bare adapters go on `model`, not here. The model-executor is
    * self-describing: its `.target` property is read by the app, so the
@@ -395,17 +393,17 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    */
   readonly modelExecutor?: LanguageModelExecutor | ExecutorFactory;
   /**
-   * The `image-model` family slot (ADR 105) — an adapter (`google.images(...)`)
+   * The `image-model` family slot — an adapter (`google.images(...)`)
    * the app wraps in an `ImageModelExecutor` on its substrate + interceptor
    * cascade, or a pre-built executor. Reaches tool handlers as `ctx.images`.
    */
   readonly images?: ImageModelAdapter | ImageModelExecutorProtocol;
   /** The `embedding-model` family slot — as `images`, reaching tools as `ctx.embeddings`. */
   readonly embeddings?: EmbeddingModelAdapter | EmbeddingModelExecutorProtocol;
-  /** The `decision-model` family slot (ADR 112) — as `images`, reaching tools as `ctx.decisions`. */
+  /** The `decision-model` family slot — as `images`, reaching tools as `ctx.decisions`. */
   readonly decisions?: DecisionModelAdapter | DecisionModelExecutorProtocol;
   /**
-   * Credential providers for this app (ADR 107) — one per namespace, each
+   * Credential providers for this app — one per namespace, each
    * resolving what a principal acts WITH. Registered into the gateway's harness
    * when this app is hosted by one, so several apps share a store; a standalone
    * `createApp` gets its own.
@@ -427,7 +425,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    */
   readonly target?: ExecutionTarget;
   /**
-   * Model registry (#206) — merged over SEED_MODELS and passed to every
+   * Model registry — merged over SEED_MODELS and passed to every
    * session for context-window resolution (useContextInfo). Federated:
    * merge adapter fragments (`openaiModels`, …) + your overrides.
    */
@@ -458,8 +456,6 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    *     tenantRates(sessionId, target.modelId),
    * });
    * ```
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.3
    */
   readonly costResolver?: CostResolver;
 
@@ -499,7 +495,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   readonly loop?: LoopExecutorProtocol | LoopExecutorFactory;
 
   /**
-   * Persistent-tasks substrate (ADR 68) — the durable `store` and the
+   * Persistent-tasks substrate — the durable `store` and the
    * execution `executors` registry, both constructed ONCE at app scope
    * and injected into every session's `TasksHarness`.
    *
@@ -563,7 +559,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    *     long-lived app still releases memory.
    *
    * These configure the AUTOMATIC callers only; `evictSession(id)` is the same
-   * operation invoked by hand (checkpointing §4 "triggers are callers").
+   * operation invoked by hand (triggers are callers).
    *
    * **Eviction is a checkpoint, NOT deletion.** An evicted session flushes each
    * harness to its own store and is then torn down entirely — the app keeps no
@@ -583,7 +579,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
     /** Idle-eviction threshold in ms; a background sweep evicts sessions idle this long. */
     readonly idleTimeout?: number;
     /**
-     * Spawn depth ceiling (SP4). The maximum `spawnPath.length` a session may
+     * Spawn depth ceiling. The maximum `spawnPath.length` a session may
      * have and still `spawn()` a child — a session already at this depth
      * throws `SpawnDepthExceededError` (fail-closed), bounding recursive
      * self-spawn. Stamped uniformly onto every session the app constructs.
@@ -593,8 +589,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   };
 
   /**
-   * Policy for an execution a restart found crashed mid-turn (execution-resume.md
-   * §3.2). When a resumed/opened session's durable record is still `running`, the
+   * Policy for an execution a restart found crashed mid-turn. When a resumed/opened session's durable record is still `running`, the
    * app reconciles it to `interrupted` (always) and, on the resume/create path,
    * invokes this callback ONCE to decide re-drive vs. leave-as-history. Absent =
    * the default `drop`: the crash is recorded honestly, nothing re-drives. This is
@@ -625,7 +620,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    * `createTool` values (their handler registers on the app resolver;
    * a tool with `use` needs a mount, so it is not accepted). Each is
    * bound at app scope and merged into every session's tool registry
-   * at session-create time. Precedence (slice 2's `compileForTick`):
+   * at session-create time. Precedence (`compileForTick`):
    * session > app (this slot) > extension@app > gateway > runtime.
    *
    * Cascade with per-call inputs:
@@ -648,7 +643,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   >;
   /**
    * Pre-tagged tool registrations propagated from a parent context
-   * (today: a `Gateway` hosting this app, slice 7 #141). These
+   * (today: a `Gateway` hosting this app). These
    * registrations carry their OWN binding — they are NOT re-tagged
    * by the AppHarness. The expected shape is
    * `binding: { scope: "gateway" }`, but any binding is structurally
@@ -679,12 +674,12 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   /** Per-session max tick bound. Equivalent to `session.defaultMaxTicks`. */
   readonly defaultMaxTicks?: number;
   /**
-   * Which failed ticks are re-issued (ADR 99). Equivalent to
+   * Which failed ticks are re-issued. Equivalent to
    * `session.tickFailurePolicy`.
    */
   readonly tickFailurePolicy?: import("@agentick/spec").TickFailurePolicy;
   /**
-   * Hard cap on consecutive failed ticks (ADR 99). Equivalent to
+   * Hard cap on consecutive failed ticks. Equivalent to
    * `session.maxConsecutiveFailedTicks`.
    */
   readonly maxConsecutiveFailedTicks?: number;
@@ -735,15 +730,13 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    * Persistence is currently the `journal` slot — supply a durable
    * `OperationJournal` impl (e.g., SqlitePersistenceJournal once
    * shipped) for operational durability.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   readonly journal?: OperationJournal | OperationJournalFactory<HarnessShell>;
   readonly bus?: EventBus | EventBusFactory<HarnessShell>;
   readonly inbox?: MessageInbox | MessageInboxFactory<HarnessShell>;
 
   /**
-   * Where a session's events land in the scope-node tree (ADR 102).
+   * Where a session's events land in the scope-node tree.
    * Returning `["tenant:acme", "user:ryan"]` puts every session of that
    * user on the user node, which fans in to the tenant node and on to
    * the app's own bus — so an attachment at any of those paths sees
@@ -801,7 +794,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   readonly name?: string;
 
   /**
-   * Telemetry switch (ADR 78, telemetry rung 1) — STRICTLY OPT-IN. Accepts:
+   * Telemetry switch — STRICTLY OPT-IN. Accepts:
    *
    *   - `true` — turn on the framework's enrichment defaults (polished span
    *     attrs — model/tool/tick/session/app.name — plus token usage + cost on
@@ -816,8 +809,6 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    * Omitted / `false` → OFF: no runtime, no enrichment interceptors, zero
    * overhead. See "Observability" in `@agentick/runtime`'s README for the
    * full model + exporter recipe.
-   *
-   * @see docs/proposals/v2/blueprint/78-telemetry-via-runtime-substrate.md
    */
   readonly telemetry?: TelemetrySetting;
 
@@ -830,7 +821,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   readonly telemetryNamespace?: string;
 
   /**
-   * App-level command lifecycle hooks (ADR 82 / ADR 83 amendment) — declarative
+   * App-level command lifecycle hooks — declarative
    * {@link CommandHooks}. Registered ONCE at construction as op-scoped
    * `transform` middleware on the app's OWN `.use` chain (`this.hook(...)`), so
    * they inherit down the scope chain through the SAME `inheritedInterceptors`
@@ -845,13 +836,11 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    * element registers as its own layer in list order, so contributor modules
    * pass `hooks: [audit, redaction]` instead of pre-merging bags with a spread
    * that would silently drop one of two same-key entries.
-   *
-   * @see docs/proposals/v2/blueprint/83-one-interceptor-primitive.md
    */
   readonly hooks?: InterceptorLayers<CommandHooks>;
 
   /**
-   * App-level GUARDS (ADR 93) — the sibling bag of {@link hooks}, keyed by the
+   * App-level GUARDS — the sibling bag of {@link hooks}, keyed by the
    * DISCRIMINATED command (`{ timelineAppend, toolDispatch }`) and valued with a
    * decider returning a `HandlerVerdict` (`veto` / `replace` / `defer` /
    * `proceed`). A distinct KIND from hooks, never folded into them: the runner
@@ -868,15 +857,13 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   readonly guards?: InterceptorLayers<CommandGuards>;
 
   /**
-   * LIVE interceptor parent (ADR 83 §4 / ADR 84 §3) — the GatewayHarness that
+   * LIVE interceptor parent — the GatewayHarness that
    * created this app. `gateway.createApp` passes `interceptorParent: gateway`
    * so the app registers as a live interceptor child of the gateway: a LATER
    * `gateway.use()` / `gateway.guard()` / `gateway.hook()` reaches this app's
    * ops — and cascades on to its sessions and sub-harnesses — not just the
    * construction snapshot. Forwarded to {@link BaseHarness}. Omitted for a
    * standalone app (`createApp` with no gateway above it).
-   *
-   * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md
    */
   readonly interceptorParent?: BaseHarness;
 
@@ -892,13 +879,10 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    * teardown happens in `closeApp` (fires registered `onClose` handlers
    * in reverse order).
    *
-   * Per ADR 26: extensions are a discriminated union by `target`. The
+   * Extensions are a discriminated union by `target`. The
    * app filters for `target === "app"` and installs those at app
    * construction; `target === "session"` extensions are cached and
    * forwarded to every session at session creation.
-   *
-   * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
-   * @see `@agentick/spec` §Extension
    */
   readonly extensions?: readonly Extension[];
 }
@@ -940,7 +924,7 @@ interface InternalSessionEntry<P> {
 }
 
 /**
- * What a branch may anchor on (ADR 100) — a message id. Boundary entries carry
+ * What a branch may anchor on — a message id. Boundary entries carry
  * no id, so they cannot be branch points.
  */
 function anchorIdOf(entry: TimelineEntry): string | undefined {
@@ -962,11 +946,11 @@ interface SessionBuildOverrides {
   readonly agent?: unknown;
   /** The LIVE parent edge (registry, cascade, inbox climb) — spawn-supplied. */
   readonly parentSessionId?: string;
-  /** ADR 100 — the durable branch edge the spawn composed. */
+  /** The durable branch edge the spawn composed. */
   readonly from?: SessionFromInput;
-  /** SP5 — the child's spawn lineage, forwarded onto the session. */
+  /** The child's spawn lineage, forwarded onto the session. */
   readonly spawnPath?: readonly string[];
-  /** SP6 — the parent's construction signal, fanned into the child. */
+  /** The parent's construction signal, fanned into the child. */
   readonly signal?: AbortSignal;
   /** EX1 — the origin edge: which execution (and call) spawned the child. */
   readonly originExecutionId?: string;
@@ -1002,11 +986,11 @@ export class AppHarness<P = unknown, R = unknown>
    * `NoModelForExecutionError`.
    */
   private readonly modelExecutor: LanguageModelExecutor | undefined;
-  /** ADR 105 family executors — `undefined` when the slot was not configured. */
+  /** Model-family executors — `undefined` when the slot was not configured. */
   readonly images: ImageModelExecutorProtocol | undefined;
   readonly embeddings: EmbeddingModelExecutorProtocol | undefined;
   readonly decisions: DecisionModelExecutorProtocol | undefined;
-  /** ADR 107 — always present: the gateway's registry, or this app's own. */
+  /** Always present: the gateway's registry, or this app's own. */
   readonly credentials: CredentialsHarnessProtocol;
   private readonly target: ExecutionTarget | undefined;
   /**
@@ -1019,7 +1003,7 @@ export class AppHarness<P = unknown, R = unknown>
   // Per-session defaults resolved from the cascade
   // (session-longhand > shorthand > built-in).
   private readonly sessionDefaults: SessionDefaults<P>;
-  /** App-level model registry (#206), merged over SEED_MODELS, passed to every session. */
+  /** App-level model registry, merged over SEED_MODELS, passed to every session. */
   private readonly models: import("@agentick/model").ModelRegistry | undefined;
   /**
    * App-level pricing seam, passed to every session (and thence to the loop's
@@ -1053,7 +1037,7 @@ export class AppHarness<P = unknown, R = unknown>
   private readonly inheritedTools: readonly ToolRegistration[];
 
   /**
-   * ADR 102 — the scope-node seam. Both are set together or not at all:
+   * The scope-node seam. Both are set together or not at all:
    * without a `sessionNode` resolver the app has no topology and every
    * session runs on the app's own bus.
    */
@@ -1118,7 +1102,7 @@ export class AppHarness<P = unknown, R = unknown>
   /** Idle-eviction threshold in ms (PA3). `undefined` → no idle sweep. */
   private readonly idleTimeout: number | undefined;
   /**
-   * Spawn depth ceiling (SP4), stamped onto every session. Default 10 (v1
+   * Spawn depth ceiling, stamped onto every session. Default 10 (v1
    * `MAX_SPAWN_DEPTH`). See {@link AppHarnessOptions.sessions}.
    */
   private readonly maxSpawnDepth: number;
@@ -1135,7 +1119,7 @@ export class AppHarness<P = unknown, R = unknown>
   private activityUnsub: Unsubscribe | undefined;
 
   /**
-   * App/gateway-scoped {@link TaskStore} (ADR 68). Constructed ONCE (from
+   * App/gateway-scoped {@link TaskStore}. Constructed ONCE (from
    * `options.tasks.store`, else a node-local `InMemoryTaskStore`) and
    * injected into every session's `TasksHarness` so `detached` task
    * records survive their spawning session's `close()` (the store
@@ -1144,7 +1128,7 @@ export class AppHarness<P = unknown, R = unknown>
    */
   private readonly taskStore: TaskStore;
   /**
-   * App/gateway-scoped {@link TaskExecutor} strategies (ADR 68 Build B),
+   * App/gateway-scoped {@link TaskExecutor} strategies,
    * from `options.tasks.executors`. Constructed ONCE and injected into
    * every session's `TasksHarness` (merged over its bundled in-process
    * default). App-scoped so a child-process executor's child map outlives
@@ -1160,7 +1144,7 @@ export class AppHarness<P = unknown, R = unknown>
    */
   private readonly taskDefaultWake: TaskWakePolicy | undefined;
 
-  /** Adopter policy for a crashed execution found at boot (execution-resume.md §3.2). */
+  /** Adopter policy for a crashed execution found at boot. */
   private readonly onInterruptedExecution?: OnInterruptedExecution;
 
   /**
@@ -1175,7 +1159,7 @@ export class AppHarness<P = unknown, R = unknown>
   private readonly sessionStore: SessionStore;
 
   /**
-   * App-scoped telemetry runtime (ADR 78). Built ONCE in {@link initTelemetryExport}
+   * App-scoped telemetry runtime. Built ONCE in {@link initTelemetryExport}
    * from the adopter's `telemetry` (explicit Effect Layer + de-Effected
    * `spanProcessor`s, via `@effect/opentelemetry`) — NOT a per-call
    * `Effect.provide`, which would rebuild the Layer (and its exporter) on every
@@ -1254,9 +1238,8 @@ export class AppHarness<P = unknown, R = unknown>
   private readonly extensionBridges = new Map<string, unknown>();
   /**
    * `target === "session"` extensions cached at app construction and
-   * forwarded to every session the app creates. Installed per-session at
-   * the SessionHarness's own install pass (which lands in ADR 26 Step 8).
-   * For Step 1 we hold them but don't yet wire them through.
+   * forwarded to every session the app creates. Installed per-session on
+   * the session-create path.
    */
   private readonly sessionExtensions: readonly Extension[] = [];
   /**
@@ -1812,9 +1795,8 @@ export class AppHarness<P = unknown, R = unknown>
    * Tool handlers + bus subscriptions register on the SHARED
    * resolvers / bus today; the returned unsubscribers run at
    * session.close so the registrations don't outlive the session.
-   * (Per-session HandlerResolver is a #151+ cleanup — handler-ref
-   * collisions across sessions are avoided by construction via
-   * unique-per-session ref strings.)
+   * Handler-ref collisions across sessions are avoided by construction via
+   * unique-per-session ref strings.
    */
   private makeSessionInstaller(
     sessionId: string,
@@ -1828,12 +1810,12 @@ export class AppHarness<P = unknown, R = unknown>
     toolHandlerUnregs: Array<() => void>,
     busUnregs: Array<() => void>,
     /**
-     * ADR 93 landmine 11 — the per-session interceptor snapshot (app layer +
+     * The per-session interceptor snapshot (app layer +
      * this session's declarative hooks), exposed to extensions so an
      * extension-installed harness joins the SAME cascade.
      */
     inheritedInterceptors: readonly Middleware<unknown, unknown, unknown>[],
-    /** ADR 48 — the session's owning principal, exposed to extensions at install. */
+    /** The session's owning principal, exposed to extensions at install. */
     principal?: string,
     /** The session's adopter metadata bag, exposed to extensions at install. */
     metadata?: Readonly<Record<string, unknown>>,
@@ -1994,10 +1976,10 @@ export class AppHarness<P = unknown, R = unknown>
    * so op-scoped hooks read WHO is acting either way; absent (the bare local
    * pole) the scope stays clean and nothing is second-guessed.
    *
-   * `createSession` on a known id is open-or-rehydrate (ADR 49), so it can
+   * `createSession` on a known id is open-or-rehydrate, so it can
    * adopt a crashed record exactly like {@link resumeSessionBody} — hence the
    * same {@link reconcileInterruption}. Which door a host happens to open
-   * through is not a recovery policy (checkpointing §4: ONE recovery path).
+   * through is not a recovery policy (ONE recovery path).
    */
   private runCreateSessionOp(
     input: CreateSessionInput<P>,
@@ -2049,7 +2031,7 @@ export class AppHarness<P = unknown, R = unknown>
   /**
    * Check a live session out of memory — see
    * {@link AppHarnessProtocol.evictSession}. Triggers are callers, not
-   * mechanisms (checkpointing §4): this, the idle sweep and the LRU all run the
+   * mechanisms: this, the idle sweep and the LRU all run the
    * same composed operation, and only the automatic two are configured.
    *
    * Its own op (`app:command:evict-session`) for the reason resume has one: a
@@ -2106,10 +2088,10 @@ export class AppHarness<P = unknown, R = unknown>
   }
 
   /**
-   * Live, else rebuild — the ONE recovery path (checkpointing §4). Evicted,
+   * Live, else rebuild — the ONE recovery path. Evicted,
    * restarted and crashed sessions are indistinguishable here: each is an id
    * with a non-terminal {@link SessionRecord} and durable per-harness stores, so
-   * each is answered by building from the app recipe (ADR 30) and letting
+   * each is answered by building from the app recipe and letting
    * genesis fan `hydrate` out over the bridges.
    *
    * Construction runs through the same {@link createSessionBody} every other
@@ -2133,9 +2115,9 @@ export class AppHarness<P = unknown, R = unknown>
   }
 
   /**
-   * Two-signal crash detection + the policy call (execution-resume.md §1/§3.2)
+   * Two-signal crash detection + the policy call
    * — run by EVERY door that rehydrates a durable record, so evict / restart /
-   * crash stay one recovery path (checkpointing §4). Never by a destroy-rebuild:
+   * crash stay one recovery path. Never by a destroy-rebuild:
    * the mark would be harmless there, the re-drive is not.
    *
    * Signal 1, the write-behind CANDIDATE: the record the session adopted at
@@ -2207,7 +2189,7 @@ export class AppHarness<P = unknown, R = unknown>
    * construction {@link resumeSessionBody} and destroy's scope-drop share. The
    * record is all that is left, so the session is rebuilt from this app's recipe
    * with the serializable half of its original create call read back off the
-   * record (checkpointing §4). The scope ceiling is NOT part of that half: it is
+   * record. The scope ceiling is NOT part of that half: it is
    * construction-bound and nothing persists it (see `findRecordPrincipal` in the
    * wire dispatch gate, which authorizes off the record's principal rather than
    * the rebuilt harness's).
@@ -2601,7 +2583,7 @@ export class AppHarness<P = unknown, R = unknown>
   }
 
   /**
-   * ADR 100 — the anchor's POSITION, resolved once against the source's log.
+   * The anchor's POSITION, resolved once against the source's log.
    *
    * The two absences are different questions, which is why the door shape and
    * the record shape differ: an absent `entryId` ARRIVING here means "the
@@ -3385,8 +3367,8 @@ export class AppHarness<P = unknown, R = unknown>
    * for every session it creates: a `spawn`ed worker, and a `fork` / `reply`
    * branch alike.
    *
-   * What separates them is the child's DISPOSITION, not which verb called
-   * (ADR 100 ruling 5). An internal child is registered subordinate to its
+   * What separates them is the child's DISPOSITION, not which verb called.
+   * An internal child is registered subordinate to its
    * parent — the abort cascade, the execution tree, teardown with it. A
    * principal-facing branch is registered as an ordinary top-level session
    * owned by the same principal, and the door enforces that rather than
@@ -3492,7 +3474,7 @@ export class AppHarness<P = unknown, R = unknown>
   }
 
   /**
-   * `SpawnContext.disposeChildSession` (SP6) — tear down a spawned child on
+   * `SpawnContext.disposeChildSession` — tear down a spawned child on
    * behalf of its parent. Routes through the same registry-aware
    * `disposeSession("close")` a genuine session end uses, so the child is
    * removed from the live registry, its harness is closed, and the app-level
@@ -3623,7 +3605,7 @@ export class AppHarness<P = unknown, R = unknown>
    *      OWN store, so this must run while the bridges are still mounted, which
    *      is why it precedes disposal. Without it the durable record goes and the
    *      conversation stays, and the next session to reuse the id hydrates it
-   *      back (checkpointing §6).
+   *      back.
    *   4. **Dispose the subtree** through the same `disposeSession("close")` a
    *      genuine session end uses (registry removal, `onSessionClose`, bridge
    *      teardown) — promoted, not duplicated.
@@ -3631,7 +3613,7 @@ export class AppHarness<P = unknown, R = unknown>
    *
    * A target that is not live has no bridges to drop from, so it is rebuilt
    * first through the shared {@link rebuildFromRecord} — one recovery path,
-   * teardown included (checkpointing §4). Rebuilding to destroy costs a remount
+   * teardown included. Rebuilding to destroy costs a remount
    * and is the only way the scopes get named at all.
    *
    * Idempotent: an unknown id rebuilds nothing, walks an empty subtree, disposes
@@ -3953,7 +3935,7 @@ export class AppHarness<P = unknown, R = unknown>
    * out over every store-backed bridge — the flush barrier) followed by
    * `session:close({ reason: "evicted" })` and the unmount. The app retains
    * NOTHING; what makes the session resumable is its durable `SessionRecord`
-   * plus the per-harness stores it just flushed to (checkpointing §4). The
+   * plus the per-harness stores it just flushed to. The
    * app-level `onSessionClose` handlers do NOT fire — the session is not
    * ending, only leaving memory until its next open rebuilds it. The session's
    * OWN close handlers (bridge / extension teardown) run either way, since
@@ -4068,7 +4050,7 @@ export class AppHarness<P = unknown, R = unknown>
   }
 
   /**
-   * ADR 102 — resolve and hold this session's scope node, or `undefined`
+   * Resolve and hold this session's scope node, or `undefined`
    * when the app has no topology. An adopter-supplied per-session bus
    * (per-call or app default) owns the session's wiring outright, so the
    * seam stands aside rather than competing with it.
@@ -4248,7 +4230,7 @@ function resolveCompiler(
 }
 
 /**
- * The interruption mark (execution-resume.md §3.1). Applied AFTER the two-signal
+ * The interruption mark. Applied AFTER the two-signal
  * detection said "crashed": construction itself has already neutralized the
  * record's FSM (the hydrate merge writes back fresh `idle` status and wipes
  * `currentExecutionId`), so this records the crash ADDITIVELY on top —

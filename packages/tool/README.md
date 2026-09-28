@@ -346,7 +346,7 @@ createApp(Agent, { tools: [...jobTools] });
 
 A nested group is just a nested array — that _is_ the recursion. Each group prepends its own name onto whatever path its members already carry, so a tool that declared `group: ["x"]` inside a `"jobs"` group ends up at `["jobs", "x"]`. Members may be tool definitions or raw declarations, mixed freely; the flattening keeps the declaration and drops the wrapper, so register handlers the way you always did.
 
-A group's PROSE — the paragraph a prompt renders above the member names — is its own declaration (`ToolGroupInfo`), registered on `toolExecutor.groups`; see the `@agentick/tool-executor` README, "Group prose". Deriving names from paths (and vice versa) at registration is under study in blueprint 108 — today the path files, the name identifies, and neither rewrites the other.
+A group's PROSE — the paragraph a prompt renders above the member names — is its own declaration (`ToolGroupInfo`), registered on `toolExecutor.groups`; see the `@agentick/tool-executor` README, "Group prose". Names are not derived from paths (or vice versa) at registration — the path files, the name identifies, and neither rewrites the other.
 
 ## Catalogs
 

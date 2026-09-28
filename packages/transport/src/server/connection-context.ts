@@ -13,8 +13,6 @@
  *   - `sendFrame(frame)` — wire-specific encoding (WS `ws.send(JSON)`,
  *     UDS `socket.write(NDJSON)`, HTTP `res.write(SSE)`)
  *   - `closeWire()` — wire-specific teardown
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type {
@@ -73,10 +71,10 @@ export abstract class BaseConnectionContext {
     protected readonly gateway: DispatchHost,
     /**
      * Ingress identity for THIS connection — established once by the
-     * transport (AuthSource at handshake/request time, ADR 34) and
+     * transport (AuthSource at handshake/request time) and
      * carried into every dispatch. Undefined = anonymous (local pole).
      * Mutated exactly once: the initialize frame's scope request
-     * DOWNSCOPES it (#198) — effective scopes = claims ∩ requested.
+     * DOWNSCOPES it — effective scopes = claims ∩ requested.
      */
     protected identity?: IngressIdentity,
     /**

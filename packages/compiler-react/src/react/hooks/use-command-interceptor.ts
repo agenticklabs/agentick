@@ -1,7 +1,7 @@
 /**
  * `useCommandInterceptor` — the generic, typed tree-side interceptor
- * registrar (ADR 89 §4). A component registers a REAL, IN-PATH interceptor
- * (ADR 83 `guard` / `transform`) on ANY framework command, closing over its
+ * registrar. A component registers a REAL, IN-PATH interceptor
+ * (`guard` / `transform`) on ANY framework command, closing over its
  * latest render state via a ref. This is the primitive the named hooks
  * (`useGuardToolDispatch`, `useTransformToolDispatch`,
  * `useTransformModelInput`) are one-line typed aliases over — derivation,
@@ -40,9 +40,6 @@
  * input→output). An escape hatch (`string & {}` + `unknown` typing) keeps
  * dynamic / not-yet-augmented names reachable, per the open-union
  * precedent.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
- * @see docs/proposals/v2/blueprint/83-interceptor-collapse.md
  */
 
 import { useEffect, useRef } from "react";

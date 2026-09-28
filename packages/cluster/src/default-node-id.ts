@@ -20,8 +20,6 @@
  *
  * Explicit `nodeId` always wins. The factories only consult
  * {@link resolveNodeId} when the adopter OMITTED the field.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md
  */
 
 import { hostname } from "node:os";

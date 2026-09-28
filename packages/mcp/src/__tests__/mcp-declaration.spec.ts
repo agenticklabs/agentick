@@ -125,9 +125,9 @@ describe("mcpDeclaration — catalog metadata", () => {
   it("lifts `_meta['agentick/group']` and `['agentick/summary']` onto the declaration", () => {
     const decl = mcpDeclaration(
       "sess-1",
-      "knowify",
+      "acme",
       { ...tool, _meta: { "agentick/group": ["jobs"], "agentick/summary": "Find jobs." } },
-      "knowify__search",
+      "acme__search",
       undefined,
     );
     expect(decl.group).toEqual(["jobs"]);
@@ -137,9 +137,9 @@ describe("mcpDeclaration — catalog metadata", () => {
   it("accepts a bare string group and ignores malformed values", () => {
     const decl = mcpDeclaration(
       "sess-1",
-      "knowify",
+      "acme",
       { ...tool, _meta: { "agentick/group": "jobs", "agentick/summary": 42 } },
-      "knowify__search",
+      "acme__search",
       undefined,
     );
     expect(decl.group).toEqual(["jobs"]);
@@ -151,8 +151,8 @@ describe("mcpDeclaration — catalog metadata", () => {
     // server's tools into a renderer's "other" bucket. `[serverId]` is the
     // honest default taxonomy, and `surfaceRemoteTools` registers a matching
     // synthesized ToolGroupInfo so the bucket carries prose.
-    const decl = mcpDeclaration("sess-1", "knowify", tool, "knowify__search", undefined);
-    expect(decl.group).toEqual(["knowify"]);
+    const decl = mcpDeclaration("sess-1", "acme", tool, "acme__search", undefined);
+    expect(decl.group).toEqual(["acme"]);
     expect("summary" in decl).toBe(false);
   });
 });

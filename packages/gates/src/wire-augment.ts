@@ -10,13 +10,10 @@
  * (the `import type` below suffices) so this stays a MODULE that AUGMENTS
  * `@agentick/spec` rather than a script that SHADOWS it.
  *
- * These are the ratified `exposure: "wire"` gate commands (ADR 27 GatesHarness):
+ * These are the `exposure: "wire"` gate commands:
  * `gates/list` (read), `gates/clear` / `gates/defer` / `gates/override`
  * (mutations), plus the `gates/commands` discovery meta-verb. Routing is the
  * generic dynamic-command lane — no per-verb gateway plumbing.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/blueprint/87-client-sub-handles.md
  */
 
 import type { CommandInfo } from "@agentick/spec";

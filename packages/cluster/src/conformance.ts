@@ -11,8 +11,6 @@
  * factories sharing the same simulated wire (or two real adapter
  * factories sharing a real broker), plus a `teardown` to release
  * any per-test resources.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md (Conformance)
  */
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -340,7 +338,7 @@ function mkEvent(surface: string, name: string): EventEnvelope {
 
 /**
  * Resolve a `Factory<R, P>` return shape (sync, Promise, or Effect)
- * to a Promise<R>. Phase 2: sync + Promise; Effect returns throw.
+ * to a Promise<R>. Sync + Promise; Effect returns throw.
  */
 async function resolveFactory<R, P>(factory: (parent: P) => unknown, parent: P): Promise<R> {
   const result = factory(parent);

@@ -7,7 +7,7 @@
  *
  * Agentick's stores are scoped where their records are OWNED. A session record
  * belongs to an app, so `SessionStore` is app-scoped; a task record likewise
- * (ADR 68 lifted the task store from session scope to app scope for exactly this
+ * (the task store was lifted from session scope to app scope for exactly this
  * reason — so "this app's tasks" stopped being a fan-out over sessions and
  * became one query).
  *

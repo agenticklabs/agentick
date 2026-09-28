@@ -1,7 +1,7 @@
 /**
  * `JournalProjectedStore` — the REFERENCE event-sourced {@link CollectionStore}:
  * a store that is a PROJECTION OF THE JOURNAL rather than an independent
- * mutable backing (data-layer plan §E13, Run B).
+ * mutable backing.
  *
  * ## The point it proves
  *
@@ -52,7 +52,6 @@
  * `store.put`. This is the honest minimal shape — a projection cannot forge the
  * log it projects.
  *
- * @see docs/proposals/v2/data-layer-plan.md §E13
  * @see StoreCtx — the Effect→Promise scope carrier + the event-sourcing seam
  * @verifiedBy packages/store/src/__tests__/journal-projected.spec.ts
  */

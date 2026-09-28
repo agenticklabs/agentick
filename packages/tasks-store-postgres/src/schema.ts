@@ -1,13 +1,10 @@
 /**
- * Column mapping + default DDL for the Postgres {@link TaskStore} adapter
- * (ADR 68 pg tier). Unlike the append-only timeline log, a task table is a
- * mutable, upsert-in-place CRUD store keyed by `task_id`: the `payload`
- * jsonb column is the authoritative full {@link TaskRecord}; `scope`,
+ * Column mapping + default DDL for the Postgres {@link TaskStore} adapter.
+ * Unlike the append-only timeline log, a task table is a mutable,
+ * upsert-in-place CRUD store keyed by `task_id`: the `payload` jsonb column is the authoritative full {@link TaskRecord}; `scope`,
  * `status`, and `updated_at` are **denormalized projections** written on
  * every `put` so the store can answer scope-containment / status / prune
  * queries without deserializing every payload.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
  */
 
 /** Logical → physical column names. Adopters map onto an existing table. */
@@ -53,8 +50,8 @@ export function quoteIdent(name: string): string {
 /**
  * Default DDL for manual application or `migrate: "create-if-absent"`.
  * Exported so adopters can apply it via their own migration tooling
- * (Flyway, node-pg-migrate, a checked-in `.sql`), which ADR 68/49 prefers
- * over auto-running DDL at boot.
+ * (Flyway, node-pg-migrate, a checked-in `.sql`), which is preferred over
+ * auto-running DDL at boot.
  *
  * `task_id` is the PK (upsert target). `scope` gets a GIN index for the
  * `@>` containment queries `list` issues; `status` gets a btree index for

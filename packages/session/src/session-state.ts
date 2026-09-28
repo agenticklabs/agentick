@@ -37,7 +37,7 @@
  * ## Construction seeds; {@link SessionRuntime.hydrate} adopts, then persists lazily
  *
  * Construction is synchronous, so it only SEEDS the cache (fresh record: idle,
- * count 0, zero usage). `hydrate()` — the session's genesis step (ADR 93), run
+ * count 0, zero usage). `hydrate()` — the session's genesis step, run
  * before first render — first reads the persisted record and ADOPTS it. A
  * RESUME (a record already exists) re-writes it; a genuinely NEW session
  * persists nothing at genesis — the harness's `session:persist` COMMAND is
@@ -84,13 +84,13 @@
  * Synchronous on purpose: the runtime reads `status`/`currentTick`/`usage` per
  * tick, and the substrate's FiberRef scope flows through the harness's
  * `runOperation` wrap around this mutable cell. The timeline lives in the
- * `TimelineHarness` (ADR 26 Step 5a) — its two-tier log+projection surface
+ * `TimelineHarness` — its two-tier log+projection surface
  * doesn't fit this synchronous metadata cell.
  *
  * TODO(store-phase-N): `currentTick` is **execution-local** (resets per
  * execution — session → execution → tick), so it does not belong in session
- * state at all; its clean home is execution-scoped state (ADR 77 execution
- * spine). It lives here today only for lack of an execution-state holder, and
+ * state at all; its clean home is execution-scoped state.
+ * It lives here today only for lack of an execution-state holder, and
  * is correctly excluded from the durable `SessionRecord`.
  */
 
@@ -161,12 +161,12 @@ export interface SessionRuntimeInit {
   readonly storeCtx: () => StoreCtx;
   readonly appId?: string;
   /**
-   * Where this session branched from (ADR 100) — resolved COMPLETE (`seq`
+   * Where this session branched from — resolved COMPLETE (`seq`
    * included) by whoever held the source, and folded verbatim into the record.
    * Absent ⇒ a root session.
    */
   readonly from?: SessionFrom;
-  /** Owning principal (ADR 48) — construction-bound; folded into every record write. */
+  /** Owning principal — construction-bound; folded into every record write. */
   readonly principal?: string;
   /** Session is INTERNAL (backlog F) — the durable top rung; folded into the record. */
   readonly internal?: boolean;
@@ -177,7 +177,7 @@ export interface SessionRuntimeInit {
    * does not call this. `outcome` rides only the transition that ends a run.
    */
   readonly onStatusTransition?: (status: SessionStatus, outcome?: SessionRunOutcome) => void;
-  /** Spawn lineage (SP5) — ancestor session ids, root-first. Folded into the record. */
+  /** Spawn lineage — ancestor session ids, root-first. Folded into the record. */
   readonly spawnPath?: readonly string[];
   /** Origin edge (EX1) — the parent EXECUTION that spawned this session. Folded in. */
   readonly originExecutionId?: string;
@@ -246,7 +246,7 @@ export class SessionRuntime {
    * Live-only (never persisted): is the in-flight execution INTERNAL (backlog F)?
    * Set at execution start to `record.internal || send.internal`, read at append
    * to stamp each produced entry `internal`, cleared at execution end — the
-   * execution rung of the stamp spine (see internal-visibility.md). The SESSION
+   * execution rung of the stamp spine. The SESSION
    * rung is the durable `record.internal`; this is its per-execution fold.
    */
   private _currentExecutionInternal = false;
@@ -293,7 +293,7 @@ export class SessionRuntime {
   }
 
   /**
-   * GENESIS (ADR 93) — adopt a persisted record on RESUME; otherwise seed the
+   * GENESIS — adopt a persisted record on RESUME; otherwise seed the
    * cache only (the `session:persist` command performs the first write).
    *
    * A `createSession` with an id the durable registry already holds is a
@@ -315,15 +315,14 @@ export class SessionRuntime {
    * store put (the view's flush) and surfaces a latched failure. The resume
    * path's ordering guarantee: a caller about to write the record DIRECTLY
    * (the interruption mark) must drain the fire-and-forget hydrate write-back
-   * first, or an async store can complete it late and clobber the direct write
-   * (execution-resume.md §3.1 — F1).
+   * first, or an async store can complete it late and clobber the direct write.
    */
   flushRecord(): Promise<void> {
     return this.view.flush();
   }
 
   /**
-   * Completion clears the interruption (execution-resume.md §3.3) — keyed to
+   * Completion clears the interruption — keyed to
    * the SETTLING execution, so a fresh turn ending never erases a DIFFERENT
    * (dropped) interruption's history, and only the resumed execution reaching
    * its own end resolves it. Cache-only; the settle's `setStatus`

@@ -25,7 +25,7 @@
  * `readOnlyHint` / `destructiveHint`. Those are SEMANTIC properties
  * set at `defineTool` time — flowing them through projection unchanged
  * is intentional. Lying about destructiveness per-connection is a
- * safety footgun. See ADR 40 §4.
+ * safety footgun.
  */
 
 import type { ToolDeclaration } from "@agentick/spec";

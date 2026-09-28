@@ -37,10 +37,6 @@
  *     version normalization stays stable. See the note in
  *     {@link eraCodecNormalizationSection} on why this is a forward
  *     guard today.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import { createRequire } from "node:module";
@@ -569,7 +565,7 @@ function loopbackSections(factories: McpConformanceFactories, era: McpSpecEra): 
         expect(result.values).toEqual(["Ada", "Alan"]);
       });
 
-      it("resource-template completion returns empty (Wave 4 gap — pinned)", async () => {
+      it("resource-template completion returns empty (known gap — pinned)", async () => {
         // Server-side resource-template completion is NOT wired (the
         // completions slot only carries `prompts`). The server returns
         // an empty value list for `ref/resource`; pinned so wiring it

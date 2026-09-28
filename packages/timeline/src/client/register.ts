@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.timeline` to the client `SessionHandle`.
+ * Contribute `session.timeline` to the client `SessionHandle`.
  *
  * Importing `@agentick/timeline/client` (which re-exports this) both TYPES
  * the slot (the `declare module` below) and REGISTERS the runtime factory, so

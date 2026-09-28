@@ -3,7 +3,7 @@
  *
  * Each tool wraps a single harness command. The handler resolves the
  * active `SandboxHarness` from `ctx.sandbox` — the app-scoped
- * `SandboxBridge` dispatch-resolved by the tool executor (ADR 66) —
+ * `SandboxBridge` dispatch-resolved by the tool executor —
  * rather than capturing it at render through the JSX `use:` bag. It is
  * a thin adapter that invokes the harness and formats the result as
  * `ContentBlock[]` for the model.
@@ -15,8 +15,6 @@
  * own tools and query the bridge by id (`ctx.sandbox?.get(id)`), or use
  * `useSandbox()` + a render-time `use:` capture for genuinely
  * tree-positional selection.
- *
- * @see docs/proposals/v2/blueprint/66-tool-dependency-resolution.md
  */
 
 import { z } from "zod";
@@ -101,7 +99,7 @@ export const WriteFile = createTool({
  * mode detected by field presence. All edits resolve against the
  * original content and apply atomically.
  *
- * TODO(#220): structured `confirmationPreview: { type: "diff" }` UX is
+ * TODO: structured `confirmationPreview: { type: "diff" }` UX is
  * deferred — the tool-executor confirmation seam surfaces the pending
  * input but has no diff-preview slot yet. ACL-elicitation covers the
  * approval path in the meantime.

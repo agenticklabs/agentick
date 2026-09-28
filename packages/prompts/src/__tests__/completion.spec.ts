@@ -168,7 +168,7 @@ describe("PromptsHarness — the named-ref form", () => {
         name: "named",
         description: "d",
         template: "t",
-        arguments: [{ name: "job", required: true, complete: "knowify.jobs" }],
+        arguments: [{ name: "job", required: true, complete: "acme.jobs" }],
       },
     });
 
@@ -176,13 +176,13 @@ describe("PromptsHarness — the named-ref form", () => {
     expect(persisted?.arguments?.[0]).toEqual({
       name: "job",
       required: true,
-      completeRef: "knowify.jobs",
+      completeRef: "acme.jobs",
     });
     // `completeRequires` stays undefined for a named ref — the REGISTRY knows the
     // resolver's dependencies; projecting them is the P2 enumeration concern.
     expect(persisted?.arguments?.[0].completeRequires).toBeUndefined();
     // Restored as the string it always was.
-    expect(h.get("named")?.arguments?.[0].complete).toBe("knowify.jobs");
+    expect(h.get("named")?.arguments?.[0].complete).toBe("acme.jobs");
   });
 
   it("keeps a defineCompletion source's own name instead of aliasing it", async () => {
@@ -192,7 +192,7 @@ describe("PromptsHarness — the named-ref form", () => {
     // The dual use `defineCompletion` advertises: a NAMED source handed straight to
     // a `complete:` slot. It is a function, so it side-cars; it has an address, so
     // the record uses that one rather than a derived second name.
-    const named = defineCompletion("knowify.jobs", jobs);
+    const named = defineCompletion("acme.jobs", jobs);
     await h.register({
       declaration: {
         name: "dual",
@@ -202,7 +202,7 @@ describe("PromptsHarness — the named-ref form", () => {
       },
     });
     const persisted = await store.get("dual", stubStoreCtx());
-    expect(persisted?.arguments?.[0].completeRef).toBe("knowify.jobs");
+    expect(persisted?.arguments?.[0].completeRef).toBe("acme.jobs");
     expect(h.get("dual")?.arguments?.[0].complete).toBe(named);
   });
 });

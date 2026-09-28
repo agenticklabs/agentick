@@ -4,7 +4,7 @@
  * a thin mandatory CORE that every handle runs, plus PROFILE cases that run iff
  * the caller declares that profile (by supplying its probe). A handle written
  * next year passes this suite or it does not ship — coherence becomes a property
- * of CI, not of review-time vigilance (B2 §4).
+ * of CI, not of review-time vigilance.
  *
  * ## What it pins — and what it deliberately does NOT
  *
@@ -25,7 +25,6 @@
  * extra user methods and items with extra fields passes unchanged. Every
  * params/state check is a SUBSET match (`toMatchObject`), never `toEqual`.
  *
- * @see docs/proposals/v2/client-handles.md §4
  * @see runStoreConformance — the structural sibling this mirrors
  */
 
@@ -91,12 +90,12 @@ export interface RespondableProbe<H extends ClientHandle, In = unknown> {
   readonly unknownId?: string;
   /**
    * OPTIONAL — for REQUEST-SHAPED Enumerables whose `list()` yields ITEM HANDLES
-   * (data + bound verbs), not bare data (Ryan 2026-07-22). The canonical
+   * (data + bound verbs), not bare data. The canonical
    * acceptance case: a client connecting MID-ASK sees the pending request via
    * `list()`, and calling the LISTED item's bound verb (`item.accept(value)` /
    * `item.respond(result)`) round-trips to the server and resolves the pending
    * op — proving the item handle is constructed IDENTICALLY whether the request
-   * arrived via the slice-2 snapshot frame or a live delta (one constructor,
+   * arrived via the snapshot frame or a live delta (one constructor,
    * both sources). Supplied by `session.elicitations` / `session.clientToolCalls`;
    * omitted by data-only Enumerables (knobs/tasks).
    */

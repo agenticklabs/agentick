@@ -2,7 +2,7 @@
  * The sandbox-agent wire protocol — the contract between the far-side
  * {@link import("./agent/server.js").startSandboxAgent} (in the microVM) and
  * the near-side {@link import("./endpoint-client.js").EndpointClient} (in the
- * provider) (ADR 60).
+ * provider).
  *
  * The mechanism: the {@link SandboxHandle} contract ops are projected onto a
  * tiny HTTP+WebSocket surface served by the in-VM agent. Reads/writes/edits
@@ -17,8 +17,6 @@
  * requests (the Lambda endpoint authenticates at the edge via the JWE
  * `X-aws-proxy-auth` header; loopback is reachable only on localhost) — it
  * does NOT validate the token itself.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import type { NetworkRule, SandboxEdit, SandboxEditResult } from "@agentick/sandbox";

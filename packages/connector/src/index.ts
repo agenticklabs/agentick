@@ -1,6 +1,6 @@
 /**
  * `@agentick/connector` — bind any external event source to an agent through
- * the gateway's built-in connectors harness (ADR 58 / ADR 104). Pure
+ * the gateway's built-in connectors harness. Pure
  * composition — it's just a session under the hood.
  *
  * ```ts
@@ -22,8 +22,6 @@
  *
  * gateway.connectors.get("telegram")?.status;
  * ```
- *
- * @see README.md
  */
 
 export { defineConnector } from "./define-connector.js";

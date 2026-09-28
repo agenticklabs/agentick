@@ -1,6 +1,6 @@
 /**
  * `@agentick/sandbox-lambda` — the AWS Lambda MicroVMs
- * {@link SandboxProvider} (ADR 60). The PROD remote sandbox runtime.
+ * {@link SandboxProvider}. The PROD remote sandbox runtime.
  *
  * One Firecracker microVM per sandbox, an in-VM sandbox-agent (baked into the
  * image, shipped from the `./agent` subpath) serving the contract over an
@@ -10,15 +10,13 @@
  * `@agentick/sandbox` (+ AWS SDK v3 + a WS client) — mirroring
  * `@agentick/model-openai → @agentick/model`.
  *
- * Capability tier (honest, per ADR 60 — never fake): runtime host mounts throw
+ * Capability tier (honest — never fake): runtime host mounts throw
  * `SandboxUnsupportedError` (no shared host); DOMAIN-level network rules ARE
  * supported (in-VM egress proxy), unlike docker's coarse `NetworkMode`.
  *
  * The control plane is an injectable seam — production wires
  * {@link awsLambdaMicrovmsControlPlane} (AWS SDK v3); the loopback conformance
- * suite wires a stub + a real agent. Hibernate/restore (#223) is a fast-follow.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
+ * suite wires a stub + a real agent. Hibernate/restore is a fast-follow.
  */
 
 export { lambdaProvider, type LambdaProviderConfig } from "./provider.js";

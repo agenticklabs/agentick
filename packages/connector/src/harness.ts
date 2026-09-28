@@ -1,9 +1,9 @@
 /**
- * `ConnectorsHarness` — the gateway's built-in connectors machinery (ADR 104).
+ * `ConnectorsHarness` — the gateway's built-in connectors machinery.
  *
  * One harness per gateway, constructed as the gateway's own child: substrate
- * (journal / bus / inbox) flows in positionally (ADR 31) and the gateway's
- * interceptor cascade arrives live (ADR 83 §4), so `gateway.guard()` /
+ * (journal / bus / inbox) flows in positionally and the gateway's
+ * interceptor cascade arrives live, so `gateway.guard()` /
  * `gateway.use()` reach every connector command. Individual connectors are
  * ENTRIES — specs in a map — exactly as tools are entries in the tool
  * executor.
@@ -16,7 +16,7 @@
  *   - `connectors:start` / `connectors:stop` — per-connector source
  *     lifecycle; failures journal individually.
  *   - `connectors:inbound` — the routing hop: normalize messages, open the
- *     ADR 100 `as()` door when the event carries an identity, dispatch the
+ *     `as()` door when the event carries an identity, dispatch the
  *     send / runOnce. Ephemeral delivery and the `stream` hand-off happen
  *     inside this op; the guard seam for allowlists / rate limits.
  *   - `connectors:deliver` — the bus-side outbound hop (turn completed on a
@@ -94,7 +94,7 @@ const LOOP_EXECUTION_EVENT_NAME = "loop:command:run-execution";
 /**
  * The session's elicitation surface, cast at the call site —
  * `@agentick/connector` deliberately holds no runtime dependency on
- * `@agentick/elicitation` (the AppHarness owns construction, #159). Same
+ * `@agentick/elicitation` (the AppHarness owns construction). Same
  * discipline as the gateway's `session/respond_to_elicitation` wire method.
  */
 type SessionWithElicitation = SessionHarnessProtocol & {
@@ -127,7 +127,7 @@ export interface InboundPlan {
 }
 
 /**
- * Layer the spec's standing policy under the event's specifics (ADR 104):
+ * Layer the spec's standing policy under the event's specifics:
  * `sessionId` — event, then spec's default id, then one-session-per-connector;
  * `sessionInit` — event wins per key, `metadata` merges one level;
  * `send` — event wins per key, EXCEPT `tools`, which concatenate (channel
@@ -192,7 +192,7 @@ interface DeliverInput {
 }
 
 export interface ConnectorsHarnessOptions extends BaseHarnessOptions<unknown, typeof SURFACE> {
-  /** The gateway host surface — `apps()`, the ADR 100 `as()` door, metadata. */
+  /** The gateway host surface — `apps()`, the `as()` door, metadata. */
   readonly gateway: GatewayInstallerHost;
 }
 
@@ -531,7 +531,7 @@ export class ConnectorsHarness
 
   /**
    * The app door for one inbound event. An authenticated identity routes
-   * through the gateway's ADR 100 `as()` seam — authorizer, adopter
+   * through the gateway's `as()` seam — authorizer, adopter
    * `onBeforeWire…` hooks, principal stamp, exactly as a transport
    * dispatch — landing on the LOCAL harness; without one, the trusted
    * local pole.

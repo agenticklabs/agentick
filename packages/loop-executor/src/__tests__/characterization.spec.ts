@@ -931,7 +931,7 @@ describe("LoopExecutorHarness — failure classification", () => {
     // Wrapping every stream failure in `ProviderRejected` erased it at the last
     // hop, after the adapter had gone to the trouble of making it.
     const trace = await runChar({
-      scripted: [failRun("failed", new MalformedModelOutput({ toolName: "knowify__query" }))],
+      scripted: [failRun("failed", new MalformedModelOutput({ toolName: "acme__query" }))],
       maxTicks: 5,
       stream: true,
     });

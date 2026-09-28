@@ -1,6 +1,6 @@
 /**
  * `ResourcesHarness` — a read-projection seam, store-BACKED but NOT
- * checkpoint hooks (ADR 62 + data-layer plan §6-C, Phase 5 run #9).
+ * checkpoint hooks.
  *
  * Extends {@link BaseHarness} so the read verbs journal + wire-expose through the
  * substrate's phase contract and the change stream rides the inherited machinery.
@@ -8,7 +8,7 @@
  * lives (the sandbox fs, a store, a computed view); `read(uri)` routes to the
  * matching resolver.
  *
- * ## The three internal structures (data-layer plan run #9, "option a")
+ * ## The three internal structures
  *
  * Resources is the definition-library archetype's richest instance. Its state is
  * split across three structures:
@@ -18,8 +18,8 @@
  *      for **durable** resources sourced from a {@link ResourceLoader} (DB / fs —
  *      the source resources lacks today). Transient bindings NEVER touch it.
  *   2. **Catalog {@link View}** ({@link view}) — the ONE sync, cached declaration
- *      projection `snapshot()` reads (folded into the IR during a render pass —
- *      data-layer plan §3.5 P5 "render-read"). A pure-mirror `View` over the
+ *      projection `snapshot()` reads (folded into the IR during a render
+ *      pass). A pure-mirror `View` over the
  *      single kind-discriminated store, keyed by `resourceDeclarationKey`, whose
  *      cache value IS the {@link ResourceDeclarationRecord}. It overlays BOTH
  *      durable declarations (`view.write` — cache + store, mirrored from loaders)
@@ -44,19 +44,17 @@
  * resolvers do not survive serialization — `read()` throws `ResourceNotFound`
  * until the loaders re-run and re-attach the sidecar, exactly as a restored
  * prompt has no content until re-registered. This is the clean "store-backed but
- * not snapshot-backed" case (data-layer plan §3 disposition).
+ * not snapshot-backed" case.
  *
- * **Invocation (ADR 51).** `read` / `list` / `listTemplates` are DECLARED
+ * **Invocation.** `read` / `list` / `listTemplates` are DECLARED
  * COMMANDS. `register` / `registerTemplate` carry a REQUIRED resolver function
- * (ADR 51 §1.2) so they stay plain in-process methods — a synchronous registry
+ * so they stay plain in-process methods — a synchronous registry
  * insert returning an `Unsubscribe`. Two distinct notifier streams:
  *   - `subscribe(uri, listener)`   fires on `notifyUpdated(uri)`
  *     → MCP `notifications/resources/updated`.
  *   - `subscribeAll(listener)` fires on register / unregister / reload
  *     → MCP `notifications/resources/list_changed`.
  *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  * @see packages/spec/src/protocol/resources-harness.ts
  */
 
@@ -143,8 +141,7 @@ export interface ResourcesHarnessOptions extends BaseHarnessOptions<unknown, Res
   /** Backend discriminator surfaced via `.backend`. Default `"memory"`. */
   readonly backend?: string;
   /**
-   * Durable backing for the DURABLE resource declarations (data-layer plan §6-C,
-   * Phase 5 run #9). Defaults to a fresh per-harness in-memory
+   * Durable backing for the DURABLE resource declarations. Defaults to a fresh per-harness in-memory
    * {@link InMemoryResourceStore}. The store holds ONLY the serializable
    * {@link ResourceDeclarationRecord} slice — the `resolver` fn stays in the harness's
    * sidecar and never reaches it. Injecting a durable adapter is how durable
@@ -156,7 +153,7 @@ export interface ResourcesHarnessOptions extends BaseHarnessOptions<unknown, Res
    */
   readonly store?: ResourceStore;
   /**
-   * Loaders for DURABLE resources (data-layer plan Phase 5). Retained for
+   * Loaders for DURABLE resources. Retained for
    * post-startup `reload()` + lookup-on-miss in `read()`; each loaded item
    * carries a {@link ResourceDeclarationRecord} (→ store) and its live `resolver`
    * (→ sidecar). Adopters can also swap the loader set at runtime via
@@ -164,7 +161,7 @@ export interface ResourcesHarnessOptions extends BaseHarnessOptions<unknown, Res
    */
   readonly loaders?: readonly ResourceLoader[];
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * parent scope's resolved interceptors (guards, `.use` transforms, AND
    * declarative command hooks adapted to op-scoped middleware), folded in at
    * construction and forwarded to {@link BaseHarness} so ancestor-scope
@@ -172,7 +169,7 @@ export interface ResourcesHarnessOptions extends BaseHarnessOptions<unknown, Res
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness (this per-session
+   * LIVE interceptor parent — the AppHarness (this per-session
    * harness is constructed by the app). Keeps inheritance live so a LATER
    * `app.use()` / `app.guard()` / `app.hook()` reaches this harness's ops, not
    * just the construction snapshot. Forwarded to {@link BaseHarness}.
@@ -200,7 +197,7 @@ export class ResourcesHarness
 
   /**
    * Catalog projection — ONE pure-mirror {@link View} over the single
-   * kind-discriminated store (data-layer plan §3.5 P5), keyed by
+   * kind-discriminated store, keyed by
    * `resourceDeclarationKey` (`uri ?? uriTemplate`), whose cache value IS the
    * {@link ResourceDeclarationRecord}. Overlays durable declarations
    * (`view.write` — cache + store) PLUS transient `register` / `<Resource>`
@@ -254,7 +251,7 @@ export class ResourcesHarness
   readonly backend: string;
 
   /**
-   * Declared commands (ADR 51). Assigned in the constructor; the public
+   * Declared commands. Assigned in the constructor; the public
    * positional methods ({@link read} / {@link list} / {@link listTemplates})
    * wrap these so the protocol reads ergonomically (`read(uri)`) while
    * every call still routes through `runOperation` — phase contract,
@@ -315,7 +312,7 @@ export class ResourcesHarness
   }
 
   /**
-   * The Effect-canonical read surface (ADR 77, the dual-typed edge) — the
+   * The Effect-canonical read surface (the dual-typed edge) — the
    * composable Effect twins of `read` / `list` / `listTemplates`. An in-fiber
    * caller (the MCP server's resources projection, running inside its
    * `mcp:command:read-resource` crossing) reaches these so the read composes in
@@ -432,7 +429,7 @@ export class ResourcesHarness
 
   /**
    * Load the durable store into the catalog projection — the future manifest
-   * resume path (data-layer plan Phase 4). Mirrors DECLARATIONS only; the
+   * resume path. Mirrors DECLARATIONS only; the
    * resolver sidecar is NOT touched (resolvers don't survive serialization), so a
    * hydrated resource surfaces in the catalog but `read()` throws
    * `ResourceNotFound` until the loaders re-run (`reload()`) and re-attach the
@@ -562,7 +559,7 @@ export class ResourcesHarness
   ): Effect.Effect<readonly ResourceContents[], ResourcesError, never> {
     // ADR 91 §2 — derive the invoking op's branded ctx in-fiber and thread it
     // into the resolver as its second arg, so an identity-scoped resolver
-    // (`knowify://me`) sees the crossing's `sessionId` / `user` / `log`.
+    // (`acme://me`) sees the crossing's `sessionId` / `user` / `log`.
     return Effect.gen(this, function* () {
       const ctx = yield* this.currentOperationCtx();
       return yield* Effect.tryPromise({

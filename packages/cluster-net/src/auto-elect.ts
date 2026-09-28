@@ -6,14 +6,12 @@
  * `EADDRINUSE`. The winner becomes the broker; losers fall back
  * to connecting as clients.
  *
- * Phase 4 default broker recovery is external supervisor restart
+ * Default broker recovery is external supervisor restart
  * (PM2 / systemd / k8s) — if the broker dies, the supervisor
  * brings a new process up, which retries the bind. The cluster
- * heals naturally. Internal re-election (Phase 4+ optional) would
+ * heals naturally. Internal re-election (optional) would
  * have clients race to bind after detecting broker loss; tracked
  * but not wired here.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §8.a
  */
 
 import { stat, unlink } from "node:fs/promises";

@@ -222,14 +222,14 @@ describe("completion/complete — named refs and the registry", () => {
       name: "greet",
       description: "g",
       template: "hi",
-      arguments: [{ name: "job", complete: "knowify.jobs" }],
+      arguments: [{ name: "job", complete: "acme.jobs" }],
     },
   ];
 
   it("resolves a named ref against the wired completions registry", async () => {
     const prompts = await makePrompts(declaringNamedRef);
     const completions = await makeCompletions({
-      "knowify.jobs": (typed) => ["Miller", "Mason", "Baker"].filter((j) => j.startsWith(typed)),
+      "acme.jobs": (typed) => ["Miller", "Mason", "Baker"].filter((j) => j.startsWith(typed)),
     });
     const { client, cleanup } = await connected({
       prompts,
@@ -264,7 +264,7 @@ describe("completion/complete — named refs and the registry", () => {
     let seen: CompletionCtx | undefined;
     const prompts = await makePrompts(declaringNamedRef);
     const completions = await makeCompletions({
-      "knowify.jobs": (_typed, ctx) => {
+      "acme.jobs": (_typed, ctx) => {
         seen = ctx;
         return [];
       },

@@ -1,5 +1,5 @@
 /**
- * `openai(model?, options?)` — the OpenAI `LanguageModelAdapter` (ADR 52).
+ * `openai(model?, options?)` — the OpenAI `LanguageModelAdapter`.
  *
  * A plain Promise/AsyncIterable-shaped object implementing the
  * provider-normalization part consumed by `LanguageModelExecutor`.
@@ -24,8 +24,6 @@
  * ```ts
  * const app = await createApp(<Agent />, { model: openai("gpt-4o") });
  * ```
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import { OpenAI, type ClientOptions } from "openai";
@@ -197,8 +195,6 @@ export interface OpenAIAdapterOptions {
    *
    * The framework ships NO prices: without a card the tick is UNPRICED,
    * which rolls up as explicitly unpriced rather than as zero.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.2
    */
   readonly rates?: RateCard;
   /**

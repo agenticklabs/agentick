@@ -1,5 +1,5 @@
 /**
- * Live media plane primitives (ADR 88) — the opaque framed-media contracts
+ * Live media plane primitives — the opaque framed-media contracts
  * shared by the `@agentick/live` server harness and its `/client`
  * projection.
  *
@@ -10,18 +10,16 @@
  * (`LiveSessionHandle`) lives in `../client/live.ts` — the same protocol /
  * client / data split `tasks` uses.
  *
- * ## The two planes (ADR 88 §Two planes)
+ * ## The two planes
  *
  * - **Control/event plane** rides the existing wire: `live/start` / `live/stop`
- *   / `live/interrupt` are ADR 46 wire methods; transcripts + state ride ADR 33
+ *   / `live/interrupt` are wire methods; transcripts + state ride
  *   channels.
  * - **Media plane** is this primitive: opaque framed media keyed by
  *   `(sessionId, streamId)`. It is a CAPABILITY a transport optionally
  *   implements ({@link MediaTransport}), NOT a method on the core
  *   `ClientTransport` (which the whole system shares). Feature-detected via
  *   {@link import("../client/transport.js").TransportCapabilities.media}.
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 // ============================================================================
@@ -33,7 +31,7 @@
  * the agentick conversation; `streamId` scopes ONE continuous media stream
  * within it (mic uplink + screen-share video = two `streamId`s on one
  * `sessionId`). The id lets the media plane be a sidecar the control plane never
- * has to carry (ADR 88 §Two planes).
+ * has to carry.
  */
 export interface MediaSessionRef {
   readonly sessionId: string;
@@ -109,8 +107,6 @@ export interface TranscriptDelta {
  * out-of-band transports (WebRTC) negotiate a media track and hand back an opaque
  * sink/source (those DO warrant their own package). v0 ships the contract + the
  * in-process `inProcessLiveMedia`.
- *
- * Verbatim from ADR 88 §Two planes.
  */
 export interface MediaTransport {
   /** Open the client→server media stream for `ref`. */
@@ -121,7 +117,7 @@ export interface MediaTransport {
 
 /**
  * The client→server half. `send` push is backpressured: AWAITING it IS the
- * backpressure signal (Knowify's Google `write(): boolean` + pause) — the
+ * backpressure signal (the `write(): boolean` + pause pattern) — the
  * `WritableStream` projection maps it to the writer's `ready`.
  */
 export interface MediaUplink {
@@ -134,9 +130,7 @@ export interface MediaUplink {
 /**
  * The server→client half. The client RECEIVES downlink (asymmetric by
  * direction — there is no client-side downlink *send*), so the observe surface
- * is `onFrame`; the `ReadableStream` projection enqueues from it. (ADR 88 §Two
- * planes shows {@link MediaUplink} verbatim and leaves the downlink mirror to be
- * spelled out here.)
+ * is `onFrame`; the `ReadableStream` projection enqueues from it.
  */
 export interface MediaDownlink {
   /** Observe frames arriving from the server. Returns an unsubscribe. */

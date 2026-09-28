@@ -61,8 +61,6 @@
  *   - `cluster:ask:interrupted`               asker interrupted before response
  *   - `cluster:ask:response-orphaned`         response arrived past pending entry
  *   - `cluster:ask:invalid-payload`           wire payload failed shape validation
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 import { Cause, Effect } from "effect";

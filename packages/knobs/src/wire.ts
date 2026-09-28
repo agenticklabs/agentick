@@ -15,7 +15,6 @@
  * Session resolution is spec's shared `findSession(ctx, sessionId)` — an
  * unresolved id throws `SessionNotFoundError`.
  *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  * @verifiedBy packages/knobs/src/__tests__/wire.spec.ts
  */
 

@@ -28,8 +28,6 @@
  *     hint. Falls back to `defaultFormatter` when no match.
  *   - When `opts.formatters` is omitted, `defaultFormatter` applies
  *     uniformly. `entry.renderedWith` is ignored.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D2
  */
 
 import type {

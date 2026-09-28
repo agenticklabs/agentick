@@ -1,7 +1,6 @@
 /**
  * `fsTimelineStore` — zero-dependency JSONL {@link TimelineStore} adapter
- * (ADR 49, "stores, not snapshots"; reference-adapter rung 2, the
- * local-pole durable shape).
+ * ("stores, not snapshots"; the local-pole durable shape).
  *
  * One **append-only JSONL file per session**, `<dir>/<encoded-id>.jsonl`,
  * where each line is:
@@ -50,8 +49,6 @@
  * `[A-Za-z0-9_-]`, so a session id can never escape `dir` — path traversal
  * (`../`, absolute paths, NUL bytes) is *structurally* impossible, not
  * merely validated against. `keys()` decodes the names back.
- *
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  */
 
 import { appendFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";

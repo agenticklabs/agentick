@@ -13,7 +13,6 @@
  *   - `defineUnixCluster(spec)` — top-level convenience.
  *
  * @see ./tcp-cluster.ts (TCP equivalent)
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 import {

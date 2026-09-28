@@ -1,12 +1,9 @@
 /**
- * @agentick/timeline — TimelineHarness extraction (ADR 26 Step 5a).
+ * @agentick/timeline — the TimelineHarness package.
  *
  * Private workspace package. Bundled into the `agentick` metapackage;
  * not published independently. Adopters consume `withTimeline()` +
  * `TimelineHarness` via the metapackage.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Side-effect import — registers the `bridges.timeline` slot on

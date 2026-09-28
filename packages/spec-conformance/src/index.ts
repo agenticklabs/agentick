@@ -4,8 +4,6 @@
  * The executable form of the pluggability charter. Any implementation
  * of an `@agentick/spec` protocol interface passes the matching suite
  * to claim conformance.
- *
- * @see docs/proposals/v2/blueprint/20-pluggability-charter.md
  */
 
 // AgentickError class hierarchy (ADR 41)

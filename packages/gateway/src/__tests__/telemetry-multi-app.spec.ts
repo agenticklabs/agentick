@@ -1,6 +1,6 @@
 /**
  * Gateway telemetry (ADR 78) — MULTI-APP metrics safety. The recommended
- * multi-app pattern (Knowify's ernesto + ask shape): a gateway with ONE
+ * multi-app pattern (a chat app + an ask app): a gateway with ONE
  * `telemetry` setting, TWO hosted apps inheriting it. Both apps' metric export
  * shares the SAME OTel `MetricReader` instances — and a reader binds to exactly
  * ONE `MeterProvider` ("MetricReader can not be bound to a MeterProvider
@@ -103,7 +103,7 @@ describe("Gateway telemetry (ADR 78) — two apps share one MeterProvider withou
     const a = await gateway.createApp({
       appId: "a",
       root: NULL_ROOT,
-      options: mkAppOptions("ernesto"),
+      options: mkAppOptions("acme"),
     });
     const b = await gateway.createApp({
       appId: "b",
@@ -123,7 +123,7 @@ describe("Gateway telemetry (ADR 78) — two apps share one MeterProvider withou
     const metrics = await spy.collectMetrics();
     const emitted = metrics.filter((m) => m.name === "agentick.emitted");
     const apps = new Set(emitted.map((m) => m.labels.app));
-    expect(apps).toEqual(new Set(["ernesto", "ask"]));
+    expect(apps).toEqual(new Set(["acme", "ask"]));
 
     await gateway.close();
   });

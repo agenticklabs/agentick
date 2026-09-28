@@ -2,7 +2,7 @@
  * `withTasks()` — `SessionExtension` factory.
  *
  * The AppHarness constructs the per-session {@link TasksHarness} BEFORE
- * session-extension installs run (single-construction-site, #159) and
+ * session-extension installs run (single construction site) and
  * exposes it on `installer.tasks`. `withTasks()` therefore does NOT
  * construct a harness; constructing one against the same substrate
  * would collide on the inbox address (`tasks:${sessionId}:tasks`) and
@@ -19,9 +19,6 @@
  * Lifecycle (`close`, `ready`) is owned by the AppHarness, NOT by
  * this extension. Don't register `onClose(() => harness.close())`
  * here — the AppHarness's `close()` path handles it.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { SessionExtension, SessionInstaller } from "@agentick/spec";

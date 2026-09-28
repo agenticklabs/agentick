@@ -2,7 +2,7 @@
  * `createUnixConnector(opts)` — opens a `net.Socket` to a Unix socket
  * path, returns a {@link Connection}-wrapped result.
  *
- * Phase 4.7 — thin wrapper around `createSocketConnector`. The shared
+ * A thin wrapper around `createSocketConnector`. The shared
  * connector body lives there; this file owns the Unix-specific
  * adopter-facing option shape, default values, and Windows guard.
  */

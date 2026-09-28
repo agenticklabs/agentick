@@ -27,10 +27,8 @@
  *
  * `ToolCatalog` is deliberately smaller: just the two methods MCP
  * projection (and any similar "list + observe" consumer) needs. If
- * we ever get a third such catalog (resources — pending #123), we
+ * we ever get a third such catalog (resources), we
  * can consider a generic `Catalog<T>` abstraction; until then, YAGNI.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §MCP server projection
  */
 
 import type { ToolDeclaration, Unsubscribe } from "@agentick/spec";

@@ -1,8 +1,6 @@
 /**
  * The function compiler: the root is `(ctx, props) => nodes`, re-run on every
  * `renderTree` with a freshly assembled `ctx`.
- *
- * @see docs/site/specs/render-rule.md §3.3
  */
 
 import type {

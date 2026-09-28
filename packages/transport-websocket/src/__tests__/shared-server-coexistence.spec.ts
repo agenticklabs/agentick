@@ -7,7 +7,7 @@
  *   (c) a plain adopter `request` listener answering `/health`     — foreign HTTP
  *   (d) a bare `upgrade` listener accepting `/other-ws`            — foreign WS (socket.io-like)
  *
- * This is the slice the first real embedding (Knowify's assistant-api) broke on:
+ * This is the slice the first real embedding broke on:
  * the WS transport used to `socket.destroy()` EVERY non-matching upgrade, which on
  * a shared server killed the adopter's other websocket consumers (socket.io's
  * Engine.IO upgrades). The symmetric HTTP hazard: writing a `404` to non-matching

@@ -11,7 +11,6 @@
  * peeks for a value, throws the pending promise (or cached error), and
  * initiates `fetch` if no entry exists.
  *
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
  * @see packages/spec/src/protocol/hook-bridges.ts
  */
 

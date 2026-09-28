@@ -1,14 +1,14 @@
 /**
- * Mount/file → readable-resource projection (ADR 65 / ADR 62).
+ * Mount/file → readable-resource projection.
  *
  * A `TemplateResolver` for `file://{+path}` that reads a file's content
  * and returns it as {@link ResourceContents}, so a boundary declared as a
- * root (outbound) is also READABLE as a resource (server → client, ADR 62).
+ * root (outbound) is also READABLE as a resource (server → client).
  * Two backends:
  *
  *   - {@link sandboxFileResolver} — reads THROUGH the sandbox's read-file
  *     command (ACL-gated, provider-backed). The sandbox handle exposes
- *     only text reads (ADR 59: `bash` subsumes binary), so content comes
+ *     only text reads (`bash` subsumes binary), so content comes
  *     back as UTF-8 text; a binary path degrades to best-effort text with
  *     the guessed mime, never a fabricated blob.
  *   - {@link fsFileResolver} — the no-sandbox path: plain Node fs, rooted
@@ -17,9 +17,6 @@
  *
  * Register either on a {@link Resources} harness via
  * {@link registerFileResolver} (or `resources.registerTemplate` directly).
- *
- * @see docs/proposals/v2/blueprint/65-roots-as-projection.md
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import { readFile, realpath } from "node:fs/promises";
@@ -47,11 +44,11 @@ export const FILE_URI_TEMPLATE = "file://{+path}";
  * matched uri (`file:///abs/path`) is decoded to a path and read via the
  * sandbox's `read-file` command, so the read is ACL-gated + provider-backed.
  *
- * Text-only by the handle contract (ADR 59): content returns as
+ * Text-only by the handle contract: content returns as
  * {@link TextResourceContents} with the extension-guessed mime. A binary
  * file is best-effort UTF-8 text — sane, not corrupt-blob.
  *
- * TODO(#237-4b / ADR-65): a lossless binary read needs a `readFileBytes`
+ * TODO(binary-read): a lossless binary read needs a `readFileBytes`
  * on the sandbox handle contract. Until then the sandbox path is text; the
  * fs path ({@link fsFileResolver}) is the lossless-binary backend.
  */

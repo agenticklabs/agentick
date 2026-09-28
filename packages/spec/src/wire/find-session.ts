@@ -81,7 +81,7 @@ export interface OpenSessionOptions {
   readonly create?: boolean;
   /** The app a created session belongs to. Required only on a gateway holding ≠ 1 app. */
   readonly appId?: string;
-  /** Owning principal stamped on a created session (ADR 48). */
+  /** Owning principal stamped on a created session. */
   readonly principal?: string;
 }
 
@@ -106,7 +106,7 @@ export interface OpenSessionResult {
  * remount mounts an agent tree and costs the memory the reaper just reclaimed,
  * so a reconnecting UI that renders fifty thread ids must not be able to page
  * all fifty back in. `sub/subscribe` reaches that outcome without coming here at
- * all — since ADR 102 stage 3 it resolves a bus attachment rather than a
+ * all — it resolves a bus attachment rather than a
  * session, so an evicted or never-created id is admitted and quiet. `session/abort`
  * is live-only for a second reason — a hibernated session has nothing in
  * flight to cancel, so remounting one to abort it would be work in service of a

@@ -5,8 +5,6 @@
  * Shape preserved; `any` bags tightened to `unknown`; enums collapsed to
  * string literal unions (zero runtime cost). Runtime helpers (Buffer ↔
  * base64, type guards) stay in `@agentick/shared`.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §Content blocks
  */
 
 // ============================================================================
@@ -46,7 +44,7 @@ export type BlockType =
  * roles are mapped to provider role vocabulary by the executor harness.
  *
  * `grounding` is the role an anonymous message gets when a free-floating
- * `<Section>` is wrapped at its own tree position (ADR 94) — non-conversational
+ * `<Section>` is wrapped at its own tree position — non-conversational
  * context that is not an instruction and not a human turn. `event` is a
  * record of something that happened. Both lower to a provider role at the
  * ADAPTER boundary, never by a cast.
@@ -64,7 +62,7 @@ export type MessageRole =
  * "The prompt prefix through the entry carrying this is stable; keep it
  * cached for `ttlMs`." Carried on a {@link MessageEntry}'s `metadata.cache`,
  * on a block's {@link BaseContentBlock.cache} (how a section's boundary
- * survives lowering into content, ADR 94 / #185), and on the projected
+ * survives lowering into content), and on the projected
  * part. The compiler never reorders context for it; an adapter lowers it to
  * its provider's mechanics or declines it when the target declares none
  * (`TargetCapabilities.cache.explicit`).
@@ -125,7 +123,7 @@ export interface BaseContentBlock {
    * Cache breakpoint on THIS block. A section carrying a cache hint keeps
    * its own boundary after lowering into a message's content, because the
    * hint rides the block the section produced; `messagePartFromBlock`
-   * forwards it to the projected part (ADR 94 / #185).
+   * forwards it to the projected part.
    */
   readonly cache?: CacheBoundary;
   /**
@@ -529,8 +527,6 @@ export interface TaskRefBlock extends BaseContentBlock {
  * `blob` is base64-encoded binary; `text` is UTF-8. Exactly one is
  * present — the discriminant is structural (`"text" in c` /
  * `"blob" in c`), matching the wire.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md §Resource content block
  */
 export interface TextResourceContents {
   readonly uri: string;
@@ -552,13 +548,11 @@ export type ResourceContents = TextResourceContents | BlobResourceContents;
 /**
  * Embedded resource content block. Carries a resolved {@link ResourceContents}
  * inline so an MCP tool/prompt result's embedded resource — and a
- * `ResourcesHarness` read (ADR 62) — round-trips through agentick's
+ * `ResourcesHarness` read — round-trips through agentick's
  * content model instead of being flattened to a `text` JSON blob.
  *
  * Distinct from a `resource_link` (a URI reference the consumer would
  * fetch): a `resource` block carries the CONTENT, not just a pointer.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 export interface ResourceBlock extends BaseContentBlock {
   readonly type: "resource";

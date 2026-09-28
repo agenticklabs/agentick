@@ -8,7 +8,7 @@
  * do with `credentials-missing` / `credentials-expired` (typically
  * render a "Connect" button that calls `reauthenticate()`).
  *
- * Session-start optimistic-connect flow (#277):
+ * Session-start optimistic-connect flow:
  *
  *     disconnected
  *          │ connect() — withMCP eagerly calls this at session boot
@@ -27,8 +27,6 @@
  * OAuth elicit. `connect()` / `reconnect()` use whatever the
  * credentials store has and surface failures as status, not UI
  * prompts.
- *
- * @see #277 — MCP connection-status surface (parent design)
  */
 
 /**

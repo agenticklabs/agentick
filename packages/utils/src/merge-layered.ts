@@ -1,5 +1,5 @@
 /**
- * `mergeLayered` — Pattern A cascade primitive (see ADR 34).
+ * `mergeLayered` — Pattern A cascade primitive.
  *
  * Deep-merges a sequence of partial-config layers from least-specific
  * to most-specific. The result is a typed merged config with cascade
@@ -30,12 +30,10 @@
  *      wrapper layer; `mergeLayered` is the shared building block.
  *
  * Designed against — and intentionally narrower than — the layered-
- * config primitives in adopter ecosystems (Knowify's `merger` library,
+ * config primitives in adopter ecosystems (`merger`-style libraries,
  * `webpack-merge`, Helm value cascade). We ship the cascade primitive
  * + four strategies, NOT operators (`uniq`/`sort`/`filter` are array
  * transforms, a separate concern).
- *
- * @see docs/proposals/v2/blueprint/34-scoped-capability-cascade.md
  */
 
 import { isPlainObject } from "./predicates.js";

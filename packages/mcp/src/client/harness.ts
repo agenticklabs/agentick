@@ -13,7 +13,7 @@
  *                        selects an era codec, transitions to `ready`
  *   - `callTool(...)` — round-trips an MCP `tools/call` through the
  *                        substrate's runOperation pipeline (declared
- *                        command, ADR 51) so calls are journaled +
+ *                        command) so calls are journaled +
  *                        emit the canonical phase contract envelopes
  *   - `listTools()`   — discovery; era codec normalizes the response
  *   - `state`         — lifecycle state; subscribers observe via
@@ -27,18 +27,14 @@
  *     construction and routes through the per-call
  *     {@link ElicitationHarnessProtocol} slot (`opts.elicitResolver`
  *     on {@link callTool}). Translation lives in `./elicit-bridge.ts`.
- *   - `sampling/createMessage` — handled (#146) when an adopter
+ *   - `sampling/createMessage` — handled when an adopter
  *     `samplingHandler` is configured; advertises `sampling`. Absent a
  *     handler, the SDK responds method-not-found (no fake model call).
- *   - `roots/list` — handled (#146) when a `roots` source is
+ *   - `roots/list` — handled when a `roots` source is
  *     configured; advertises `roots: { listChanged }`. The source is
- *     pluggable (ADR 65): a static list or a provider fn — kept decoupled here.
+ *     pluggable: a static list or a provider fn — kept decoupled here.
  *   - `notifications/message` (logging) — surfaced via `onLogMessage`
  *     + the `mcp:<scopeId>:log` bus envelope.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
  */
 
 import { Effect, Stream } from "effect";
@@ -188,8 +184,7 @@ function liftLifecycleState(state: McpClientState): McpConnectionStatus {
  * Discriminated event published to {@link McpClientHarness.taskNotificationBus}.
  * Stream subscribers filter on `taskId` (and optionally `kind`) to
  * receive the slice they care about. Routing the two inbound channels
- * through one bus avoids the parallel-map drift that ADR-34
- * consolidation calls out.
+ * through one bus avoids parallel-map drift.
  */
 type TaskNotificationEvent =
   | {
@@ -217,7 +212,6 @@ type TaskNotificationEvent =
  * client's cache stays stale until manual refresh. That's the
  * protocol contract — no polling fallback here.
  *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
  * @see spec.modelcontextprotocol.io — notifications/*_list_changed
  */
 export type McpListChangedEvent =
@@ -264,7 +258,7 @@ export interface McpServerInfo {
   readonly instructions: string | null;
 }
 
-/** A declared command's public invoker (ADR 51). */
+/** A declared command's public invoker. */
 type Cmd<I, R> = (input: I, opts?: { readonly origin?: OperationOrigin }) => Promise<R>;
 
 /**
@@ -317,7 +311,7 @@ type McpSetLoggingLevelInput = { readonly level: McpLoggingLevel };
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from @agentick/spec. */
+/** Migrated to class hierarchy. Re-exports from @agentick/spec. */
 export {
   McpClientError,
   type McpClientErrorChannel,
@@ -359,7 +353,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    * (cluster-friendly: LocalInbox in-process, ClusterInbox across
    * nodes).
    *
-   * Per-session construction (#151) means each MCP connection serves
+   * Per-session construction means each MCP connection serves
    * exactly one session. No slot. No cross-session routing.
    * Concurrent elicits from the same session use the
    * RequestResponseRegistry's per-correlationId Deferreds.
@@ -442,7 +436,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    */
   private inFlightDisconnect: Promise<void> | undefined;
 
-  // ─── Declared commands (ADR 51) — assigned in the constructor ───
+  // ─── Declared commands — assigned in the constructor ───
   private readonly listToolsCmd: Cmd<McpCursorInput, McpToolPage>;
   private readonly callToolCmd: Cmd<McpCallToolInput, CallToolResult>;
   private readonly callToolAsTaskCmd: Cmd<CallToolAsTaskParams, CallToolOrTaskOutcome>;
@@ -450,7 +444,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   private readonly getTaskResultCmd: Cmd<{ readonly taskId: string }, CallToolResult>;
   private readonly listTasksCmd: Cmd<Readonly<Record<string, never>>, ListTasksResult>;
   private readonly cancelTaskCmd: Cmd<{ readonly taskId: string }, CancelTaskResult>;
-  // ─── Wave 2: resources / prompts / completion / logging ───
+  // ─── resources / prompts / completion / logging ───
   private readonly listResourcesCmd: Cmd<McpCursorInput, McpResourcePage>;
   private readonly listResourceTemplatesCmd: Cmd<McpCursorInput, McpResourceTemplatePage>;
   private readonly readResourceCmd: Cmd<McpReadResourceInput, readonly ResourceContents[]>;
@@ -501,22 +495,22 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
       },
     });
 
-    // ─── Declared commands (ADR 51) — the single declaration site per
+    // ─── Declared commands — the single declaration site per
     // verb. Inbox message types, canonical op naming (`mcp:command:*`),
     // enumeration, and (future, matrix-gated) wire methods all derive
     // from these; the hand-built Operation literals are gone. Payloads
     // carried no validation before the registry; schemas stay off for
     // parity. Connection lifecycle (connect / disconnect / reconnect /
     // reauthenticate) is NOT declared — those verbs bind transports +
-    // auth strategies (non-serializable, construction-bound; ADR 51
-    // §1.2) and never ran through runOperation to begin with.
+    // auth strategies (non-serializable, construction-bound)
+    // and never ran through runOperation to begin with.
     // NO scope factory. This harness's `scopeId` is DOUBLY composed
     // (`<sessionId>:mcp:<serverId>`), so stamping it as `sessionId` put a value on
     // every envelope that no session-scoped subscription could ever match. The
     // owning session arrives via `parentScope` at construction.
     this.listToolsCmd = this.command({
       name: "mcp:list-tools",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: McpCursorInput) => this.listToolsBody(i),
     });
@@ -531,35 +525,35 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     });
     this.getTaskCmd = this.command({
       name: "mcp:get-task",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: { readonly taskId: string }) => this.getTaskBody(i),
     });
     this.getTaskResultCmd = this.command({
       name: "mcp:get-task-result",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: { readonly taskId: string }) => this.getTaskResultBody(i),
     });
     this.listTasksCmd = this.command({
       name: "mcp:list-tasks",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: () => this.listTasksBody(),
     });
     this.cancelTaskCmd = this.command({
       name: "mcp:cancel-task",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: { readonly taskId: string }) => this.cancelTaskBody(i),
     });
 
-    // ─── Wave 2 reads (#146) — resources / prompts / completion /
+    // ─── Reads — resources / prompts / completion /
     // logging. Declared as ADDRESSABLE commands (journaled + inbox-
     // reachable), NOT `exposure: "wire"`: the client-read verbs were
-    // never ratified into the #140/#141 VERB-MATRIX, so exposing them
+    // never ratified into the VERB-MATRIX, so exposing them
     // to remote grantees is a separate security-surface decision.
-    // TODO(#146-later): promote to `exposure: "wire"` once a verb-matrix
+    // TODO(client-read-exposure): promote to `exposure: "wire"` once a verb-matrix
     // row is ratified for external resource/prompt reads.
     this.listResourcesCmd = this.command({
       name: "mcp:list-resources",
@@ -594,7 +588,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   /**
    * Adds `<ns>.tool.name` (the called tool) + `<ns>.mcp.server` (this server's
    * adopter alias) to the base identity ids on the `mcp:command:call-tool` span.
-   * Input/scope-derived and always-on (ADR 78 identity seam).
+   * Input/scope-derived and always-on (the identity seam).
    */
   protected override spanAttributes(
     op: Operation<unknown, unknown, unknown>,
@@ -611,7 +605,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ============================================================================
-  // Adopter-facing connection-status surface (#277b)
+  // Adopter-facing connection-status surface
   // ============================================================================
 
   /** Current adopter-facing connection status. */
@@ -685,7 +679,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
 
   /**
    * Map a `connect()` failure to the terminal {@link McpConnectionStatus}
-   * the harness should surface (#277b Commit B).
+   * the harness should surface.
    *
    *   - `McpCredentialsRequiredError` (kind=missing|expired) → bucket
    *     into `credentials-missing` / `credentials-expired`. These are
@@ -943,7 +937,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    *
    * Inbound elicits during this call route to the harness's
    * construction-time `elicitAddress`. Per-session harness
-   * construction (#151) means no slot, no cross-session race —
+   * construction means no slot, no cross-session race —
    * concurrency is solved by construction.
    */
   callTool(name: string, args?: Readonly<Record<string, unknown>>): Promise<CallToolResult> {
@@ -1103,7 +1097,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   /**
    * Send `tasks/list` and return the server's snapshot of every task
    * it knows about (in-flight + terminal-still-within-TTL). Used by
-   * the framework's `task_list` model-facing tool (#175) to
+   * the framework's `task_list` model-facing tool to
    * give the model visibility into remote tasks that may have been
    * spawned by other sessions sharing the server, persisted across a
    * reconnect, or otherwise lack a live local proxy.
@@ -1151,7 +1145,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ═════════════════════════════════════════════════════════════════
-  // Wave 2 — Resources (read)
+  // Resources (read)
   // ═════════════════════════════════════════════════════════════════
 
   /**
@@ -1246,7 +1240,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ═════════════════════════════════════════════════════════════════
-  // Wave 2 — Prompts (read)
+  // Prompts (read)
   // ═════════════════════════════════════════════════════════════════
 
   /** List the prompts the server advertises. Cursor pagination. */
@@ -1312,7 +1306,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ═════════════════════════════════════════════════════════════════
-  // Wave 2 — Completion
+  // Completion
   // ═════════════════════════════════════════════════════════════════
 
   /**
@@ -1383,7 +1377,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ═════════════════════════════════════════════════════════════════
-  // Wave 2 — Logging
+  // Logging
   // ═════════════════════════════════════════════════════════════════
 
   /**
@@ -1416,7 +1410,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   // ═════════════════════════════════════════════════════════════════
-  // Wave 2 — Roots (client → server)
+  // Roots (client → server)
   // ═════════════════════════════════════════════════════════════════
 
   /**
@@ -1436,14 +1430,14 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    * function is re-evaluated on each `roots/list` so a live source (the
    * sandbox adapter) reflects mount changes.
    *
-   * The source is the pluggable seam (ADR 65): a static list or an adopter
+   * The source is the pluggable seam: a static list or an adopter
    * provider fn. This harness has no knowledge of any source; it just
    * resolves a list.
    *
-   * TODO(#237-4b / ADR-65): roots-registry upgrade path — if a unified,
+   * TODO(roots-registry): upgrade path — if a unified,
    * inspectable, cross-source mount registry is ever needed, a RootsHarness
    * slots UNDER this provider-fn seam (provider reads from it; inbound writes
-   * to it; add wire enumerate+subscribe). See ADR 65 for the trigger + rationale.
+   * to it; add wire enumerate+subscribe).
    */
   private async resolveRoots(): Promise<readonly McpRoot[]> {
     const src = this.options.roots;
@@ -1522,7 +1516,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   // ─────────── inbox ───────────
 
   /**
-   * All MCP client verbs are DECLARED COMMANDS (ADR 51) — the command
+   * All MCP client verbs are DECLARED COMMANDS — the command
    * registry in `BaseHarness.dispatchMessage` routes
    * `mcp:list-tools/call-tool/call-tool-as-task/get-task/get-task-result/list-tasks/cancel-task`
    * before this fallthrough is ever consulted. `request-response`
@@ -1556,7 +1550,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
         elicitation: { form: {}, url: {} },
       }),
     } as Record<string, unknown>;
-    // Advertise ONLY what is actually wired (#146). Sampling depends on
+    // Advertise ONLY what is actually wired. Sampling depends on
     // an adopter-provided handler; roots on a configured source. An
     // unwired capability is never claimed — an inbound request for it
     // gets the SDK's automatic method-not-found (we never fake).
@@ -1572,7 +1566,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     // Bind the inbound `elicitation/create` handler once at client
     // construction. The handler dispatches inbound elicits to the
     // FIXED `elicitAddress` set at construction — per-session
-    // harness construction (#151) means each McpClientHarness serves
+    // harness construction means each McpClientHarness serves
     // one session; no slot, no cross-session race.
     client.setRequestHandler(
       ElicitRequestSchema,
@@ -1629,13 +1623,13 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
       this.listChangedNotifier.notify({ kind: "resources" });
     });
 
-    // ─── Wave 2 (#146) inbound server→client seams ───
+    // ─── Inbound server→client seams ───
 
     // Sampling — the server asks THIS client's model to generate. Only
     // registered when an adopter handler is configured; otherwise the
     // SDK responds method-not-found (we don't fake a model call). The
     // handler seam takes a provided handler; routing sampling to
-    // agentick's own executor by default is a Wave-3 ADR concern.
+    // agentick's own executor by default is undecided.
     const samplingHandler = this.options.samplingHandler;
     if (samplingHandler) {
       client.setRequestHandler(CreateMessageRequestSchema, (request, extra) =>

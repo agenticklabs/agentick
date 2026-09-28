@@ -1,6 +1,6 @@
 /**
- * Module augmentation — the `code` slot on FOUR spec interfaces (ADR 27: each
- * harness package owns its own slot declaration; the spec stays neutral):
+ * Module augmentation — the `code` slot on FOUR spec interfaces (each harness
+ * package owns its own slot declaration; the spec stays neutral):
  *
  *   1. `HookBridges.code`              → render-time access.
  *   2. `NamespaceSlots.code`           → `createApp({ code })`.
@@ -14,9 +14,6 @@
  * claim that every session in the world carries the harness.
  *
  * Loaded as a side effect when anything imports from `@agentick/code`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/code.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -32,9 +29,9 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `code` config slot:
-   * `createApp({ code: defineCode({ runtime }) })`. Accepts the ADR-42
-   * dichotomy: a DEFINITION (`{ runtime }`, branded or the identical inline
+   * The top-level `code` config slot:
+   * `createApp({ code: defineCode({ runtime }) })`. Accepts the
+   * declarative-vs-live dichotomy: a DEFINITION (`{ runtime }`, branded or the identical inline
    * bag) or a LIVE harness instance.
    */
   interface NamespaceSlots {
@@ -66,7 +63,7 @@ declare module "@agentick/spec" {
 
   interface ToolHandlerCtxExtensions {
     /**
-     * The session's code harness (ADR 66) — dispatch-resolved from the live
+     * The session's code harness — dispatch-resolved from the live
      * bridge, so a tool handler runs model-authored code through the same
      * journaled, guardable operation the rest of the framework sees:
      * `await ctx.code?.execute({ source, bindings: { tools } })`. Optional, so

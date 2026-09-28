@@ -1,8 +1,8 @@
 /**
- * Canonical control-plane channels for the LiveHarness (ADR 88).
+ * Canonical control-plane channels for the LiveHarness.
  *
  * The media plane is the {@link import("@agentick/spec").MediaTransport}
- * sidecar; the CONTROL/event plane rides the existing ADR 33 channels. Two
+ * sidecar; the CONTROL/event plane rides the existing channels. Two
  * channels because a UI wants transcripts and state independently:
  *
  *   `session:channel:live-transcript` — interim + final transcript deltas.

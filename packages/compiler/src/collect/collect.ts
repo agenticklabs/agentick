@@ -8,8 +8,6 @@
  * The walker is small (the file is short on purpose). Per-primitive
  * logic lives in `contributors/`. Adding a new primitive does NOT
  * touch this file.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer B
  */
 
 import type {
@@ -79,14 +77,14 @@ const BARE_LEADING_SECTION: FormatDiagnostic = {
   message:
     "A <Section> before any message compiles to a `grounding` message at that position, " +
     "NOT to the system prompt. If these are system instructions, wrap it in <System>. " +
-    "(ADR 94 — container decides role, position decides order.)",
+    "(The container decides role; position decides order.)",
 };
 
 /**
  * A `role` on a section INSIDE a message. The prop only means anything for
  * the anonymous message a free-standing section becomes; here the container
  * has already decided the role, so honouring it would need the section to
- * break out of its parent — which is the hoisting ADR 94 removed. Reported
+ * break out of its parent. Reported
  * rather than ignored, because a silently-dropped prop reads as a bug in the
  * framework rather than in the tree.
  */
@@ -104,7 +102,7 @@ function sectionRoleInMessage(role: string): FormatDiagnostic {
 
 /**
  * Never mid-stream system. Enforced at compile time rather than by silently
- * hoisting the message to the front, which is the defect ADR 94 removes.
+ * hoisting the message to the front.
  */
 const duplicateToolName = (name: string): FormatDiagnostic => ({
   severity: "error",
@@ -247,7 +245,7 @@ function makeContextFactory(
 
   /**
    * Walk a content-container's children and assemble its
-   * `ContentBlock[]`. Inline grouping rule (ADR 22 §D5):
+   * `ContentBlock[]`. Inline grouping rule:
    *
    *   - Contiguous text + semantic-node fragments coalesce into ONE
    *     TextBlock. If any semantic-node appeared in the run, the
@@ -419,7 +417,7 @@ function foldFragments(fragments: readonly IRFragment[]): CollectResult {
   const metadata: Record<string, unknown> = {};
   let specConfig: SpecConfig | undefined;
   let providerOptions: ProviderOptions | undefined;
-  /** Has a non-system entry landed yet? Gates both ADR 94 diagnostics. */
+  /** Has a non-system entry landed yet? Gates both placement diagnostics. */
   let sawNonSystem = false;
   let warnedBareSection = false;
 

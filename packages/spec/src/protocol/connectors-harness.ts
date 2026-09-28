@@ -1,16 +1,14 @@
 /**
- * The gateway's built-in connectors harness (ADR 104) — the machinery that
+ * The gateway's built-in connectors harness — the machinery that
  * runs {@link ConnectorSpec}s. One harness per gateway, constructed as the
  * gateway's own child (substrate + interceptor cascade flow in at
- * construction, ADR 31 / ADR 83 §4); individual connectors are ENTRIES, not
+ * construction); individual connectors are ENTRIES, not
  * harnesses — exactly as tools are entries in the tool executor.
  *
  * `inbound` / `deliver` run as commands (`connectors:command:*` envelopes on
  * the gateway bus), so the ingress hop is journaled, spanned, and
  * guardable: `gateway.guard()` on `connectors:inbound` is the home for
  * allowlists / rate limits / dedupe — deliberately not spec surface.
- *
- * @see docs/proposals/v2/blueprint/104-connectors-as-builtin.md
  */
 
 import type {
@@ -51,11 +49,11 @@ export interface ConnectorsHarnessProtocol {
   stop(): Promise<void>;
 }
 
-/** The adopter-facing noun alias (ADR 42 §3 — "Harness" is framework vocabulary). */
+/** The adopter-facing noun alias ("Harness" is framework vocabulary). */
 export type Connectors = ConnectorsHarnessProtocol;
 
 /**
- * The `createGateway({ connectors })` slot — the ADR 42 trichotomy:
+ * The `createGateway({ connectors })` slot:
  * `Decl[]` shorthand (the advertised form) | Config | Instance.
  */
 export type ConnectorsSlot = readonly ConnectorSpec[] | ConnectorsConfig | Connectors;

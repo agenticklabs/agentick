@@ -3,9 +3,8 @@
  * present.
  *
  * The loop executor's contract requires a `StateApplicator` to write
- * its results back to session state. Until the session harness (Phase 4e)
- * lands, callers without a session can plug this in: every apply call
- * is a no-op.
+ * its results back to session state. Callers without a session can plug
+ * this in: every apply call is a no-op.
  *
  * Note: with NoopStateApplicator, multi-tick runs do NOT reflect prior
  * ticks' tool results in the next render (because nothing writes to the

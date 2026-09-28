@@ -8,11 +8,8 @@
  *
  * A `<Section>` is CONTENT, not an entry. Inside a message it lowers into
  * that message's content blocks; free-floating it becomes an anonymous
- * `role: "grounding"` message at its own position (ADR 94 — container
- * decides role, position decides order).
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
- * @see docs/proposals/v2/blueprint/02-data-model.md §ContextSpec
+ * `role: "grounding"` message at its own position (the
+ * container decides role, position decides order).
  */
 
 import type { CacheBoundary, ContentBlock, MessageRole } from "./content-blocks.js";
@@ -32,7 +29,7 @@ export interface MessageMetadata {
    * {@link MessageSource} empty-seed interface. It lives in the open bag
    * (this index signature) rather than as a declared field so a
    * connector-provenance concept is never hardcoded into the
-   * foundational message shape (ADR 27 / ADR 58 §MessageSource). Readers
+   * foundational message shape. Readers
    * cast `metadata.source as MessageSource`.
    */
   readonly [key: string]: unknown;

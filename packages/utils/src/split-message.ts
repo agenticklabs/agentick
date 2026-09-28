@@ -12,8 +12,6 @@
  * Greedy: for each chunk, finds the last occurrence of the
  * highest-priority split point before `maxLength`, splits there, and
  * repeats over the remainder.
- *
- * @see docs/proposals/v2/blueprint/58-connectors.md (#210)
  */
 
 export interface SplitOptions {

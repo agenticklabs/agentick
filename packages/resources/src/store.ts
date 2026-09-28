@@ -1,6 +1,6 @@
 /**
- * Resource store — durable backing for the resources library (data-layer plan
- * §6-C, Phase 5 run #9, the definition-library archetype's **richest instance**).
+ * Resource store — durable backing for the resources library (the
+ * definition-library archetype's **richest instance**).
  *
  * The store holds the **serializable slice** of a resource binding — a
  * {@link ResourceDeclarationRecord} (`uri` / `uriTemplate` / `kind` / `meta`), which is
@@ -16,8 +16,6 @@
  * uriTemplate`) backs both — template keys always contain `{…}` and fixed uris
  * never do, so the key-spaces are disjoint in practice. {@link matchesResourceQuery}
  * enumerates one class (`list({ kind })`) or filters by `uri` substring.
- *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  */
 
 import type {

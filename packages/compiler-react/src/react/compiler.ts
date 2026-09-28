@@ -11,8 +11,7 @@
  *   - `flushSyncWork()` processes the queue + runs passive effects
  *
  * We render synchronously to completion on each iteration of the
- * render-until-stable loop — see `21-reconciler-implementation.md`
- * §Compile-until-stable.
+ * render-until-stable loop.
  */
 
 import ReactReconciler from "react-reconciler";
@@ -31,7 +30,7 @@ export interface Compiler {
    * Synchronously flush pending passive effects (`useEffect`). React
    * schedules these via the Scheduler (setImmediate in Node), so a
    * plain `render()` leaves them pending; the lifecycle-hook family
-   * (ADR 54) registers via `useEffect` and MUST be live before the
+   * registers via `useEffect` and MUST be live before the
    * first tick — mount calls this before resolving `mountReady`.
    */
   flushPassiveEffects(): void;

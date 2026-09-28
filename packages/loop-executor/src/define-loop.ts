@@ -41,8 +41,6 @@
  * thin `BaseHarness<"loop">` subclass that delegates `runExecution` /
  * `abort` to the supplied callbacks. The substrate phase contract
  * applies uniformly.
- *
- * @see docs/proposals/v2/IMPLEMENTATION-PLAN.md (FAÇADE.6)
  */
 
 import { Effect } from "effect";

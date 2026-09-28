@@ -1,6 +1,5 @@
 /**
- * Conformance suite for `ResourcesHarnessProtocol` implementations
- * (ADR 62).
+ * Conformance suite for `ResourcesHarnessProtocol` implementations.
  *
  * Validates the invariants every impl MUST honor:
  *

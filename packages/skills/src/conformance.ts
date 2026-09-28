@@ -237,7 +237,7 @@ export function runSkillsHarnessConformance(deps: SkillsHarnessFactoryDeps): voi
 
   /**
    * `Skill.version` — a DECLARED CONTRACT every implementation must satisfy
-   * (#249), not a field that happens to survive.
+   * not a field that happens to survive.
    *
    * `skills:run` copies this string verbatim into the provenance stamp on every
    * message it composes, so a timeline entry answers "which revision of this

@@ -1,6 +1,6 @@
 /**
  * `@agentick/sandbox-lambda/testing` — test doubles for the Lambda
- * MicroVMs provider (ADR 60).
+ * MicroVMs provider.
  *
  * The double lives WITH the provider it exercises. `fakeLambdaMicrovmsControlPlane`
  * is a working loopback control plane (Meszaros fake) that starts a REAL in-VM
@@ -8,8 +8,6 @@
  * over a real HTTP/WS wire against a real fs + bash, with only the AWS control
  * plane replaced. The provider conformance suite itself ships from
  * `@agentick/sandbox/testing`.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 export {

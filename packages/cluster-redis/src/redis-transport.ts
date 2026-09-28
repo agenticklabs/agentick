@@ -26,8 +26,7 @@
  * non-matching subscribers drop the frame after decode. Cheap at
  * normal subscription density.
  *
- * Phase 4g.1 — transport only. Membership lands in 4g.2; factories
- * in 4g.3.
+ * Transport only — membership lives in `redis-membership.ts`.
  */
 
 import type {

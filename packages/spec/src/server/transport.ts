@@ -19,9 +19,8 @@
  * transport needs at listen-time that only the gateway can supply is the host
  * ({@link GatewayHarnessProtocol}, the gateway itself), so `listen(host)` is
  * uniform across every transport. Concrete transports route each inbound frame
- * through `dispatchRequest(host, …)` (the wire seam, ADR 83 wire section).
+ * through `dispatchRequest(host, …)` (the wire seam).
  *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  * @see ./transport.ts sibling — the symmetric {@link ClientTransport}
  */
 

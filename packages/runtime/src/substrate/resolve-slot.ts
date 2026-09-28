@@ -1,8 +1,6 @@
 /**
- * Shared substrate-slot resolver for harnesses using ADR 31's
+ * Shared substrate-slot resolver for harnesses using the
  * instance | factory pattern.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §The slot pattern
  */
 
 /**

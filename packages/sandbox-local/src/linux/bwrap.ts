@@ -1,5 +1,5 @@
 /**
- * Bubblewrap argument builder (ADR 59, #240).
+ * Bubblewrap argument builder.
  *
  * Constructs the `bwrap` command line from {@link SpawnOptions}:
  * `--unshare-all` (all namespaces), read-only system binds, a private

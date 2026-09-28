@@ -1,8 +1,8 @@
 /**
  * TasksHarness — substrate-level long-running tool primitive, refactored
- * to **record-as-source-of-truth** (ADR 68).
+ * to **record-as-source-of-truth**.
  *
- * The pivot (ADR 68): a task is no longer *primarily* an in-process fiber
+ * The pivot: a task is no longer *primarily* an in-process fiber
  * with the record as a view. Inverted — a task is a persisted
  * {@link TaskRecord} state machine living in a {@link TaskStore}; **how it
  * runs** is a swappable {@link TaskExecutor} strategy behind the record.
@@ -33,7 +33,7 @@
  * terminal frame via `Stream.takeUntil`. The MCP wire codec integrates
  * exactly as before (listens on the bus channels).
  *
- * ## Lifetime (ADR 68)
+ * ## Lifetime
  *
  * The {@link TaskStore} is APP/GATEWAY-scoped (the AppHarness constructs
  * one and injects it into every session's harness), so a `detached` task
@@ -43,9 +43,6 @@
  * `working` with no reattachable executor is marked `interrupted` (honest
  * orphan accounting — a same-process no-op for the in-memory store, the
  * logic the durable store exercises across restart).
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §Tasks
  */
 
 import { Effect, Stream } from "effect";
@@ -159,7 +156,7 @@ interface LiveTask {
   readonly resultDeferred: Deferred<unknown>;
   /** Executor handle (for cancel). `undefined` once terminal / for orphans. */
   execution: TaskExecution | undefined;
-  /** ttl reaper timer (ADR 68) — set when the record has a `ttl`; cleared on terminal (`settle`). */
+  /** ttl reaper timer — set when the record has a `ttl`; cleared on terminal (`settle`). */
   ttlTimer?: ReturnType<typeof setTimeout>;
   /**
    * Resolved wake policy (TASK-WAKE seam) — `opts.wake ?? harness.defaultWake`,
@@ -221,14 +218,14 @@ export interface TasksHarnessOptions extends BaseHarnessOptions<unknown, "tasks"
    * hydration + `list` don't bleed across sessions.
    */
   /**
-   * Durable backing for the task FSM (ADR 68). Defaults to a fresh
+   * Durable backing for the task FSM. Defaults to a fresh
    * per-harness {@link InMemoryTaskStore}. The AppHarness constructs ONE
    * app-scoped store and injects it into every session's harness so
    * `detached` records survive session close.
    */
   readonly store?: TaskStore;
   /**
-   * Execution strategies (ADR 68 Build B) — a registry keyed by each
+   * Execution strategies — a registry keyed by each
    * executor's self-reported `.kind`. The bundled default
    * {@link InProcessTaskExecutor} is ALWAYS present; the provided list is
    * merged over it (a provided executor whose `.kind` is `"in-process"`
@@ -242,15 +239,13 @@ export interface TasksHarnessOptions extends BaseHarnessOptions<unknown, "tasks"
    */
   readonly executors?: readonly TaskExecutor[];
   /**
-   * Elicit-sugar factory for task `ctx.elicit` (ADR 69). Injected so this
+   * Elicit-sugar factory for task `ctx.elicit`. Injected so this
    * package stays free of `@agentick/elicitation` — pass its
    * `buildElicitSugar`. When supplied, a task's `ctx.elicit.*` escalates
    * the request to the owning session (`scope.sessionId`) via
    * `inbox.ask` and resolves with the client's response; when omitted,
    * `ctx.elicit` throws a "not configured" error on use (a bare harness
    * has no client to reach). `buildSessionBridges` wires this.
-   *
-   * @see docs/proposals/v2/blueprint/69-request-escalation.md
    */
   readonly buildElicit?: TaskElicitFactory;
   /**
@@ -265,7 +260,7 @@ export interface TasksHarnessOptions extends BaseHarnessOptions<unknown, "tasks"
    */
   readonly defaultWake?: TaskWakePolicy;
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * parent scope's resolved interceptors (guards, `.use` transforms, AND
    * declarative command hooks adapted to op-scoped middleware), folded in at
    * construction and forwarded to {@link BaseHarness} so ancestor-scope
@@ -273,7 +268,7 @@ export interface TasksHarnessOptions extends BaseHarnessOptions<unknown, "tasks"
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness (this per-session
+   * LIVE interceptor parent — the AppHarness (this per-session
    * harness is constructed by the app). Keeps inheritance live so a LATER
    * `app.use()` / `app.guard()` / `app.hook()` reaches this harness's ops, not
    * just the construction snapshot. Forwarded to {@link BaseHarness}.
@@ -314,14 +309,14 @@ export class TasksHarness
   private readonly scope: EventScope;
   private readonly store: TaskStore;
   /**
-   * Executor registry keyed by `.kind` (ADR 68 Build B). Always contains
+   * Executor registry keyed by `.kind`. Always contains
    * the bundled `"in-process"` default; provided executors merge over it.
    * `submit` resolves by `opts.executorKind`; hydration dispatches by
    * `record.executorKind`.
    */
   private readonly executors: Map<string, TaskExecutor>;
   /**
-   * Injected {@link TaskElicitFactory} (ADR 69) — the elicit-sugar
+   * Injected {@link TaskElicitFactory} — the elicit-sugar
    * builder for task `ctx.elicit`. Undefined on a bare harness (no
    * escalation); `ctx.elicit` then throws on use.
    */
@@ -337,10 +332,10 @@ export class TasksHarness
   private closing = false;
 
   /**
-   * Resolves once hydration (orphan accounting, ADR 68) has run. An alias
+   * Resolves once hydration (orphan accounting) has run. An alias
    * of {@link BaseHarness.ready} — hydration is chained INTO readiness via
    * `afterReady`, so there is ONE readiness truth and no floating sibling
-   * promise to leak a registration failure as an unhandled rejection (#315).
+   * promise to leak a registration failure as an unhandled rejection.
    * For a fresh session the store is empty → a no-op.
    */
   readonly hydrated: Promise<void>;
@@ -569,7 +564,7 @@ export class TasksHarness
   }
 
   /**
-   * ttl reaper (ADR 68): the task's `ttl` elapsed while still non-terminal —
+   * ttl reaper: the task's `ttl` elapsed while still non-terminal —
    * mark it `failed { kind: "timeout" }` and tear down the executor. A
    * post-terminal call is a no-op (`applyTransition` ignores it); `settle`
    * has already cleared the timer, so this only runs for a live, elapsed task.
@@ -594,8 +589,8 @@ export class TasksHarness
   }
 
   /**
-   * Per-task escalation wiring handed to the executor's ctx-build (ADR
-   * 69). `escalate` is the raw up-chain `inbox.ask` bound to THIS task's
+   * Per-task escalation wiring handed to the executor's ctx-build.
+   * `escalate` is the raw up-chain `inbox.ask` bound to THIS task's
    * signal (so an origin cancel / ttl interrupts the ask fiber via
    * `Effect.runPromise({ signal })`); `buildElicit` is the injected sugar
    * factory. The executor composes them into `ctx.elicit`; when
@@ -612,7 +607,7 @@ export class TasksHarness
   /**
    * Build the escalation {@link ElicitFn} for a task: `ask` the owning
    * session (`session:{scope.sessionId}`) with a payload-agnostic
-   * escalation envelope (ADR 69), tagged `class: "elicit"`. The handler's
+   * escalation envelope, tagged `class: "elicit"`. The handler's
    * return value threads the client's {@link ElicitationResult} back —
    * the `ask` return stack IS the reply route (no envelope-forwarding
    * machinery). A long timeout (not the 30s `ask` default) governs a
@@ -622,8 +617,8 @@ export class TasksHarness
    * Multi-session fan-in (app-scoped harness): the origin session is read
    * from the RECORD (`record.scope.sessionId`), not `this.scope`. So ONE
    * harness serving many sessions escalates each task's `ctx.elicit` to
-   * that task's own owning session — the record is the source of truth
-   * (ADR 68). A per-session harness stamps `record.scope = this.scope`, so
+   * that task's own owning session — the record is the source of truth.
+   * A per-session harness stamps `record.scope = this.scope`, so
    * the two coincide there.
    */
   private makeEscalate(signal: AbortSignal, record: TaskRecord): ElicitFn {
@@ -634,7 +629,7 @@ export class TasksHarness
     return (request) => {
       if (sessionId === undefined) {
         throw new Error(
-          "cannot escalate task elicit: the task's record has no owning session (scope.sessionId). Escalation requires a session-scoped task (ADR 69).",
+          "cannot escalate task elicit: the task's record has no owning session (scope.sessionId). Escalation requires a session-scoped task.",
         );
       }
       // Origin lineage stamp (ADR 69 §Provenance): the escalation starts
@@ -732,7 +727,7 @@ export class TasksHarness
   }
 
   /**
-   * Disarm the ttl reaper for one task (ADR 68). The invariant it enforces: a
+   * Disarm the ttl reaper for one task. The invariant it enforces: a
    * task this harness has stopped serving — terminal, or abandoned at close —
    * holds NO timer that could later fire `expireTask` and drive a transition
    * through the (possibly closed) harness's write-through into the app-scoped
@@ -1202,8 +1197,7 @@ export class TasksHarness
   /**
    * Substrate fan-in hook — runs synchronously on every event a task's
    * eventBus publishes. Translates each `TaskEvent` to its canonical
-   * substrate channel envelope. UNCHANGED from the pre-ADR-68 impl — the
-   * wire payloads are byte-identical.
+   * substrate channel envelope.
    */
   private fanOutToSubstrate(event: TaskEvent): void {
     if (event.kind === "status") {
@@ -1259,7 +1253,7 @@ export class TasksHarness
   }
 
   /**
-   * Hydration (ADR 68 orphan accounting). On construction, read this
+   * Hydration (orphan accounting). On construction, read this
    * harness's scope-filtered records from the store. Any still-`working`
    * record with no reattachable executor is marked `interrupted` (a lost
    * in-process fiber can't reattach — `executor.reattach` returns

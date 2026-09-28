@@ -1,6 +1,6 @@
 /**
  * `tool:confirm` — the step inside dispatch that decides whether to ask the
- * user and, if so, asks. A command (ADR 80), `exposure: "internal"`: reachable
+ * user and, if so, asks. A command, `exposure: "internal"`: reachable
  * only from the dispatch body, hookable like any other. The body is dumb —
  * `ask: false` resolves as approved without asking, `ask: true` elicits — and
  * everything a deployment wants to decide about confirmation is a hook on it.

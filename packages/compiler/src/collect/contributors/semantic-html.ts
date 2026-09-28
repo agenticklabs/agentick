@@ -14,8 +14,6 @@
  *
  * Adopters add custom semantic types by calling `makeSemanticContributor`
  * with their own `(type, semantic, propsMapper)` triple.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D5
  */
 
 import type { CustomContentBlock, SemanticNode, SemanticType } from "@agentick/spec";

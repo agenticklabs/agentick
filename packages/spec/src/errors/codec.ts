@@ -5,8 +5,8 @@
  * registry, the matched class is `new`'d with the residual fields.
  *
  * Used by:
- *   - `@agentick/cluster` wire round-trip (ADR 35 §"InboxError
- *     round-trip fidelity", Phase 3.2 (4) / #189).
+ *   - `@agentick/cluster` wire round-trip (InboxError round-trip
+ *     fidelity).
  *   - MCP error projection in `@agentick/mcp/server` for mapping
  *     tagged failures to JSON-RPC error responses.
  *

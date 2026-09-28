@@ -68,7 +68,7 @@ export function setTitle<C = unknown>(map: Readonly<Record<string, string>>): To
  * `sizes` is an ARRAY, matching MCP's `Icon.sizes` exactly. It was a
  * space-separated string (the HTML `<link rel="icon">` convention), which every
  * projection then cast straight onto the wire's `string[]` — a shape the MCP
- * schema rejects (#259). The wire is the authority here: an authoring shape that
+ * schema rejects. The wire is the authority here: an authoring shape that
  * has to be parsed at four projection sites to become the wire shape is one
  * shape too many.
  */

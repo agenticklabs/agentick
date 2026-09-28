@@ -1,13 +1,11 @@
 /**
  * Scope-node registry — a tree of buses addressed by a path of scope
- * keys (ADR 102).
+ * keys.
  *
  * A node's bus parents to the node one segment shorter, so writes fan
  * IN toward the root and reads stay inside the node's subtree. Grouping,
  * isolation, and broadcast are then the same fact: what fans into a
  * node, who may attach to it, what is published at it.
- *
- * @see docs/proposals/v2/blueprint/102-subscription-bus-topology.md
  */
 
 import { Effect } from "effect";

@@ -4,15 +4,15 @@ import { useLifecycleDispatch } from "../lifecycle-context.js";
 
 /**
  * `useOnModelGenerateStart` — register a callback fired when a model
- * call starts (`model:generate` / `model:generate_stream`, ADR 89 §1).
+ * call starts (`model:generate` / `model:generate_stream`).
  * Projected from `onBeforeModelGenerate[Stream]` via the session's
- * per-send call-scoped forwarders (ADR 89 §4), so it fires for
+ * per-send call-scoped forwarders, so it fires for
  * WHICHEVER executor instance runs the tick — including a per-tick
- * `<Model>`-swapped executor (ADR 56).
+ * `<Model>`-swapped executor.
  *
  * Fires on BOTH tick paths: the streaming tick rides
  * `model:generate_stream` and the non-streaming `fx.run` composes through
- * `model:generate` (ADR 89 §1) — the event's `stream` flag distinguishes
+ * `model:generate` — the event's `stream` flag distinguishes
  * them.
  *
  * No catch-up. Components that mount after the call started observe

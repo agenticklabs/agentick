@@ -9,8 +9,6 @@
  * For durability switch to a backed implementation
  * (SqliteJournal/PostgresJournal/etc.) — they implement the same
  * `OperationJournal` interface.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The OperationJournal contract
  */
 
 import { Effect, Option, Stream } from "effect";
@@ -46,8 +44,8 @@ export interface MemoryJournalFactoryParent {
 }
 
 /**
- * Cursor-based subscriber state. Phase C of ADR 29 unifies `tail` and
- * the new `read(cursor, matcher)` under one mechanism — both register
+ * Cursor-based subscriber state. `tail` and `read(cursor, matcher)` share
+ * one mechanism — both register
  * a `CursorSub`, both pull events from the journal's append sequence
  * via a wake-on-append signal.
  */
@@ -76,8 +74,6 @@ export interface MemoryJournalOptions {
    * reads from THIS journal return only local entries. **Fan-in
    * writes, isolated reads.** Same composition semantic as
    * `LocalEventBus`.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §Composable substrate primitives
    */
   readonly parent?: OperationJournal;
 }
@@ -109,7 +105,7 @@ export class MemoryJournal implements OperationJournal {
   private inFlight = new Map<string, ProtocolEvent>();
 
   /**
-   * Active cursor-pull subscribers. Phase C — single mechanism for
+   * Active cursor-pull subscribers — single mechanism for
    * both {@link tail} (live-from-head) and {@link read} (from any cursor).
    */
   private cursorSubs = new Set<CursorSub>();
@@ -147,8 +143,6 @@ export class MemoryJournal implements OperationJournal {
    *
    * Durable journals (SQLite, Postgres) ship their own `createFactory`
    * helpers in their respective adapter packages.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   static createFactory<P extends MemoryJournalFactoryParent>(
     configFn?: (parent: P) => MemoryJournalOptions,

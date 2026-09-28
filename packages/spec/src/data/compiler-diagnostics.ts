@@ -2,8 +2,6 @@
  * Compiler diagnostics + the declarative shapes the compiler surfaces
  * alongside a render: long-lived subscription intents and the free-root
  * `renderToString` payload.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -52,9 +50,8 @@ export type ReconcileDiagnosticSeverity = "info" | "warning" | "error";
  *                               budget elapsed before an iteration's `useData`
  *                               fetchers resolved
  *
- * (ADR 63 retired `timeline-not-rendered`: the timeline now surfaces via a
- * default projection when no `<Timeline>` overrides it, so a conversation
- * can no longer be silently dropped by omitting the component.)
+ * (There is no `timeline-not-rendered` code: the timeline surfaces via a
+ * default projection when no `<Timeline>` overrides it.)
  */
 export type ReconcileDiagnosticCode =
   | "max-iterations"

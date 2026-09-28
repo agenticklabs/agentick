@@ -1,7 +1,7 @@
 /**
  * Lift a sync / async / Effect function into an Effect-returning function.
  *
- * Per ADR 45 (Runtime context model — closure-capture propagation): adopter
+ * Under the closure-capture context-propagation model, adopter
  * code crosses into framework substrate via lift helpers like this one.
  * The substrate's call sites are Effect-typed; adopter code is typically
  * Promise-typed. `liftToEffect` is the type-shape bridge.
@@ -20,7 +20,7 @@
  *   fiber the caller is in. If the caller is inside Effect, the wrapped
  *   `fn` runs inside `Effect.tryPromise`, which awaits the Promise. The
  *   Promise's continuation runs OUTSIDE the fiber (per the FiberRef
- *   propagation rules — see ADR 45). If `fn` needs ambient context, it
+ *   propagation rules). If `fn` needs ambient context, it
  *   must receive it via a deps parameter (closure-capture), not via
  *   `readContext()` calls inside its body.
  *
@@ -32,9 +32,6 @@
  * via deps (e.g., `liftHandler` for tool handlers), see the package that
  * owns the surface — those compose `liftToEffect` underneath plus
  * `yield* getContext` for the capture.
- *
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md §"The
- *      lift helper preserves the pattern"
  */
 
 import { Effect } from "effect";

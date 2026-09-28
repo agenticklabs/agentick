@@ -502,7 +502,7 @@ describe("withMCP — taskSupport:'required' end-to-end", () => {
 // dispatch routes through the task wire.
 // ---------------------------------------------------------------------------
 
-describe("withMCP — taskSupport:'optional' / 'supported' per-call opt-in (#174)", () => {
+describe("withMCP — taskSupport:'optional' / 'supported' per-call opt-in", () => {
   const teardown: Array<() => Promise<void> | void> = [];
 
   beforeEach(() => {

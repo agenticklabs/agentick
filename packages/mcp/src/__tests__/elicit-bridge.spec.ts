@@ -154,7 +154,7 @@ function nextElicitationCorrelationId(bus: LocalEventBus): Promise<string> {
   });
 }
 
-describe("ElicitationBridge — server-to-client elicit routing (#133)", () => {
+describe("ElicitationBridge — server-to-client elicit routing", () => {
   it("routes inbound elicit/create through session.elicitation and returns the user's value", async () => {
     const bus = new LocalEventBus();
     const { server, clientTransport } = await mkElicitingServer();
@@ -274,7 +274,7 @@ describe("ElicitationBridge — server-to-client elicit routing (#133)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// URL-mode bridge (#134a) — server fires `elicitation/create` with
+// URL-mode bridge — server fires `elicitation/create` with
 // `mode: "url"`; the bridge forwards through the harness's URL-mode
 // elicit; user consents (or declines/cancels); the SDK serializes the
 // reply as a three-action ElicitResult.
@@ -317,7 +317,7 @@ async function mkUrlElicitingServer(): Promise<{
   return { server, clientTransport };
 }
 
-describe("ElicitationBridge — capability + concurrency (#149)", () => {
+describe("ElicitationBridge — capability + concurrency", () => {
   it("client advertises elicitation form + url modes by default", async () => {
     const bus = new LocalEventBus();
     const { server, clientTransport } = await mkElicitingServer();
@@ -449,7 +449,7 @@ describe("ElicitationBridge — capability + concurrency (#149)", () => {
   });
 });
 
-describe("ElicitationBridge — related-task routing (#173)", () => {
+describe("ElicitationBridge — related-task routing", () => {
   it("inbound elicit carrying `_meta[RELATED_TASK_META_KEY]` stamps `relatedTaskId` on the bus envelope", async () => {
     // The MCP draft tasks extension defines
     // `_meta["io.modelcontextprotocol/related-task"].taskId` as the
@@ -586,7 +586,7 @@ describe("ElicitationBridge — related-task routing (#173)", () => {
   });
 });
 
-describe("ElicitationBridge — URL mode (#134a)", () => {
+describe("ElicitationBridge — URL mode", () => {
   it("forwards URL-mode elicit through harness; accepted maps to action: 'accept'", async () => {
     const bus = new LocalEventBus();
     const { server, clientTransport } = await mkUrlElicitingServer();

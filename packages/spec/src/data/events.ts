@@ -4,8 +4,6 @@
  * Every event flowing through the system — operation lifecycle phases,
  * discrete notifications, channel publishes — shares the canonical
  * `EventEnvelope` shape. Subscribers filter via `EventQuery`.
- *
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md
  */
 
 /**
@@ -43,8 +41,6 @@ export type EventSurface =
  *
  * Discrete events (notifications without an operation lifecycle) MAY
  * use any phase value but conventionally use "terminal" with no opId.
- *
- * @see docs/proposals/v2/blueprint/01-harness-principle.md §The phase contract
  */
 export type EventPhase = "requested" | "before" | "delta" | "terminal";
 
@@ -72,8 +68,6 @@ export type EventPhase = "requested" | "before" | "delta" | "terminal";
  * harness-agnostic — only framework-core identity dimensions live in
  * the canonical {@link EventScope}; harness-specific dimensions live
  * in the augmenting packages.
- *
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface EventScopeExtensions {}
@@ -100,13 +94,13 @@ export interface EventScope extends EventScopeExtensions {
   /** Populated by the gateway wrapper when present. */
   readonly gatewayId?: string;
   /**
-   * Identity scope key — WHO this event's work is on behalf of
-   * (ADR 48). The identity axis, twin of the work-path dimensions
+   * Identity scope key — WHO this event's work is on behalf of.
+   * The identity axis, twin of the work-path dimensions
    * above. Opaque, hierarchical-by-convention (e.g. `"acme/user-42"`);
    * identity-scoped stores namespace by it and resolve up
    * (user → tenant → global). Stamped authoritatively by
    * `BaseHarness` from its construction-bound principal — not
-   * per-operation, so it cannot be spoofed by an op (ADR 45).
+   * per-operation, so it cannot be spoofed by an op.
    * Absent for principal-less deployments.
    */
   readonly principal?: string;
@@ -146,7 +140,7 @@ export interface EventScope extends EventScopeExtensions {
   readonly clientId?: string;
   /**
    * Provenance — the gate through which the operation entered the
-   * system (ADR 51). The second core identity dimension, twin of
+   * system. The second core identity dimension, twin of
    * {@link principal}: stamped **at the gates** (the wire resolver
    * stamps `"wire"`, inbox command dispatch defaults `"inbox"`, tool
    * dispatch stamps `"model"`, direct calls default `"host"`) and
@@ -160,7 +154,7 @@ export interface EventScope extends EventScopeExtensions {
    */
   readonly origin?: OperationOrigin;
   /**
-   * The full authenticated ingress identity (ADR 34/51 §4.1) — the
+   * The full authenticated ingress identity — the
    * STRUCTURED twin of {@link principal}. Where `principal` is the scalar
    * identity-scope key (the "who" projected to a string), this carries the
    * whole {@link import("../wire/authorizer.js").IngressIdentity}: the
@@ -182,13 +176,13 @@ export interface EventScope extends EventScopeExtensions {
 }
 
 /**
- * The gate through which an operation entered the system (ADR 51).
+ * The gate through which an operation entered the system.
  *
  * - `"host"`   — direct in-process call (adopter code holding a reference)
  * - `"tree"`   — app-internal logic in the rendered tree (via a bridge)
  * - `"model"`  — a model-originated action (tool dispatch); inside the
  *                process, intentionally untrusted — the capability-policy
- *                subject (ADR 51 §5/§6)
+ *                subject
  * - `"inbox"`  — cross-harness / cross-node message delivery
  * - `"wire"`   — an authenticated client through the projection boundary
  * - `"system"` — framework-internal housekeeping

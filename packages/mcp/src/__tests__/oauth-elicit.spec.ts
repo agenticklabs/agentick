@@ -1,5 +1,5 @@
 /**
- * OAuth-via-elicit (#134b) — `DefaultOAuthProvider.elicit` slot.
+ * OAuth-via-elicit — `DefaultOAuthProvider.elicit` slot.
  *
  * When the SDK's OAuth flow calls `redirectToAuthorization(url)`, the
  * provider fires a URL-mode elicit through the supplied `elicit`
@@ -27,7 +27,7 @@ import { DefaultOAuthProvider } from "../oauth/default-provider.js";
 // Unit tests — mock elicit fn
 // ---------------------------------------------------------------------------
 
-describe("DefaultOAuthProvider — elicit slot (#134b)", () => {
+describe("DefaultOAuthProvider — elicit slot", () => {
   it("fires URL-mode elicit on redirectToAuthorization with the URL + an elicitationId", async () => {
     const elicitCalls: UrlElicitationRequest[] = [];
     const elicit = vi.fn(

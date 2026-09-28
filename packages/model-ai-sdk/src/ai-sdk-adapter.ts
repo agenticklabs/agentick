@@ -1,6 +1,6 @@
 /**
  * `aisdk(model, options?)` — the Vercel AI SDK bridge as a
- * `LanguageModelAdapter` (ADR 52).
+ * `LanguageModelAdapter`.
  *
  * Wraps any `ai` package `LanguageModel` (whatever the user gets from
  * `openai("gpt-4o")` in `@ai-sdk/openai`, `anthropic(...)` from
@@ -22,9 +22,7 @@
  * NOTE: this adapter uses the AI SDK as a PROVIDER LIBRARY — one model
  * call per executor round; agentick runs the loop. The alternative
  * "AI SDK as the execution engine" (their loop, their tool dispatch)
- * is a different ADR 52 archetype and a separate follow-up.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
+ * is a different adapter archetype and a separate follow-up.
  */
 
 import {
@@ -88,8 +86,6 @@ export interface AISDKAdapterOptions {
    *
    * The framework ships NO prices: without a card the tick is UNPRICED,
    * which rolls up as explicitly unpriced rather than as zero.
-   *
-   * @see docs/proposals/v2/usage-cost.md §4.2
    */
   readonly rates?: RateCard;
   /**
@@ -495,7 +491,7 @@ export function aisdk(
 
 /**
  * AI SDK error names for a tool call whose arguments the SDK could not parse or
- * validate — the model's own garbage, not a bad request (ADR 99 slice 1). Both
+ * validate — the model's own garbage, not a bad request. Both
  * names are carried because the class was renamed between SDK 4 and 5, and this
  * adapter is duck-typed against that drift everywhere else too.
  */
@@ -591,7 +587,7 @@ function toAISDKInput(input: LanguageModelInput, target: ExecutionTarget): AISDK
 
 /**
  * v2 spec carries the per-part **input** provider-knob channel as
- * `providerOptions` (ADR 57 §2 — "what you send"), keyed by provider
+ * `providerOptions` ("what you send"), keyed by provider
  * namespace (`anthropic`, `openai`, `google`). AI SDK 5 accepts the
  * same per-part shape under the same field name — forward it verbatim.
  */
@@ -626,7 +622,7 @@ function partProviderOptions(part: {
 }
 
 /**
- * Message-level provider knobs (#173). Carried from
+ * Message-level provider knobs. Carried from
  * `MessageEntry.metadata.providerMetadata` onto `LanguageModelMessage.
  * providerOptions` at projection; AI SDK's `ModelMessage.providerOptions`
  * is the 1:1 destination (the other adapters have no message-level slot

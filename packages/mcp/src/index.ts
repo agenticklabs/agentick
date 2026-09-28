@@ -22,13 +22,11 @@
  *   ✅ withMCP extension + ToolBridge integration (#3)
  *   ✅ ElicitationBridge — server-to-client elicit/create routing (#4)
  *   ✅ OAuth provider wired into the client HTTP transport (#5 client)
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md
  */
 
 // Side-effect import — registers the `bridges.mcp` slot on
-// `HookBridges` via TypeScript module augmentation. Per ADR 27, every
-// harness package owns its own slot declaration.
+// `HookBridges` via TypeScript module augmentation. Every harness
+// package owns its own slot declaration.
 import "./augment.js";
 
 export * from "./protocol/index.js";

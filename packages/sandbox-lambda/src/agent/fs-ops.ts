@@ -1,5 +1,5 @@
 /**
- * In-VM filesystem operations for the sandbox-agent (ADR 60).
+ * In-VM filesystem operations for the sandbox-agent.
  *
  * The far-side implementation of the {@link SandboxHandle}'s `readFile` /
  * `writeFile` / `editFile` ops, run INSIDE the microVM against the local
@@ -11,8 +11,6 @@
  * boundary, but a confused-deputy write outside the workspace root is
  * rejected with `SandboxEscapeError`. Remote host mounts have no referent in
  * a microVM, so there is no mount allow-set to consult here.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { randomBytes } from "node:crypto";

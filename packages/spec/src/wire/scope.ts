@@ -5,8 +5,6 @@
  * Distinct from `EventScope` (which appears ON every event envelope to
  * record the runtime coordinates the event originated from).
  * `SubscriptionScope` selects which scope's events to receive.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Wire protocol"
  */
 
 /**

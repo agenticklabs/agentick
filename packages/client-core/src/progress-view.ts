@@ -25,7 +25,6 @@
  * itself, from the operation lifecycle it is already watching. Law 4 — the frame
  * carries no terminal flag, and this fold invents none.
  *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  * @verifiedBy packages/client-core/src/__tests__/progress-view.spec.ts
  */
 

@@ -6,7 +6,7 @@
  * EvalContextExtensions}, and call {@link registerEvalPlugin} to WIRE the
  * runtime factory. The runner composes every registered plugin (plus any
  * per-eval `plugins`) onto `t`. Same law as the server bridges / client
- * sub-handles (ADR 27): built-in vs optional is a packaging concern.
+ * sub-handles: built-in vs optional is a packaging concern.
  *
  * Config-carrying plugins prefer the per-eval `plugins: [judge({ model })]`
  * form (no global config to thread); zero-config plugins (`sh`/`file` over a

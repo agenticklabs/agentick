@@ -87,7 +87,7 @@ export interface RollingSummaryOptions {
    * then folding cannot get under it no matter how much older material it
    * destroys. Pass a function to bound the tail by tokens instead — the ctx
    * carries the entries and a sizer, so the common case is a fold over
-   * `sizeOf` (ADR 97).
+   * `sizeOf`.
    *
    * @example
    * // Keep as many recent turns as fit in 40k tokens, at most 12.
@@ -151,7 +151,7 @@ const DEFAULT_KEEP_SUMMARIES = 1;
 /**
  * Tokens one entry costs — the sizer handed to a `keepVerbatim` function.
  *
- * The same arithmetic the request estimator runs (ADR 97), so a tail bounded
+ * The same arithmetic the request estimator runs, so a tail bounded
  * here and a ceiling checked there are denominated in one currency. No model
  * info: a strategy is construction-bound and does not know which model a given
  * session will call, so media prices at the shared floor.

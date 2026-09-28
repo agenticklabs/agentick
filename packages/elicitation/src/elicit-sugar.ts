@@ -15,8 +15,6 @@
  *   - try* variants for every throwing form-mode method.
  *   - canDoForm / canDoUrl capability probes (always true for the
  *     in-process harness, which supports both natively).
- *
- * @see ../docs/proposals/v2/blueprint/43-unified-tool-handler-ctx.md
  */
 
 import type { Runtime } from "effect";
@@ -310,20 +308,18 @@ export function buildSessionElicit(options: BuildSessionElicitOptions): Elicit {
 }
 
 /**
- * Build the {@link Elicit} sugar surface over a raw {@link ElicitFn}
- * (ADR 69). This is the transport-agnostic core: every sugar method
+ * Build the {@link Elicit} sugar surface over a raw {@link ElicitFn}.
+ * This is the transport-agnostic core: every sugar method
  * (`text`, `confirm`, `select`, `url`, the `try*` variants, …)
  * constructs a flat-schema request and funnels through the single
  * `elicit` call. WHERE that call goes is the caller's concern:
  *
  *   - {@link buildSessionElicit} routes it to a live in-process harness
  *     (direct-to-client during a tick).
- *   - The tasks package (ADR 69) hands in an escalation-backed `ElicitFn`
+ *   - The tasks package hands in an escalation-backed `ElicitFn`
  *     that wraps `awaitingInput` + `inbox.ask` up the ownership chain —
  *     so it reuses this exact sugar WITHOUT a dep on this package (the
  *     factory is injected as a `TaskElicitFactory`).
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
  */
 export function buildElicitSugar(elicit: ElicitFn): Elicit {
   async function runForm<T>(

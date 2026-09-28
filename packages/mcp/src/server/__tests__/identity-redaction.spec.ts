@@ -59,7 +59,7 @@ const BEARER_FRAGMENT = "SECRET_TOKEN";
 /**
  * A user record shaped the way a real adopter's authenticator shapes it: the
  * four fields `McpAuthenticatedUser` declares, plus open-bag additions. The
- * open bag is exactly where credentials hide — Knowify's authenticator hangs
+ * open bag is exactly where credentials hide — Acme's authenticator hangs
  * the caller's live bearer token there so tool handlers can call downstream
  * APIs on the caller's behalf.
  */

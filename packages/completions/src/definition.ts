@@ -1,5 +1,5 @@
 /**
- * `defineCompletions` — the completions NAMESPACE DEFINITION (ADR 93).
+ * `defineCompletions` — the completions NAMESPACE DEFINITION.
  *
  * An options bag like every other namespace definition, with ONE seam today:
  * `sources`, the registry contents. There is deliberately no `store` — a
@@ -10,8 +10,8 @@
  * ```ts
  * export default defineCompletions({
  *   sources: {
- *     "knowify.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)),
- *     "knowify.phases": completeDependent({ requires: ["job"] }, (v, { job }) =>
+ *     "acme.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)),
+ *     "acme.phases": completeDependent({ requires: ["job"] }, (v, { job }) =>
  *       phasesApi.search(v, job)),
  *   },
  * });
@@ -28,8 +28,6 @@
  * being embedded in a declaration that carries it); nothing self-registers at
  * import time — an ambient registry would have no answer to "which session?".
  *
- * @see docs/proposals/v2/completions.md §2.2
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @verifiedBy packages/completions/src/__tests__/harness.spec.ts
  */
 
@@ -117,7 +115,7 @@ export type BrandedCompletionsDefinition = CompletionsDefinition & {
 };
 
 /**
- * Name a completions definition (ADR 93). Identity + brand — nothing runs and
+ * Name a completions definition. Identity + brand — nothing runs and
  * nothing is constructed; definitions are inert until install. A duplicate name
  * in the ARRAY form of `sources` throws at define time (rather than silently
  * last-wins at install), which is why the fold runs here.
@@ -165,8 +163,8 @@ export function isCompletionsDefinition(value: unknown): value is BrandedComplet
 }
 
 /**
- * What `withCompletions` / the `completions` slot accept — the ADR-42 dichotomy,
- * no third form: a DEFINITION MAP (declarative, inert until install, constructed
+ * What `withCompletions` / the `completions` slot accept — the declarative-vs-live
+ * dichotomy, no third form: a DEFINITION MAP (declarative, inert until install, constructed
  * per-session) or a LIVE INSTANCE (the adopter owns its lifecycle).
  */
 export type CompletionsConfig = CompletionsDefinition | Completions;

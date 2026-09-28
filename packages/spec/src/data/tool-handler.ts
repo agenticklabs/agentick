@@ -8,8 +8,6 @@
  * and `@agentick/tool` respectively.
  *
  * `[V1-INHERITED, REFINED]` from v1's `ToolHandler` + `ToolHandlerContext`.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type { Effect } from "effect";
@@ -43,7 +41,7 @@ export interface HandlerChannelSeed {
 // ============================================================================
 
 /**
- * Empty seed for optional, dispatch-resolved `ctx` slots (ADR 66).
+ * Empty seed for optional, dispatch-resolved `ctx` slots.
  *
  * Mirrors {@link import("../protocol/hook-bridges.js").HookBridges} and
  * {@link import("./events.js").EventScopeExtensions}: spec declares the
@@ -61,8 +59,6 @@ export interface HandlerChannelSeed {
  * from the live bridge. The executor stays harness-agnostic — it
  * spreads an opaque `Record<string, unknown>` (`ctxExtensions`) onto
  * every ctx and never imports any harness.
- *
- * @see docs/proposals/v2/blueprint/66-tool-dependency-resolution.md
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ToolHandlerCtxExtensions {}
@@ -92,13 +88,11 @@ export interface ToolHandlerCtxExtensions {}
  * tasks, and future sampling/roots when those bridges ship) live on
  * `ctx` as hardcoded fields below. OPTIONAL harnesses that not every
  * deployment mounts (sandbox, custom MCP refs) contribute their slot
- * via module augmentation of {@link ToolHandlerCtxExtensions} (ADR 66)
+ * via module augmentation of {@link ToolHandlerCtxExtensions}
  * and are dispatch-resolved from the live bridge — NOT captured at
  * render through the JSX `use:` bag. `use:` is now reserved for
  * genuinely tree-positional context (a value set by an ancestor
  * provider at a specific tree position, reachable only during render).
- *
- * @see docs/proposals/v2/blueprint/66-tool-dependency-resolution.md
  */
 export interface ToolHandlerCtx
   extends ToolHandlerCtxExtensions, RuntimeContext, Observability, Ops {
@@ -119,7 +113,7 @@ export interface ToolHandlerCtx
 
   /**
    * The structured `progress` signal surface — out-of-band liveness for
-   * long-running work (ADR 64). ALWAYS present on every transport (see
+   * long-running work. ALWAYS present on every transport (see
    * {@link log} for the emit-once / project-everywhere rationale). The
    * MCP-server projection forwards to `notifications/progress` correlated by
    * `token`; the agentick client receives via the existing per-token progress
@@ -144,8 +138,6 @@ export interface ToolHandlerCtx
    * handler owns its own counting.
    *
    * Fire-and-forget — NEVER a control path; never awaited, never throws.
-   *
-   * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
    */
   readonly progress: Progress;
 
@@ -203,7 +195,7 @@ export interface ToolHandlerCtx
    */
   readonly tasks?: import("../protocol/tasks-harness.js").TasksHarnessProtocol;
   /**
-   * The session's resources harness (ADR 62) — the application-controlled
+   * The session's resources harness — the application-controlled
    * read-projection seam. A tool handler resolves readable content by URI
    * through it: `await ctx.resource!.read(uri)` / `ctx.resource!.list()`.
    * The registry is populated by the React `<Resource>` front-end, adopter
@@ -277,13 +269,11 @@ export interface ToolHandlerCtx
  * A single MCP root — a `file://` directory/file boundary advertised
  * across the client↔server seam. Roots are advisory scoping ("operate
  * within these directories"), NOT enforced containment and NOT content
- * transfer (that is resources, ADR 62).
+ * transfer (that is resources).
  *
  * Canonical home is @agentick/spec so both directions type against ONE shape:
  * the outbound client config (`McpRootsSource` in `@agentick/mcp`)
  * and the inbound per-connection read ({@link McpRequestExtras.clientRoots}).
- *
- * @see docs/proposals/v2/blueprint/65-roots-as-projection.md
  */
 export interface McpRoot {
   readonly uri: string;
@@ -295,11 +285,8 @@ export interface McpRoot {
  * when `transport === "mcp"`. The fields here are the wire-level
  * identity material that's meaningless in the in-process case —
  * connection ids, client capabilities, progress callbacks, the
- * authenticated principal as surfaced by the auth pipeline.
- *
- * ADR 43 moved these out of a standalone `McpRequestContext`
- * interface into this sub-slot so tool handlers don't see a
- * transport-divergent ctx shape.
+ * authenticated principal as surfaced by the auth pipeline. Living in
+ * this sub-slot keeps the ctx shape transport-uniform for tool handlers.
  */
 export interface McpRequestExtras {
   /** Identifier of the McpServerHarness instance the request reached. */
@@ -321,7 +308,7 @@ export interface McpRequestExtras {
   /** Capability map the client advertised in `initialize`. */
   readonly clientCapabilities: Readonly<Record<string, unknown>> | null;
   /**
-   * The connecting client's `file://` roots (ADR 65 — inbound direction).
+   * The connecting client's `file://` roots (the inbound direction).
    * Populated per-connection when the client advertised the `roots`
    * capability: the server pulls `roots/list` after initialize and
    * re-pulls on `notifications/roots/list_changed`. Isolated per
@@ -332,21 +319,21 @@ export interface McpRequestExtras {
    * are advisory scoping, so a handler treats absence as "no declared
    * boundary," not an error.
    *
-   * TODO(#237-4b / ADR-65): roots-registry upgrade path — if a unified,
+   * TODO(roots-registry): roots-registry upgrade path — if a unified,
    * inspectable, cross-source mount registry is ever needed, a RootsHarness
    * slots UNDER this provider-fn seam (provider reads from it; inbound writes
-   * to it; add wire enumerate+subscribe). See ADR 65 for the trigger + rationale.
+   * to it; add wire enumerate+subscribe).
    */
   readonly clientRoots?: readonly McpRoot[];
   /**
-   * The client-supplied `_meta.progressToken` for THIS request, if any
-   * (ADR 64). Pass it to `ctx.progress(...)` so the MCP progress
+   * The client-supplied `_meta.progressToken` for THIS request, if any.
+   * Pass it to `ctx.progress(...)` so the MCP progress
    * projection correlates to the client's call — the wire
    * `notifications/progress` echoes this exact token, which the client
    * SDK maps back to the in-flight request (its `onprogress` fires).
    * `undefined` when the client didn't opt into progress for this call.
    *
-   * NOTE(ADR 64): the direct `sendProgress` callback was retired in
+   * NOTE: the direct `sendProgress` callback was retired in
    * favor of the universal `ctx.progress` signal (emits one bus event
    * the MCP-server progress projection forwards to
    * `notifications/progress`). This token is the ONLY progress-related
@@ -362,10 +349,6 @@ export interface McpRequestExtras {
  * this. The `roles` + `scopes` fields are conventional but unenforced
  * at the spec layer — adopters' `Authorizer` stage decides how to use
  * them.
- *
- * (Moved here from `protocol/mcp-server-harness.ts` to break the
- * import cycle introduced by ADR 43. The type stays re-exported
- * from `protocol/mcp-server-harness.ts` for back-compat.)
  */
 export interface McpAuthenticatedUser {
   readonly id: string;
@@ -381,7 +364,7 @@ export interface McpAuthenticatedUser {
 
 /**
  * Tool handler bodies may return one of the following shapes. The
- * synchronous/promised/Effect forms carry the ADR 70 **result currency**
+ * synchronous/promised/Effect forms carry the tool **result currency**
  * ({@link ToolResultInput}); the `TaskHandle` forms resolve with
  * `ContentBlock[]` (a task resolves with content, not an envelope):
  *
@@ -420,8 +403,6 @@ export interface McpAuthenticatedUser {
  * boundary — the validator narrows). The second is the per-dispatch
  * dependency bundle: `ctx` (harness-provided) and `use` (render-time
  * deps captured by the compiler).
- *
- * @see docs/proposals/v2/blueprint/70-tool-result-currency.md
  */
 export type ToolHandlerResult =
   | ToolResultInput

@@ -2,8 +2,6 @@
  * `ClusterPartitioning` — the seam that decides which node owns
  * which address. Adopters override to shard by tenant, by user,
  * or by any custom key derivable from an address.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2, §7
  */
 
 import type { NodeId } from "./types.js";

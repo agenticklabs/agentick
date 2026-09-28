@@ -27,7 +27,7 @@ export const ELICITATION_ELICIT_COMMAND = "elicitation:command:elicit" as const;
 
 /**
  * One outstanding elicitation ask, as it appears in the channel's opening
- * SNAPSHOT frame (§6.1 — the Design-B watch-list). Carries the exact fields a
+ * SNAPSHOT frame (the watch-list model). Carries the exact fields a
  * subscriber lifts off a LIVE request delta (`metadata.correlationId` /
  * `.replyTo`, plus the wire `payload`), so a client seeding from the snapshot
  * reconstructs a pending ask identical to one it observed live. `payload` is
@@ -41,7 +41,7 @@ export interface PendingElicitation {
 }
 
 /**
- * Opening frame of the `elicitation` request channel (§6.1 / the K8s
+ * Opening frame of the `elicitation` request channel (the K8s
  * watch-list model, twin of `TaskStatusSnapshotFrame`). A fresh subscriber
  * receives this FIRST — every ask currently awaiting a response — before any
  * live delta, so a client that connects mid-ask renders the outstanding

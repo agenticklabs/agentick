@@ -1,5 +1,5 @@
 /**
- * Namespace config slots (ADR 93 §"Top-level slots for every namespace") — the
+ * Namespace config slots — the
  * RUNTIME half of the top-level-slots law. The TYPE half is module augmentation
  * of `NamespaceSlots` in `@agentick/spec`; this is the side-effect registration
  * that tells the app WHICH top-level config keys are namespace definitions, so
@@ -7,7 +7,7 @@
  *
  * ## Why a registry and not a hardcoded list
  *
- * ADR 27 forbids code-level privilege: `createApp({ timeline })` must not exist
+ * Built-ins carry no code-level privilege: `createApp({ timeline })` must not exist
  * because `@agentick/app` wrote `timeline?:` into its options interface. It
  * exists because `@agentick/timeline` — a package the app never imports —
  * augments the spec seed for the type and calls {@link registerNamespaceSlot}
@@ -19,8 +19,6 @@
  * already uses for client sub-handles: a module-level `Set` populated by
  * side-effect imports, read once by the assembling layer.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  * @verifiedBy packages/runtime/src/__tests__/namespace-slots.spec.ts
  */
 
@@ -28,7 +26,7 @@ import { omitUndefined } from "@agentick/utils";
 import "./runtime-copy.js";
 
 /**
- * Turn a slot VALUE into the extension that installs it (ADR 93) — the second
+ * Turn a slot VALUE into the extension that installs it — the second
  * arm of a slot registration, supplied by EXTENSION-INSTALLED namespaces.
  *
  * Two shapes of namespace, one slot registry:
@@ -60,10 +58,8 @@ export type NamespaceSlotToExtension = (value: unknown) => unknown;
  * default is what makes the one recovery path work zero-config.
  *
  * The fold — rather than a plain defaults bag the app merges itself — is what
- * lets a slot that accepts a LIVE HARNESS as well as a definition (the ADR 42
- * dichotomy) pass the instance through untouched.
- *
- * @see docs/proposals/v2/checkpointing.md §4
+ * lets a slot that accepts a LIVE HARNESS as well as a definition (the
+ * declarative-vs-live dichotomy) pass the instance through untouched.
  */
 export type NamespaceSlotAppScope = () => (slotValue: unknown) => unknown;
 
@@ -78,7 +74,7 @@ interface NamespaceSlot {
 const slots = new Map<string, NamespaceSlot>();
 
 /**
- * Register a top-level config slot for a namespace (ADR 93). Called as a
+ * Register a top-level config slot for a namespace. Called as a
  * side-effect from the owning harness package's `augment.ts`, alongside the
  * `declare module "@agentick/spec" { interface NamespaceSlots { … } }` that
  * types it. Idempotent — a repeat registration of the same name is a no-op, so
@@ -123,7 +119,7 @@ export function registeredNamespaceSlots(): readonly string[] {
 }
 
 /**
- * Project the registered namespace slots out of a config bag (ADR 93) — the
+ * Project the registered namespace slots out of a config bag — the
  * app's forwarding step. Returns only the slots actually present (an omitted
  * slot stays absent so the consuming layer's own default applies), keyed by
  * slot name and carried as `unknown`: the app never inspects a definition's
@@ -163,7 +159,7 @@ export function namespaceSlotAppScopes(): Readonly<
 
 /**
  * Mint the extension installs for the EXTENSION-INSTALLED namespace slots
- * present in a config bag (ADR 93) — the app's second forwarding step, the twin
+ * present in a config bag — the app's second forwarding step, the twin
  * of {@link collectNamespaceSlots}.
  *
  * `createApp({ skills: defineSkills({…}) })` must end up doing what

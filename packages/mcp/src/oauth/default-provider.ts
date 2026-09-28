@@ -78,7 +78,7 @@ export interface DefaultOAuthProviderOptions {
    */
   readonly elicit?: (request: UrlElicitationRequest) => Promise<ElicitationResult<undefined>>;
 
-  // ── Credentials read-through (#277b Commit B) ─────────────────────────
+  // ── Credentials read-through ─────────────────────────
 
   /**
    * Credentials harness for persistent token / client-info storage.
@@ -231,7 +231,7 @@ export class DefaultOAuthProvider implements OAuthProvider {
   }
 
   async redirectToAuthorization(url: URL): Promise<void> {
-    // Non-interactive guard (#277b Commit B). Opt-out callers
+    // Non-interactive guard. Opt-out callers
     // (optimistic `connect()` / silent `reconnect()`) must not be
     // ambushed by an unsolicited OAuth dance. Throw a typed signal
     // the harness's connect classifier maps to `credentials-missing`

@@ -1,6 +1,6 @@
 /**
  * `inProcessServerTransport()` — the {@link ServerTransport} for a
- * same-process deployment (ADR 84 §2).
+ * same-process deployment.
  *
  * In-process is a DIRECT-CALL transport: there is no socket, no wire, nothing
  * to bind. The in-process client transport ({@link inProcessTransport}) reaches
@@ -13,8 +13,6 @@
  * deployment can list its transport alongside the network transports:
  *
  *   createGateway({ transports: [inProcessServerTransport(), webSocketServerTransport({ port })] })
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import type { GatewayHarnessProtocol, ServerTransport } from "@agentick/spec";

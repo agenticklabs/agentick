@@ -1,7 +1,7 @@
 /**
  * The formatter pass: `collect` produces semantic blocks, this lowers every
  * entry through its formatter so a `RenderedTree` leaves the compiler
- * wire-shaped (ADR 22 §D2, §D5).
+ * wire-shaped.
  */
 
 import type {

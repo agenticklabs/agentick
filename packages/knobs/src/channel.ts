@@ -6,8 +6,8 @@
  * changed. A subscriber seeds from the snapshot and applies deltas,
  * re-rendering only the branch that moved.
  *
- * This is the native form of AG-UI's `StateSnapshot` / `StateDelta` pair
- * (ADR 73): we adopt the snapshot+delta model on our own bus, and the AG-UI
+ * This is the native form of AG-UI's `StateSnapshot` / `StateDelta` pair:
+ * we adopt the snapshot+delta model on our own bus, and the AG-UI
  * projection falls out as a codec over this channel rather than a bespoke
  * diff. Because knob changes arrive one id at a time (the harness notifies
  * per-id — see `KnobsHarness`), delta GENERATION needs no document diff: a
@@ -17,7 +17,6 @@
  * Frames carry a monotonic `version` so a subscriber can detect a gap (a
  * dropped delta) and re-seed from a fresh snapshot.
  *
- * @see docs/proposals/v2/blueprint/73-ag-ui-projection.md
  * @see packages/tasks/src/channel.ts — the sibling task-status channel.
  */
 
@@ -33,7 +32,7 @@ export const KNOBS_STATE_CHANNEL_FQN = "session:channel:knobs-state" as const;
 export type KnobsStateChannelName = typeof KNOBS_STATE_CHANNEL;
 
 /**
- * Wire-safe projection of a {@link KnobDescriptor} (friction #1). Every field
+ * Wire-safe projection of a {@link KnobDescriptor}. Every field
  * of the server's own descriptor EXCEPT the two that cannot cross a transport:
  * `validate` (a function) and `schema` (a live `StandardSchemaV1`) — the same
  * fields `KnobRegistration` documents cross-process bridges drop. No invented
@@ -58,11 +57,11 @@ export function toWireDescriptor(descriptor: KnobDescriptor): WireKnobDescriptor
  * restore).
  *
  * `values` maps knob id → current value (unchanged — the existing values-only
- * client fold reads this). `descriptors` (friction #1) carries the full
+ * client fold reads this). `descriptors` carries the full
  * {@link WireKnobDescriptor} per knob — id, value, and declared metadata
  * (label/type/bounds/options/…) — so a descriptor-aware client renders labels,
  * ranges, and enums WITHOUT a second round-trip. Additive: a values-only
- * consumer ignores `descriptors`; the descriptor-aware handle (slice 3) reads
+ * consumer ignores `descriptors`; the descriptor-aware handle reads
  * it and `list()` returns descriptors+values, not bare values.
  */
 export interface KnobsStateSnapshotFrame {

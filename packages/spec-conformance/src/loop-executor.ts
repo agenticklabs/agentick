@@ -1,7 +1,7 @@
 /**
  * Conformance suite for `LoopExecutorProtocol` implementations.
  *
- * Validates the invariants in `docs/proposals/v2/blueprint/05-loop-executor.md`.
+ * Validates the loop-executor invariants.
  *
  * Factories accept everything the loop needs to run — compiler harness,
  * executor harness, tool executor harness, state applicator. Most tests

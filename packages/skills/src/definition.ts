@@ -1,5 +1,5 @@
 /**
- * `defineSkills` — the skills NAMESPACE DEFINITION (ADR 93 D3).
+ * `defineSkills` — the skills NAMESPACE DEFINITION.
  *
  * A store-bearing namespace is configured by a **definition**: the durability
  * port (`store`), the genesis seam (`hydrate`), that namespace's shaping verbs
@@ -41,7 +41,6 @@
  * every resume — and for a store-read hydrator it would write the store back
  * onto itself. This is the #1 adopter footgun.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./hydrators.ts — the universal named hydrators
  * @see ./hydrators-node.ts — the filesystem sources (`@agentick/skills/hydrators/node`)
  * @verifiedBy packages/skills/src/__tests__/definition.spec.ts
@@ -95,7 +94,7 @@ export type SkillSeed = SkillsRegisterInput & {
  * {@link OperationCtx} (identity + causality + `log`/`trace`/`metrics`/`run`)
  * plus the definition's own store as a typed facet.
  *
- * `ctx.principal` (ADR 48) is the TIERED-CATALOG seam — a hydrator that returns
+ * `ctx.principal` is the TIERED-CATALOG seam — a hydrator that returns
  * a different skill set per owner is a plain function of this ctx, needing no
  * framework support:
  *
@@ -113,7 +112,7 @@ export interface SkillsHydrateCtx<TStore extends SkillsStore = SkillsStore> exte
 }
 
 /**
- * The genesis seam (ADR 93): produce the skills the session opens with. Runs on
+ * The genesis seam: produce the skills the session opens with. Runs on
  * CREATE and RESUME, never for an INHERITING child — a fork, a reply, or a
  * spawn with `branch` (it inherits the source's image; re-running genesis would
  * duplicate or diverge it). Runs after identity stamping and before first
@@ -134,8 +133,7 @@ export type SkillsHydrator<TStore extends SkillsStore = SkillsStore> = (
 // ============================================================================
 
 /**
- * The skills namespace definition — the CLOSED surface (ADR 93 §"Definition
- * surface — complete and closed"): the store, the genesis seam, this namespace's
+ * The skills namespace definition — the CLOSED surface: the store, the genesis seam, this namespace's
  * shaping seams, and the two interceptor bags. Nothing else belongs here;
  * wire-exposure grants live at the gateway, telemetry is a trunk field, channels
  * are the bus.
@@ -162,7 +160,7 @@ export interface SkillsDefinition<
    * session has always done.
    *
    * Declared as a METHOD signature, not a function-typed property, and
-   * deliberately so (ADR 93 landmine 6). `TStore` appears here in a PARAMETER
+   * deliberately so. `TStore` appears here in a PARAMETER
    * position, so a property declaration would make `SkillsDefinition` invariant
    * under `strictFunctionTypes` — and then `defineSkills({ store: myPgStore,
    * hydrate })` would not fit a slot typed at the PORT
@@ -204,7 +202,7 @@ export type BrandedSkillsDefinition<TStore extends SkillsStore = SkillsStore> =
   SkillsDefinition<TStore> & { readonly [SKILLS_DEFINITION]: true };
 
 /**
- * Name a skills definition (ADR 93). Identity + brand — it returns `options`
+ * Name a skills definition. Identity + brand — it returns `options`
  * with the definition brand stamped; nothing is constructed, no store is
  * opened, no hydrator runs.
  *
@@ -239,8 +237,8 @@ export function isSkillsDefinition(value: unknown): value is BrandedSkillsDefini
 }
 
 /**
- * What `withSkills` / the `skills` slot accept — the ADR-42 dichotomy, no third
- * form: a DEFINITION (declarative, inert until install, constructed per-session)
+ * What `withSkills` / the `skills` slot accept — the declarative-vs-live
+ * dichotomy, no third form: a DEFINITION (declarative, inert until install, constructed per-session)
  * or a LIVE INSTANCE (the adopter owns its lifecycle).
  */
 export type SkillsConfig = SkillsDefinition | Skills;

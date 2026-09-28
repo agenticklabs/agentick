@@ -3,7 +3,7 @@
  *
  * Validates the contract: append-only log primitive (cursor-based read)
  * + bus-specific sugar (`subscribe(query)`, `publishLazy`,
- * `hasSubscriberFor`). Per Phase C of ADR 29, subscribers pull at
+ * `hasSubscriberFor`). Subscribers pull at
  * their own pace; subscribers that fall behind retention surface
  * {@link CursorEvictedError}.
  */

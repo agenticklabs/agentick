@@ -13,8 +13,6 @@
  *   - bare string or `glob:<pattern>` — glob match (default)
  *   - `regex:<pattern>` — opt-in regex match (useful for exec)
  *   - absolute path — exact match for paths
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md §ACL
  */
 
 import type { SandboxACL } from "@agentick/spec";

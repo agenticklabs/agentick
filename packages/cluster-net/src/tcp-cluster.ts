@@ -14,8 +14,6 @@
  *     node — use `tcpClusterNode` to share.
  *   - `defineTcpCluster(spec)` — top-level convenience returning a
  *     `ClusterFactory`.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 import {

@@ -1,7 +1,6 @@
 /**
  * Module augmentation — registers the completions slot on FOUR spec interfaces
- * (ADR 27: each harness package owns its own slot declaration; the spec stays
- * neutral):
+ * (each harness package owns its own slot declaration; the spec stays neutral):
  *
  *   1. `HookBridges.completions`            → render-time access.
  *   2. `NamespaceSlots.completions`         → `createApp({ completions })`.
@@ -10,9 +9,6 @@
  *   4. `ToolHandlerCtxExtensions.completions` → dispatch-resolved `ctx.completions`.
  *
  * Loaded as a side effect when anything imports from `@agentick/completions`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
- * @see docs/proposals/v2/completions.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -38,13 +34,13 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `completions` config slot:
-   * `createApp({ completions: defineCompletions({...}) })`. Accepts the ADR-42
-   * dichotomy: a DEFINITION (`{ sources }`, branded or the identical inline
+   * The top-level `completions` config slot:
+   * `createApp({ completions: defineCompletions({...}) })`. Accepts the
+   * declarative-vs-live dichotomy: a DEFINITION (`{ sources }`, branded or the identical inline
    * bag) or a LIVE harness instance.
    *
    * Registered here, not in `@agentick/app` — the app package names no namespace
-   * (ADR 27: built-ins are bundled, never privileged). The runtime half is the
+   * (built-ins are bundled, never privileged). The runtime half is the
    * `registerNamespaceSlot("completions", { toExtension })` side effect below.
    */
   interface NamespaceSlots {
@@ -64,16 +60,16 @@ declare module "@agentick/spec" {
 
   interface ToolHandlerCtxExtensions {
     /**
-     * The session's completions harness (ADR 66) — the dispatch-resolved ctx slot
+     * The session's completions harness — the dispatch-resolved ctx slot
      * a tool handler reads to resolve a named source itself
-     * (`ctx.completions?.resolve("knowify.jobs", { value })`). Present iff
+     * (`ctx.completions?.resolve("acme.jobs", { value })`). Present iff
      * `withCompletions()` is installed, so handlers MUST guard.
      */
     readonly completions?: Completions;
   }
 }
 
-// ADR 93 — the RUNTIME half of the slot registration (the `NamespaceSlots`
+// The RUNTIME half of the slot registration (the `NamespaceSlots`
 // augmentation above is the type half). Tells the app that `completions` is a
 // namespace-config key it should forward, without the app importing this package.
 //

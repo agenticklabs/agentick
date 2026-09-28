@@ -1,6 +1,6 @@
 /**
  * `tasksHandle` — the client-side tasks resource handle, on the unified
- * `ClientHandle` contract (B2 slice 3, `docs/proposals/v2/client-handles.md`).
+ * `ClientHandle` contract.
  *
  * Nouns + verbs over one session's tasks:
  *   - CORE — `subscribe(cb)` (the zero-arg store contract) + `close()`.

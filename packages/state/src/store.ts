@@ -1,6 +1,6 @@
 /**
  * State VALUE store — durable backing for the session-internal K/V cells
- * (data-layer plan §3.5, Phase 3 "storification").
+ * ("storification").
  *
  * The store holds state **entries** — `{ key, value }` cells. Unlike knobs,
  * state has no descriptors (it is session-internal, not model-facing), so the
@@ -18,9 +18,6 @@
  * sync path, the raw session id once an op's ambient `RuntimeContext` folds over
  * it, the SESSION harness's scope id on the checkpoint path) — an adapter keying
  * on it would write to one partition and read from another.
- *
- * @see docs/proposals/v2/data-layer-plan.md §3.5 "The storification model"
- * @see docs/proposals/v2/checkpointing.md §3.2
  */
 
 import type { CollectionMutation, Store } from "@agentick/spec";
@@ -47,7 +44,7 @@ export interface StateStoreQuery {
 export type StateStore = Store<StateEntry, StateStoreQuery, CollectionMutation<StateEntry>>;
 
 /**
- * The `state` NAMESPACE DEFINITION (ADR 93) — what `createApp({ state })` and
+ * The `state` NAMESPACE DEFINITION — what `createApp({ state })` and
  * `SessionHarnessOptions.state` take. Durability only: the adopter stash's
  * values are the whole of this namespace's durable state.
  */

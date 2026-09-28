@@ -45,7 +45,6 @@
  * `metadata` fragment. Absent extensions ⇒ wire output byte-identical
  * to a tool that carried none (the regression guarantee).
  *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md
  * @see wwwAuthenticateMeta (security/www-authenticate.ts) — the canonical
  *   result-side `_meta` producer (RFC 6750 step-up challenge).
  */
@@ -259,7 +258,7 @@ export function readMcpDeclarationExtensions(
  *
  * A pass-through with no per-field mapping, and that is the point: the
  * convention's field types now match `Icon`'s exactly (`sizes` is `string[]` on
- * both sides since #259). Were they to diverge again, four projection sites
+ * both sides). Were they to diverge again, four projection sites
  * would each need the same fix-up — the reason the convention moved rather than
  * the wire.
  *

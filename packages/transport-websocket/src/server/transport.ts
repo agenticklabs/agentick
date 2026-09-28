@@ -1,6 +1,6 @@
 /**
  * `webSocketServerTransport(config)` — the {@link ServerTransport} wrapper
- * over {@link websocketServer} (ADR 84 §2).
+ * over {@link websocketServer}.
  *
  * `websocketServer` ATTACHES WebSocket upgrade handling to an existing Node
  * `http.Server`; it never binds a port. So the common `{ port }` path makes the
@@ -17,8 +17,6 @@
  * non-matching socket would kill the other consumers. The `{ port }` branch
  * passes `ownsServer: true`: it owns the listener, so a non-matching upgrade
  * can be safely destroyed.
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import { createServer, type Server as NodeHttpServer } from "node:http";
@@ -38,7 +36,7 @@ export interface WebSocketServerTransportPortConfig extends Omit<
   readonly port: number;
   /**
    * Bind address for the created server. Default: `127.0.0.1` (loopback only)
-   * — the security boundary (STATUS A2 §4c). Widen to a public interface
+   * — the security boundary. Widen to a public interface
    * (`0.0.0.0` / a specific NIC) deliberately, behind a reviewed auth story.
    */
   readonly host?: string;

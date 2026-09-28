@@ -20,8 +20,6 @@
  *   - `session.gate(name)`  → per-gate {@link GateHandle}.
  *
  * Loaded as a side effect when anything imports `@agentick/gates`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { GateHandle, GatesHandle } from "./controller.js";

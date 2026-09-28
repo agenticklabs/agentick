@@ -9,12 +9,12 @@ export async function connectedMcp() {
   const [clientTransport, serverTransport] = InMemoryMcpTransport.createLinkedPair();
   const server = new Server(
     {
-      name: "knowify",
+      name: "acme",
       version: "0.0.4",
     },
     {
       capabilities: { tools: {} },
-      instructions: "# Usage\n\nAlways read knowify://me before answering.",
+      instructions: "# Usage\n\nAlways read acme://me before answering.",
     },
   );
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));

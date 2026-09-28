@@ -6,11 +6,7 @@
  * idempotency, crash recovery, replay, audit.
  *
  * Implementations:
- *   - MemoryJournal       (in-process; Phase 2)
- *   - SqliteJournal       (single-process durable; Phase 5)
- *   - PostgresJournal     (production durable; Phase 5)
- *   - RedisStreamsJournal (cluster-distributed; Phase 5)
- *   - ClusterJournal      (@effect/cluster-backed; Phase 7)
+ *   - MemoryJournal (in-process)
  *
  * ## Async return discipline
  *
@@ -22,8 +18,6 @@
  * Promise-shaped consumers cross at the runtime edge via
  * `Effect.runPromise`. Inside the substrate, FiberRef scope, structured
  * concurrency, and `Effect.withSpan` propagate automatically.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The OperationJournal contract
  */
 
 import type { Effect, Stream } from "effect";
@@ -80,7 +74,7 @@ export type Maybe<T> = { readonly some: true; readonly value: T } | { readonly s
  * `never` channel (matching the EventLog contract). Journal-specific
  * methods use `JournalError` as before.
  *
- * Phase C of ADR 29 unified the bus and journal under `EventLog<E>`.
+ * The bus and journal share the `EventLog<E>` primitive.
  */
 export interface OperationJournal extends EventLog<ProtocolEvent, JournalError> {
   /**
@@ -142,7 +136,5 @@ import type { Factory } from "./factory.js";
  * ergonomic factory construction with auto-registered close. Durable
  * journals (SQLite, Postgres) ship their own `createFactory` helpers
  * in their respective adapter packages.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
  */
 export type OperationJournalFactory<P = unknown> = Factory<OperationJournal, P>;

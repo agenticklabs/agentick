@@ -2,7 +2,7 @@
  * Render-context — the runtime-provided envelope of facts about THIS
  * render that the tree reads *synchronously while producing the IR*.
  *
- * This is the render-INPUT analogue of {@link HookBridges} (ADR 55). Where
+ * This is the render-INPUT analogue of {@link HookBridges}. Where
  * `HookBridges` is the empty-seed envelope of runtime *implementations*
  * hooks call into, `RenderContext` is the empty-seed envelope of runtime
  * *facts* the current render is a function of. Both stay neutral in spec;
@@ -18,11 +18,11 @@
  * (`contextInfo`) is the render loop's own fact — the active model's
  * window for this render — because the loop/session is its producer and
  * has no package of its own to augment from. Future per-render facts
- * (active model #169, budget #186, principal/scopes from identity,
+ * (active model, budget, principal/scopes from identity,
  * progress/last-stop) land as augmented slots, each a rider on the
  * session's resolver — no spec widening per fact.
  *
- * ## Why a render INPUT, not a lifecycle observation (ADR 54)
+ * ## Why a render INPUT, not a lifecycle observation
  *
  * A fact that must shape the current IR (the window, the active model)
  * MUST ride render-context: it is resolved by the session, threaded
@@ -33,9 +33,6 @@
  * render-context is forward-looking ("what is true for the render I am
  * about to produce?"); the lifecycle bridge is backward-looking ("what
  * just happened?").
- *
- * @see docs/proposals/v2/blueprint/55-render-context-seam.md
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md §Hooks model
  */
 
 import type { ExecutionTarget } from "../data/execution-target.js";
@@ -58,7 +55,7 @@ export interface RenderContext {
    */
   readonly responseFormat?: ResponseFormat;
   /**
-   * The active model's window facts for THIS render (ADR 54/55).
+   * The active model's window facts for THIS render.
    * Framework-produced by the loop/session; plain numbers, no
    * @agentick/model dep. `contextWindow` is a synchronous render input;
    * `usedTokens` is the prior turn's consumed tokens when the session
@@ -70,7 +67,7 @@ export interface RenderContext {
   };
 
   /**
-   * The model the loop is about to call THIS render (ADR 55) — a
+   * The model the loop is about to call THIS render — a
    * projection of the active {@link ExecutionTarget}. A seeded
    * framework-core slot (identity + capabilities are spec-resident, no
    * @agentick/model dep), so `compiler-react`'s `useActiveModel` reads it

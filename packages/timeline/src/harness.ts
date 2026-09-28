@@ -14,10 +14,10 @@
  *     can diverge. Subsequent appends land at the tail of the projection
  *     too — the natural "compacted prefix + recent" shape.
  *
- * **Invocation (ADR 51)** — every verb is a DECLARED COMMAND
+ * **Invocation** — every verb is a DECLARED COMMAND
  * (constructor, `this.command()`): `timeline:append`, `timeline:replaceProjection`,
  * `timeline:resetProjection`, `timeline:compact` (the **signal form**), and
- * `timeline:history` (the cursored READ — ADR 93's client scroll-back door). One
+ * `timeline:history` (the cursored READ — the client scroll-back door). One
  * canonical string per verb is simultaneously the inbox message type over
  * `timeline:{scopeId}`, the op-name root, the authz scope label, and the
  * (matrix-gated) wire method name.
@@ -28,10 +28,7 @@
  * / `withTimeline({ compact })`). The strategy itself — executable
  * configuration — never travels; the explicit-arg `compact(strategy)`
  * form is an in-process-only override and stays a hand-built Operation
- * by doctrine (ADR 51 §1.2).
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
+ * by doctrine.
  */
 
 import { mergeLayered, omitUndefined } from "@agentick/utils";
@@ -162,12 +159,12 @@ const TIMELINE_JOURNALING: Readonly<Record<string, "always" | "bus-only" | "drop
 // `deriveOperationCtx`/`makeEvent` stamp — is the session's identity here.
 // Verified by @agentick/session's bridge-principal-attribution.spec.ts.
 
-/** A declared command's public invoker (ADR 51). */
+/** A declared command's public invoker. */
 type Cmd<I, R> = (input: I, opts?: { readonly origin?: OperationOrigin }) => Promise<R>;
 
 /**
  * Construction options for {@link TimelineHarness} — the {@link
- * TimelineDefinition} (ADR 93: *the definition IS the options*) plus the
+ * TimelineDefinition} (*the definition IS the options*) plus the
  * substrate slots every harness takes ({@link BaseHarnessOptions}: inherited
  * interceptors, telemetry, metadata).
  *
@@ -180,7 +177,7 @@ export interface TimelineHarnessOptions
   extends BaseHarnessOptions<unknown, "timeline">, TimelineDefinition {}
 
 /**
- * Payload schema for the `timeline:compact` **signal form** (ADR 51):
+ * Payload schema for the `timeline:compact` **signal form**:
  * a bare verb with optional advisory `instructions`. The resident
  * default strategy is authoritative to honor or ignore them; the
  * strategy itself never travels.
@@ -335,11 +332,11 @@ export class TimelineHarness
     }
   }
 
-  /** Emit turn-boundary records (ADR 53). Default true. */
+  /** Emit turn-boundary records. Default true. */
   private readonly turnBoundaries: boolean;
   private readonly writePolicy: "behind" | "through";
   /**
-   * Construction-bound default compaction (ADR 51 signal form), in whichever
+   * Construction-bound default compaction (the signal form), in whichever
    * arm of the dichotomy the definition supplied: a configured
    * {@link CompactStrategy} value, or the `(entries, ctx)` function sugar. At
    * most one is set; {@link defaultStrategy} collapses them to the one shape the
@@ -349,9 +346,9 @@ export class TimelineHarness
   private readonly generate: import("@agentick/spec").CompactGenerate | undefined;
   private readonly compactor?: TimelineCompactor;
   /**
-   * The genesis seam (ADR 93) — resolved at construction from the definition's
+   * The genesis seam — resolved at construction from the definition's
    * `hydrate` slot, defaulting to {@link hydrateFromStore} whenever a `store`
-   * was configured (ADR 49 open-or-rehydrate, preserved exactly). `undefined`
+   * was configured (open-or-rehydrate). `undefined`
    * means "no genesis": a store-less harness starts empty, which is what the
    * bundled in-memory default has always done.
    */
@@ -520,7 +517,7 @@ export class TimelineHarness
    * `CompactStrategyMissing`, which is the contract.
    */
   /**
-   * Whether the resident strategy wants to fold at this size (ADR 97).
+   * Whether the resident strategy wants to fold at this size.
    *
    * The strategy stays private — the caller asks a question and gets a verdict,
    * which is what keeps the threshold in exactly one place. A harness with no
@@ -531,7 +528,7 @@ export class TimelineHarness
   }
 
   /**
-   * The tree's strategy, when one is rendered (ADR 97). Outranks the
+   * The tree's strategy, when one is rendered. Outranks the
    * construction-bound default for as long as it is mounted.
    */
   private declaredStrategy?: CompactStrategy;
@@ -567,9 +564,9 @@ export class TimelineHarness
 
   /**
    * Derive the ctx handed to the `compact(entries, ctx)` definition sugar — the
-   * op's identity + facets, with the ADR-51 signal form's advisory
-   * `instructions` composed in as a boundary extra (branded in one mint, ADR 91
-   * §Phase-2, so the lazy facet getters survive).
+   * op's identity + facets, with the signal form's advisory `instructions`
+   * composed in as a boundary extra (branded in one mint, so the lazy facet
+   * getters survive).
    */
   private compactCtx(instructions?: string | readonly ContentBlock[]): TimelineCompactCtx {
     return this.deriveOperationCtx(
@@ -582,7 +579,7 @@ export class TimelineHarness
   }
 
   /**
-   * Derive the ctx handed to the definition's genesis hydrator (ADR 91/93).
+   * Derive the ctx handed to the definition's genesis hydrator.
    *
    * Minted through `deriveOperationCtx` — the branded boundary constructor — so
    * the hydrator sees the session's identity (`sessionId`, `principal`) and
@@ -655,7 +652,7 @@ export class TimelineHarness
   // ─────────── Sync surface — log (tooling / custom compactors) ───────────
 
   /**
-   * Cursored, seq-tagged read of the durable log (#187) — the in-process face of
+   * Cursored, seq-tagged read of the durable log — the in-process face of
    * the `timeline:history` command. Runs the SAME body a wire client reaches, so
    * the read's hooks and guards fire on both paths; it just hands back the rows
    * and drops the paging cursor (an in-process caller holds the last `seq`).
@@ -708,8 +705,8 @@ export class TimelineHarness
   }
 
   /**
-   * {@link ExecutionCursor} over the persisted tier — the resume seam
-   * (execution-resume.md §3.4). Derived HERE so no consumer scans entries to
+   * {@link ExecutionCursor} over the persisted tier — the resume seam.
+   * Derived HERE so no consumer scans entries to
    * compute coordinates; the last matching boundary wins (a re-driven turn's
    * boundary supersedes provenance an earlier crash left behind).
    */
@@ -740,7 +737,7 @@ export class TimelineHarness
   // ─────────── Async surface — full Operations ───────────
 
   /**
-   * The Effect-canonical composable surface (ADR 77).
+   * The Effect-canonical composable surface.
    *
    * `BaseHarness` hands every harness a working `.fx` carrying `use`, so this
    * harness typechecked and resolved with NO operation twins at all — and every
@@ -778,7 +775,7 @@ export class TimelineHarness
 
   /**
    * The append command body (runs inside the `timeline:append`
-   * operation — declared in the constructor, ADR 51).
+   * operation — declared in the constructor).
    */
   private appendBody(input: TimelineAppendInput): Effect.Effect<void, TimelineWriteFailed, never> {
     // `LogView.append` updates memory synchronously (both tiers), then persists
@@ -798,7 +795,7 @@ export class TimelineHarness
 
   /**
    * Await the write-behind pump — every appended entry is durable in the
-   * store on resolution (ADR 49 flush barrier). The loop executor awaits
+   * store on resolution (the flush barrier). The loop executor awaits
    * this at execution end, and `session.close()` awaits it via `onClose`.
    * A no-op in `"through"` mode (nothing is ever buffered). Rejects if a
    * buffered store write failed.
@@ -822,20 +819,17 @@ export class TimelineHarness
    * write-behind pump into it; nothing is serialized and no value crosses the
    * seam. A rejection aborts the caller's operation (the session never unmounts
    * behind a failed flush).
-   *
-   * @see docs/proposals/v2/checkpointing.md §3.2
    */
   persist(): Promise<void> {
     return this.flush();
   }
 
   /**
-   * {@link BranchCapable} — the fork transport (checkpointing §5). The
+   * {@link BranchCapable} — the fork transport. The
    * framework's whole part: stamp the params and call the store. How a log
    * inherits — copy a bounded prefix, record an edge and stitch on read — is
    * the store's ({@link TimelineStore.branch}); no row passes through here.
-   * This is what retires the ADR-93 fork law: a child branches, then genesises
-   * over what its store made durable.
+   * A child branches, then genesises over what its store made durable.
    */
   async branch(ctx: BranchCtx): Promise<void> {
     if (this.store === undefined) return;
@@ -847,7 +841,7 @@ export class TimelineHarness
   }
 
   /**
-   * {@link DropCapable} — end this log's durable life (checkpointing §6). The
+   * {@link DropCapable} — end this log's durable life. The
    * destroy transport: without it a destroyed session's conversation survives in
    * the app-scoped default store and a later session reusing the id hydrates it
    * back. Idempotent — deleting an absent log resolves.
@@ -857,8 +851,8 @@ export class TimelineHarness
   }
 
   /**
-   * GENESIS (ADR 93) — run the definition's `hydrate(ctx)` and SEED the
-   * harness with what it returns. The resume path (ADR 49 §Hydration), now
+   * GENESIS — run the definition's `hydrate(ctx)` and SEED the
+   * harness with what it returns. The resume path, now
    * behind an adopter seam instead of a hardcoded full store read.
    *
    * Also the {@link CheckpointCapable} hydrate: opening on what is durable and
@@ -970,7 +964,7 @@ export class TimelineHarness
       // contract says so) — its failure is OPERATIONAL (timeout,
       // rate-limit), not a programming defect. Surface it as the typed,
       // catchable CompactHandlerFailed in the error channel, NOT an
-      // orDie defect: an adopter (ernesto's LLM compactor) can catchTag
+      // orDie defect: an adopter's LLM compactor can catchTag
       // it and retry / skip compaction / error the session.
       const next = yield* Effect.tryPromise({
         try: () =>
@@ -1095,13 +1089,13 @@ export class TimelineHarness
   // an emitted RECORD (segmentation + turn-aggregate usage); the
   // trailing-input fold is a derived convenience.
 
-  /** Input predicate (ADR 53 §2.5) — a named constant, not config. */
+  /** Input predicate — a named constant, not config. */
   private static isInputEntry(e: TimelineEntry): e is MessageTimelineEntry {
     return e.kind === "message" && e.message.role === "user";
   }
 
   /**
-   * Input entries after the LAST assistant entry — the trailing-input fold (ADR 53 §2.3b). UI styling and resume prompts read
+   * Input entries after the LAST assistant entry — the trailing-input fold. UI styling and resume prompts read
    * this; NOTHING load-bearing does. Multi-tick turns append one
    * assistant entry per generation; "after the last" still detects
    * the trailing set correctly.
@@ -1111,14 +1105,14 @@ export class TimelineHarness
   }
 
   /** Count of input entries appended to the log — the session's live
-   *  continuation check compares this across ticks. A maintained counter
-   *  (§2.7): the log has no in-memory mirror to scan. */
+   *  continuation check compares this across ticks. A maintained counter:
+   * the log has no in-memory mirror to scan. */
   inputEntryCount(): number {
     return this.inputCount;
   }
 
   /**
-   * Emit the turn-boundary RECORD (ADR 53 §2.3b) — segmentation, outcome, the turn's
+   * Emit the turn-boundary RECORD — segmentation, outcome, the turn's
    * aggregate usage (which may exceed the entry-sum when a tick billed tokens but
    * appended nothing), and the target that ran it.
    *
@@ -1186,7 +1180,7 @@ export class TimelineHarness
   // ─────────── Inbox routing ───────────
 
   /**
-   * All timeline verbs are DECLARED COMMANDS (ADR 51) — the command
+   * All timeline verbs are DECLARED COMMANDS — the command
    * registry in `BaseHarness.dispatchMessage` routes
    * `timeline:append/queue/drain/replaceProjection/resetProjection/compact`
    * before this fallthrough is ever consulted. Only unknown types land

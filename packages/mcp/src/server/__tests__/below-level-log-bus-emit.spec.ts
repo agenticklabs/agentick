@@ -1,5 +1,5 @@
 /**
- * Below-level log still emits on the bus (ADR 64) — each PROJECTION
+ * Below-level log still emits on the bus — each PROJECTION
  * applies its own threshold; the emit itself is unconditional.
  *
  * The client sets `logging/setLevel` to `warning`. A tool logs one
@@ -51,7 +51,7 @@ const logResolver: ToolHandlerResolver = (ref) => {
   };
 };
 
-describe("below-level log still emits on the bus (ADR 64)", () => {
+describe("below-level log still emits on the bus", () => {
   it("MCP projection drops the debug line while an independent bus subscriber sees it", async () => {
     // Own the bus so an independent subscriber can observe the raw
     // signal events — the same bus the harness (and its log projection)

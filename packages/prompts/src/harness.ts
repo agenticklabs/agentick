@@ -1,11 +1,11 @@
 /**
  * `PromptsHarness` — durable parameterized prompt library.
  *
- * Per ADR 32, Shape 1 harness:
+ * Shape:
  *   - Audit envelopes for every register / update / remove / invoke
  *   - Substrate slot pattern inherited from BaseHarness
  *
- * **Invocation (ADR 51)** — every verb is a DECLARED COMMAND
+ * **Invocation** — every verb is a DECLARED COMMAND
  * (constructor, `this.command()`): `prompts:register`, `prompts:update`,
  * `prompts:remove`, `prompts:invoke`, `prompts:render` (the render),
  * `prompts:get` (the declaration read), and `prompts:list`. One canonical
@@ -22,16 +22,14 @@
  *     registered array (`opts.renderers` at construction). Framework
  *     bindings ship their own renderer + convenience extension.
  *
- * `invoke()` APPENDS the rendered messages to the session timeline (ADR 53
- * — input appends the moment it exists), each entry STAMPED with its
+ * `invoke()` APPENDS the rendered messages to the session timeline (input
+ * appends the moment it exists), each entry STAMPED with its
  * materialization provenance at `metadata.source.prompt` so a projection can
  * tell a rendered prompt from typed user input. `render()` renders without
  * appending, for external consumers (MCP server `prompts/get`, snapshot
  * tests, doc generators), and stamps nothing — nothing entered the
  * timeline; `get(name)` is the sync declaration read.
  *
- * @see docs/proposals/v2/blueprint/32-extension-shape-spectrum.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  * @see packages/spec/src/protocol/prompts-harness.ts
  */
 
@@ -131,7 +129,7 @@ type PromptAugmentation = Pick<PromptDeclaration, "template" | "render"> & {
 const SURFACE = "prompts" as const;
 type PromptsSurface = typeof SURFACE;
 
-// ADR 80/83 — type the prompts verbs on the command registry. This is what mints
+// Type the prompts verbs on the command registry. This is what mints
 // `onBeforePromptsRegister` / `onAfterPromptsInvoke` (and the `guards:
 // { promptsInvoke }` key) on the app-level derived surfaces, and — via the
 // drop-layer projections — `NamespaceHooks<"prompts">` /
@@ -235,8 +233,8 @@ export interface PromptsHarnessOptions
 
 export class PromptsHarness extends BaseHarness<PromptsSurface> implements PromptsHarnessProtocol {
   /**
-   * The synchronous {@link View} of the prompt store (data-layer plan
-   * §3.5 P5) — ONE primitive that collapses the two fields this used to
+   * The synchronous {@link View} of the prompt store — ONE
+   * primitive that collapses the two fields this used to
    * hand-roll (a `CollectionProjection` for the sync cache + write-through and a
    * `KeyedNotifier` for render pings). Holds the SERIALIZABLE
    * {@link PromptDeclarationRecord} slice. `get` / `has` / `list` read
@@ -256,8 +254,8 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     CollectionMutation<PromptDeclarationRecord>
   >;
   /**
-   * The NON-serializable augmentation sidecar (data-layer plan §6-C — the
-   * "augmented instance" split). Parallel to {@link view}, keyed by the SAME
+   * The NON-serializable augmentation sidecar (the "augmented
+   * instance" split). Parallel to {@link view}, keyed by the SAME
    * `name`. Holds `{ template?, render? }` — written at register/update, dropped
    * at remove. NEVER written to the store — the
    * `PromptDeclarationRecord` type makes that a compile-time guarantee, and the
@@ -285,12 +283,12 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   private readonly store: PromptsStore;
 
   /**
-   * The GENESIS seam (ADR 93), resolved at construction from the definition's
+   * The GENESIS seam, resolved at construction from the definition's
    * `hydrate` slot. **No default** — a configured `store` does not imply a store
    * read. `undefined` means the catalog opens empty.
    *
    * It is also THE source `reload()` and the `invoke()` / `render()`
-   * lookup-on-miss re-run — the source unification (ADR 93 rendered-moot #3)
+   * lookup-on-miss re-run — the source unification
    * collapsed the old `loaders: []` array and `initial: []` bag into this seam.
    */
   private hydrator?: PromptsHydrator;
@@ -299,7 +297,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   private listCache: readonly PromptDeclaration[] | null = null;
 
   /**
-   * Declared commands (ADR 51) — pure layer logic in the bodies; the
+   * Declared commands — pure layer logic in the bodies; the
    * registry owns construction, inbox routing, and enumeration.
    *
    * `invoke` renders + queues onto the session timeline (via
@@ -328,7 +326,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     options: PromptsHarnessOptions = {},
   ) {
     // Thread the substrate options through — journaling policy AND the
-    // interceptor-inheritance handle (ADR 93 landmine 11). Without the latter an
+    // interceptor-inheritance handle. Without the latter an
     // extension-installed prompts harness is INVISIBLE to `app.guard()` /
     // `createApp({ hooks, guards })`, which becomes a correctness bug the moment
     // the definition advertises its own `hooks:` / `guards:` bags.
@@ -338,17 +336,17 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     this.elicitSource = options.elicit;
     this.store = options.store ?? new InMemoryPromptStore();
     this.view = View.collection(this.store, (r) => r.name);
-    // Genesis (ADR 93): the definition's hydrator, resolved — not RUN — here.
+    // Genesis: the definition's hydrator, resolved — not RUN — here.
     // Definitions are inert until install; genesis runs at session-open via
     // `hydrate()`. No default: a `store` alone loads nothing.
     this.hydrator = options.hydrate as PromptsHydrator | undefined;
 
-    // ─── Declared commands (ADR 51) — the single declaration site per
+    // ─── Declared commands — the single declaration site per
     // verb. Inbox message types, canonical op naming, and enumeration
     // all derive from these; the pre-registry `handleMessage` switch is
     // gone. Payloads carried no validation before the registry; schemas
     // stay off for parity. The optional `render` fn on register/update
-    // declarations is in-process-only convenience (ADR 51 §1.2 excludes
+    // declarations is in-process-only convenience (the command registry excludes
     // ops with REQUIRED function parameters; the addressable form
     // carries `template` data — same precedent as `knobs:register`'s
     // optional `validate`).
@@ -359,19 +357,19 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     // `<sessionId>:<surface>`, which no session-scoped subscription can match.
     this.register = this.command({
       name: "prompts:register",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: PromptsRegisterInput) => this.applyRegister(i),
     });
     this.update = this.command({
       name: "prompts:update",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: PromptsUpdateInput) => this.applyUpdate(i),
     });
     this.remove = this.command({
       name: "prompts:remove",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: PromptsRemoveInput) =>
         Effect.sync(() => {
@@ -380,7 +378,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     });
     this.invoke = this.command({
       name: "prompts:invoke",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: PromptsInvokeInput) => this.applyInvoke(i),
     });
@@ -389,7 +387,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     // declaration read below.
     this.render = this.command({
       name: "prompts:render",
-      // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
+      // VERB-MATRIX ratified wire row — grantable, deny-by-default.
       exposure: "wire",
       handler: (i: PromptsGetInput) => this.applyGet(i),
     });
@@ -397,7 +395,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     // `complete()` method below, beside these verbs but deliberately not among
     // them — a keystroke must not mint a journaled operation. See its doc-block.
 
-    // ─── Wire read commands (three-audiences-plan G-prep) — the enumeration +
+    // ─── Wire read commands — the enumeration +
     // read lane a client prompts handle needs. Registered for their side effect
     // (wire-reachability + `commands/list` enumeration); the SYNC `get`/`list`
     // methods serve in-process reads, so the returned callables are discarded.
@@ -433,7 +431,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   }
 
   /**
-   * The Effect-canonical render surface (ADR 77, the dual-typed edge) — the
+   * The Effect-canonical render surface (the dual-typed edge) — the
    * composable Effect twin of `render`. An in-fiber caller (the MCP server's
    * prompts projection, running inside its `mcp:command:get-prompt` crossing)
    * reaches this so the render composes in the SAME fiber tree: the
@@ -582,7 +580,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
    * name. This one is a plain async method, for the reason the completions harness
    * gives for its own `resolve` — completion fires PER KEYSTROKE, and one
    * operation per character typed floods the recovery/audit spine with ephemeral
-   * queries for zero durability benefit (completions.md §5). The ctx is still
+   * queries for zero durability benefit. The ctx is still
    * MINTED rather than hand-assembled, so a resolver sees the owning session's
    * identity and the `log`/`trace`/`metrics`/`run` facets exactly as `render` does.
    *
@@ -631,7 +629,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
     input: PromptsCompleteInput,
   ): Effect.Effect<PromptsCompleteOutcome, PromptsErrorChannel | CompletionsErrorChannel, never> {
     return Effect.gen(this, function* () {
-      // IN-FIBER mint (ADR 91): the two boundary facets compose INTO the branded
+      // IN-FIBER mint: the two boundary facets compose INTO the branded
       // mint via `extras`, and the fiber's published boundary facets (the MCP
       // crossing's `ctx.mcp`) fold in alongside them.
       const ctx: CompletionCtx = yield* this.currentOperationCtx(this.completionFacets(input));
@@ -706,7 +704,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   }
 
   /**
-   * Mint the resolver's {@link CompletionCtx} (ADR 91) — through
+   * Mint the resolver's {@link CompletionCtx} — through
    * `deriveOperationCtx`, the one branded boundary constructor, never a
    * hand-assembled bag, so the ctx carries the trunk (the owning session's
    * `sessionId` / `principal`), the lazy `log`/`trace`/`metrics`/`run` facets, and
@@ -810,10 +808,10 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   // serialize), so content always comes from re-declaration at mount. Phase 5
   // storifies the definition libraries so the store read is the default.
 
-  // ─────────── Genesis (ADR 93) ───────────
+  // ─────────── Genesis ───────────
 
   /**
-   * GENESIS (ADR 93) — run the definition's `hydrate(ctx)` and SEED the catalog
+   * GENESIS — run the definition's `hydrate(ctx)` and SEED the catalog
    * with what it returns.
    *
    * Called once at session-open: after identity stamping, before first render,
@@ -886,7 +884,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   }
 
   /**
-   * Derive the ctx handed to the genesis hydrator (ADR 91/93).
+   * Derive the ctx handed to the genesis hydrator.
    *
    * Minted through `deriveOperationCtx` — the branded boundary constructor — so
    * the hydrator sees the session's identity (`sessionId`, `principal`) and
@@ -946,7 +944,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
       // Invalidate `listCache` and populate the sidecar BEFORE the view write so a
       // subscriber that reads during the write's synchronous ping sees BOTH the
       // fresh list and the combined declaration (the sidecar-merged view).
-      // The arguments split (completions.md §2.1): each `complete` resolver moves
+      // The arguments split: each `complete` resolver moves
       // to the sidecar under its DERIVED ref, each named ref stays on the record
       // as `completeRef`. A `PromptArgument` carrying a resolver does not fit
       // `PromptArgumentRecord`, so skipping this is a compile error, not a leak.
@@ -1104,7 +1102,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   private applyInvoke(
     input: PromptsInvokeInput,
   ): Effect.Effect<PromptsGetResult, PromptsError, never> {
-    // ADR 91 §2 — derive the invoking op's branded ctx in-fiber and thread it
+    // Derive the invoking op's branded ctx in-fiber and thread it
     // into `render(args, ctx)`, so a dynamic prompt can render per-principal
     // and ask through `ctx.elicit` for what the invoke did not supply.
     return Effect.gen(this, function* () {
@@ -1120,12 +1118,11 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
           }
           const result = await this.renderToMessages(input.name, input.args, ctx);
           // Append the rendered messages directly to the session timeline
-          // (ADR 53 — input appends the moment it exists; no queue/drain
+          // (input appends the moment it exists; no queue/drain
           // tier). The next render sees them via <Timeline/>. When no
           // timeline is wired (e.g., test setup without session), skip —
           // adopters use `get()` for that path. Resolved HERE, not at
-          // construction: the session's timeline is born after this harness is
-          // (#257).
+          // construction: the session's timeline is born after this harness is.
           const timeline = this.resolveTimeline();
           if (timeline === undefined) {
             // The skip used to be silent, and it stayed silent through an entire
@@ -1184,7 +1181,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
   }
 
   private applyGet(input: PromptsGetInput): Effect.Effect<PromptsGetResult, PromptsError, never> {
-    // ADR 91 §2 — same in-fiber ctx derivation + threading as `applyInvoke`,
+    // Same in-fiber ctx derivation + threading as `applyInvoke`,
     // `elicit` facet included: `render()` renders the same declaration through
     // the same seam, and a prompt that asks must not depend on which door was
     // used. (The MCP `prompts/get` projection reaches the render through THIS
@@ -1276,7 +1273,7 @@ export class PromptsHarness extends BaseHarness<PromptsSurface> implements Promp
 
 /**
  * MERGE the prompt stamp into one rendered message's metadata, at
- * `metadata.source.prompt` (the ADR 58 convention — see the `MessageSource` seed
+ * `metadata.source.prompt` (see the `MessageSource` seed
  * in spec, and why the grammar is a keyed bag rather than a `kind` union).
  *
  * Two laws, both about not destroying what someone else said:

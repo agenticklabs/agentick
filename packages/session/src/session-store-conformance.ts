@@ -82,7 +82,7 @@ const ZERO_USAGE = {
   totalTokens: 0,
 } as const;
 
-/** A branch edge (ADR 100) — an unanchored, inherited fork unless overridden. */
+/** A branch edge — an unanchored, inherited fork unless overridden. */
 function from(sessionId: string, over: Partial<SessionFrom> = {}): SessionFrom {
   return { sessionId, entryId: "entry:1", seq: 1, inherited: true, anchored: false, ...over };
 }
@@ -210,7 +210,7 @@ export function runSessionStoreConformance(opts: SessionStoreConformanceOptions)
         ).toEqual(["session:conversation", "session:visible"]);
       });
 
-      it("list() composes the conversation-list predicate (ADR 100 law 2)", async () => {
+      it("list() composes the conversation-list predicate", async () => {
         const store = await setup();
         await store.put(record("session:conversation"), stubStoreCtx());
         await store.put(

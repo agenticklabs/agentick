@@ -78,22 +78,22 @@ describe("what a user sees in the palette", () => {
     const prompts = await harness();
     await surfaceRemotePrompts(
       prompts,
-      "knowify",
-      "knowify__",
+      "acme",
+      "acme__",
       fakeClient({ prompts: [{ name: "jobs_over_budget", description: "Jobs over budget" }] }),
     );
-    expect(prompts.list().map((p) => p.name)).toEqual(["knowify__jobs_over_budget"]);
-    expect(prompts.get("knowify__jobs_over_budget")?.description).toBe("Jobs over budget");
+    expect(prompts.list().map((p) => p.name)).toEqual(["acme__jobs_over_budget"]);
+    expect(prompts.get("acme__jobs_over_budget")?.description).toBe("Jobs over budget");
     await prompts.close();
   });
 
   it("an empty prefix gives bare names, for a palette with one server", async () => {
-    // `/jobs_over_budget` reads better than `/knowify__jobs_over_budget`, and this is the
+    // `/jobs_over_budget` reads better than `/acme__jobs_over_budget`, and this is the
     // escape hatch for an adopter who knows there is no collision to guard against.
     const prompts = await harness();
     await surfaceRemotePrompts(
       prompts,
-      "knowify",
+      "acme",
       "",
       fakeClient({ prompts: [{ name: "jobs_over_budget" }] }),
     );
@@ -224,14 +224,9 @@ describe("content comes from the remote, on every invoke", () => {
 
   it("keeps the remote identity on metadata, so a consumer can route back", async () => {
     const prompts = await harness();
-    await surfaceRemotePrompts(
-      prompts,
-      "knowify",
-      "pre__",
-      fakeClient({ prompts: [{ name: "p" }] }),
-    );
+    await surfaceRemotePrompts(prompts, "acme", "pre__", fakeClient({ prompts: [{ name: "p" }] }));
     expect(prompts.get("pre__p")?.metadata).toEqual({
-      mcp: { serverId: "knowify", remoteName: "p" },
+      mcp: { serverId: "acme", remoteName: "p" },
     });
     await prompts.close();
   });

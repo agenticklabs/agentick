@@ -1,7 +1,7 @@
 /**
- * cgroups v2 resource-limit manager (Linux, ADR 59, #240).
+ * cgroups v2 resource-limit manager (Linux).
  *
- * Creates a cgroup under `/sys/fs/cgroup/agentick-<id>` and writes the ADR 59
+ * Creates a cgroup under `/sys/fs/cgroup/agentick-<id>` and writes the
  * {@link SandboxResourceLimits} onto its controllers:
  *   - `memoryMb`   → `memory.max` (bytes)
  *   - `cpuPercent` → `cpu.max` ("<quota> <period>" µs; 100% = one core)

@@ -53,8 +53,8 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
   readonly inputSchema?: StandardSchemaV1<unknown, TInput>;
   /**
    * Optional output schema. Declares the shape of the handler's
-   * `structuredContent` (the typed machine result carried on the ADR 70
-   * result envelope). When set, the tool executor validates the handler's
+   * `structuredContent` (the typed machine result carried on the result
+   * envelope). When set, the tool executor validates the handler's
    * `structuredContent` against this schema before the dispatch resolves
    * (a failure is a typed dispatch error, mirroring `inputSchema`), and
    * emits the schema as `outputSchema` on the model's tool definition
@@ -81,7 +81,7 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
    * dispatch to the client rather than invoking a server handler. This
    * is the server-side way to declare a client tool.
    *
-   * Returns the ADR 70 result currency — a `string` (sugar for one
+   * Returns the result currency — a `string` (sugar for one
    * text block), a `ContentBlock[]`, or a `{ content, structuredContent?,
    * isError?, metadata? }` envelope (plus the `Promise` / `Effect` /
    * `TaskHandle` wrappers). `structuredContent` is validated against

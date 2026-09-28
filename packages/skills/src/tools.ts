@@ -13,22 +13,19 @@
  *   - `skill_read` — resolve one skill by `name` to its full content
  *     (the skill document) plus its description/tags.
  *
- * **Naming: `<harness-noun>_<verb>`** (three-audiences-plan §D). The
+ * **Naming: `<harness-noun>_<verb>`**. The
  * skills harness owns the `skill` noun; its tools sort together under it
  * in the model's list — `skill_list`, `skill_read`. Singular noun per the
  * law even though the wire namespace stays `skills:*` (a separate
  * contract). Underscore-separated for cross-provider tool-name safety.
  *
  * Both handlers reach the session's {@link Skills} instance via
- * `ctx.skills` — the augmented, dispatch-resolved ctx slot (ADR 66) that
+ * `ctx.skills` — the augmented, dispatch-resolved ctx slot that
  * the AppHarness fills from the same bridge `withSkills` registered under
  * the session's `skills` namespace. When no skills harness is mounted
  * (substrate-stripped fixtures, or `withSkills` absent), the handlers
  * degrade honestly (`skill_list` → empty; `skill_read` → a typed
  * "unavailable" text block).
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md (§Model tools)
- * @see docs/proposals/v2/blueprint/66-tool-dependency-resolution.md
  */
 
 import { jsonSchema, toRegistration } from "@agentick/spec";

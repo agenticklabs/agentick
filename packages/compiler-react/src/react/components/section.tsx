@@ -11,7 +11,6 @@
  *     `<Section>` below `<Timeline />` is the last message the model
  *     receives.
  *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  * @see packages/compiler/src/collect/contributors/section.ts
  */
 
@@ -29,13 +28,12 @@ export interface SectionProps {
    *
    * Inside a message this is a compile diagnostic, not a silent no-op: the
    * container has already decided the role, and honouring the prop would
-   * mean breaking the section out of its parent — the hoisting ADR 94
-   * removed.
+   * mean breaking the section out of its parent.
    */
   readonly role?: MessageRole;
   /**
    * Prompt-cache breakpoint for this section. Rides the block the section
-   * lowers to, so it stays a real boundary inside its message (#185).
+   * lowers to, so it stays a real boundary inside its message.
    */
   readonly cache?: CacheBoundary;
   readonly providerMetadata?: Record<string, Record<string, unknown>>;

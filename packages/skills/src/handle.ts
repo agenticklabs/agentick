@@ -26,11 +26,11 @@ import type {
 } from "@agentick/spec";
 
 /**
- * Options for {@link SkillsHandle.run} (three-audiences-plan §C).
+ * Options for {@link SkillsHandle.run}.
  *
  * A skill run is a `session.send` primed with the skill's content — the model
  * is the executor; the skill stays non-executable data. `output` rides the
- * structured-output path (§B2): the send derives a synthetic terminal tool (or
+ * structured-output path: the send derives a synthetic terminal tool (or
  * a `responseFormat` overlay on a bare send), and the validated value lands in
  * `SendResult.data`.
  */
@@ -42,7 +42,7 @@ export interface SkillRunOptions<T = unknown> {
    */
   readonly args?: Record<string, unknown>;
   /**
-   * Structured-output schema (§B2). A `StandardSchemaV1` (Zod, Valibot,
+   * Structured-output schema. A `StandardSchemaV1` (Zod, Valibot,
    * `jsonSchema()`, …); threaded to `SendInput.output`. The validated value is
    * returned as `SendResult.data`. Omit for a text-only run.
    *
@@ -124,7 +124,7 @@ export interface SkillsHandle {
   require(name: string): Promise<Skill>;
 
   /**
-   * Run a skill (three-audiences-plan §C). Sugar composing existing
+   * Run a skill. Sugar composing existing
    * primitives: `require(name)` → compose a `SendInput` (default: system-role
    * skill content + user-role serialized args) → `session.send` → project the
    * skill run IS a send — one grammar. The skill is guidance; the MODEL

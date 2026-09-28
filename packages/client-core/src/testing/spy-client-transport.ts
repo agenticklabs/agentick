@@ -4,16 +4,14 @@
  * side) and drives a single push-controlled `subscribe` stream you `emit` frames
  * onto (the subscription side the read views fold). It is the one test double
  * the four scattered client suites each re-rolled (`pushStream` + a `request`
- * recorder); homed here so the handle-conformance closures and the slices 3+
- * refactors share it.
+ * recorder); homed here so the handle-conformance closures and the handle
+ * suites share it.
  *
  * Deliberately minimal — it satisfies the `Pick<ClientTransport, "subscribe" |
  * "request">` surface the handle command-clients actually consume, not the full
  * `ClientTransport` (connect/capabilities/progress/onStateChange are irrelevant
  * to a handle unit test). Single-subscription by design: a handle opens one
  * feed; `emit` pushes onto it.
- *
- * @see docs/proposals/v2/client-handles.md §4 (the write-verb spy)
  */
 
 import type {

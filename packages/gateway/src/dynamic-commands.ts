@@ -1,5 +1,5 @@
 /**
- * The dynamic command lane (ADR 51 §3.1, slice 5 / #141).
+ * The dynamic command lane.
  *
  * One generic implementation projects every `exposure: "wire"` command
  * to wire clients: `timeline/compact` → verb `timeline:compact` →
@@ -10,7 +10,7 @@
  * method shadows the auto-route by construction. New capability
  * requires new DECLARATIONS, never new plumbing.
  *
- * Deny-by-default posture (§4.3):
+ * Deny-by-default posture:
  *   - a verb that is not declared `exposure: "wire"` is indistinguishable
  *     from an absent method (MethodNotFound);
  *   - an exposed verb still requires a grant (Forbidden without one);
@@ -45,13 +45,13 @@ import { fanOutProgressSignals } from "./wire/progress-fanout.js";
  * deterministic address for ANY surface, and the inbox decides reachability —
  * an ask to an unmounted surface fails `AddressNotFound`, which the resolver
  * maps back to `MethodNotFound`. So an adopter harness routes through this lane
- * the moment it mounts, with no gateway edit (#258, the addressing half).
+ * the moment it mounts, with no gateway edit.
  *
  * Enumeration still needs a NAME to ask and cannot probe an unbounded
  * namespace, so it walks this known set — a surface absent from it is
  * addressable but not listed (the long-standing `mcp` case).
  *
- * // TODO(#258): derive the ENUMERATION set from the session's mounted
+ * // TODO: derive the ENUMERATION set from the session's mounted
  * // harnesses too, so adopter surfaces list as well as route.
  */
 const ENUMERATED_SURFACES = [
@@ -174,7 +174,7 @@ export function createDynamicCommandResolver(
       /**
        * An unmounted surface on a session-addressed verb is ambiguous — the
        * harness may be absent, or the whole session may have been paged out.
-       * Take the RESUME door once and ask again (session-doors.md §3), which is
+       * Take the RESUME door once and ask again, which is
        * what makes any harness read survive eviction through the same hooked,
        * traced door. Generic by construction: no surface is special-cased. A
        * session with no record resumes to nothing and stays MethodNotFound —
@@ -239,13 +239,13 @@ export function createDynamicCommandResolver(
 
 /**
  * `commands/list` — the runtime discovery surface for dynamic and
- * non-TS clients (ADR 51 §3.2). Enumerates the WIRE-EXPOSED commands
+ * non-TS clients. Enumerates the WIRE-EXPOSED commands
  * across a session's surfaces; surfaces whose harness is absent are
  * skipped.
  *
  * The cross-surface form of the per-namespace `<ns>/commands` read
  * served above — both answer what is mounted on THIS session. The other
- * lane has its own door: `_extensions/list` (ADR 46) enumerates the
+ * lane has its own door: `_extensions/list` enumerates the
  * EXACT wire-extension routes a server registered, server-wide, which
  * is the question a client's `capabilities.hasNamespace` answers. A
  * client that needs both asks both.

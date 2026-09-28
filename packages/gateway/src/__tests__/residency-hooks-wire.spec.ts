@@ -1,6 +1,5 @@
 /**
- * Reproduction rig for the silent-residency-logger report (knowify,
- * 2026-08-22): app-level around-form residency hooks, constructed through the
+ * Reproduction rig for the silent-residency-logger report: app-level around-form residency hooks, constructed through the
  * GATEWAY door (`gateway.createApp`, not `/react`'s `createApp`), driven by
  * the wire `session/send` into a hibernated session — the exact production
  * flow. The app-door pin (session-eviction.spec) covers the react door; a
@@ -64,7 +63,7 @@ describe("residency hooks through the gateway door + wire send", () => {
         bus,
         inbox,
         // Default node-local session store — in-process evict/resume works over it.
-        // A MIXED bag like ernesto's: a session-command hook beside the
+        // A MIXED bag like a production adopter's: a session-command hook beside the
         // around-form residency keys — rules out one-bad-entry-drops-the-rest.
         hooks: {
           onAfterToolDispatch: () => {},
@@ -108,7 +107,7 @@ describe("residency hooks through the gateway door + wire send", () => {
   });
 
   it("the idle SWEEP evicts under the live composition — telemetry + gateway door", async () => {
-    // Live-regression rig (knowify 2026-08-23): on next.142 the sweep routes
+    // Live-regression rig: on next.142 the sweep routes
     // through the evict OP; a deployment with telemetry configured stopped
     // evicting entirely while the op-less 141 sweep worked. Compose the same
     // shape: gateway door + telemetry runtime + idleTimeout sweep.

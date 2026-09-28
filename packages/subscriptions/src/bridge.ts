@@ -10,8 +10,6 @@
  *
  * Intents live only as long as their declaration: a resumed session
  * re-declares them on its first render, handler and all.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md
  */
 
 import type { SubscriptionIntent, Unsubscribe } from "@agentick/spec";
@@ -43,7 +41,7 @@ export type SubscriptionHandler = (event: unknown, ctx: SubscriptionCtx) => void
 
 /**
  * The SERIALIZABLE description of one subscription fire — the signal form
- * (ADR 51 §1.2) the `subscriptions:dispatch` command carries.
+ * the `subscriptions:dispatch` command carries.
  *
  * Deliberately data-only: no handler, no ctx, no AbortSignal. The bound
  * handler is reached through the runner's CONSTRUCTION-BOUND registry lookup
@@ -78,7 +76,7 @@ export type SubscriptionInvoker = (
 ) => Promise<void>;
 
 /**
- * Injected capability that wraps every handler invocation (ADR 92 Family 1 §2).
+ * Injected capability that wraps every handler invocation.
  *
  * `withSubscriptions` supplies {@link SubscriptionsHarness.runDispatch}, which
  * runs the fire as a journaled `subscriptions:command:dispatch` operation —
@@ -147,7 +145,7 @@ export interface CreateSubscriptionBridgeOptions {
   /** Session id stamped onto the ctx — defaults to "app". */
   readonly sessionId?: string;
   /**
-   * Wrap every handler invocation (ADR 92 Family 1 §2). `withSubscriptions`
+   * Wrap every handler invocation. `withSubscriptions`
    * passes {@link SubscriptionsHarness.runDispatch} so each fire becomes a
    * journaled, guardable `subscriptions:command:dispatch` operation. Omitted,
    * the handler is invoked directly — the bare-bridge behavior.

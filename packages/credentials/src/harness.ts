@@ -1,5 +1,5 @@
 /**
- * `CredentialsHarness` — one harness, many providers (ADR 107).
+ * `CredentialsHarness` — one harness, many providers.
  *
  * The harness owns the substrate concerns — lifecycle, the namespace-scoped
  * bridge, reactive change fan-out, the journaled write ops. A
@@ -22,8 +22,6 @@
  *   explicitly read.
  * - **No silent shadowing.** A namespace has exactly one provider; a second
  *   claim is {@link DuplicateCredentialNamespace}.
- *
- * @see docs/proposals/v2/blueprint/107-credentials-as-builtin.md
  */
 
 import { Effect } from "effect";

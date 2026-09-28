@@ -1,5 +1,5 @@
 /**
- * Bundled `AuthSource` (ADR 34) — static token → identity.
+ * Bundled `AuthSource` — static token → identity.
  *
  * Covers the local pole and simple deployments: a fixed table mapping
  * bearer tokens to identities. Real deployments implement `AuthSource`

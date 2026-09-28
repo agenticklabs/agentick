@@ -273,6 +273,5 @@ an absent `set` must be genuinely absent, not one that quietly does nothing.
   provider issues fresh, a caching one serves stale, and neither needs the
   framework to model a lifetime.
 
-See ADR 107 for the reasoning, including the prior art (Vault's mounted secret
-engines, Airflow's pluggable backends, Temporal's refusal to own credentials at
-all) and the alternatives that were rejected.
+Prior art: Vault's mounted secret engines, Airflow's pluggable backends, and
+Temporal's refusal to own credentials at all.

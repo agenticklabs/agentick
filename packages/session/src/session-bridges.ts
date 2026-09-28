@@ -4,8 +4,8 @@
  * The compiler harness consumes a bundle of bridges/harnesses at
  * mount time:
  *
- *   - `TimelineHarnessProtocol` — log + projection (full harness per ADR 26)
- *   - `KnobsHarnessProtocol`    — model-visible knobs (full harness per ADR 26)
+ *   - `TimelineHarnessProtocol` — log + projection (full harness)
+ *   - `KnobsHarnessProtocol`    — model-visible knobs (full harness)
  *   - `StateHarnessProtocol`    — session-internal reactive state (full harness)
  *   - `DataBridge`              — `useData` cache + Promise tracking
  *   - `LoopBridge`              — `useLoopControl` continuation knob
@@ -46,14 +46,14 @@ import type { SessionRuntime } from "./session-state.js";
 import { omitUndefined } from "@agentick/utils";
 
 /**
- * The `HookBridges.loop` slot, made LIVE (ADR 67). `useLoopControl()`
+ * The `HookBridges.loop` slot, made LIVE. `useLoopControl()`
  * hands the tree this bridge; the tree's `continueAfterTick` /
  * `stopAfterTick` calls — plus the gate controller's continuation holds,
  * which drive the SAME seam — accumulate here across a tick. The session
  * drains them once per tick-end (in `notifyLifecycle`) and folds them
  * into its `TickEndForwardDecision`.
  *
- * Provenance falls out of the recorder for free (ADR 51): a `stop` signal can
+ * Provenance falls out of the recorder for free: a `stop` signal can
  * ONLY originate from trusted tree code or from a STOP gate — and a stop gate
  * is host-declared, knob-less and model-invisible. The value-cell gate species
  * the model CAN write only ever call `continueAfterTick`. So the
@@ -113,7 +113,7 @@ export interface SessionHookBridges extends HookBridges {
   readonly tasks: TasksHarnessProtocol;
   readonly resources: Resources;
   /**
-   * The session's gate wiring core (ADR 27). Gates is NOT a harness —
+   * The session's gate wiring core. Gates is NOT a harness —
    * a gate's value is a knob value — so this is a runtime transport
    * property on the bridge bundle, NOT a typed `HookBridges` harness
    * slot and NOT snapshot-captured (the controller exposes no
@@ -123,14 +123,14 @@ export interface SessionHookBridges extends HookBridges {
    */
   readonly gates: GatesController;
   /**
-   * The LIVE loop-control bridge (ADR 67). Narrowed from
+   * The LIVE loop-control bridge. Narrowed from
    * `HookBridges.loop` to the drainable {@link RecordingLoopBridge} so
    * `session.notifyLifecycle` can fold tree + gate continuation signals
    * into the tick-end decision.
    */
   readonly loop: RecordingLoopBridge;
   readonly data: InMemoryDataBridge;
-  /** Where `<Model>` registers; always wired by the session (ADR 56). */
+  /** Where `<Model>` registers; always wired by the session. */
   readonly models: InMemoryModelBridge;
 }
 
@@ -165,7 +165,7 @@ export interface BuildSessionBridgesOptions {
    */
   readonly tasks?: TasksHarnessProtocol;
   /**
-   * Pre-constructed resources harness (ADR 62). Same wiring rationale
+   * Pre-constructed resources harness. Same wiring rationale
    * as `elicitation` / `tasks` — the AppHarness shares ONE instance
    * with the per-session `ToolExecutorHarness` (`ctx.resource`), the
    * session bridges (`bridges.resources`), and the SessionInstaller
@@ -174,7 +174,7 @@ export interface BuildSessionBridgesOptions {
    */
   readonly resources?: Resources;
   /**
-   * The timeline's ADR-93 namespace DEFINITION — store, genesis seam
+   * The timeline's namespace DEFINITION — store, genesis seam
    * (`hydrate`), shaping seams (`compact`, `writePolicy`), and the
    * `hooks:`/`guards:` bags. Threaded from `createApp({ timeline })` through
    * `SessionHarnessOptions.timeline`; the definition IS the harness's options,
@@ -182,14 +182,14 @@ export interface BuildSessionBridgesOptions {
    */
   readonly timeline?: TimelineDefinition;
   /**
-   * The knobs / state ADR-93 namespace DEFINITIONS — durability slots, threaded
+   * The knobs / state namespace DEFINITIONS — durability slots, threaded
    * from `createApp({ knobs })` / `createApp({ state })` the same way
    * {@link timeline} is. The definition IS the harness's options.
    */
   readonly knobs?: KnobsDefinition;
   readonly state?: StateDefinition;
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * session's `resolvedInterceptors()` (app-inherited incl. the app+session
    * command hooks as op-scoped middleware, plus the session's own), forwarded by
    * the SessionHarness. Threaded into the per-session bridges built here (today:
@@ -199,14 +199,14 @@ export interface BuildSessionBridgesOptions {
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the SessionHarness. Forwarded to the
+   * LIVE interceptor parent — the SessionHarness. Forwarded to the
    * per-session bridge harnesses (today: knobs) so a LATER `session.use()` /
    * `session.guard()` / `session.hook()` reaches them, not just the
    * construction-time snapshot ({@link inheritedInterceptors}).
    */
   readonly interceptorParent?: BaseHarness;
   /**
-   * The session's OWNING principal (ADR 48) — threaded into every bridge
+   * The session's OWNING principal — threaded into every bridge
    * harness so their `storeCtx()` carries attribution. A durable store
    * adapter attributing a write (tenant-scoped timeline append, etc.) reads
    * `ctx.principal` instead of joining against a session row that — under
@@ -230,7 +230,7 @@ export function buildSessionBridges(
    * Three facts have to reach all of them, and each was previously hand-threaded per
    * site — and then forgotten at some of the sites, in the same way, every time:
    *
-   *   - The interceptor cascade (ADR 93 landmine 11). Timeline was the one bridge that
+   *   - The interceptor cascade. Timeline was the one bridge that
    *     took no threading, so `app.guard()` / `createApp({ hooks })` silently skipped
    *     `timeline:append` and friends. Fixed by threading it to all N — by hand.
    *   - `parentScope`, the owning session's runtime coordinates. Threaded to 2 of 7 by
@@ -238,7 +238,7 @@ export function buildSessionBridges(
    *     someone remembered to thread". The five that missed out emitted events no
    *     session-scoped subscription could match, so every client-side live projection
    *     over them was silently dead.
-   *   - `principal`, the owning identity (ADR 48). Absent from every bridge, so
+   *   - `principal`, the owning identity. Absent from every bridge, so
    *     `storeCtx()` carried no attribution and a tenant-scoped store adapter had to
    *     join against the session row — which, under create-early-persist-late, does
    *     not exist until the first turn earns it.

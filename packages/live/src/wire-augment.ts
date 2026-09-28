@@ -41,7 +41,7 @@ declare module "@agentick/spec" {
     /**
      * Within-stream barge-in signal carrying the played-audio offset (ms) the
      * client alone knows. Lands on the server as `LiveStream.onInterrupt`; the
-     * stream stays OPEN. Barge-in policy is app-composed (ADR 88).
+     * stream stays OPEN. Barge-in policy is app-composed.
      */
     "live/interrupt": {
       params: { sessionId: string; streamId: string; playedMs?: number };

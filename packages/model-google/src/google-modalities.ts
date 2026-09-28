@@ -1,6 +1,6 @@
 /**
  * The Google provider's `image-model` and `embedding-model` family factories
- * (ADR 105) — `google.images(...)` / `google.embeddings(...)`, the modality
+ * — `google.images(...)` / `google.embeddings(...)`, the modality
  * siblings of `google(...)`. Same options, same client resolution.
  *
  * Developer API by design (Vertex is not this adapter's endpoint — see the

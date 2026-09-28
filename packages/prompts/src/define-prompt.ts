@@ -33,7 +33,7 @@
  * });
  * ```
  *
- * **LAW (completions.md §2.1): no schema → the arg is a `string`.** That is MCP
+ * **LAW: no schema → the arg is a `string`.** That is MCP
  * parity — `prompts/get` arguments arrive as strings off the wire, and pretending
  * otherwise would make a declaration that typechecks and then fails at
  * invocation. Want a number, declare a `schema`, and `render` sees its inferred
@@ -41,7 +41,6 @@
  * extra args through at runtime, but a declaration that reads one it never
  * declared is a bug this refuses to spell.
  *
- * @see docs/proposals/v2/completions.md §2.1
  * @verifiedBy packages/prompts/src/__tests__/define-prompt.type.spec.ts
  * @verifiedBy packages/prompts/src/__tests__/completion.spec.ts
  */

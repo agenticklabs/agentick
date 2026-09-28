@@ -80,10 +80,10 @@ describe("ProviderRejected — the cause's words survive the wrapping", () => {
 describe("MalformedModelOutput — the same fold, minus the model's own words", () => {
   it("adopts the cause's message and names the tool", () => {
     const err = new MalformedModelOutput({
-      toolName: "knowify__query",
+      toolName: "acme__query",
       cause: new SyntaxError("Unexpected end of JSON input"),
     });
-    expect(err.message).toBe("Unexpected end of JSON input (tool=knowify__query)");
+    expect(err.message).toBe("Unexpected end of JSON input (tool=acme__query)");
     expect(err._tag).toBe("MalformedModelOutput");
   });
 
@@ -96,7 +96,7 @@ describe("MalformedModelOutput — the same fold, minus the model's own words", 
 
   it("REDACTS rawArguments from the projection — model output may carry user data", () => {
     const err = new MalformedModelOutput({
-      toolName: "knowify__query",
+      toolName: "acme__query",
       rawArguments: '{"ssn":"078-05-1120',
       cause: new SyntaxError("Unexpected end of JSON input"),
     });
@@ -106,7 +106,7 @@ describe("MalformedModelOutput — the same fold, minus the model's own words", 
     const json = err.toJSON();
     expect("rawArguments" in json).toBe(false);
     expect(JSON.stringify(err)).not.toContain("078-05-1120");
-    expect(json.toolName).toBe("knowify__query");
+    expect(json.toolName).toBe("acme__query");
   });
 });
 

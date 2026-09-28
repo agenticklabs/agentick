@@ -16,7 +16,6 @@
  * This is the recommended pattern for multi-app deployments. Apps
  * passed `cluster: ...` independently via top-level `createApp`
  * each get their own cluster — extra connections, double-delivery.
- * See ADR 35 §10.
  */
 
 import type { ClusterFactory, ClusterParent } from "@agentick/cluster";

@@ -1,6 +1,6 @@
 /**
  * `ChildProcessTaskExecutor` — the second bundled {@link TaskExecutor}
- * strategy (ADR 68 Build B): run a task in a forked Node child for
+ * strategy: run a task in a forked Node child for
  * **execution isolation** (CPU-heavy / crash-risky work off the main
  * event loop, independently killable) and — because the {@link TaskStore}
  * is app-scoped — survival of the spawning session's close.
@@ -32,8 +32,6 @@
  * `fork` — the executor hardcodes NO `execArgv` / loader. A TS worker
  * under `tsx` passes `{ execArgv: ["--import", "tsx"] }`; a built worker
  * passes nothing. That's the adopter's build concern, not ours.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md §"Executor 2"
  */
 
 import { fork, type ChildProcess, type ForkOptions } from "node:child_process";
@@ -224,12 +222,12 @@ export class ChildProcessTaskExecutor implements TaskExecutor {
   }
 
   /**
-   * Parent-side elicit bridge (ADR 69 T2b). A forked child's `ctx.elicit`
+   * Parent-side elicit bridge. A forked child's `ctx.elicit`
    * can't reach the parent session's inbox directly, so it marshals a
    * serializable INTENT `{method, args}` here. This reconstructs the real
    * live-schema request via the injected sugar — `hooks.buildElicit(
    * hooks.escalate)[method](...args)` — and escalates it IN-RUNTIME
-   * through the EXISTING T1/T2a chain (validation + ancestor interception
+   * through the EXISTING escalation chain (validation + ancestor interception
    * + lineage all apply exactly as for an in-process task; the live schema
    * is fine here because it never crossed IPC). The result (or the typed
    * error the sugar throws on decline/cancel) is marshaled back by
@@ -254,7 +252,7 @@ export class ChildProcessTaskExecutor implements TaskExecutor {
         error: {
           message:
             "no escalation configured for this executor — a child-process task's ctx.elicit " +
-            "requires a session-wired harness (ADR 69)",
+            "requires a session-wired harness",
         },
       });
       return;

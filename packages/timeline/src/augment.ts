@@ -9,14 +9,11 @@
  *   3. `AgentContext.history`        → read-only records, what a render
  *                                       computes from.
  *
- * Per ADR 27 (modular built-ins): foundational and optional harness
- * packages register their slot via TypeScript module augmentation.
+ * Foundational and optional harness packages alike register their slot via TypeScript module augmentation.
  * `@agentick/spec` ships empty seeds for both `HookBridges` and the
  * top-level session slots; each harness adds its own slot here.
  *
  * Loaded as a side effect when anything imports from `@agentick/timeline`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -54,12 +51,12 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `timeline` config slot: `createApp({ timeline })`.
-   * Accepts the ADR-42 dichotomy, no third form: a `defineTimeline(...)`
+   * The top-level `timeline` config slot: `createApp({ timeline })`.
+   * Accepts the declarative-vs-live dichotomy, no third form: a `defineTimeline(...)`
    * DEFINITION (or the identical inline bag) or a LIVE harness instance.
    *
    * Registered here, not in `@agentick/app` — the app package names no
-   * namespace (ADR 27: built-ins are bundled, never privileged). The runtime
+   * namespace (built-ins are bundled, never privileged). The runtime
    * half is the `registerNamespaceSlot("timeline")` side effect below.
    */
   interface NamespaceSlots {

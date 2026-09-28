@@ -15,7 +15,6 @@
  * keeps this a MODULE that AUGMENTS `@agentick/spec` rather than a script that
  * SHADOWS it — do not reduce this file to the `declare module` block alone.
  *
- * @see docs/proposals/v2/materialization-provenance.md §3
  * @see packages/spec/src/data/message-source.ts (the seed, and why the grammar is
  *   a keyed bag rather than a `kind` union)
  */

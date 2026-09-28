@@ -15,8 +15,6 @@
  * It is a working transport — `listen`/`close` resolve — with the only
  * addition being the recording side-effect. Typed against the
  * `ServerTransport` spec interface, so spec drift breaks it at compile time.
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import { generateId } from "@agentick/runtime";

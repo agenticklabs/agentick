@@ -1,5 +1,5 @@
 /**
- * XML formatter — semantic content as XML elements (ADR 111).
+ * XML formatter — semantic content as XML elements.
  *
  * The formatter decides which element a block or node becomes; `fast-xml-parser`
  * writes the bytes. Escaping is the serializer's, never a call site's, so no

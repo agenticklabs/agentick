@@ -11,8 +11,7 @@
  * Pruning is the whole repair, because pruning is all that is left. Earlier
  * sites can choose a different cut or evict the partner; here the message list
  * IS the request. Turning an unpaired call into something the model can still
- * read is a question about MEANING and belongs to the tree — see
- * `docs/proposals/v2/provider-round-trip.md`.
+ * read is a question about MEANING and belongs to the tree.
  */
 
 import type { LanguageModelMessage, LanguageModelMessagePart } from "@agentick/spec";

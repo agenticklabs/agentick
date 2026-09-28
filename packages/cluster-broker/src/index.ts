@@ -4,14 +4,12 @@
  *
  * Concrete wire packages subclass:
  *
- *   - `@agentick/cluster-net` (Phase 4b/4d) — TCP + Unix socket
- *   - `@agentick/cluster-ws`  (Phase 4e)    — WebSocket
+ *   - `@agentick/cluster-net` — TCP + Unix socket
+ *   - `@agentick/cluster-ws`  — WebSocket
  *
  * External-broker adapters (`@agentick/cluster-redis`, etc.)
  * are PEERS of this package, not children — Redis IS the broker, so
  * it doesn't reuse this plumbing.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §6
  */
 
 // Wire-agnostic primitives — concrete impls subclass these.

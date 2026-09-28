@@ -10,7 +10,6 @@
  * a builder here returns everything it found. Another wire with a different
  * limit trims to its own; a programmatic caller gets the whole answer.
  *
- * @see docs/proposals/v2/completions.md §4
  * @verifiedBy packages/completions/src/__tests__/builders.spec.ts
  */
 

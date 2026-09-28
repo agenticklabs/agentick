@@ -4,8 +4,6 @@
  * Outcomes are the terminal verdicts of commands. Verdicts are the
  * responses lifecycle handlers / middleware return when participating
  * in a `before`-phase boundary.
- *
- * @see docs/proposals/v2/blueprint/01-harness-principle.md §Outcome vocabulary
  */
 
 /**
@@ -34,8 +32,6 @@ export type CommandOutcome =
  *
  * First veto wins. First replace wins. Deferreds merge by earliest
  * retry. Multiple proceeds collapse to one.
- *
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md §Verdict merge
  */
 export type HandlerVerdict<R = unknown> =
   | { readonly kind: "proceed" }
@@ -62,7 +58,7 @@ export type TerminalEvent<R = unknown, E = unknown> =
 /**
  * Scope at which a lifecycle handler or middleware is registered.
  *
- * Ordering rule per `01-harness-principle.md`:
+ * Ordering rule:
  *   before phase   — global → app → session (outer wraps inner)
  *   terminal phase — session → app → global (inner completes first)
  */

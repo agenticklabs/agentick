@@ -3,9 +3,6 @@
  *
  * `[PLACEHOLDER]` capabilities synthesized from v1's `ContextUpdateEvent`
  * fields (`packages/shared/src/streaming.ts`). Sign-off needed.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §ExecutionTarget
- * @see docs/proposals/v2/blueprint/06-executor-harness.md
  */
 
 import type { MediaSource } from "./content-blocks.js";
@@ -160,7 +157,7 @@ export interface ExecutionTarget {
   readonly providerOptions?: ProviderOptions;
   /**
    * Self-described pricing (USD/MTok) — the adapter is the authority
-   * on its own model's economics (#186). Consumers resolve
+   * on its own model's economics. Consumers resolve
    * adopter-table > target.pricing > seed. Shape defined in
    * `@agentick/model` (ModelPricing); carried structurally here.
    */
@@ -169,7 +166,7 @@ export interface ExecutionTarget {
     readonly outputPerMTok: number;
     readonly cachedInputPerMTok?: number;
     readonly cacheWritePerMTok?: number;
-    /** Per generated image — the `image-model` family's rate (ADR 105). */
+    /** Per generated image — the `image-model` family's rate. */
     readonly perImage?: number;
     /** Per million input tokens embedded — the `embedding-model` family's rate. */
     readonly embeddingPerMTok?: number;
@@ -185,8 +182,6 @@ export interface ExecutionTarget {
    * through the model cascade with no extra plumbing.
    *
    * An app-level `CostResolver` wins over this when it returns a value.
-   *
-   * @see docs/proposals/v2/usage-cost.md
    */
   readonly rates?: import("./usage-cost.js").RateCard;
   /**

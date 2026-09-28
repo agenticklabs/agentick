@@ -119,7 +119,7 @@ calling `inbound`.
 
 By default a connector's sessions belong to the trusted host. When events come
 _from your users_, authenticate them yourself and pass the result — the session
-then opens through the gateway's identity door (ADR 100): the authorizer, your
+then opens through the gateway's identity door: the authorizer, your
 `onBeforeWire…` policy hooks, and the owning-principal stamp all run exactly as
 they would for a network request.
 
@@ -229,7 +229,7 @@ gateway.guard({
 
 A vetoed inbound never reaches the app, and the veto is journaled like every
 other outcome. (`onBeforeConnectorsInbound` / `onAfterConnectorsDeliver` hooks
-exist too — the full ADR 80 surface.)
+exist too — the full command-hook surface.)
 
 ## Replies that need a human
 
@@ -317,7 +317,7 @@ gateway.connectors.get("telegram")?.deliver({
   a `gateway.guard()` on `connectors:inbound`, where the rest of your policy
   already lives.
 - **Per-message actor stamping** (a second user speaking mid-session) waits on
-  interceptIngress (#302); `identity` covers the session-opening half today.
+  ingress interception; `identity` covers the session-opening half today.
 - **No model-facing send tool, deliberately.** A `send_via_connector` tool
   would let a model in one session write into another session's external
   conversation while that session's transcript records nothing — the channel
@@ -326,5 +326,3 @@ gateway.connectors.get("telegram")?.deliver({
   flows out through the connector's own outbound, transcript intact. The
   registry's `deliver` is host-facing on purpose: notifications, not
   conversational acts.
-
-_ADR 58 (connectors) · ADR 100 (the identity door) · ADR 104 (the gateway built-in)_

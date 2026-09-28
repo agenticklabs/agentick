@@ -3,24 +3,23 @@
  * `SandboxHandle` produced by a `SandboxProvider`.
  *
  * All eight verbs (exec/read-file/write-file/edit-file/add-mount/
- * remove-mount/list-mounts/destroy) are declared commands (ADR 51,
- * `this.command()` in the constructor): each runs through
+ * remove-mount/list-mounts/destroy) are declared commands
+ * (`this.command()` in the constructor): each runs through
  * `runOperation` with canonical naming (`sandbox:command:<rest>`) and
  * the standard phase contract (`requested → before → terminal`), and
  * the same verbs are inbox-addressable over `sandbox:{sandboxId}`
  * (`"sandbox:exec"`, `"sandbox:read-file"`, …) with zero routing code.
  * All sandbox inputs are pure data, so no operation stays hand-built
- * under the ADR 51 §1.2 signal-form doctrine.
+ * under the signal-form doctrine.
  *
  * There is deliberately no `stat` / `readdir` verb: `bash` (`exec`)
  * subsumes listing + metadata. The v1 fakes (fabricated `stat` mtime,
  * `ls`-parsed `readdir` labelling every entry a file) are DELETED, not
- * rebuilt — a lying primitive is worse than an absent one (ADR 59).
+ * rebuilt — a lying primitive is worse than an absent one.
  * `exec` streams live output: the provider's `onOutput` callback is
- * bridged to the `sandbox:command:exec` `delta` phase (#219).
+ * bridged to the `sandbox:command:exec` `delta` phase.
  *
- * MOUNTS, by contrast, ARE real verbs (ADR 59, superseding the
- * create-time-only draft): mounting a host directory is a host-side
+ * MOUNTS, by contrast, ARE real verbs: mounting a host directory is a host-side
  * privileged op the sandboxed process can't reach through `bash`. They
  * are capability-tiered on the handle (a provider that can't remount a
  * running instance throws `SandboxUnsupportedError`) and gated by the
@@ -36,10 +35,6 @@
  * `hints.kind: "sandbox_permission"`; the reply is validated against
  * `SANDBOX_PERMISSION_REPLY_SCHEMA`. Decisions matching the
  * `*-session*` variants are remembered on the session ACL.
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  */
 
 import { omitUndefined } from "@agentick/utils";
@@ -152,7 +147,7 @@ export interface SandboxHarnessOptions {
 
 export type SandboxStatus = "creating" | "ready" | "degraded" | "failed" | "destroyed";
 
-/** Public shape of a declared command (ADR 51) as stored on the harness. */
+/** Public shape of a declared command as stored on the harness. */
 type Cmd<I, R> = (input: I) => Promise<R>;
 
 export class SandboxHarness extends BaseHarness<"sandbox"> {
@@ -173,7 +168,7 @@ export class SandboxHarness extends BaseHarness<"sandbox"> {
    * `remove-mount`. Mirrors `ResourcesHarness.subscribeAll`: a
    * plain notifier is the idiomatic "a mutation happened" seam (the raw
    * bus is a heavier `Stream` substrate for audit/observability). A
-   * consumer subscribes to re-pull mount topology on change (ADR 65).
+   * consumer subscribes to re-pull mount topology on change.
    */
   private readonly mountsNotifier: Notifier = createNotifier();
 
@@ -354,8 +349,8 @@ export class SandboxHarness extends BaseHarness<"sandbox"> {
    * successful `add-mount` / `remove-mount`. Returns an `Unsubscribe`.
    * Fire-and-forget fan-out (a throwing listener cannot corrupt siblings).
    *
-   * This is the "mounts changed" seam the roots↔MCP adapter binds to
-   * (ADR 65). It is deliberately NOT the raw event bus: like
+   * This is the "mounts changed" seam the roots↔MCP adapter binds to.
+   * It is deliberately NOT the raw event bus: like
    * `ResourcesHarness.subscribeAll`, a notifier is the right
    * altitude for "a declaration changed" — the bus stays the audit/
    * observability substrate.

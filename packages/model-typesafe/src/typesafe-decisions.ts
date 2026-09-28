@@ -1,6 +1,6 @@
 /**
- * `typesafe.decisions()` — TypeSafe.ai's System One as a DecisionModelAdapter
- * (ADR 112). The wire is `POST /v1/systemone`: a state, a map of typed
+ * `typesafe.decisions()` — TypeSafe.ai's System One as a DecisionModelAdapter.
+ * The wire is `POST /v1/systemone`: a state, a map of typed
  * questions, and typed answers back. The mapping is near-identity; what the
  * adapter adds is the SDK client, the error map, and the target record.
  */

@@ -49,7 +49,7 @@ Nothing about the entries changed. The wrapping, the label, the separator — al
 
 ## Sections
 
-A `<Section>` never reaches `formatTree`, because a section is not an entry — it is content inside a message (ADR 94). The compiler emits the section's STRUCTURE as a `sectionNode` sidecar (`sectionBlock`); the formatter lowers it. Every formatter built with `createFormatter` does this before its own `render` runs, so the dialect in scope is the dialect the section reads in:
+A `<Section>` never reaches `formatTree`, because a section is not an entry — it is content inside a message. The compiler emits the section's STRUCTURE as a `sectionNode` sidecar (`sectionBlock`); the formatter lowers it. Every formatter built with `createFormatter` does this before its own `render` runs, so the dialect in scope is the dialect the section reads in:
 
 ```ts
 import { markdownFormatter, sectionBlock, xmlFormatter } from "@agentick/formatters";

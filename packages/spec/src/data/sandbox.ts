@@ -7,16 +7,13 @@
  * they live in the base package `@agentick/sandbox` (`contract.ts`)
  * alongside the harness/bridge impl, mirroring `LanguageModelAdapter` in
  * `@agentick/model`. The split test is "is it serialized across the
- * inbox/wire?" (ADR 59).
+ * inbox/wire?".
  *
  * These shapes let any compiler (React, Angular, Vue) integrate
  * sandboxes via the `SandboxBridge` without depending on v1's component
  * runtime. Provider adapters (`@agentick/sandbox-local`,
  * `@agentick/sandbox-docker`, …) dep the base and implement its provider
  * contract.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md
  */
 
 // ============================================================================
@@ -30,7 +27,7 @@ export interface SandboxExecOptions {
   readonly signal?: AbortSignal;
   readonly stdin?: string;
   /**
-   * Live output callback (#219). The provider invokes it for each
+   * Live output callback. The provider invokes it for each
    * stdout/stderr chunk as the command runs; the harness wires this to
    * forward chunks onto the `sandbox:command:exec` `delta` phase
    * ({@link SandboxExecDelta}) so subscribers can tail output. Providers
@@ -72,7 +69,7 @@ export interface SandboxPermissions {
    *   - `true` — allow all
    *   - `NetworkRule[]` — evaluated in order, first match wins, default deny
    *
-   * The rule matcher + egress proxy are provider-side (ADR 59: the pure
+   * The rule matcher + egress proxy are provider-side (the pure
    * matcher ships from `@agentick/sandbox` (base), the local HTTP
    * proxy from `@agentick/sandbox-local`, docker enforces via `NetworkMode`).
    * These are the shared wire types only.

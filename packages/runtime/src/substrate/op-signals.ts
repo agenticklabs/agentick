@@ -1,6 +1,5 @@
 /**
- * Operation control-signals + interceptor-kind tagging
- * (ADR 83).
+ * Operation control-signals + interceptor-kind tagging.
  *
  * THE COLLAPSE: the verdict guard is a strictly-weaker special case of the
  * universal `Middleware` interceptor — before-only, short-circuit-only. This

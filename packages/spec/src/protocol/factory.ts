@@ -1,5 +1,5 @@
 /**
- * Factory primitive — ADR 31.
+ * Factory primitive.
  *
  * Adopters supply substrate and harness slots to a parent harness
  * either as an INSTANCE (shared across children) or as a FACTORY
@@ -14,10 +14,9 @@
  * registration), and construction input (`parent.input` /
  * `parent.metadata`). Factories needing runtime context must compose
  * inside `Effect.gen` and `yield* getContext` — the per-construction
- * `parent.runtimeContext()` accessor was removed in #294 because the
- * sync `readContext()` inside a constructor cannot see the outer
- * fiber's FiberRef (the runSync gap). See ADR 45 for the propagation
- * model.
+ * `parent.runtimeContext()` accessor was removed because the sync
+ * `readContext()` inside a constructor cannot see the outer fiber's
+ * FiberRef (the runSync gap).
  *
  * The discrimination at the slot is `typeof slot === "function"`:
  * substrate primitives and harness protocols are all object
@@ -27,8 +26,6 @@
  * Per-resource factory aliases (`EventBusFactory`, etc.) live next to
  * their resource interfaces and are plain type aliases over this
  * shape.
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
  */
 
 import type { Effect } from "effect";
@@ -45,11 +42,9 @@ import type { Effect } from "effect";
  *    `RuntimeContextRef` for fiber-tracked context, yield
  *    `Effect.acquireRelease` for automatic teardown
  *
- * Sync/Promise factories cannot read the parent fiber's runtime
- * context — the sync escape hatch `readContext()` returns
- * `EMPTY_CONTEXT` from inside a fresh `Effect.runSync` fiber (see ADR
- * 45 + #294). Factories needing context return Effect and `yield*
- * getContext` from `@agentick/runtime`.
+ * Sync/Promise factories cannot read the parent fiber's runtime context — the sync escape hatch
+ * `readContext()` returns `EMPTY_CONTEXT` from inside a fresh `Effect.runSync` fiber. Factories
+ * needing context return Effect and `yield* getContext` from `@agentick/runtime`.
  *
  * Cleanup registration: `parent.onClose(h)` registers a teardown that
  * fires when the parent harness closes. LIFO order, error-isolated.

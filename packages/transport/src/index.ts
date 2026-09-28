@@ -17,8 +17,6 @@
  * `@agentick/transport/client`, which is browser-safe. Re-exporting the client
  * surface here would let a browser bundle reach `node:crypto` by importing what
  * looks like the obvious barrel — it did, and it broke a webpack build.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export * from "./server/index.js";

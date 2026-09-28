@@ -4,7 +4,7 @@
  * Re-exports everything from `@agentick/client-core` (the lean,
  * harness-agnostic core) AND side-effect-imports every built-in `/client`
  * subpath, so their session sub-handles self-assemble on the client
- * `SessionHandle` (ADR 87) with no per-harness imports:
+ * `SessionHandle` with no per-harness imports:
  *
  * ```ts
  * import { createClient } from "@agentick/client";
@@ -24,8 +24,6 @@
  * minimal imports and add only the `/client` subpaths they need. At the v2 cut
  * these become `@agentick/client` (this bundle) + `@agentick/client-core`.
  *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md (bundled, not privileged)
- * @see docs/proposals/v2/blueprint/87-client-sub-handles.md
  * @verifiedBy packages/client/src/__tests__/bundle.spec.ts
  */
 

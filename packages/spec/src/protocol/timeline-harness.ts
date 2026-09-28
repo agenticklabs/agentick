@@ -14,7 +14,7 @@
  *
  *   Log         — append-only, the durable record of every entry ever
  *                  appended. The source of truth, durable in the harness's
- *                  own store — its ONLY home (§2.7: no in-memory mirror).
+ *                  own store — its ONLY home (no in-memory mirror).
  *                  Read it through the store / `history`; subscribe to its
  *                  changes via the bus (`surface: "timeline"`,
  *                  `name: "timeline:append"`).
@@ -23,11 +23,8 @@
  *                  `replaceProjection`, can diverge. Subsequent appends
  *                  land at the end of the projection.
  *
- * Per ADR 26 ("Harness as the single shape"), this is a full harness —
- * identity, lifecycle, substrate, inbox addressability, journaled write
- * Operations.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
+ * This is a full harness — identity, lifecycle, substrate, inbox
+ * addressability, journaled write Operations.
  */
 
 import type { Effect } from "effect";
@@ -45,7 +42,7 @@ import type { Unsubscribe } from "./inbox.js";
 // ============================================================================
 
 /**
- * One execution's durable footprint, as coordinates (execution-resume.md §3.4).
+ * One execution's durable footprint, as coordinates.
  * The two-signal detection reads `boundary` (a present boundary means the turn
  * FINISHED — only the record's idle-write was lost; never re-drive); the
  * re-drive seed reads `lastTickIndex`.
@@ -57,8 +54,8 @@ export interface ExecutionCursor {
    */
   readonly lastTickIndex: number;
   /**
-   * The turn boundary's outcome when the execution ended on the record
-   * (ADR 53). Absent = no boundary — an in-flight or crashed turn.
+   * The turn boundary's outcome when the execution ended on the record.
+   * Absent = no boundary — an in-flight or crashed turn.
    */
   readonly boundary?: TurnBoundaryEntry["boundary"]["outcome"];
 }
@@ -107,7 +104,7 @@ export interface TimelineReplaceProjectionInput {
 
 /** Input to {@link TimelineHarnessProtocol.endTurn} — emit the
  *  turn-boundary RECORD (segmentation + turn-aggregate usage).
- *  Load-bearing NOWHERE (ADR 53 §2.3b). */
+ *  Load-bearing NOWHERE. */
 export interface TimelineEndTurnInput {
   readonly executionId: string;
   readonly outcome: "succeeded" | "failed" | "aborted" | "vetoed";
@@ -126,10 +123,8 @@ export interface TimelineEndTurnInput {
    */
   readonly cost?: import("../data/usage-cost.js").CostRollup;
   /**
-   * The target that ran the turn. Present on the concrete harness and on
-   * `TurnBoundaryEntry.boundary` since ADR 53, and missing here the whole
-   * time — this type had already drifted from its one implementation
-   * before cost arrived. Declared now so the drift stops.
+   * The target that ran the turn. Mirrors `TurnBoundaryEntry.boundary` and the
+   * concrete harness.
    */
   readonly target?: {
     readonly provider?: string;
@@ -213,7 +208,7 @@ export interface CompactGenerateResult {
  * shaped the projection last (read by tooling / a later `compact`).
  */
 /**
- * What a trigger knows when it asks whether to fold (ADR 97).
+ * What a trigger knows when it asks whether to fold.
  *
  * `usedTokens` is the provider's number for the whole last request. `estimate`
  * is the locally-measured split, and a strategy that has it should prefer
@@ -272,7 +267,7 @@ export interface CompactResult {
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   CompactHandlerFailed,
   TimelineHydrateFailed,
@@ -285,7 +280,7 @@ export {
 // ============================================================================
 
 /**
- * The Effect-canonical composable surface of the timeline (ADR 77) — the twin
+ * The Effect-canonical composable surface of the timeline — the twin
  * the loop's tick body composes into ITS fiber.
  *
  * This existed nowhere until it was needed for correlation, and its absence was
@@ -316,7 +311,7 @@ export interface TimelineHarnessFx extends HarnessFx {
 
 export interface TimelineHarnessProtocol {
   /**
-   * The Effect-canonical composable surface (ADR 77). Callers already inside a
+   * The Effect-canonical composable surface. Callers already inside a
    * fiber — the loop's tick, the session's applicator — MUST reach through this
    * rather than awaiting the Promise facade, or the operation loses the ambient
    * scope its envelopes are correlated by.
@@ -368,8 +363,8 @@ export interface TimelineHarnessProtocol {
   // ─────────── Sync surface (log — for tooling + custom compactors) ───────────
 
   /**
-   * One execution's durable coordinates — the resume seam
-   * (execution-resume.md §3.4). Coordinates out, never entries: the harness
+   * One execution's durable coordinates — the resume seam.
+   * Coordinates out, never entries: the harness
    * derives them from its own persisted tier, so no consumer scans contents
    * to compute metadata. `undefined` when the log holds nothing for the id.
    */
@@ -399,7 +394,7 @@ export interface TimelineHarnessProtocol {
   append(...entries: TimelineEntry[]): Promise<void>;
 
   /**
-   * Await the durable write-behind barrier (ADR 49). On resolution, every
+   * Await the durable write-behind barrier. On resolution, every
    * entry appended so far is durable in the harness's persisted-tier store.
    * The loop executor awaits this at execution end and `session.close()`
    * awaits it; a no-op under `writePolicy: "through"` (appends are already
@@ -416,7 +411,7 @@ export interface TimelineHarnessProtocol {
    * output; subscribers fire; `lastCompaction` metadata records the
    * strategy's `metadata` as provenance.
    *
-   * No-arg is the **signal form** (ADR 51): it runs the
+   * No-arg is the **signal form**: it runs the
    * construction-bound default strategy (`defineTimeline({ compact })`)
    * — the form that can cross the inbox/wire as a bare verb, because
    * it carries no executable configuration. The explicit argument is
@@ -430,7 +425,7 @@ export interface TimelineHarnessProtocol {
 
   /**
    * Cursored, seq-tagged read of the durable log — the async log-read surface
-   * (§2.7: the log's only home is the store; there is no sync whole-log read).
+   * (the log's only home is the store; there is no sync whole-log read).
    * Flushes the write-behind first so the page reflects every append. Throws
    * when the configured store implements no cursored read.
    */
@@ -444,7 +439,7 @@ export interface TimelineHarnessProtocol {
    * The harness answers the QUESTION rather than handing out the strategy —
    * executable configuration does not leave this harness, and a trigger that
    * held the strategy would also be free to keep its own copy of the threshold,
-   * which is exactly the duplication this replaces (ADR 97). Part of the
+   * which is exactly the duplication this replaces. Part of the
    * protocol so the session's tick-end fold can ask without knowing whether the
    * strategy came from config or from the tree.
    *
@@ -458,12 +453,12 @@ export interface TimelineHarnessProtocol {
    * the construction-bound one (`defineTimeline({ compact })`). Returns an
    * unsubscribe that restores the configured default.
    *
-   * The second door (ADR 97): a strategy is configurable either where the app
+   * The second door: a strategy is configurable either where the app
    * is composed or where the conversation is rendered, resolved
    * **tree > config** — the inner-scope-wins ladder every other layered seam
    * uses.
    *
-   * ADR 56 solves the same problem for models by putting a `modelRef` in the IR
+   * Model selection solves the same problem by putting a `modelRef` in the IR
    * and the live value on a bridge, because the LOOP resolves it and the loop
    * reads the IR. This resolves in the session's tick-end fold, which holds
    * these bridges directly — so the ref, the intrinsic and the collector

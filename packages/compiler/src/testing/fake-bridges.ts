@@ -1,7 +1,7 @@
 /**
  * Mock `HookBridges` for tests across the workspace.
  *
- * Per ADR 27, `@agentick/compiler` (and `@agentick/compiler-react`)
+ * `@agentick/compiler` (and `@agentick/compiler-react`)
  * does NOT depend on any harness package. Tests that need bridges to
  * drive the compiler use these protocol-conforming mocks
  * (lightweight, deps-free).
@@ -17,8 +17,6 @@
  * Adopters writing tests should NOT import from here — they should use
  * `agentick/testing` (which composes real harness stubs from each
  * package's `/testing` subpath).
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { Effect } from "effect";
@@ -329,8 +327,6 @@ export interface FakeBridgesOptions {
  * through real Operations) should NOT use this — they belong in the
  * relevant harness package's `__tests__/integration-with-compiler.spec.tsx`
  * and use real harness stubs from `@agentick/<harness>/testing`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 export function fakeBridges(options: FakeBridgesOptions = {}): HookBridges {
   // `timeline`, `knobs`, `state` are typed onto HookBridges only when

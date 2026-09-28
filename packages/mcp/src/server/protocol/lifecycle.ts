@@ -1,10 +1,7 @@
 /**
  * Capability negotiation — what the server advertises in `initialize`.
  *
- * Harness-driven (per ADR 40 §8): only advertise what's actually
- * wired. For the MVP slice (#171c) this means `tools` only — prompts,
- * resources, elicitation, sampling, tasks land as their projection
- * modules are added in #171d+.
+ * Harness-driven: only advertise what's actually wired.
  *
  * Adopters can opt OUT of an otherwise-advertised capability via
  * `McpServerConfig.capabilities.<name> = false`. Setting `= true`
@@ -71,17 +68,14 @@ export function buildCapabilities(
     out.resources = { listChanged: true, subscribe: true };
   }
 
-  // NOTE: `sampling` and `elicitation` are CLIENT capabilities in MCP,
-  // not server. The server uses them by issuing server-initiated
-  // requests when the CLIENT has advertised support — there's no
-  // server-side capability flag to set here. v2's `wired.elicitation`
-  // / `wired.sampling` track whether the harness can ISSUE those when
-  // appropriate, surfaced through ctx-side APIs. `ctx.elicit` shipped
-  // (#171d); `ctx.sample` never did — sampling issuance is deferred
-  // pending an ADR (see docs/proposals/v2/mcp-parity.md §sampling).
-  // The wire shape stays correct.
+  // NOTE: `sampling` and `elicitation` are CLIENT capabilities in MCP, not server. The server
+  // uses them by issuing server-initiated requests when the CLIENT has advertised support —
+  // there's no server-side capability flag to set here. v2's `wired.elicitation` /
+  // `wired.sampling` track whether the harness can ISSUE those when appropriate, surfaced
+  // through ctx-side APIs. `ctx.elicit` shipped; `ctx.sample` never did — sampling issuance is
+  // deferred pending a design decision. The wire shape stays correct.
 
-  // Tasks (#171d.3) — advertise server-side tasks capability when at
+  // Tasks — advertise server-side tasks capability when at
   // least one tool declares taskSupport: "required" | "supported". The
   // SDK's `assertRequestHandlerCapability` check (tasks/get + friends)
   // requires this key be present on the server. Pattern B clients gate

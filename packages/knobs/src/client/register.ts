@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.knobs` to the client `SessionHandle`.
+ * Contribute `session.knobs` to the client `SessionHandle`.
  *
  * Importing `@agentick/knobs/client` both TYPES the slot (`declare module`)
  * and REGISTERS the runtime factory, so `client.session(id).knobs` self-assembles

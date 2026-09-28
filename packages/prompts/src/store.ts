@@ -1,6 +1,6 @@
 /**
- * Prompt store — durable backing for the prompts library (data-layer plan §6-C,
- * Phase 5 "the definition-library archetype", first **augmented instance**).
+ * Prompt store — durable backing for the prompts library (the
+ * definition-library archetype's first **augmented instance**).
  *
  * The store holds the **serializable slice** of a prompt — a
  * {@link PromptDeclarationRecord} (`name` / `description` / `arguments` /
@@ -16,8 +16,6 @@
  * `matchQuery` uses. Unlike skills, the prompts harness has no `search()` — its
  * `list()` enumerates everything — so this predicate is store-side only (async
  * `list(query)`: durable adapters, cross-process reads).
- *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  */
 
 import type {

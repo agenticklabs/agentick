@@ -1,6 +1,5 @@
 /**
- * `SubscriptionsHarness` — subscription dispatch as an OPERATION (ADR 92
- * Family 1 §2).
+ * `SubscriptionsHarness` — subscription dispatch as an OPERATION.
  *
  * A cron tick, a webhook POST, a bus event: each is *ingress*. Before this
  * harness, a driver reached into {@link SubscriptionBridge.dispatch} and the
@@ -14,16 +13,13 @@
  * contract: `requested` → guard/middleware/hook cascade → `terminal`, with
  * `requested` + `terminal` PERSISTED under the default journaling policy.
  *
- * **Signal form (ADR 51 §1.2).** The command input is serializable data only —
+ * **Signal form.** The command input is serializable data only —
  * `{ id, sessionId, event, metadata }`. The handler FUNCTION is not an input;
  * the harness holds a construction-bound lookup into the bridge's live registry
  * ({@link SubscriptionBridge.invoker}) and reconstructs the invocation from the
  * signal. That is what makes the verb genuinely inbox-addressable: a message of
  * type `subscriptions:dispatch` fires the subscription with no closure in play,
  * through the identical body an in-process driver drives.
- *
- * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md §1.2
  */
 
 import { Effect } from "effect";
@@ -74,7 +70,7 @@ export interface SubscriptionsHarnessOptions extends BaseHarnessOptions<unknown,
   /**
    * CONSTRUCTION-BOUND lookup into the live subscription registry — in
    * practice `(id) => bridge.invoker(id)`. The seam that keeps the declared
-   * command's input data-only (ADR 51 §1.2): the op body resolves the bound
+   * command's input data-only: the op body resolves the bound
    * handler from the id it was given rather than receiving a function.
    *
    * Resolved per fire, so a re-declaration between admission and execution runs
@@ -84,13 +80,13 @@ export interface SubscriptionsHarnessOptions extends BaseHarnessOptions<unknown,
    */
   readonly resolveInvoker: (id: string) => SubscriptionInvoker | undefined;
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83) — the parent
+   * Resolved interceptor snapshot — the parent
    * scope's interceptors, folded in at construction so app-scope guards wrap
    * subscription fires. Defaults to `[]`.
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness. Keeps inheritance
+   * LIVE interceptor parent — the AppHarness. Keeps inheritance
    * live so a LATER `app.guard()` reaches this harness's ops, not just the
    * construction snapshot.
    */
@@ -109,7 +105,7 @@ export class SubscriptionsHarness extends BaseHarness<"subscriptions"> {
   }
 
   /**
-   * The declared verb (ADR 51) — `subscriptions:dispatch`, op name
+   * The declared verb — `subscriptions:dispatch`, op name
    * `subscriptions:command:dispatch`. Public because it is the wire/inbox
    * shape of a fire: hand it the signal and the subscription runs, guards and
    * journal included.

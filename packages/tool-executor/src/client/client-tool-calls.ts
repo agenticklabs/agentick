@@ -1,8 +1,7 @@
 /**
  * Client-side client-tool CALL resource handle — the far side of the
  * `session:channel:tool_call` request channel plus the client-tool wire commands,
- * on the unified `ClientHandle` contract (B2 slice 3,
- * `docs/proposals/v2/client-handles.md`).
+ * on the unified `ClientHandle` contract.
  *
  * `clientToolCallsHandle` folds the tool-call channel into the set of PENDING
  * client-handled calls and presents them as ITEM HANDLES: `list()` returns
@@ -20,8 +19,8 @@
  *     PENDING (correlated) calls, `get(correlationId)`.
  *   - {@link Respondable} — `respond(correlationId, result)`, the by-id escape
  *     hatch. Replying removes the call from `list()`.
- *   - WRITE + control verbs (Ryan's Q1a — the loose session functions folded onto
- *     the handle): `set(declarations)` (declare this client's tool set over
+ *   - WRITE + control verbs (the loose session functions folded onto the
+ *     handle): `set(declarations)` (declare this client's tool set over
  *     `session/set_client_tools`), `route(handlers, opts?)` (the ergonomic router:
  *     dispatch each inbound call to a handler, auto-respond), `confirm(policy)`
  *     (approve/deny/predicate over `tool_confirmation` elicitations).
@@ -29,10 +28,10 @@
  * Fire-and-forget calls (a stage-1 non-`requiresResponse` tool, relayed with NO
  * correlationId) are NOT pending — nothing responds to them — so they never enter
  * `list()`. They DO reach `route`'s dispatch (the internal frame tap, surviving
- * only inside the fold — client-handles §3): the router runs the handler for its
+ * only inside the fold): the router runs the handler for its
  * side-effect and skips the respond.
  *
- * Async iteration is REMOVED (principle #4 — no handle is `AsyncIterable`). The
+ * Async iteration is REMOVED (no handle is `AsyncIterable`). The
  * frame feed survives only internally, feeding the fold and `route`.
  *
  * @verifiedBy packages/tool-executor/src/__tests__/client-tool-router.spec.ts

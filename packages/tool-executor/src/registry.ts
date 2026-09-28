@@ -12,8 +12,6 @@
  * binding is a no-op. Re-registering a DIFFERENT shape under the same
  * binding throws `ToolAlreadyRegistered`. Registering the same name
  * under a DIFFERENT binding just adds a sibling entry.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md §Tool registry
  */
 
 import type {
@@ -224,8 +222,7 @@ export class InMemoryToolRegistry {
    * registration for that name was added, EXCEPT that
    * EXECUTION-scoped winners are stably partitioned to the TAIL
    * (after every non-execution winner). This is the prefix-cache
-   * ordering guarantee (three-audiences-plan §B2 "prefix-cache
-   * interaction"): tools serialize at the head of the provider prompt,
+   * ordering guarantee: tools serialize at the head of the provider prompt,
    * so a per-execution tool binding is a prefix perturbation. Keeping
    * the stable tree/compiler/session tools at the HEAD and the
    * per-execution bindings at the TAIL means an Anthropic cache

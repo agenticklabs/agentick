@@ -1,15 +1,14 @@
 /**
- * `postgresTaskStore` — Postgres {@link TaskStore} adapter (ADR 68 pg
- * tier, the flexible **cloud pole**). The durable backing that unlocks
+ * `postgresTaskStore` — Postgres {@link TaskStore} adapter (the
+ * flexible **cloud pole**). The durable backing that unlocks
  * cross-app-restart task resume: task records outlive the process, so a
  * fresh {@link import("@agentick/tasks").TasksHarness} over the same
  * table hydrates prior records and — for a `working` record whose
  * in-process fiber died with the old process — marks it `interrupted` for
  * real (a no-op with the in-memory store, which is same-process).
  *
- * Per ADR 49's "NO `define*` helper" amendment, this follows the
- * `postgresTimelineStore` / `CredentialsStore` precedent exactly — a
- * factory returning an object that `implements TaskStore` DIRECTLY. No
+ * No `define*` helper: this follows the `postgresTimelineStore` /
+ * `CredentialsStore` precedent exactly — a factory returning an object that `implements TaskStore` DIRECTLY. No
  * intermediate wrapper.
  *
  * ## Record vs. projections
@@ -32,9 +31,6 @@
  * only ever writes it (the record's `updatedAt` also rides inside the
  * `payload` jsonb, which is what reads use), so no read-side `Number`
  * coercion is needed here.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  */
 
 import type { Pool as PgPool } from "pg";

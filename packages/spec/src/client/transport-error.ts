@@ -5,8 +5,6 @@
  * Distinct from `JsonRpcError` (which is a wire-level error structure
  * inside a response envelope). `TransportError` is the JS-level error
  * type thrown / returned when transport operations fail.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { JsonRpcError } from "../wire/json-rpc.js";

@@ -1,7 +1,7 @@
 /**
  * `@agentick/spec/errors` — v2 typed-error infrastructure.
  *
- * Foundation for ADR 41. This barrel exports:
+ * This barrel exports:
  *
  *   - `AgentickError` (abstract root + `SerializedAgentickError` wire
  *     shape + `isAgentickError` predicate)
@@ -15,8 +15,6 @@
  * leaf classes) land in subsequent commits and re-export from this
  * barrel. This commit lands the base machinery only — no consumer
  * package's error types have been migrated yet.
- *
- * @see docs/proposals/v2/blueprint/41-error-hierarchy.md
  */
 
 export {

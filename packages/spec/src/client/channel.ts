@@ -1,5 +1,5 @@
 /**
- * Client channel-view types (ADR 33) — the config a `channelView` folds with
+ * Client channel-view types — the config a `channelView` folds with
  * and the live reduced view it returns. Defined in spec so they can type BOTH
  * the `ClientProtocol.channelView` instance method AND the tree-shakeable
  * `channelView(client, …)` free function in `@agentick/client-core` — one set
@@ -11,8 +11,6 @@
  * folds every frame onto held state. These types carry only the fold contract;
  * they know nothing of knobs, tasks, JSON-Patch, or snapshots — that lives in
  * the reducer the typed façades (`knobsStateView`, `taskStatusView`) supply.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import type { Unsubscribe } from "../protocol/inbox.js";

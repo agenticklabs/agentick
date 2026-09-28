@@ -2,7 +2,7 @@
  * `withResources()` — `SessionExtension` factory.
  *
  * The AppHarness constructs the per-session {@link ResourcesHarness}
- * BEFORE session-extension installs run (single-construction-site, #159)
+ * BEFORE session-extension installs run (single-construction-site)
  * and exposes it on `installer.resources` + `bridges.resources` +
  * `ctx.resource`. `withResources()` therefore does NOT construct a
  * harness; constructing one against the same substrate would collide on
@@ -21,10 +21,6 @@
  *
  * Lifecycle (`close`, `ready`) is owned by the AppHarness, NOT by this
  * extension. Don't register `onClose(() => harness.close())` here.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { SessionExtension, SessionInstaller } from "@agentick/spec";

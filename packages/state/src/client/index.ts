@@ -1,6 +1,6 @@
 /**
  * `@agentick/state/client` — the client-side projection of the session
- * state stash (ADR 87). The wire twin of the server `session.state`.
+ * state stash. The wire twin of the server `session.state`.
  *
  * RPC-backed: `list()`/`get()` read a local snapshot polled from `state/list`
  * (eager seed + re-poll after each mutation), and the verbs ride the `state/*`

@@ -1,5 +1,5 @@
 /**
- * `LanguageModelExecutor<TRaw, TChunk>` — THE executor harness (ADR 52).
+ * `LanguageModelExecutor<TRaw, TChunk>` — THE executor harness.
  *
  * One final class: `BaseHarness<"model">` (substrate phase contract,
  * FiberRef scope, OTel spans, lazy delta emission) plus the entire
@@ -24,8 +24,6 @@
  * `openStream`, `mapChunk`, `reconstructRaw`, `normalize`, plus the
  * optional quirk hooks (`postProcessForNormalize`, `adapterTransforms`,
  * `isAbortError`, ...). See `language-model-adapter.ts`.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import { omitUndefined } from "@agentick/utils";
@@ -178,8 +176,8 @@ declare module "@agentick/runtime" {
 const STREAM_QUEUE_CAPACITY = 64;
 
 /**
- * The per-call context for the nested `model:provider-request` command
- * (ADR 52 amendment 2026-07-22). `generateBody` sets it with
+ * The per-call context for the nested `model:provider-request` command.
+ * `generateBody` sets it with
  * `FiberRef.locally` immediately around the in-fiber
  * `modelProviderRequest.fx(...)` call; the command body reads it via
  * {@link readProviderCall}. FiberRef (not command `input`) because the
@@ -196,10 +194,10 @@ const ProviderCallRef = FiberRef.unsafeMake<ProviderRequestCall | undefined>(und
 // ============================================================================
 
 export interface LanguageModelExecutorOptions<TRaw = unknown, TChunk = unknown> {
-  /** The provider-normalization part (ADR 52). */
+  /** The provider-normalization part. */
   readonly adapter: LanguageModelAdapter<TRaw, TChunk>;
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * app's resolved interceptors (guards, `.use` transforms, AND declarative
    * `createApp({ hooks })` adapted to op-scoped middleware), folded in at
    * construction and forwarded to {@link BaseHarness}. App-shared spine, so this
@@ -208,7 +206,7 @@ export interface LanguageModelExecutorOptions<TRaw = unknown, TChunk = unknown> 
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4). The app passes `interceptorParent: this`
+   * LIVE interceptor parent. The app passes `interceptorParent: this`
    * alongside the snapshot so a LATER `app.use()` / `app.guard()` / `app.hook()`
    * reaches this app-shared spine harness too. Forwarded to {@link BaseHarness}.
    */
@@ -221,7 +219,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
 {
   readonly family = "language-model" as const;
 
-  /** The provider-normalization part (ADR 52). */
+  /** The provider-normalization part. */
   private readonly adapter: LanguageModelAdapter<TRaw, TChunk>;
 
   /** Self-described target — delegated to the adapter. */
@@ -243,7 +241,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
   private readonly lifecycle = new ExecutorLifecycle();
 
   /**
-   * The command-ified provider call (ADR 89 §1). `model:generate` is the
+   * The command-ified provider call. `model:generate` is the
    * non-streaming call; `model:generate_stream` the streaming (loop-default)
    * call. Declaring them via `this.command` / `this.commandStream` mints
    * `onBefore/AfterModelGenerate[Stream]` + `guardGenerate` + journaling on the
@@ -262,7 +260,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
   >;
 
   /**
-   * The nested provider-SDK call (ADR 52 amendment 2026-07-22). `input` is
+   * The nested provider-SDK call. `input` is
    * the provider-NATIVE request `prepareRequest` produced (typed `unknown` —
    * the concrete `TRequest` is the adapter's private business); the command's
    * OWN chunk sink emits RAW `TChunk`s (so `onModelProviderRequestChunk`
@@ -663,7 +661,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
    * Adds the GenAI-semconv model identity (`gen_ai.request.model` /
    * `gen_ai.system`, verbatim — NOT whitelabeled) to the base identity ids on
    * the model-call spans (`generate` / `generate_stream` / `run`). Target-derived
-   * and always-on (ADR 78 identity seam); token usage + cost stay switch-gated in
+   * and always-on (the identity seam); token usage + cost stay switch-gated in
    * the app's telemetry defaults (result-derived + rate-card policy).
    */
   protected override spanAttributes(
@@ -767,13 +765,13 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
   }
 
   /**
-   * The Effect-canonical `.fx` surface (ADR 77, the dual-typed edge). The
+   * The Effect-canonical `.fx` surface (the dual-typed edge). The
    * loop executor reaches `executor.fx.run(...)` to compose a tick into
    * one fiber tree; the plain `executor.run(...)` Promise below is the
    * derived facade (`runHarnessProtocol` at the boundary). Both drive the
    * SAME Operation — `fx.run` is `run` minus the terminal `runPromise`.
    *
-   * Stage 3 + ADR 89 §1: `project` / `normalize` are twinned (the loop's
+   * `project` / `normalize` are twinned (the loop's
    * streaming path composes project → executeStream → normalize in one fiber).
    * `executeStream` routes to the `model:generate_stream` command's `.fx`
    * sink-fold twin — so the loop's per-tick model call rides that command's
@@ -863,8 +861,8 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
   // ──────────────────────────────────────────────────────────────────
 
   /**
-   * The `model:generate[_stream]` command body (ADR 89 §1) — now THIN
-   * (ADR 52 amendment 2026-07-22). Runs INSIDE the command's `runOperation`
+   * The `model:generate[_stream]` command body — now THIN.
+   * Runs INSIDE the command's `runOperation`
    * cascade, so the ambient {@link RuntimeContext} carries this op's
    * `opId` / `parentOpId` / scope. It (1) rebuilds the {@link Operation} shape
    * the in-flight delta emission needs from that ambient scope, (2) runs the
@@ -977,7 +975,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
   }
 
   /**
-   * The `model:provider-request` command body (ADR 52 amendment 2026-07-22) —
+   * The `model:provider-request` command body —
    * the actual SDK round trip, wrapped in its own operation so the boundary
    * hooks fire on the wire call: `request` arrives already
    * `onBeforeModelProviderRequest`-transformed; the returned `TRaw` is what
@@ -1356,7 +1354,7 @@ export function mergeSignals(caller: AbortSignal | undefined, internal: AbortSig
 /**
  * Deterministic model-op id per (executionId, tickId) so a re-driven tick's
  * model turn keys identically and `lookupTerminal` short-circuits it —
- * memoize-and-re-drive (ADR 109). Random only when there is no tick (off-loop).
+ * memoize-and-re-drive. Random only when there is no tick (off-loop).
  */
 function modelOpId(
   name: string,

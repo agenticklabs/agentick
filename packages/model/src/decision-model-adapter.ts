@@ -1,6 +1,6 @@
 /**
- * `defineDecisionModelAdapter` — the decision-model family's adapter constructor
- * (ADR 112). A provider writes the wire call; this supplies the framing every
+ * `defineDecisionModelAdapter` — the decision-model family's adapter constructor.
+ * A provider writes the wire call; this supplies the framing every
  * provider would otherwise repeat: `specVersion`, the answers as one `json`
  * block on `output` so the result renders without knowing the family, usage as
  * reported, and the resolved model id on `finishMetadata`.

@@ -17,7 +17,7 @@
  *
  * The once-loose session slots (`setClientTools`, `routeClientTools`,
  * `confirmClientTools`) are GONE — folded onto the handle as `.set`/`.route`/
- * `.confirm` (Ryan's Q1a, pre-1.0, no deprecation). `respondToToolCall` survives
+ * `.confirm`. `respondToToolCall` survives
  * as the by-id escape-hatch free function (twin of `respondToElicitation`), for
  * code holding a bare `correlationId` outside the handle's pending set.
  *

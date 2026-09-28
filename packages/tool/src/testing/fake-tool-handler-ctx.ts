@@ -71,7 +71,7 @@ const fakeRunner: ToolHandlerCtx["runner"] = {
  * in-process shape with all optional substrate primitives left
  * undefined. Pass `transport: "mcp"` + `mcp: {...}` overrides for
  * MCP-side fixtures; the resulting ctx is structurally identical to
- * `McpRequestContext` (per ADR 43, that's a type alias of
+ * `McpRequestContext` (a type alias of
  * `ToolHandlerCtx & { transport: "mcp"; mcp: McpRequestExtras }`).
  *
  * The `emit` default is a no-op; override to spy in tests that care.

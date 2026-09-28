@@ -25,9 +25,6 @@
  * Terminology: "wire" here means the Agentick CLIENT↔GATEWAY wire.
  * NOT to be confused with the MCP protocol (a separate layer that
  * `McpClientHarness` speaks to external MCP servers).
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import { WireExtensionDefinitionError } from "../errors/remaining.js";
@@ -57,22 +54,22 @@ import type { WireNotificationMethod, WireNotificationParams } from "./notificat
  * gateway's default policy if absent from an extension's `auth` map.
  *
  * The `scope` label is opaque to the framework — the gateway's
- * `AuthSource` (per ADR 33) decides what scopes mean. Adopters wire
+ * `AuthSource` decides what scopes mean. Adopters wire
  * their authorization model into the AuthSource; this declaration is
  * the seam where per-method policy lives.
  */
 export interface WireMethodAuth {
   /**
    * Whether the authorizer POLICY gates this method. `true` (or an absent
-   * `auth` entry) → gated by the verb-derived scope (`a/b` → `a:b`, ADR 51
-   * §3.3). `false` → OPEN: the policy is skipped (rare — for methods with no
+   * `auth` entry) → gated by the verb-derived scope (`a/b` → `a:b`).
+   * `false` → OPEN: the policy is skipped (rare — for methods with no
    * gated dynamic-lane counterpart). Open does NOT waive the target session's
-   * structural `requiredScopes` ceiling — that is un-waivable (#199).
+   * structural `requiredScopes` ceiling — that is un-waivable.
    */
   readonly required: boolean;
   /**
    * Optional role label, checked **additively** — required ON TOP of the
-   * verb-derived scope, never in place of it (ADR 51 §3.3 anti-bypass: a
+   * verb-derived scope, never in place of it (anti-bypass: a
    * porcelain method's authz label is its verb name and cannot be relabeled to
    * reach a verb the plumbing lane would deny; an additive role can only
    * tighten). So `{ scope: "admin" }` on `x/verb` requires BOTH `x:verb` AND
@@ -89,7 +86,7 @@ export interface WireMethodAuth {
 
 /**
  * A bare wire-method handler — typed params in, typed result out. The
- * shorthand arm of the ADR-42 method dichotomy: a method entry that is JUST a
+ * shorthand arm of the method dichotomy: a method entry that is JUST a
  * function needs nothing more.
  */
 export type WireMethodHandler<K extends WireMethod> = (
@@ -98,7 +95,7 @@ export type WireMethodHandler<K extends WireMethod> = (
 ) => Promise<WireResult<K>>;
 
 /**
- * A define-time GUARD for one wire method — the admission decider (ADR 83): it
+ * A define-time GUARD for one wire method — the admission decider: it
  * receives the method's params + the handler ctx and returns a
  * {@link HandlerVerdict} (`veto` / `defer` / `replace` / `proceed`) or `void`
  * (≡ `proceed`). The gateway desugars it to a `guard`-kind interceptor on the
@@ -114,7 +111,7 @@ export type WireGuard<K extends WireMethod> = (
 
 /**
  * A define-time MIDDLEWARE for one wire method — the pure-JS `(params, next,
- * ctx)` form (ADR 76): call `next(params)` to proceed (returns the handler's
+ * ctx)` form: call `next(params)` to proceed (returns the handler's
  * Promise), wrap it for timing/retry/logging, or return a value to
  * short-circuit. Applied to the wire op via the existing tier-4 call-scoped
  * seam, scoped to THIS method's op (never leaks to the nested domain ops the
@@ -128,7 +125,7 @@ export type WireMiddleware<K extends WireMethod> = (
 ) => Promise<WireResult<K>>;
 
 /**
- * The RICH arm of the ADR-42 method dichotomy — a wire method declared as
+ * The RICH arm of the method dichotomy — a wire method declared as
  * `{ handler, auth?, guard?, middleware?, spanAttributes? }`. Flat, no nesting.
  * {@link defineWireExtension} normalizes it at define-time:
  *   - `handler` → the bare handler the registry + dispatcher consume unchanged;
@@ -314,7 +311,7 @@ export interface WireExtensionTransport {
  * truly gateway-level methods.
  *
  * Carries the flat {@link Observability} (`log` / `trace` / `metrics`) +
- * {@link Ops} (`run` / `runner`) facets (ADR 64/78/19/83) — the SAME surface a
+ * {@link Ops} (`run` / `runner`) facets — the SAME surface a
  * tool handler's ctx and an interceptor ctx carry. The gateway attaches them
  * IN-FIBER inside `runWireDispatch` (from its captured op runtime + telemetry
  * provider), so a wire handler's `ctx.trace` span parents under the wire dispatch
@@ -340,8 +337,7 @@ export interface WireExtensionContext extends RuntimeContext, Observability, Ops
    * Thunk (not value) so the gateway can resolve bridges lazily after
    * cluster routing settles — at handler call time the session is
    * known, but bridge construction may depend on cross-node state
-   * that wasn't ready at context-build time. Phase B revisits if the
-   * lazy bind isn't necessary.
+   * that wasn't ready at context-build time.
    */
   readonly bridges: () => HookBridges;
   /**
@@ -363,11 +359,6 @@ export interface WireExtensionContext extends RuntimeContext, Observability, Ops
    * notifications, cancellation registration, subscription fan-out.
    * See {@link WireExtensionTransport}. Adopter extensions that only
    * do simple request/response can ignore this slot entirely.
-   *
-   * (ADR 91: renamed from `transport` — it is the wire-crossing's verbs, not a
-   * transport-kind discriminator; the name conflicted with
-   * `ToolHandlerCtx.transport`, which keeps the name because it genuinely
-   * discriminates the transport.)
    */
   readonly wire: WireExtensionTransport;
 }
@@ -391,7 +382,7 @@ export interface WireExtensionContext extends RuntimeContext, Observability, Ops
  * Otherwise the typed `client.request(...)` calls can't reach them.
  *
  * @example
- *   // In @agentick/mcp/src/wire/server.ts (Phase F):
+ *   // In @agentick/mcp/src/wire/server.ts:
  *   const mcpControlWireExtension: WireExtension = defineWireExtension({
  *     name: "@agentick/mcp",
  *     namespace: "mcpClients",
@@ -406,8 +397,7 @@ export interface WireExtensionContext extends RuntimeContext, Observability, Ops
  *       "mcpClients/reauthenticate": async ({ serverId }, ctx) => {
  *         const client = ctx.bridges().mcp?.client(serverId);
  *         if (!client) {
- *           // Throw an AgentickError subclass — Phase F will introduce
- *           // McpClientNotFoundError under McpClientError.
+ *           // Prefer an AgentickError subclass here.
  *           throw new Error(`unknown serverId: ${serverId}`);
  *         }
  *         await client.reauthenticate();
@@ -457,7 +447,7 @@ export interface WireExtension {
 
   /**
    * Method handlers keyed by full method name — the NORMALIZED form: always a
-   * bare {@link WireMethodHandler}. The ADR-42 authoring dichotomy (a bare
+   * bare {@link WireMethodHandler}. The authoring dichotomy (a bare
    * handler OR a rich {@link WireMethodConfig}) lives on {@link WireExtensionInput};
    * {@link defineWireExtension} normalizes a config entry down to a bare handler
    * here + a merged `auth` entry + a {@link WireOpConfig} in {@link ops}, so the
@@ -468,9 +458,8 @@ export interface WireExtension {
    * dependencies' declaration-merge augmentations). Names MUST start
    * with `${namespace}/`. Both invariants checked at registration.
    *
-   * Handlers are always async — Phase A dropped sync support to keep
-   * the dispatcher simple; the `Promise<...>` wrap is cheap and the
-   * sync escape hatch had no real consumers.
+   * Handlers are always async — the `Promise<...>` wrap keeps the
+   * dispatcher simple.
    */
   readonly methods: {
     readonly [K in WireMethod]?: WireMethodHandler<K>;
@@ -557,7 +546,7 @@ export interface WireExtension {
 
 /**
  * The AUTHORING shape {@link defineWireExtension} accepts — identical to a
- * {@link WireExtension} except `methods` follows the ADR-42 dichotomy (a bare
+ * {@link WireExtension} except `methods` follows the method dichotomy (a bare
  * {@link WireMethodHandler} OR a rich {@link WireMethodConfig}) and `ops` is NOT
  * authored (it is DERIVED from the config entries). `defineWireExtension`
  * normalizes this into a {@link WireExtension} (bare handlers, merged `auth`,

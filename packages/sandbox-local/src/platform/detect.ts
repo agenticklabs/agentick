@@ -1,5 +1,5 @@
 /**
- * Platform capability detection for the local jail (ADR 59, #240).
+ * Platform capability detection for the local jail.
  *
  * Probes the host for isolation primitives — macOS `sandbox-exec`, Linux
  * bubblewrap / `unshare`, cgroups v2, unprivileged user namespaces — and
@@ -9,7 +9,7 @@
  * `selectStrategy` resolves an operator override against the probe: an
  * explicit `"seatbelt"` on a host without `sandbox-exec` THROWS rather than
  * silently downgrading to passthrough — a jail that quietly doesn't confine
- * is worse than none (ADR 59).
+ * is worse than none.
  *
  * Ported from v1 `@agentick/sandbox-local/platform/detect.ts` (node built-ins
  * only; no contract coupling).

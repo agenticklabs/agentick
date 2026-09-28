@@ -1,13 +1,13 @@
 /**
- * `Delegation` — the curated ctx handle behind the delegation tools (ADR 66).
+ * `Delegation` — the curated ctx handle behind the delegation tools.
  *
  * A tool handler reaches a sub-agent through this, never through `ctx.session`
- * (three-audiences-plan §D: a curated projection, never the raw harness). The
+ * (a curated projection, never the raw harness). The
  * app wires it per session with a resolver for the live session; the resolver
  * runs at DISPATCH, when the session is guaranteed registered.
  *
  * Two verbs, one axis: `spawn` starts a worker with a FRESH context, `fork` a
- * worker that INHERITS this conversation through an entry (ADR 100: internal ∧
+ * worker that INHERITS this conversation through an entry (internal ∧
  * inherited). Both are `session.spawn` underneath — a worker is a worker
  * whether or not it took the transcript — and both hand back a handle: the
  * tool returns the answer, a program keeps the handle to steer or stop it.
@@ -55,7 +55,7 @@ export interface DelegationHandle {
 export interface Delegation {
   /** A worker with a fresh context. */
   spawn(input: DelegationInput, meta?: DelegationMeta): Promise<DelegationHandle>;
-  /** A worker that inherits this conversation — internal ∧ inherited (ADR 100). */
+  /** A worker that inherits this conversation — internal ∧ inherited. */
   fork(input: DelegationForkInput, meta?: DelegationMeta): Promise<DelegationHandle>;
 }
 

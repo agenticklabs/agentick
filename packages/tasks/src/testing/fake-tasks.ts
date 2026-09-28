@@ -26,12 +26,12 @@ export interface FakeTasksBundle {
 export interface FakeTasksOptions {
   readonly harnessId?: string;
   readonly sessionId?: string;
-  /** Extra {@link TaskExecutor}s merged over the bundled in-process default (ADR 68 Build B). */
+  /** Extra {@link TaskExecutor}s merged over the bundled in-process default. */
   readonly executors?: readonly TaskExecutor[];
-  /** Durable store override (ADR 68) — defaults to a fresh `InMemoryTaskStore`. */
+  /** Durable store override — defaults to a fresh `InMemoryTaskStore`. */
   readonly store?: TaskStore;
   /**
-   * Elicit-sugar factory (ADR 69) — pass `buildElicitSugar` to wire task
+   * Elicit-sugar factory — pass `buildElicitSugar` to wire task
    * `ctx.elicit` escalation. When set (with a `sessionId`), a task's
    * `ctx.elicit.*` escalates to `session:{sessionId}` via `inbox.ask`; a
    * test registers a terminal handler there to answer. Omitted → the

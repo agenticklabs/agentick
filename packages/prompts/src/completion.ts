@@ -3,7 +3,7 @@
  * {@link PromptArgument.complete}, and the ONE definition of the derived-ref
  * grammar.
  *
- * A prompt argument completes in one of two ways (the ADR 42 dichotomy):
+ * A prompt argument completes in one of two ways (the declarative-vs-live dichotomy):
  *
  *   - an INLINE {@link CompletionResolver} — a function, so it takes the exact
  *     ride `render` takes: the {@link import("./harness.js").PromptsHarness}
@@ -29,7 +29,6 @@
  * This file owns the grammar and the structural readers it needs; it runs
  * nothing.
  *
- * @see docs/proposals/v2/completions.md §2.1–§2.2, §4
  * @verifiedBy packages/prompts/src/__tests__/completion.spec.ts
  */
 
@@ -59,7 +58,7 @@ const DERIVED_REF_PREFIX = "prompt:";
  * registry names.
  *
  * Exported because it is an ADDRESSING grammar, like {@link
- * import("./projection.js").promptUri}: the P2 resolve door and any client that
+ * import("./projection.js").promptUri}: the resolve door and any client that
  * asks the completions registry directly must compute the same string.
  */
 export function promptCompletionRef(promptName: string, argName: string): string {
@@ -153,13 +152,13 @@ export function normalizePromptArguments(
     const { complete, ...rest } = arg;
     if (typeof complete === "string") {
       // A named ref is already record-safe. `completeRequires` stays undefined:
-      // the registry owns the resolver's dependencies (P2 enumeration projects
+      // the registry owns the resolver's dependencies (enumeration projects
       // them), and copying them here would be a second source of truth.
       return { ...rest, completeRef: complete };
     }
     if (typeof complete === "function") {
       // Its own name if it has one, else derived. Either way the function goes to
-      // the sidecar: the P2 resolve door reads the sidecar first, so an inline
+      // the sidecar: the resolve door reads the sidecar first, so an inline
       // source works whether or not it is also listed in the registry.
       const ref = completionNameOf(complete) ?? promptCompletionRef(promptName, arg.name);
       completions[arg.name] = complete;

@@ -1,5 +1,5 @@
 /**
- * `ctx.elicit` composition for a task work fn (ADR 69).
+ * `ctx.elicit` composition for a task work fn.
  *
  * A task can request input from the connected client mid-run. The
  * mechanism is **escalation as nested `inbox.ask`**: each `ctx.elicit.*`
@@ -15,10 +15,8 @@
  * **tasks stays elicitation-free.** The sugar (schema construction,
  * throw-on-decline, `try*` variants) lives in `@agentick/elicitation`
  * and is INJECTED as `hooks.buildElicit` (its `buildElicitSugar`). This
- * package never imports it — escalation is payload-agnostic substrate
- * (ADR 69), and `ctx.elicit` is just the first consumer wired on top.
- *
- * @see docs/proposals/v2/blueprint/69-request-escalation.md
+ * package never imports it — escalation is payload-agnostic substrate,
+ * and `ctx.elicit` is just the first consumer wired on top.
  */
 
 import type {
@@ -40,7 +38,7 @@ import { DetachedTaskCannotElicitError } from "@agentick/spec";
 export type AwaitingInput = TaskWorkContext["awaitingInput"];
 
 /**
- * `interactive ⊥ detached` (ADR 69). A detached task has no guaranteed
+ * `interactive ⊥ detached`. A detached task has no guaranteed
  * live ancestor chain to reach the client — requesting input would hang
  * against a dead inbox, so it fails loud instead. Called before any
  * escalation is issued (so no orphaned `inbox.ask` is left in flight).
@@ -70,7 +68,7 @@ export function buildTaskElicit(deps: {
     return throwingTaskElicit(
       () =>
         new Error(
-          `task ${record.taskId}: ctx.elicit is not configured — this TasksHarness has no escalation wiring (ADR 69). A session-owned harness (buildSessionBridges) supplies it; a bare harness cannot reach a client.`,
+          `task ${record.taskId}: ctx.elicit is not configured — this TasksHarness has no escalation wiring. A session-owned harness (buildSessionBridges) supplies it; a bare harness cannot reach a client.`,
         ),
     );
   }
@@ -88,8 +86,8 @@ export function buildTaskElicit(deps: {
  * An {@link Elicit} whose every method throws `makeError()`. Used where a
  * task cannot elicit — a bare in-process harness with no escalation
  * configured (`buildTaskElicit` with absent `hooks`). The cross-process
- * worker no longer uses this: its `ctx.elicit` is a live IPC bridge (ADR
- * 69 T2b). `canDoForm` / `canDoUrl` report `false` (honest capability
+ * worker no longer uses this: its `ctx.elicit` is a live IPC bridge.
+ * `canDoForm` / `canDoUrl` report `false` (honest capability
  * probe) rather than throw; everything else fails loud.
  */
 export function throwingTaskElicit(makeError: () => Error): Elicit {

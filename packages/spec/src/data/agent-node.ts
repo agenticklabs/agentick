@@ -1,8 +1,6 @@
 /**
  * Compiler-free agent nodes: what a function root and the node builders
  * return. `@agentick/compiler`'s `materialize` turns them into host instances.
- *
- * @see docs/site/specs/render-rule.md §3.1
  */
 
 import type { AgentContext } from "../protocol/agent-context.js";

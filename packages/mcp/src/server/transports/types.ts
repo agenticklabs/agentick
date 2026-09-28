@@ -9,8 +9,7 @@
  * connection.
  *
  * Single-connection transports (stdio, in-memory) deliver exactly one
- * Transport then resolve. Multi-connection transports (HTTP, WS — when
- * those land in #171e/f) keep listening + call `accept` per incoming
+ * Transport then resolve. Multi-connection transports (HTTP, WS) keep listening + call `accept` per incoming
  * connection until `close()`.
  */
 
@@ -47,7 +46,6 @@ export type AcceptHandler = (transport: Transport, info: McpConnectionInfo) => P
  * Trusted transports (stdio, in-memory) ignore the pre-gate entirely —
  * they are trusted poles with no HTTP crossing to challenge.
  *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md §5
  * @see ../security/pipeline.ts — the per-operation pipeline the pre-gate complements
  */
 export interface AuthPreGate {
@@ -68,7 +66,7 @@ export interface AuthPreGate {
    * from `info` and returns the {@link AuthPreGateVerdict}: `ok: false` to
    * challenge with a `401`; `ok: true` (with the resolved `user`) to proceed.
    *
-   * The `user` is FORWARD-DERIVED (ADR 91 §Phase-2): the transport stamps it
+   * The `user` is FORWARD-DERIVED: the transport stamps it
    * onto the {@link McpConnectionInfo} it hands to `accept`, so the harness
    * seeds `ctx.mcp.user` from it at instructions-resolution time instead of
    * running the `Authenticator` a SECOND time. The per-operation authenticate

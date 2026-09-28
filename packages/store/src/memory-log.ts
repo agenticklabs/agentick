@@ -1,6 +1,6 @@
 /**
  * `MemoryLog<T>` — the generic, `Map`-backed default backing for the **log**
- * store archetype (data-layer plan §2.2). The log-side sibling of
+ * store archetype. The log-side sibling of
  * {@link MemoryCollection}.
  *
  * The survey's "trivial custom store" criterion, made real for logs: a
@@ -14,7 +14,7 @@
  * semantics — state is lost on process exit; a durable adapter (JSONL, SQLite,
  * Postgres, …) conforms to the same port with its own storage.
  *
- * ## Opinion-free by design (data-layer plan §2.7)
+ * ## Opinion-free by design
  *
  * A **full in-memory array per log is the intended default** — there is NO
  * bounding / eviction / window here. "How much of the log lives in RAM" is a
@@ -31,7 +31,6 @@
  * never reuses one. This is the reference the conformance suite validates every
  * adapter against.
  *
- * @see docs/proposals/v2/data-layer-plan.md §2.2, §2.7
  * @verifiedBy packages/store/src/__tests__/memory-log.spec.ts
  */
 

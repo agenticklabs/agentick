@@ -1,6 +1,6 @@
 /**
  * `MemoryCollection<T, Q, PruneArg>` — the generic, `Map`-backed default
- * backing for the **collection** store archetype (data-layer plan §2.2).
+ * backing for the **collection** store archetype.
  *
  * The survey's "trivial custom store" criterion, made real: a store-backed
  * harness gets its in-memory default by **parameterizing this one generic** —
@@ -31,7 +31,6 @@
  * it composes the canonical {@link ChangeNotifier} notify seam rather than
  * re-deriving a `Set` + try/catch loop.
  *
- * @see docs/proposals/v2/data-layer-plan.md §2.2
  * @verifiedBy packages/store/src/__tests__/memory-collection.spec.ts
  */
 

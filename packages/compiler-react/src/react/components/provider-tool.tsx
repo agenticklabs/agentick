@@ -14,7 +14,6 @@
  * `handlerRef`, confirmation gate, or client relay — the provider owns it.
  *
  * @see packages/compiler/src/collect/contributors/provider-tool.ts
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import React from "react";

@@ -6,9 +6,6 @@
  * They diverge on high-cadence events.
  *
  * Per-surface tunable via `BaseHarness` configuration.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §Backpressure and the write-path policy
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Per-surface policy
  */
 
 import type { EventPhase } from "./events.js";
@@ -44,8 +41,6 @@ export type EventNameOverride = "always" | "bus-only" | "drop";
  * gives time-window batching with no count cap; setting only
  * `flushAfterCount` gives count-only batching with no upper time bound
  * (don't do this for low-cadence surfaces — the batch may never flush).
- *
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Per-surface policy
  */
 export interface SurfaceBatchPolicy {
   /**
@@ -72,8 +67,6 @@ export interface SurfaceBatchPolicy {
  *
  * Keys follow the same `<surface>:<phase>` convention as
  * {@link SurfaceBatchPolicy}.
- *
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §The shape we want
  */
 export interface SurfaceRetentionPolicy {
   /** Maximum events retained for this surface (oldest evicted first). */
@@ -114,8 +107,6 @@ export interface JournalingPolicy {
    * flush in groups. The semantic contract from a subscriber's
    * perspective is unchanged — events still arrive one at a time — only
    * the producer-side fan-out cost amortises across the batch.
-   *
-   * @see docs/proposals/v2/blueprint/29-bus-overhaul.md
    */
   readonly batch?: Readonly<Record<string, SurfaceBatchPolicy>>;
 

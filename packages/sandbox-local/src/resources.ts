@@ -1,5 +1,5 @@
 /**
- * `DiskMonitor` — best-effort `diskMb` enforcement (ADR 59, #240).
+ * `DiskMonitor` — best-effort `diskMb` enforcement.
  *
  * Polls the workspace size with `du -sk` (portable across macOS + Linux; `-sb`
  * is Linux-only) and invokes an `onExceeded` callback when the workspace grows

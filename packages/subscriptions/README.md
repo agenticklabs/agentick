@@ -119,11 +119,10 @@ app.post("/hooks/github", async (req) => {
 
 ## The dispatch operation
 
-A cron tick, a webhook POST, a bus event: each is _ingress_. Before ADR 92 a
-driver reached into `bridge.dispatch(...)` and the declared handler simply ran
-— no seam could deny it, and the journal kept no record that the system had
-been woken from outside. Time-triggered ingress was the one entry point with no
-operation grammar around it.
+A cron tick, a webhook POST, a bus event: each is _ingress_. Without an operation a
+driver reaches into `bridge.dispatch(...)` and the declared handler simply runs
+— no seam can deny it, and the journal keeps no record that the system was
+woken from outside.
 
 `withSubscriptions()` now installs a `SubscriptionsHarness` and injects its
 `runDispatch` into the bridge, so every fire runs the full phase contract.
@@ -172,16 +171,16 @@ hooks (`.hooks.onBeforeSubscriptionsDispatch(...)`) on that one seam.
 
 ### Signal form
 
-The command input is data only — the handler **function** is not an input
-(ADR 51 §1.2). The harness holds a construction-bound lookup into the bridge's
+The command input is data only — the handler **function** is not an input.
+The harness holds a construction-bound lookup into the bridge's
 registry (`bridge.invoker(id)`) and reconstructs the invocation from the
 signal. That is what makes the verb genuinely inbox-addressable: a message of
 type `subscriptions:dispatch` fires the subscription with no closure in play,
 through the identical body an in-process driver drives.
 
 A fire for an `id` with nothing live declared under it throws **pre-op** — that
-is admission, not work, so no operation is opened and no terminal is journaled
-(ADR 92's rule). If the intent is withdrawn _between_ admission and execution,
+is admission, not work, so no operation is opened and no terminal is journaled.
+If the intent is withdrawn _between_ admission and execution,
 the body fails and the terminal records it.
 
 ## API
@@ -248,8 +247,7 @@ re-`declare` each one with a freshly-bound handler before the first render.
 
 ## Status & roadmap
 
-Scaffolded per ADR 22 (state/formatters/compiler shape). The bridge, the
-dispatch operation (ADR 92 Family 1 §2), the default in-process cron scheduler,
+The bridge, the dispatch operation, the default in-process cron scheduler,
 and the three React components are green.
 
 - **Default scheduler is single-process, best-effort.** Two app instances each
@@ -282,7 +280,7 @@ and the three React components are green.
   exposes no handle to the host `AppHarness`, so `withSubscriptions` cannot
   thread them (no `AppExtension` in the tree does). Until it can, an
   `app.guard(...)` does **not** wrap subscription fires — register on
-  `bridge.harness` instead. Tracked at the `TODO(adr-92)` in `extension.ts`.
+  `bridge.harness` instead.
 
 ## Verified by
 
@@ -304,6 +302,3 @@ and the three React components are green.
 - `src/react/__tests__/components.spec.tsx` (4 tests) — `<Cron>` / `<Webhook>`
   / `<EventListener>` declare on mount, unsubscribe on unmount, and the
   missing-extension error.
-
-@see [`docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md`](../../docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md)
-@see [`docs/proposals/v2/blueprint/27-modular-built-ins.md`](../../docs/proposals/v2/blueprint/27-modular-built-ins.md)

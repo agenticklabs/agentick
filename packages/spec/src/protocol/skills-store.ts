@@ -1,6 +1,6 @@
 /**
  * `SkillStore` — the durable backing port for the skills library (the
- * **definition-library** archetype, data-layer plan §6-C / §3 disposition).
+ * **definition-library** archetype).
  *
  * Skills are the archetype's **pure floor**: a serializable, string-keyed
  * {@link Skill} record ({@link SkillStore} = {@link CollectionStore} keyed by
@@ -10,7 +10,7 @@
  * round-trips it whole. Prompts and resources extend THIS shape by turning on
  * more axes (augmentation, an eager catalog projection); skills turns on none.
  *
- * Port home is @agentick/spec (§6-D): the cross-package contract — the harness
+ * Port home is @agentick/spec: the cross-package contract — the harness
  * consumes it, adapter packages implement it, only @agentick/spec is a shared dep.
  * The bundled in-memory default ({@link import("@agentick/skills").InMemorySkillStore})
  * and the `runSkillStoreConformance` suite live in `@agentick/skills`
@@ -18,7 +18,6 @@
  * adapter (`@agentick/skills-store-postgres`, a filesystem source) conforms
  * to this SAME port.
  *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  * @see ./skills-harness.ts
  */
 
@@ -53,8 +52,8 @@ export interface SkillStoreQuery {
  * conformance-parameterized (`runSkillStoreConformance(factory)` in
  * `@agentick/skills`), exactly like `TaskStore` / the timeline stores.
  *
- * A `CollectionStore<Skill, SkillStoreQuery>` (the collection archetype,
- * data-layer plan §2.1). The method declarations below narrow the archetype's
+ * A `CollectionStore<Skill, SkillStoreQuery>` (the collection archetype).
+ * The method declarations below narrow the archetype's
  * contract to the skill-specific shape (parameter names, `delete` →
  * `Promise<void>`); they MUST stay assignable to {@link CollectionStore} so any
  * generic collection-store tooling accepts a `SkillStore`.

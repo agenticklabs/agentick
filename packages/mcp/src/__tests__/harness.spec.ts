@@ -216,7 +216,7 @@ describe("McpClientHarness — protocol", () => {
     }
   });
 
-  it("spanAttributes stamps tool.name + mcp.server on the call-tool op (ADR 78 identity seam)", async () => {
+  it("spanAttributes stamps tool.name + mcp.server on the call-tool op (the identity seam)", async () => {
     const f = await makeFixture();
     try {
       const spanAttributes = (op: { readonly name: string; readonly input?: unknown }) =>

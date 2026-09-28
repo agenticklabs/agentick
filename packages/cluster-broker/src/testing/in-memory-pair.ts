@@ -12,8 +12,8 @@
  * `@agentick/cluster`'s `LocalClusterTransport`) so ordering is
  * deterministic and tests can `await flushMicrotasks()`.
  *
- * Single-handler `onMessage` semantics per the Connection contract
- * (Phase 4a.2) — attempting to register a second handler while one
+ * Single-handler `onMessage` semantics per the Connection contract —
+ * attempting to register a second handler while one
  * is active throws.
  */
 

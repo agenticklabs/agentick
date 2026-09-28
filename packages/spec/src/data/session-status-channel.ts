@@ -61,7 +61,7 @@ export function sessionStatusEventQuery(): EventQuery {
  * server hook observes, heard across the wire. Pair with a gateway/app
  * `SubscriptionScope` for a thread list holding no session handles; skip
  * records that are `internal` or anchored when the list is a conversation
- * projection (ADR 100 law 2).
+ * projection.
  */
 export function sessionPersistEventQuery(): EventQuery {
   return { name: { exact: "session:command:persist" }, phase: "terminal" };

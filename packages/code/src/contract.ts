@@ -3,7 +3,7 @@
  * implements.
  *
  * It lives HERE rather than in `@agentick/spec` because nothing outside this
- * package names it: spec stays neutral about which harnesses exist (ADR 27),
+ * package names it: spec stays neutral about which harnesses exist,
  * the app reaches the harness as an opaque namespace value, and the session
  * never sees it at all. Provider packages (`@agentick/code-node`,
  * `@agentick/code-isolate`, …) depend on `@agentick/code` and implement
@@ -290,7 +290,7 @@ export interface CodeExecuteRequest {
 }
 
 /**
- * The Effect twin of `code:execute` (ADR 77). A caller already inside an
+ * The Effect twin of `code:execute`. A caller already inside an
  * operation — the code-mode tool dispatching a program — composes this with
  * `yield*` so the execute op parents under its dispatch instead of stranding a
  * fresh root fiber that inherits no identity.
@@ -345,7 +345,7 @@ export interface Code {
 
 /**
  * Structural guard for a live {@link Code} instance — how `withCode` and the
- * `code` namespace slot tell the ADR-42 dichotomy apart (live instance vs
+ * `code` namespace slot tell the declarative-vs-live dichotomy apart (live instance vs
  * declarative definition). Test the instance form first.
  */
 export function isCodeInstance(v: unknown): v is Code {
@@ -413,7 +413,7 @@ export interface Runtime {
  * A session-blind engine (`hostRuntime()`) ignores the installer and returns a
  * fresh per-session {@link Runtime}. A placed engine (`sandboxHost()`) adopts
  * the session's `SandboxHandle` from the installer. A live {@link Runtime} is
- * NOT a provider — it is bound directly (the ADR-42 live-instance arm), so its
+ * NOT a provider — it is bound directly (the live-instance arm), so its
  * `capabilities` are legible without a resolve.
  *
  * The two methods split two genuinely-separate concerns. {@link capabilities}

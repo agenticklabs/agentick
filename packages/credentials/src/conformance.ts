@@ -1,5 +1,5 @@
 /**
- * Conformance suite for {@link CredentialProvider} implementations (ADR 107).
+ * Conformance suite for {@link CredentialProvider} implementations.
  *
  * Every bundled provider and every adopter-written one (1Password, Vault, AWS
  * Secrets Manager, a token minter) should pass this.

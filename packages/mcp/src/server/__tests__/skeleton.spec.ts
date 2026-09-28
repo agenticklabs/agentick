@@ -76,7 +76,7 @@ describe("McpServerHarness — construction + lifecycle", () => {
   });
 });
 
-describe("McpServerHarness — spanAttributes identity seam (ADR 78)", () => {
+describe("McpServerHarness — spanAttributes identity seam", () => {
   it("stamps tool.name + mcp.server on the call-tool crossing op", async () => {
     const h = await makeHarness();
     const spanAttributes = (op: { readonly name: string; readonly input?: unknown }) =>

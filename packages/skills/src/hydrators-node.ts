@@ -1,6 +1,6 @@
 /**
  * `@agentick/skills/hydrators/node` — filesystem sources for the skills genesis
- * seam (ADR 93 D3).
+ * seam.
  *
  *  - `hydrateFromDirectory({ root })` — the Agent Skills layout: each immediate
  *    subdirectory holding a `SKILL.md` is one skill, and its `references/**`

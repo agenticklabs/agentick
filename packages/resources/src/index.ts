@@ -1,7 +1,7 @@
 /**
  * @agentick/resources — ResourcesHarness.
  *
- * A read-projection seam (ADR 62): a registry of `URI → resolver`
+ * A read-projection seam: a registry of `URI → resolver`
  * bindings (+ `uriTemplate → resolver`) plus the subscribe /
  * `list_changed` notifier. It owns NO content — resolvers read from
  * wherever the content already lives (the sandbox fs, a store, a
@@ -11,9 +11,6 @@
  *
  * Private workspace package. Bundled into the `agentick` metapackage;
  * not published independently.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 // Side-effect import — registers the `bridges.resources` slot on

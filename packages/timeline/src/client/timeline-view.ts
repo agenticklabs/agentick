@@ -3,7 +3,7 @@
  *
  * The client timeline is `fold(session event stream)` — NOT a bespoke channel,
  * NOT a read RPC. Every `timeline.append(...)` runs through the harness command
- * path (ADR 51) and emits a `timeline:command:append` lifecycle whose
+ * path and emits a `timeline:command:append` lifecycle whose
  * `requested`-phase envelope carries the appended entries as `envelope.payload`
  * ({@link TimelineAppendInput} `{ entries }`). `timelineView` selects exactly
  * those envelopes (via `timelineEventQuery()`) and folds their entries onto a
@@ -31,7 +31,7 @@
  * `message.metadata.clientId`, so the app can match its optimistic copy against
  * the echo and drop it. The framework gives you the live view + the two splices;
  * the app owns the cache and the reconciliation (the no-client-cache bright
- * line, ADR 33).
+ * line).
  *
  * @verifiedBy packages/timeline/src/client/__tests__/timeline-view.spec.ts
  */
@@ -97,7 +97,7 @@ export interface TimelineView extends ChannelView<readonly TimelineEntry[], Time
    */
   append(entries: readonly TimelineEntry[]): void;
   /**
-   * Reset the window to empty (a LOCAL view reset — §5b trivial gap). Notifies
+   * Reset the window to empty (a LOCAL view reset). Notifies
    * the STATE feed once with the empty array; the live fold keeps tailing, so a
    * subsequent server append re-grows the window from empty. Does NOT touch the
    * server (nothing is deleted) — it clears only this client's held window.

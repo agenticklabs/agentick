@@ -10,7 +10,7 @@
  * ## The two-hop resolution, and why the route owns the join
  *
  * A prompt argument completes in one of two ways, and the two halves live in
- * different packages by design (completions.md §2.1): an INLINE resolver rides
+ * different packages by design: an INLINE resolver rides
  * the prompts sidecar, and a NAMED ref addresses this package's registry.
  * Prompts holds the first and refuses to import the second (it holds resolvers,
  * it does not run them), so somebody has to compose the hop. This route is that
@@ -40,7 +40,6 @@
  * avoid exactly this) up to the gateway, defeating the whole point. `bus-only`
  * keeps the traffic visible to live observers and out of the durable spine.
  *
- * @see docs/proposals/v2/completions.md §2.3, §7 P2
  * @see packages/knobs/src/wire.ts — the wire-route template
  * @verifiedBy packages/completions/src/__tests__/wire.spec.ts
  * @verifiedBy packages/transport-in-process/src/__tests__/completions-complete-e2e.spec.ts

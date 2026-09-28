@@ -1,5 +1,5 @@
 /**
- * Named hydrators — the prompts genesis-seam library (ADR 93 D3).
+ * Named hydrators — the prompts genesis-seam library.
  *
  * A hydrator is a plain function of the derived ctx returning the prompts the
  * session opens with. The public surface is **deliberately narrower** than skills'
@@ -23,7 +23,6 @@
  * read view without a `prompts:register` op and without a store write. Writing
  * genesis back would duplicate the catalog on every resume.
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./definition.ts — the definition the hydrator hangs off
  * @verifiedBy packages/prompts/src/__tests__/hydrators.spec.ts
  */
@@ -54,8 +53,7 @@ export function hydrateFrom<TStore extends PromptsStore = PromptsStore>(
 
 /**
  * Open on the durable store's declaration catalog — the store-read hydrator, and
- * the capability the withPrompts-lacks-a-store asymmetry withheld (ADR 93
- * rendered-moot #4).
+ * the capability a `store` option makes possible.
  *
  * NOT a default: configuring a `store` loads nothing until you ask for it.
  *

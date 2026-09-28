@@ -1,5 +1,5 @@
 /**
- * The Lambda MicroVMs control-plane seam (ADR 60).
+ * The Lambda MicroVMs control-plane seam.
  *
  * The load-bearing split: the in-VM agent + endpoint client are FULLY
  * real-testable over a loopback wire (real HTTP/WS, real fs, real bash); only
@@ -10,14 +10,12 @@
  * {@link awsLambdaMicrovmsControlPlane} (AWS SDK v3), tests wire a stub +
  * a loopback agent.
  *
- * ## IAM / IMDS invariant (highest severity — ADR 60)
+ * ## IAM / IMDS invariant (highest severity)
  * The provider's AWS credentials (`lambda-microvms:*`, S3 for artifacts, ENI
  * for VPC connectors) are SERVER-SIDE ONLY (instance profile / IRSA / task
  * role — never static keys, never across the wire). The JWE microVM token is
  * likewise server-side only. The in-VM proxy blocks IMDS (`169.254.169.254`)
  * so the sandboxed shell cannot lift any ambient role.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import {

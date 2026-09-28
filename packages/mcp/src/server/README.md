@@ -41,10 +41,10 @@ tool to any client that connects.
 | Mode  | Shell                                                         | When to use                                                                      |
 | ----- | ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | **A** | `spawnStandaloneMcpServer(...)` — sole purpose of the process | CLI tools, single-purpose servers, "wrap this skill set as MCP" deployments      |
-| **B** | `createGateway({ mcpServers: [...] })` (extension, #254)      | Multi-server gateways, shared substrate, sessions + MCP exposed from one process |
+| **B** | `createGateway({ mcpServers: [...] })` (extension)            | Multi-server gateways, shared substrate, sessions + MCP exposed from one process |
 
 Both modes use the same `McpServerHarness` and the same options shape. Mode B
-lands with the formal `GatewayExtension` work (#254); today it's stubbed via
+lands with the formal `GatewayExtension` work; today it's stubbed via
 the augment slot.
 
 ---
@@ -53,7 +53,7 @@ the augment slot.
 
 Flat object passed to either `new McpServerHarness(...)` or
 `spawnStandaloneMcpServer(...)`. There is no `config: {}` wrapper, no
-duplicated transports list — per ADR 40 §1.
+duplicated transports list.
 
 ```ts
 interface McpServerOptions {
@@ -64,7 +64,7 @@ interface McpServerOptions {
   readonly prompts?: McpServerPromptsOptions; // see "The prompts slot"
   readonly elicit?: boolean | { enabled: boolean }; // see "Elicitation"
   readonly completions?: McpServerCompletionsOptions; // see "Argument completion"
-  readonly resources?: McpServerResourcesOptions; // Resources source projected over resources/* (ADR 62)
+  readonly resources?: McpServerResourcesOptions; // Resources source projected over resources/*
 
   readonly capabilities?: McpServerCapabilitiesOptions; // opt-OUTs only
   readonly auth?: McpServerAuthOptions; // five-stage pipeline
@@ -84,12 +84,12 @@ a config before constructing the harness.
 The harness mounts every transport at `start()`; each can accept many
 concurrent connections.
 
-| Factory                              | Wire     | Notes                                                                                                                                                                                                      |
-| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stdioTransport()` (#171c follow-up) | stdio    | Default for `spawnStandaloneMcpServer`. One process = one connection. Adopter owns SIGINT.                                                                                                                 |
-| `inMemoryServerTransport()`          | in-proc  | Adopter-driven test fixture. Returns `.connect()` that yields the client end.                                                                                                                              |
-| `httpTransport({ port })`            | HTTP+SSE | **Landed** — Streamable HTTP listener (multi-connection). Wraps the SDK `StreamableHTTPServerTransport`; per-`Mcp-Session-Id` routing; `port: 0` binds ephemeral. Accepts a caller-supplied `http.Server`. |
-| Custom                               | any      | Implement `ServerTransport`; the harness only cares about `listen(accept) → close()` + transport.                                                                                                          |
+| Factory                     | Wire     | Notes                                                                                                                                                                                                      |
+| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stdioTransport()`          | stdio    | Default for `spawnStandaloneMcpServer`. One process = one connection. Adopter owns SIGINT.                                                                                                                 |
+| `inMemoryServerTransport()` | in-proc  | Adopter-driven test fixture. Returns `.connect()` that yields the client end.                                                                                                                              |
+| `httpTransport({ port })`   | HTTP+SSE | **Landed** — Streamable HTTP listener (multi-connection). Wraps the SDK `StreamableHTTPServerTransport`; per-`Mcp-Session-Id` routing; `port: 0` binds ephemeral. Accepts a caller-supplied `http.Server`. |
+| Custom                      | any      | Implement `ServerTransport`; the harness only cares about `listen(accept) → close()` + transport.                                                                                                          |
 
 Transports carry their own `kind` discriminator (`"stdio"` / `"http"` / etc.)
 which the security pipeline reads for transport-aware defaults — stdio +
@@ -141,7 +141,7 @@ the option.
 
 ## The `tools` slot — accepted shapes
 
-Per ADR 42 the slot accepts an array shorthand OR a config object. (The third
+The slot accepts an array shorthand OR a config object. (The third
 form — a live `Tools` / `ToolExecutorProtocol` instance via `use:` — is
 deferred behind `DispatchInput.ctxOverride` spec evolution; the executor's own
 ctx-build would clobber the MCP `transport: "mcp"` discriminator fields.)
@@ -183,13 +183,13 @@ Handler wrapping is deliberately NOT a transform (transforms operate on
 Transforms run AFTER the security pipeline's `authenticator` stage, so they
 can branch on `ctx.mcp.user.roles` / `ctx.mcp.clientInfo` / `ctx.metadata`.
 
-Per ADR 43 the handler receives the **live `McpRequestContext`** — same
+The handler receives the **live `McpRequestContext`** — same
 `ToolHandlerCtx` shape adopters see in-process, just with
 `transport: "mcp"` + a nested `mcp.*` discriminator block carrying
 `connectionId`, `transportKind`, `user`, `clientInfo`, `clientCapabilities`.
 The handler is portable across transports unchanged.
 
-### Pattern B over the MCP wire (#171d.3)
+### Pattern B over the MCP wire
 
 A tool handler that returns a `TaskHandle` (typically via
 `ctx.tasks!.submit(...)`) is automatically routed through the MCP
@@ -273,7 +273,7 @@ const Whoami = defineTool({
 (`elicit: false` or `elicit: { enabled: false }`) for adopters whose audit /
 security posture forbids server-initiated requests.
 
-**Schema flatness** (#271). The MCP spec restricts `elicitation/create`'s
+**Schema flatness.** The MCP spec restricts `elicitation/create`'s
 `requestedSchema` to flat objects with primitive properties — clients
 render the request as a flat UI form. The framework's `ctx.elicit.*`
 sugar surface uses TS-level `FlatProperty` types and produces flat
@@ -286,7 +286,7 @@ carrying `.issues` + `.schema`.
 **URL mode + deferred auth.** `ctx.elicit.requireUrls([...])` throws
 `UrlElicitationRequired` — the MCP wire codec maps it to JSON-RPC error
 `-32042` so the client can walk the URLs (OAuth-style) and retry the
-originating tool call. See ADR 43 + the @agentick/elicitation README.
+originating tool call. See the @agentick/elicitation README.
 
 ---
 
@@ -363,7 +363,7 @@ everything it found; the projection trims the response to
 `COMPLETION_MAX_VALUES` and sets `hasMore`. The same resolver reached over the
 agentick wire is not capped — wire constraints live at the wire.
 
-**Handler context (ADR 91 §2).** `CompletionContext extends OperationCtx` —
+**Handler context.** `CompletionContext extends OperationCtx` —
 beyond `resolvedArguments` (the sibling-argument values), a handler reads the
 per-request trunk (the redacted `identity`) plus `ctx.mcp.user`, the caller's
 full authenticated record with its credential, and the `log` / `trace` / `run`
@@ -378,7 +378,7 @@ handler ignores everything but `resolvedArguments`.
 
 ## Structured logging (`ctx.log` / `ctx.progress`)
 
-Per ADR 64, `ctx.log(level, data, logger?)` and `ctx.progress(...)` are
+`ctx.log(level, data, logger?)` and `ctx.progress(...)` are
 **always-present bus slots** on every `ToolHandlerCtx` — not MCP-specific
 sinks. Each call emits ONE discrete bus event (`<surface>:signal:log` /
 `:progress`) scoped to the connection; the slots are present regardless of
@@ -416,7 +416,7 @@ observable by any other bus subscriber.
 
 ---
 
-## Every request crossing is an operation (ADR 92 §Slice A)
+## Every request crossing is an operation
 
 An inbound MCP request is external ingress, so it qualifies under the
 operation-grammar law: an adopter could want to hook it, guard it, or find
@@ -505,7 +505,7 @@ fiber but never copies onto an operation's event scope. So the credential is
 reachable one command deeper without ever being serializable.
 
 ```ts
-resources.register("knowify://me", async (uri, ctx) => {
+resources.register("acme://me", async (uri, ctx) => {
   // Over the wire this is the MCP caller's identity, not a fabrication.
   const principal = ctx?.identity?.principal;
   return [{ uri, text: await profileFor(principal) }];
@@ -896,7 +896,7 @@ being turned into a uri the wire could not resolve.
 ## Per-connection request context (`McpRequestContext`)
 
 Built once per `tools/call` / `prompts/get` / etc., passed to handlers,
-transforms, and filters. Same shape as in-process `ToolHandlerCtx` (ADR 43);
+transforms, and filters. Same shape as in-process `ToolHandlerCtx`;
 the only difference is `transport: "mcp"` + a nested `mcp` block:
 
 ```ts
@@ -948,7 +948,7 @@ actually wired** — never from adopter declaration. `tools` advertises when
 when the prompts source has declarations. `elicitation` advertises when
 `elicit` is enabled. `tasks` advertises when at least one tool declares
 `taskSupport: "required" | "supported"`. `resources` advertises (with
-`subscribe` + `listChanged`) when a Resources source is wired (ADR 62).
+`subscribe` + `listChanged`) when a Resources source is wired.
 `completions` advertises when the `completions` slot carries a handler OR a
 prompts surface is projected (a declaration completes its own arguments, so the
 capability follows the surface — it deliberately does not scan for arguments that
@@ -992,7 +992,7 @@ where intent + main-thread context are clear.
 
 ## Mode B — gateway extension (preview)
 
-When `createGateway({ mcpServers: [...] })` lands (#254), the same
+When `createGateway({ mcpServers: [...] })` lands, the same
 `McpServerOptions` flows in. Adopters get one substrate + many MCP servers
 side-by-side with sessions, sharing journal / bus / inbox + the cluster fan
 if running clustered. Today the augment slot is reserved; the formal
@@ -1005,33 +1005,33 @@ extension factory + installer lifecycle is the open task.
 Internal agents talking to "their own" MCP server should bypass the wire —
 the URL form `mcp://gateway/<server-name>` projects directly through
 `McpServerHarness.asClient()`, returning the same protocol surface
-`McpClient` exposes but skipping transport serialization entirely. Lands
-with #171g.
+`McpClient` exposes but skipping transport serialization entirely. Not yet
+implemented.
 
 ---
 
 ## What this subpath exports
 
-| Symbol                                                                                                                                                                                         | Purpose                                                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `McpServerHarness`                                                                                                                                                                             | Construct + lifecycle the harness directly                                                                                               |
-| `spawnStandaloneMcpServer` / `SpawnStandaloneOptions` / `StandaloneServerHandle`                                                                                                               | Mode-A shell                                                                                                                             |
-| `validateOptions` / `McpServerOptions`                                                                                                                                                         | Eager options validation; flat adopter API                                                                                               |
-| `McpServerToolsOptions`                                                                                                                                                                        | Tools slot type (array shorthand \| config object, ADR 42). `McpServerToolsConfig` / `resolveToolsOption` are internal — NOT re-exported |
-| `McpServerPromptsOptions` / `McpServerPromptsConfig` / `resolvePromptsOption`                                                                                                                  | Prompts slot trichotomy (#171d.1b)                                                                                                       |
-| `McpServerElicitOptions` / `resolveElicitOption`                                                                                                                                               | Elicit opt-out resolution (#171d.2)                                                                                                      |
-| `McpServerCompletionsOptions` / `McpServerCompletionsConfig` / `resolveCompletionsOption`                                                                                                      | Argument-completion slot + resolved internal shape (Wave 3a)                                                                             |
-| `completeFromList` / `completeFromEnum` / `completePrefixMatch` / `completeDependent` / `completeFromAsync`                                                                                    | Completion sugar builders (re-exported from the protocol layer)                                                                          |
-| `installToolsHandlers` / `installPromptsHandlers` / `installResourcesHandlers` / `installCompletionsHandlers` / `installLoggingHandler` / `installLogProjection` / `installProgressProjection` | Low-level projection installers — adopters with custom Server instances can call these directly                                          |
-| `createConnectionLogState` / `LOG_LEVEL_SEVERITY` / `ConnectionLogState`                                                                                                                       | Per-connection log-level state + syslog severity ordering (ADR 64)                                                                       |
-| `buildMcpElicit` / `inspectElicitationCapabilities`                                                                                                                                            | MCP-flavored `Elicit` sugar factory (ADR 43)                                                                                             |
-| `bearerTokenAuth` / `allowListGuard` / `roleBasedAuthz` / `slidingWindowLimiter`                                                                                                               | Built-in security stages                                                                                                                 |
-| `McpIdentityProjection`                                                                                                                                                                        | The PII / credential redaction seam for the journaled identity stamp                                                                     |
-| `ToolsFilter` / `PromptsFilter` / `ResourcesFilter`                                                                                                                                            | Per-connection visibility predicates — receive the full request context                                                                  |
-| `inMemoryServerTransport`                                                                                                                                                                      | In-process transport for tests                                                                                                           |
-| `inMemoryEventStore` / `InMemoryEventStoreOptions` / `DEFAULT_MAX_EVENTS`                                                                                                                      | Bounded SSE resumability store for the HTTP transports (opt-in)                                                                          |
-| `mcpToolExtensions` / `mcpResultExtensions` / `mcpPromptExtensions` / `mcpResourceExtensions` (+ their readers, `MCP_METADATA_KEY`)                                                            | The `metadata.mcp` carriage convention — `_meta` and tool annotation hints                                                               |
-| `ElicitationCancelled` / `ElicitationDeclined` / `ElicitationNotSupported` / `UrlElicitationRequired`                                                                                          | Elicit error classes (re-exports)                                                                                                        |
+| Symbol                                                                                                                                                                                         | Purpose                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `McpServerHarness`                                                                                                                                                                             | Construct + lifecycle the harness directly                                                                                       |
+| `spawnStandaloneMcpServer` / `SpawnStandaloneOptions` / `StandaloneServerHandle`                                                                                                               | Mode-A shell                                                                                                                     |
+| `validateOptions` / `McpServerOptions`                                                                                                                                                         | Eager options validation; flat adopter API                                                                                       |
+| `McpServerToolsOptions`                                                                                                                                                                        | Tools slot type (array shorthand \| config object). `McpServerToolsConfig` / `resolveToolsOption` are internal — NOT re-exported |
+| `McpServerPromptsOptions` / `McpServerPromptsConfig` / `resolvePromptsOption`                                                                                                                  | Prompts slot trichotomy                                                                                                          |
+| `McpServerElicitOptions` / `resolveElicitOption`                                                                                                                                               | Elicit opt-out resolution                                                                                                        |
+| `McpServerCompletionsOptions` / `McpServerCompletionsConfig` / `resolveCompletionsOption`                                                                                                      | Argument-completion slot + resolved internal shape                                                                               |
+| `completeFromList` / `completeFromEnum` / `completePrefixMatch` / `completeDependent` / `completeFromAsync`                                                                                    | Completion sugar builders (re-exported from the protocol layer)                                                                  |
+| `installToolsHandlers` / `installPromptsHandlers` / `installResourcesHandlers` / `installCompletionsHandlers` / `installLoggingHandler` / `installLogProjection` / `installProgressProjection` | Low-level projection installers — adopters with custom Server instances can call these directly                                  |
+| `createConnectionLogState` / `LOG_LEVEL_SEVERITY` / `ConnectionLogState`                                                                                                                       | Per-connection log-level state + syslog severity ordering                                                                        |
+| `buildMcpElicit` / `inspectElicitationCapabilities`                                                                                                                                            | MCP-flavored `Elicit` sugar factory                                                                                              |
+| `bearerTokenAuth` / `allowListGuard` / `roleBasedAuthz` / `slidingWindowLimiter`                                                                                                               | Built-in security stages                                                                                                         |
+| `McpIdentityProjection`                                                                                                                                                                        | The PII / credential redaction seam for the journaled identity stamp                                                             |
+| `ToolsFilter` / `PromptsFilter` / `ResourcesFilter`                                                                                                                                            | Per-connection visibility predicates — receive the full request context                                                          |
+| `inMemoryServerTransport`                                                                                                                                                                      | In-process transport for tests                                                                                                   |
+| `inMemoryEventStore` / `InMemoryEventStoreOptions` / `DEFAULT_MAX_EVENTS`                                                                                                                      | Bounded SSE resumability store for the HTTP transports (opt-in)                                                                  |
+| `mcpToolExtensions` / `mcpResultExtensions` / `mcpPromptExtensions` / `mcpResourceExtensions` (+ their readers, `MCP_METADATA_KEY`)                                                            | The `metadata.mcp` carriage convention — `_meta` and tool annotation hints                                                       |
+| `ElicitationCancelled` / `ElicitationDeclined` / `ElicitationNotSupported` / `UrlElicitationRequired`                                                                                          | Elicit error classes (re-exports)                                                                                                |
 
 Spec types are re-exported for adopters' convenience: `McpRequestContext`,
 `McpServerConnectionInfo`, `McpAuthenticatedUser`, `McpServerError`,
@@ -1066,7 +1066,7 @@ resource_metadata="…"` (derived url AND explicit `resourceMetadataUrl`)
   is resolvable; the enforcement split (no `oauth` → pre-gate dormant,
   unauthenticated crossing reaches the SDK as before); and attached-mode
   citizenship (the pre-gate guards only the MCP path, not foreign routes).
-  Plus ADR 92 §Slice A at the HTTP edge: a pre-gate `401` publishes
+  Plus the crossing contract at the HTTP edge: a pre-gate `401` publishes
   `mcpServer:admission:failed` (failure class `"pre-gate"`, no crossing op, no
   credential in the payload), and a pre-gate-authenticated crossing forwards
   its identity onto the `mcp:command:initialize` op scope.
@@ -1091,7 +1091,7 @@ resource_metadata="…"` (derived url AND explicit `resourceMetadataUrl`)
   option reaching the SDK, proven over real loopback HTTP: the SAME resumption
   request opens a fresh stream on a store-less server (today's default — the
   hole) and is refused as an unknown event id on one configured with a store.
-- `__tests__/projection-completions-logging.spec.ts` — Wave 3a: argument
+- `__tests__/projection-completions-logging.spec.ts` — argument
   completion round-trip (ref/prompt routing, `context.arguments`
   pass-through, unknown-ref + ref/resource → empty), `ctx.log`
   round-trip with level filtering (`setLoggingLevel("info")` filters
@@ -1112,7 +1112,7 @@ resource_metadata="…"` (derived url AND explicit `resourceMetadataUrl`)
 - `__tests__/spawn.spec.ts` — Mode-A shell ergonomics.
 - `security/__tests__/pipeline.spec.ts` — 28 tests covering the connection
   guard, the transport-aware defaults, and every built-in stage in isolation.
-- `__tests__/crossing-operations.spec.ts` — ADR 92 §Slice A over the real
+- `__tests__/crossing-operations.spec.ts` — the crossing contract over the real
   wire (in-memory transport + a real SDK `Client`): every promoted crossing
   emits `mcp:command:<verb>` with the connection dimension + authenticated
   identity on its scope; a handler's `ctx.run` op parents under the crossing
@@ -1164,7 +1164,4 @@ resource_metadata="…"` (derived url AND explicit `resourceMetadataUrl`)
 
 - [`packages/mcp/README.md`](../../README.md) — package overview, the
   client subpath, and cross-cutting MCP concerns.
-- [`docs/proposals/v2/blueprint/40-mcp-server-harness.md`](../../../../docs/proposals/v2/blueprint/40-mcp-server-harness.md) — full ADR.
-- [`docs/proposals/v2/blueprint/42-harness-slot-trichotomy.md`](../../../../docs/proposals/v2/blueprint/42-harness-slot-trichotomy.md) — slot pattern.
-- [`docs/proposals/v2/blueprint/43-unified-tool-handler-ctx.md`](../../../../docs/proposals/v2/blueprint/43-unified-tool-handler-ctx.md) — unified ToolHandlerCtx (in-process + MCP).
 - [`packages/elicitation/README.md`](../../../elicitation/README.md) — elicitation primitive (the substrate the projection layers on top of).

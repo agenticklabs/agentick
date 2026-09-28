@@ -3,8 +3,6 @@
  *
  * The integration site that wires JSX agent + compiler + loop
  * executor into the user-facing `session.send({ messages })` surface.
- *
- * @see docs/proposals/v2/blueprint/08-session-harness.md
  */
 
 export { SessionHarness, type SessionDryRun, type SessionHarnessOptions } from "./harness.js";

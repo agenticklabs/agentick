@@ -1,9 +1,9 @@
 /**
- * `runHarnessSlotConformance` — executable form of ADR 42's audit
+ * `runHarnessSlotConformance` — executable form of the slot audit
  * checklist. Drives the runtime-testable rows of the slot-trichotomy
  * convention against any concrete harness slot.
  *
- * The 7-item checklist (from ADR 42 §Audit checklist):
+ * The 7-item checklist:
  *
  *   1. Array shorthand   — `readonly Decl[]` collapses to a Config form
  *                          (this suite tests).
@@ -20,8 +20,6 @@
  *
  * Rows 4/5/6 are static checks; this suite doesn't drive them. They
  * remain the adopter's responsibility per the checklist.
- *
- * @see docs/proposals/v2/blueprint/42-harness-slot-trichotomy.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -106,7 +104,7 @@ export interface HarnessSlotConformanceOptions<Instance, Decl, Config extends ob
 }
 
 /**
- * Drive the ADR 42 slot-trichotomy conformance suite against a
+ * Drive the slot-trichotomy conformance suite against a
  * concrete harness slot.
  *
  * @example
@@ -147,7 +145,7 @@ export function runHarnessSlotConformance<Instance, Decl, Config extends object>
     useConflictMessage = /use.*mutually exclusive/,
   } = options;
 
-  describe(`${name} — ADR 42 slot trichotomy`, () => {
+  describe(`${name} — slot trichotomy`, () => {
     // ── Row 1: array shorthand ─────────────────────────────────────
 
     describe("form A: array shorthand", () => {

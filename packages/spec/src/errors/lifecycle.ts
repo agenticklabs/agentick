@@ -1,8 +1,7 @@
 /**
  * Lifecycle-tier error classes — app, gateway, session, state-apply.
  *
- * Migrated from POJO `_tag` unions to the `AgentickError` class
- * hierarchy per ADR 41 (cluster 2). Each tier has an abstract
+ * Part of the `AgentickError` class hierarchy. Each tier has an abstract
  * intermediate (`AppError`, `GatewayError`, `SessionError`) plus
  * concrete subclasses. `StateApplyError` is a TYPE union only — its
  * `SessionClosedError` member belongs to the `SessionError` hierarchy,
@@ -93,8 +92,7 @@ export class AppNotFoundError extends GatewayError {
 registerAgentickError("AppNotFoundError", AppNotFoundError);
 
 /**
- * A verb that had to CREATE a session (the send-on-miss door, session-doors.md
- * §7) could not tell which app should host it: no `appId` was named and the
+ * A verb that had to CREATE a session (the send-on-miss door) could not tell which app should host it: no `appId` was named and the
  * gateway holds anything other than exactly one app. Loud, never a guess — the
  * app decides the recipe, the stores, and the principal rules the session gets.
  */
@@ -124,7 +122,7 @@ registerAgentickError("GatewayLifecycleError", GatewayLifecycleError);
 
 /**
  * A gateway extension tried to claim a `GatewayBridges` namespace already
- * held by another (ADR 50). Gateway bridges are hard singletons — no outer
+ * held by another. Gateway bridges are hard singletons — no outer
  * scope to override, so a duplicate is a collision, not a last-writer-wins
  * override (contrast the app-side `extensionBridges`). Thrown from
  * `GatewayInstaller.registerNamespace`; propagates through `gatewayReady`.
@@ -134,7 +132,7 @@ export class GatewayBridgeSlotOccupied extends GatewayError {
   readonly slot: string;
   constructor(args: { readonly slot: string; readonly cause?: unknown }) {
     super(
-      `GatewayBridges slot "${args.slot}" already occupied — gateway namespaces are hard singletons (ADR 50).`,
+      `GatewayBridges slot "${args.slot}" already occupied — gateway namespaces are hard singletons.`,
       { cause: args.cause },
     );
     this.slot = args.slot;
@@ -340,7 +338,7 @@ export class SpawnDepthExceededError extends SessionError {
 registerAgentickError("SpawnDepthExceededError", SpawnDepthExceededError);
 
 /**
- * ADR 100 — genesis received `from.entryId` that does not exist in the source
+ * Genesis received `from.entryId` that does not exist in the source
  * session's timeline. Branch genesis fails rather than guessing an anchor.
  */
 export class BranchSourceEntryNotFoundError extends SessionError {

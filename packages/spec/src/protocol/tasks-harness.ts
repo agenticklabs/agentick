@@ -12,15 +12,13 @@
  *     channel without each tool inventing its own envelope shape.
  *   - Cancellation is cluster-routable via the harness's inbox
  *     address (`tasks-cancel` message type).
- *   - MCP wire encoding (Phase B) maps task FSM states to MCP's
+ *   - MCP wire encoding maps task FSM states to MCP's
  *     `working | input_required | completed | failed | cancelled`
  *     vocabulary one-to-one.
  *
- * Per ADR-23 §OQ23.15: substrate-aware Tasks bridge so local and
- * MCP-wire invocations of a `taskSupport: required` tool return the
- * same handle shape. MCP wire encoding happens at the boundary.
- *
- * @see docs/proposals/v2/blueprint/23-mcp-as-harness.md §Tasks
+ * Substrate-aware Tasks bridge: local and MCP-wire invocations of a
+ * `taskSupport: required` tool return the same handle shape. MCP wire
+ * encoding happens at the boundary.
  */
 
 import type { Effect } from "effect";
@@ -38,7 +36,7 @@ import type { SendInput } from "./session-harness.js";
 
 /**
  * Task lifecycle states. Maps 1:1 onto MCP's task status enum so the
- * wire codec (Phase B) is a pass-through.
+ * wire codec is a pass-through.
  *
  *   working          — task running.
  *   input_required   — task paused awaiting an out-of-band input
@@ -56,7 +54,7 @@ import type { SendInput } from "./session-harness.js";
  *                      summary, `failure` carries structured detail.
  *   cancelled        — terminal; caller-driven via `cancel()` OR
  *                      caused by `close()` / signal abort.
- *   interrupted      — terminal; ADR 68 orphan accounting. A `working`
+ *   interrupted      — terminal; orphan accounting. A `working`
  *                      record whose live executor is gone (harness
  *                      re-hydrated a store record with no reattachable
  *                      execution). Honest "we lost track of this," not
@@ -165,7 +163,7 @@ export type TaskEvent =
  * `setStatusMessage` / `awaitingInput` / `elicit` are the pause + escalation
  * seams. These are the boundary EXTRAS the executor builds locally; the
  * framework composes them over the trunk+facets to form the full
- * {@link TaskWorkContext} the work body receives (ADR 91 §2 brand
+ * {@link TaskWorkContext} the work body receives (brand
  * totalization — see {@link TaskExecutor.start}'s `deriveCtx`).
  */
 export interface TaskWorkVerbs {
@@ -227,7 +225,7 @@ export interface TaskWorkVerbs {
     opts?: { readonly message?: string },
   ): Promise<T>;
   /**
-   * Request input from the connected client while this task runs (ADR 69).
+   * Request input from the connected client while this task runs.
    * The same {@link Elicit} sugar surface a tool handler sees on
    * `ctx.elicit` (text / confirm / select / form / …) — but instead of
    * hitting a live per-tick elicitation, each call:
@@ -240,15 +238,13 @@ export interface TaskWorkVerbs {
    * **THROWS on a detached task.** A `detached: true` task has no
    * guaranteed live ancestor chain to reach the client, so `elicit` (and
    * `awaitingInput`) raise a typed `DetachedTaskCannotElicitError` rather
-   * than hang against a dead inbox — `interactive ⊥ detached` (ADR 69).
-   *
-   * @see docs/proposals/v2/blueprint/69-request-escalation.md
+   * than hang against a dead inbox — `interactive ⊥ detached`.
    */
   readonly elicit: Elicit;
 }
 
 /**
- * The full ctx a task work body receives (ADR 91 §2): the framework spine
+ * The full ctx a task work body receives: the framework spine
  * ({@link OperationCtx} — the submitting op's trunk, so a task reads its
  * `sessionId`, plus the `log` / `trace` / `metrics` / `run` facets, so a task
  * can `ctx.log(...)` and open child spans) intersected with the executor's
@@ -324,7 +320,7 @@ export interface TaskCreationInput {
   /** Optional human-readable initial status. */
   readonly statusMessage?: string;
   /**
-   * ADR 68 lifetime opt-out. `false` (default) — the task is aborted on
+   * Lifetime opt-out. `false` (default) — the task is aborted on
    * the spawning session's `close()` (today's behavior). `true` — NOT
    * aborted on close; the executor + durable record persist
    * independently (the session can stop and it continues, as long as the
@@ -347,7 +343,7 @@ export interface TaskCreationInput {
   readonly handlerRef?: string;
   /**
    * Which registered {@link import("./tasks-store.js").TaskExecutor} runs
-   * this task (ADR 68 Build B). Omitted → `"in-process"` (the bundled
+   * this task. Omitted → `"in-process"` (the bundled
    * default). A by-ref executor (e.g. `"child-process"`) additionally
    * requires {@link handlerRef} — the closure can't cross the process
    * boundary, so the far side resolves the work from its handler
@@ -360,7 +356,7 @@ export interface TaskCreationInput {
    * task's owner, and the address escalation ({@link Elicit}) routes from.
    * Omitted → the harness's own `parentScope` (a per-session harness's
    * `{ sessionId }`). Pass it when ONE app-scoped `TasksHarness` serves
-   * MANY sessions: the record is the source of truth (ADR 68), so a task's
+   * MANY sessions: the record is the source of truth, so a task's
    * `ctx.elicit` escalates to `record.scope.sessionId`, not the harness's
    * scope — each session's tasks reach their own client.
    */
@@ -383,7 +379,7 @@ export interface TaskCreationInput {
  * Caller-facing handle returned by
  * {@link TasksHarnessProtocol.submit}. Same shape regardless of
  * whether the task originated locally or arrived over the MCP wire —
- * that's the "substrate-aware Tasks bridge" guarantee from ADR-23.
+ * that's the "substrate-aware Tasks bridge" guarantee.
  *
  * `T` defaults to the canonical tool-handler return shape
  * (`readonly ContentBlock[]`) so the common "tool returns a task"
@@ -453,7 +449,7 @@ export interface TaskRejection {
  * developer misuse (typo, stale id, wrong harness) — not a semantic
  * task outcome.
  */
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/remaining.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/remaining.js`. */
 export { UnknownTaskError } from "../errors/remaining.js";
 
 // ============================================================================
@@ -473,8 +469,7 @@ export interface TasksHarnessProtocol {
   readonly id: string;
   /**
    * Cluster-portable inbox address — `${surface}:${scopeId}`.
-   * `tasks-cancel` / `tasks-progress` inbox messages route here
-   * (Phase B for MCP wire integration).
+   * `tasks-cancel` / `tasks-progress` inbox messages route here.
    */
   readonly address: string;
   /**
@@ -527,7 +522,7 @@ export interface TasksHarnessProtocol {
     opts?: TaskCreationInput,
   ): TaskHandle<T>;
   /**
-   * By-ref submit (ADR 68 Build B) — no closure. A by-ref executor
+   * By-ref submit — no closure. A by-ref executor
    * (`executorKind: "child-process"`, …) resolves `handlerRef` from its
    * own handler registry on the far side; the closure overloads can't be
    * used because a closure doesn't cross a process / node boundary. Both
@@ -590,16 +585,15 @@ export interface TasksHarnessProtocol {
  * APIs and `withX` slot signatures; reserve `TasksHarnessProtocol` for
  * internal/framework code that wants to speak in spec-vocabulary. The
  * two are structurally identical — `Tasks` is the noun-form chosen
- * for ergonomics per ADR 42 (the `Harness`-word stays out of adopter
+ * for ergonomics (the `Harness`-word stays out of adopter
  * surfaces).
  *
- * NOTE: per ADR 42 §"What this ADR does NOT decide", `withTasks` does
- * NOT accept the full slot trichotomy — the per-session
- * `TasksHarness` is owned by the parent `AppHarness` (single-
- * construction-site #159), not by `withTasks`. The alias exists for
- * downstream consumers that DO take a `Tasks` instance directly
- * (e.g., adapters wiring into `bridges.tasks` outside the standard
- * extension path).
+ * NOTE: `withTasks` does NOT accept the full slot trichotomy — the
+ * per-session `TasksHarness` is owned by the parent `AppHarness`
+ * (single- construction-site), not by `withTasks`. The alias exists for
+ * downstream consumers that DO take a `Tasks` instance directly (e.g.,
+ * adapters wiring into `bridges.tasks` outside the standard extension
+ * path).
  */
 export type Tasks = TasksHarnessProtocol;
 

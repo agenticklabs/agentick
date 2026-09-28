@@ -11,8 +11,6 @@
  * responsibilities (Phase 4e). When the session harness lands, it
  * implements `ChannelPublisher` itself and harnesses depending on
  * this interface switch over with no API change.
- *
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md §Channels
  */
 
 import { Effect } from "effect";

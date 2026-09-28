@@ -6,12 +6,9 @@
  * (defaults to `globalThis.WebSocket`), and decode of inbound frames.
  *
  * Reconnect, RPC correlation, subscription multiplexing, cursor-aware
- * resubscribe all live in the base. Phase 33.C.2 consolidation moved
- * the reconnect machinery (exponential backoff with full jitter,
- * scheduleReconnect, computeBackoff, handleConnectionDrop) into the
- * base so it's shared with the Unix-socket and HTTP transports.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
+ * resubscribe all live in the base — including the reconnect machinery
+ * (exponential backoff with full jitter, scheduleReconnect, computeBackoff,
+ * handleConnectionDrop), shared with the Unix-socket and HTTP transports.
  */
 
 import type { ClientTransport, JsonRpcFrame, TransportCapabilities } from "@agentick/spec";

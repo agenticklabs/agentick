@@ -5,7 +5,7 @@
  *   2. `SessionHarnessProtocol.prompts`   → curated `PromptsHandle`
  *
  * Loaded as side effect when anything imports from
- * `@agentick/prompts` (per ADR 27).
+ * `@agentick/prompts`.
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -28,20 +28,20 @@ declare module "@agentick/spec" {
   interface HookBridges {
     /**
      * Present when `withPrompts` is installed; consumers must check
-     * before use. Optional per ADR 27 §"Built-ins are bundled, not
-     * privileged" — the compiler iterates `HookBridges` generically
+     * before use. Optional: built-ins are bundled, not
+     * privileged — the compiler iterates `HookBridges` generically
      * via feature detection, so absence is a valid state.
      */
     readonly prompts?: Prompts;
   }
 
   /**
-   * ADR 93 — the top-level `prompts` config slot: `createApp({ prompts })`.
-   * Accepts the ADR-42 dichotomy, no third form: a `definePrompts(...)`
+   * The top-level `prompts` config slot: `createApp({ prompts })`.
+   * Accepts the declarative-vs-live dichotomy, no third form: a `definePrompts(...)`
    * DEFINITION (or the identical inline bag) or a LIVE harness instance.
    *
    * Registered here, not in `@agentick/app` — the app package names no namespace
-   * (ADR 27: built-ins are bundled, never privileged). The runtime half is the
+   * (built-ins are bundled, never privileged). The runtime half is the
    * `registerNamespaceSlot("prompts", { toExtension })` side effect below.
    */
   interface NamespaceSlots {
@@ -53,14 +53,14 @@ declare module "@agentick/spec" {
     /**
      * The session's prompts library — register, invoke, get. Present
      * only when `withPrompts` is installed on the session; consumers
-     * must check before use. Optional per ADR 27 §"Built-ins are
-     * bundled, not privileged".
+     * must check before use. Optional: built-ins are bundled, not
+     * privileged.
      */
     readonly prompts?: PromptsHandle;
   }
 }
 
-// ADR 93 — the RUNTIME half of the slot registration (the `NamespaceSlots`
+// The RUNTIME half of the slot registration (the `NamespaceSlots`
 // augmentation above is the type half). Tells the app that `prompts` is a
 // namespace-config key it should forward, without the app importing this package.
 //

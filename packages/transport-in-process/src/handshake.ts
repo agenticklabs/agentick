@@ -3,8 +3,7 @@
  * canned responses for the two client-connect handshake RPCs:
  * `initialize` and `_extensions/list`.
  *
- * Since `#296` landed, `client.connect()` issues both RPCs
- * automatically. Stub handlers used by tests need to respond to them
+ * `client.connect()` issues both RPCs automatically. Stub handlers used by tests need to respond to them
  * or the client will fail to connect. This helper composes cleanly:
  *
  * ```ts

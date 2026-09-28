@@ -3,13 +3,10 @@
  * projects the `gateway/*` namespace over the Agentick client↔gateway
  * wire.
  *
- * Part of the ADR 46 eat-our-own-dogfood commitment (#295 Phase C):
- * every framework-supplied wire method is a `WireExtension`, dispatched
+ * Every framework-supplied wire method is a `WireExtension`, dispatched
  * through the same registry adopter extensions use. Registered by
  * default when a `GatewayHarness` is constructed — see
  * `../harness.ts`.
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md §"The framework's own wire methods ARE wire extensions"
  */
 
 import { omitUndefined } from "@agentick/utils";

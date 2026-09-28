@@ -1,18 +1,16 @@
 /**
- * LiveHarnessProtocol — the server surface of a live media session (ADR 88).
+ * LiveHarnessProtocol — the server surface of a live media session.
  *
  * The v0 core is **stream routing + a per-stream hook**, nothing more — no
- * engine, no arbiter (those are ADR 88 Future directions). A frame tagged
- * `(sessionId, streamId)` is routed to the right per-stream {@link LiveStream}
- * context; the app wires STT/TTS/turn-detection/barge-in from existing
- * primitives (`session.send`, `guard`, steering, tasks).
+ * engine, no arbiter. A frame tagged `(sessionId, streamId)` is routed to the
+ * right per-stream {@link LiveStream} context; the app wires
+ * STT/TTS/turn-detection/barge-in from existing primitives (`session.send`,
+ * `guard`, steering, tasks).
  *
  * Concrete impl: `LiveHarness` in `@agentick/live`, extending
  * `BaseHarness<"live">`. `live` is an OPTIONAL extension (like sandbox / mcp),
  * NOT a bundled built-in — installed separately and self-constructed by
  * `withLive`.
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import type { Unsubscribe } from "./inbox.js";
@@ -62,7 +60,7 @@ export interface LiveStream {
   /**
    * Observe client interrupt (barge-in) signals on this stream — the
    * server-side landing of the client's `interrupt(playedMs?)`. Barge-in itself
-   * is NOT framework logic (ADR 88): the app composes it here from existing
+   * is NOT framework logic: the app composes it here from existing
    * primitives (`execution.abort()` + steering `send`), reading the exact
    * played-audio offset the client alone knows. Returns an unsubscribe.
    */
@@ -128,7 +126,7 @@ export interface LiveHarnessProtocol {
 }
 
 /**
- * Adopter-facing alias for the live protocol (ADR 42 — the `Harness`-word stays
+ * Adopter-facing alias for the live protocol (the `Harness`-word stays
  * out of public surfaces). Structurally identical to
  * {@link LiveHarnessProtocol}.
  */

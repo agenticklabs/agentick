@@ -1,6 +1,5 @@
 /**
- * `createToolsHandle` — the server-side `session.tools` projection
- * (three-audiences-plan §F).
+ * `createToolsHandle` — the server-side `session.tools` projection.
  *
  * Tools were the one session collection WITHOUT a curated handle: the raw
  * `session.toolExecutor` (full `ToolExecutorProtocol`) plus the removed

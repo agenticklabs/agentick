@@ -111,7 +111,7 @@ const model = openai("gpt-4o-mini", {
 });
 ```
 
-Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero. See [`docs/proposals/v2/usage-cost.md`](../../docs/proposals/v2/usage-cost.md).
+Without a card the tick is _unpriced_, which is recorded as unpriced — never as zero.
 
 ## Pointing it somewhere else
 

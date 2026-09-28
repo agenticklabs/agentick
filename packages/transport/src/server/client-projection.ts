@@ -1,5 +1,6 @@
 /**
- * Client tool-output projection — the wire-shape-aware half of ROADMAP A3.
+ * Client tool-output projection — the wire-shape-aware half of client
+ * tool-result truncation.
  *
  * `dispatchRequest` is the ONE funnel every client-facing frame passes
  * through: RPC responses (via `success(...)`) and every notification
@@ -28,7 +29,6 @@
  * projector NEVER mutates its argument. The store keeps the object it
  * persisted; the client gets a bounded copy.
  *
- * @see docs/proposals/v2/STATUS.md ROADMAP A3
  * @verifiedBy packages/transport/src/__tests__/client-projection.spec.ts
  */
 

@@ -1,5 +1,5 @@
 /**
- * `LanguageModelAdapter` — the provider-normalization PART (ADR 52).
+ * `LanguageModelAdapter` — the provider-normalization PART.
  *
  * The split: the executor (`LanguageModelExecutor`) is the harness —
  * orchestration, opinion tier, owns everything Effect (the streaming
@@ -7,16 +7,14 @@
  * a **Promise/AsyncIterable-shaped object** implementing exactly the
  * hooks the old subclass contract demanded. No harness, no substrate,
  * no Effect — standalone-usable (the v1 adapter, reborn with the v2
- * currencies), swappable per ADR 48's harness-instance-vs-backing-
- * resource rule (BYOK = per-principal adapter instances).
+ * currencies), swappable per the harness-instance-vs-backing-resource
+ * rule (BYOK = per-principal adapter instances).
  *
  * **Currencies (the no-double-normalization guardrail):**
  * `LanguageModelInput`, `AdapterDelta`, and
  * `LanguageModelExecutionResult` are the ONLY shapes between adapter
  * and executor. The adapter normalizes provider shapes into them; the
  * executor consumes them raw.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import { ProviderAborted, ProviderRejected, ProviderTimeout, StreamFailed } from "@agentick/spec";
@@ -38,8 +36,7 @@ import type { CustomBlockDefinition } from "./tag-transforms.js";
 import type { AccumToolCall } from "./stream-accumulator.js";
 
 /**
- * The accumulator surface adapters may touch (ADR 52, resolved by
- * audit 2026-07-03): **read-only accumulation state plus two sanctioned
+ * The accumulator surface adapters may touch: **read-only accumulation state plus two sanctioned
  * finalization fields plus the provider-owned scratch slot.**
  *
  *   - Readonly: the block buffers, tool-call map, lifecycle flags,
@@ -84,7 +81,7 @@ export interface StreamAccumulatorView {
  * quirks with executor-supplied defaults (identical to the defaults
  * the old subclass contract shipped).
  *
- * Certification (ADR 52 amendment 2026-07-03): each adapter is certified
+ * Certification: each adapter is certified
  * by running `runExecutorConformance` against the real
  * `LanguageModelExecutor` + the adapter + a stubbed provider client (see
  * `model-openai/src/__tests__/conformance.spec.ts`). The contract itself
@@ -123,8 +120,7 @@ export interface LanguageModelAdapter<TRaw = unknown, TChunk = unknown, TRequest
 
   /**
    * Canonical projected input → **provider-native request** (the
-   * SDK-shaped params object). Pure. Split out from the SDK call (ADR 52
-   * amendment 2026-07-22) so the executor can wrap the native request in
+   * SDK-shaped params object). Pure. Split out from the SDK call so the executor can wrap the native request in
    * the `model:provider-request` command: the last-mile
    * `onBeforeModelProviderRequest` hook transforms the value THIS returns
    * before it reaches {@link send} / {@link openStream}. Takes the full
@@ -190,8 +186,7 @@ export type LanguageModelAdapterDefinition<
 > = LanguageModelAdapter<TRaw, TChunk, TRequest>;
 
 /**
- * The blessed constructor for a {@link LanguageModelAdapter} (ADR 52
- * amendment 2026-07-22) — the single composition point every shipped
+ * The blessed constructor for a {@link LanguageModelAdapter} — the single composition point every shipped
  * provider adapter (`openai`, `anthropic`, `google`, `aisdk`) is built
  * on. It takes the provider-specific pure parts (`prepareRequest` /
  * `send` / `openStream` / `mapChunk` / `reconstructRaw` / `normalize` +

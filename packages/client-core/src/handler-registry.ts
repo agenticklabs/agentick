@@ -4,8 +4,6 @@
  * Parallel to `HandlerRegistry` in `@agentick/runtime` but
  * Promise-native (matching the client's surface) and using per-event
  * merge kinds instead of the universal verdict-merge rule.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Lifecycle handlers"
  */
 
 import type {

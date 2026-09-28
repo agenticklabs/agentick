@@ -1,5 +1,5 @@
 /**
- * Platform-detection types for the local jail (ADR 59, #240).
+ * Platform-detection types for the local jail.
  *
  * `SandboxStrategy` is the effective isolation tier the provider selects
  * for `exec`; it is surfaced honestly on the handle (`LocalSandbox.isolation`)

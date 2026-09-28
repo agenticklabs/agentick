@@ -6,9 +6,6 @@
  * families. Family-specific results extend it. The terminal envelope
  * ({@link ExecutorTerminal}) carries the same outcome vocabulary as
  * {@link CommandOutcome} but with strongly-typed payloads.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §Execution result types
- * @see docs/proposals/v2/blueprint/06-executor-harness.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -19,7 +16,7 @@ import type { ContentBlock } from "./content-blocks.js";
 
 export interface UsageStats {
   /**
-   * ALL prompt tokens the model read — NORMATIVE (#186): cache reads
+   * ALL prompt tokens the model read — NORMATIVE: cache reads
    * and cache writes are SUBSETS of this number, never additional to
    * it. Adapters whose provider reports them disjointly (Anthropic)
    * fold them in during normalization; cost accounting depends on it.
@@ -29,9 +26,9 @@ export interface UsageStats {
   readonly totalTokens: number;
   /** Anthropic extended thinking, OpenAI o1, etc. */
   readonly reasoningTokens?: number;
-  /** Prompt-cache reads — a SUBSET of `inputTokens` (#186). */
+  /** Prompt-cache reads — a SUBSET of `inputTokens`. */
   readonly cachedInputTokens?: number;
-  /** Prompt-cache writes — a SUBSET of `inputTokens` (#186). */
+  /** Prompt-cache writes — a SUBSET of `inputTokens`. */
   readonly cacheCreationTokens?: number;
   /** Engine-level tick count (optional for raw model usage). */
   readonly ticks?: number;
@@ -85,7 +82,7 @@ export interface TokenEstimate {
 /**
  * Tagged-union executor errors. Carried by `ExecutorTerminal.failed`.
  *
- * Migrated to class hierarchy (ADR 41). `ExecutorError` is now an alias
+ * Migrated to class hierarchy. `ExecutorError` is now an alias
  * for `ExecutorErrorChannel` (union of concrete `AgentickError`
  * subclasses); old POJO consumers should construct instances via
  * `new ProviderRejected({...})` etc.
@@ -257,9 +254,8 @@ export interface LanguageModelExecutionResult extends ExecutionResult {
 // ============================================================================
 
 /**
- * Streaming chunk envelope. `[GAP]` — the source proposal explicitly leaves
- * the minimum universal chunk shape open (executor.md §Open Question 1).
- * Initial shape inherits the v1 streaming.ts taxonomy structure.
+ * Streaming chunk envelope. `[GAP]` — the minimum universal chunk shape is
+ * still open.
  */
 export interface ExecutorDelta {
   /** e.g., `content_delta`, `tool_call_delta`. */

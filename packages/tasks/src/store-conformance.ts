@@ -1,5 +1,5 @@
 /**
- * Conformance suite for {@link TaskStore} implementations (ADR 68).
+ * Conformance suite for {@link TaskStore} implementations.
  *
  * Every adapter — the bundled {@link InMemoryTaskStore}, a future
  * `@agentick/tasks-store-postgres`, any adopter-written store — MUST pass

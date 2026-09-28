@@ -1,15 +1,15 @@
 /**
  * `SkillsHarness` — durable library of agent skills.
  *
- * Per ADR 32, this is a Shape 1 harness extension:
+ * A harness extension with:
  *   - Audit envelopes for every register / update / remove
  *   - Inbox-addressable for cross-actor mutations (cluster peers,
  *     admin dashboards, sibling harnesses) — the mutation verbs are
- *     declared commands (ADR 51): `skills:register` / `skills:update`
+ *     declared commands: `skills:register` / `skills:update`
  *     / `skills:remove` route through the BaseHarness command
  *     registry with zero routing code
- *   - `skills:run` is a declared command too, but `exposure: "internal"`
- *     (#249): the run owes the journal an envelope and a guard a veto
+ *   - `skills:run` is a declared command too, but `exposure: "internal"`:
+ *     the run owes the journal an envelope and a guard a veto
  *     point, while its live `SessionExecutionHandle` result is not data
  *     and so cannot cross the inbox or the wire
  *   - Substrate slot pattern inherited from BaseHarness
@@ -18,8 +18,6 @@
  * `agentskills.io` registry) implement the same protocol and pass
  * the same conformance suite.
  *
- * @see docs/proposals/v2/blueprint/32-extension-shape-spectrum.md
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
  * @see packages/spec/src/protocol/skills-harness.ts
  */
 
@@ -94,8 +92,7 @@ function skillContentChanged(existing: Skill, incoming: SkillSeed): boolean {
 
 /**
  * MERGE the skill-run stamp into every message the composition produced, at
- * `metadata.source.skill` (the ADR 58 convention — see the `MessageSource` seed in
- * spec, and why the grammar is a keyed bag rather than a `kind` union).
+ * `metadata.source.skill` (see the `MessageSource` seed in spec for why the grammar is a keyed bag rather than a `kind` union).
  *
  * Two laws, both about not destroying what someone else said:
  *
@@ -108,7 +105,7 @@ function skillContentChanged(existing: Skill, incoming: SkillSeed): boolean {
  * A composition that produced no `messages` is returned untouched: we do not add
  * an empty array where the override left none.
  *
- * @verifiedBy packages/skills/src/__tests__/run.spec.ts §materialization provenance
+ * @verifiedBy packages/skills/src/__tests__/run.spec.ts
  */
 function stampSkillRun(input: SendInput, source: SkillMessageSource): SendInput {
   if (input.messages === undefined) return input;
@@ -181,7 +178,7 @@ declare module "@agentick/runtime" {
  * There is ONE options shape: `withSkills(...)`, `createApp({ skills })`, and
  * this constructor all take the same definition. The extension spreads
  * `inheritedFrom(installer)` in on top so the app/session interceptor cascade
- * reaches this harness (ADR 93 landmine 11).
+ * reaches this harness.
  */
 export interface SkillsHarnessOptions
   extends BaseHarnessOptions<unknown, "skills">, SkillsDefinition {}
@@ -191,8 +188,7 @@ export class SkillsHarness
   implements SkillsHarnessProtocol, RunnerBindable
 {
   /**
-   * The synchronous {@link View} of the skill store (data-layer plan
-   * §3.5 P5) — ONE primitive that collapses the two fields this used to
+   * The synchronous {@link View} of the skill store — ONE primitive that collapses the two fields this used to
    * hand-roll (a `CollectionProjection` for the sync cache + write-through and a
    * `KeyedNotifier` for render pings). `get` / `has` / `list` / `search` read it
    * during render (sync, never async-through-the-store); `applyRegister` /
@@ -215,20 +211,20 @@ export class SkillsHarness
   private readonly store: SkillsStore;
 
   /**
-   * The GENESIS seam (ADR 93), resolved at construction from the definition's
+   * The GENESIS seam, resolved at construction from the definition's
    * `hydrate` slot. **No default** — unlike the timeline, a configured `store`
    * does not imply a store read: which slice of a catalog a session opens with is
    * a policy question, so it is asked for explicitly (`hydrate:
    * hydrateFromStore()`). `undefined` means the library opens empty.
    *
    * It is also THE source `reload()` and `resolve(name)` re-run — the source
-   * unification (ADR 93 rendered-moot #3) collapsed the old `loaders: []` array
+   * unification collapsed the old `loaders: []` array
    * and `initial: []` bag into this one seam.
    */
   private hydrator?: SkillsHydrator;
 
   /**
-   * Late-bound send capability (C-core — three-audiences-plan §C). Injected at
+   * Late-bound send capability. Injected at
    * session install via {@link bindRunner}; drives `run`. `undefined` on a
    * harness constructed outside a session — `run` then throws
    * `SkillRunnerUnbound` rather than dereferencing it.
@@ -236,8 +232,7 @@ export class SkillsHarness
   private runner?: SessionSendCapability;
 
   /**
-   * Late-bound ISOLATED send capability (C2 — three-audiences-plan §C split,
-   * item 3). Injected at session install via {@link bindIsolationRunner};
+   * Late-bound ISOLATED send capability. Injected at session install via {@link bindIsolationRunner};
    * routes a run through `session.spawn({ branch: tip })` (a same-image worker
    * carrying the transcript, disposed after the run) instead of the current
    * session. `undefined` when no isolation runner was bound —
@@ -249,7 +244,7 @@ export class SkillsHarness
   private readonly composeRun: SkillRunCompose;
 
   /**
-   * Declared commands (ADR 51) — pure layer logic in the handlers; the
+   * Declared commands — pure layer logic in the handlers; the
    * registry owns Operation construction, inbox routing, and
    * enumeration. All three inputs are serializable data, so every
    * skills verb is addressable (no function-carrying operations stay
@@ -269,7 +264,7 @@ export class SkillsHarness
   private readonly runCommand: (input: SkillsRunInput) => Promise<SessionExecutionHandle>;
 
   /**
-   * The Effect-canonical twin (ADR 77). An in-process caller composes
+   * The Effect-canonical twin. An in-process caller composes
    * `yield* skills.fx.register(...)` and stays in ONE fiber tree, so the op
    * keeps the ambient `tickId` / `parentOpId`; the plain Promise methods are
    * the derived edge facade. `fxProxy` derives `fx.<action>` from the
@@ -398,8 +393,7 @@ export class SkillsHarness
   // ─────────── Runner (late-bound send capability) ───────────
 
   /**
-   * Inject the session's `send` capability (C-core — three-audiences-plan §C
-   * split, item 1). Called once at session install (the app's
+   * Inject the session's `send` capability. Called once at session install (the app's
    * session-construction fold feature-detects `RunnerBindable` and binds). The
    * harness is constructed from substrate alone — it has NO session access —
    * so `run` reaches `session.send` only through this late-bound capability
@@ -411,8 +405,7 @@ export class SkillsHarness
   }
 
   /**
-   * Inject the session's ISOLATED send capability (C2 — three-audiences-plan
-   * §C split, item 3). Optional sibling to {@link bindRunner}: where
+   * Inject the session's ISOLATED send capability. Optional sibling to {@link bindRunner}: where
    * `bindRunner` runs a send in THIS session, an isolation runner runs it in a
    * fresh `session.spawn({ branch: tip })` (a same-image worker carrying the
    * transcript, disposed after the run settles) — the isolation
@@ -427,9 +420,8 @@ export class SkillsHarness
   /**
    * Run a skill: compose a send from the skill's content, execute it via the
    * bound runner, and return the execution handle unchanged — one grammar with
-   * `session.send`. The
-   * skill guides; the MODEL executes (Flue-aligned — skills add no executable
-   * capability). Inline only in C-core.
+   * `session.send`. The skill guides; the MODEL executes (skills add no
+   * executable capability).
    *
    * @throws {SkillIsolationUnavailable} `opts.isolate: true` with no isolation
    *   runner bound (a harness outside a session, or one whose composition root
@@ -437,7 +429,7 @@ export class SkillsHarness
    * @throws {SkillRunnerUnbound} no runner bound (harness outside a session).
    * @throws {SkillNotFound} no skill named `name` (via {@link require}).
    * @throws Propagated send errors: `ResponseValidationError` /
-   *   `StructuredOutputIncomplete` (§B2). An `output`-carrying run that races an
+   *   `StructuredOutputIncomplete`. An `output`-carrying run that races an
    *   in-flight execution does NOT throw — it queues (smart default) and runs
    *   after quiescence.
    */
@@ -664,7 +656,7 @@ export class SkillsHarness
   // ─────────── Genesis (ADR 93) ───────────
 
   /**
-   * GENESIS (ADR 93) — run the definition's `hydrate(ctx)` and SEED the library
+   * GENESIS — run the definition's `hydrate(ctx)` and SEED the library
    * with what it returns.
    *
    * Called once at session-open: after identity stamping, before first render,
@@ -720,7 +712,7 @@ export class SkillsHarness
   }
 
   /**
-   * Derive the ctx handed to the genesis hydrator (ADR 91/93).
+   * Derive the ctx handed to the genesis hydrator.
    *
    * Minted through `deriveOperationCtx` — the branded boundary constructor — so
    * the hydrator sees the session's identity (`sessionId`, `principal`) and

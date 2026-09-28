@@ -4,7 +4,7 @@ import { useLifecycleDispatch } from "../lifecycle-context.js";
 
 /**
  * `useOnToolEnd` — register a callback fired when a tool dispatch
- * finishes (ADR 55). Carries the terminal `outcome` + `durationMs` —
+ * finishes. Carries the terminal `outcome` + `durationMs` —
  * inject corrective context after a failure, record results after a
  * search.
  *

@@ -71,7 +71,7 @@ export interface SendFrame {
 /**
  * Client → Broker: broadcast an event to every other client. Broker
  * fans out via `BusDeliverFrame` to every connection except the
- * origin (no self-echo per ADR 35 conformance).
+ * origin (no self-echo).
  */
 export interface BroadcastFrame {
   readonly type: typeof FRAME_BROADCAST;
@@ -254,7 +254,7 @@ const KNOWN_FRAME_TYPES: { readonly [K in AnyFrame["type"]]: true } = {
  * Minimal shape check at the wire boundary. Validates ONLY the
  * discriminator + top-level field types — full inner-envelope
  * validation belongs to the `@agentick/cluster` wrappers (which also
- * shape-check before re-appending or dispatching, per Phase 3.2).
+ * shape-check before re-appending or dispatching).
  *
  * Defense in depth: bad bytes from a misbehaving wire impl can't
  * confuse the base broker / base client. Anything failing this check

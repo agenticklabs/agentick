@@ -8,7 +8,7 @@
  * snapshots, deltas, or RFC 6902.
  *
  * Read side of the knobs resource (CQRS query). The subscription opens with
- * the current snapshot (slice 2 server seam), then folds JSON-Patch deltas;
+ * the current snapshot, then folds JSON-Patch deltas;
  * writes are a separate command (`knob_set` dispatch / a `knobs/set` method),
  * whose effect returns to this view as a delta on the same channel.
  *
@@ -48,7 +48,7 @@ export interface KnobsClient {
 export interface KnobsCommandClient {
   readonly transport: Pick<ClientTransport, "subscribe" | "request">;
   /**
-   * Register a client {@link ClientMiddleware} (B2 slice 4 §7). Present when the
+   * Register a client {@link ClientMiddleware}. Present when the
    * handle is minted off a real client (`session.knobs`), so `session.knobs.use`
    * can scope a middleware to the `knobs/*` namespace; absent for bare-transport
    * test doubles, where per-handle `use` is an inert no-op.

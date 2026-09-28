@@ -18,8 +18,6 @@
  * A connector applies one of these to outbound assistant content before
  * chunking + delivering to a chat surface, so a user sees prose rather
  * than raw tool-call JSON.
- *
- * @see docs/proposals/v2/blueprint/58-connectors.md §content policy
  */
 
 import type { ContentBlock, SemanticContentBlock, ToolUseBlock, TextBlock } from "@agentick/spec";

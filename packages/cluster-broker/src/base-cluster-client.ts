@@ -20,7 +20,7 @@
  *
  * Conformance: the resulting transport satisfies
  * `runClusterTransportConformance` from `@agentick/cluster` once
- * paired with a real wire impl (validated end-to-end in Phase 4b).
+ * paired with a real wire impl.
  */
 
 import type {

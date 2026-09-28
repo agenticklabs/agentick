@@ -30,7 +30,7 @@ describe("mcpServers() and <McpServers> with a connected server", () => {
 
     expect(fn).toEqual(react);
     const text = JSON.stringify(fn);
-    expect(text).toContain("- kfy [connected] — knowify v0.0.4 — capabilities: tools");
+    expect(text).toContain("- kfy [connected] — acme v0.0.4 — capabilities: tools");
     expect(text).toContain("### kfy — server instructions");
     expect(text).toContain("#### Usage");
   });

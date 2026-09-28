@@ -7,7 +7,6 @@
  * cartesian-product parameter sweeps — see {@link CallableEval}.
  *
  * @see EvalDefinition for the input shape, CallableEval for the return.
- * @see docs/proposals/v2/blueprint/37-eval-package-sketch.md
  */
 
 import { cartesian, mapConcurrent } from "@agentick/utils";

@@ -1,11 +1,10 @@
 /**
- * `postgresTimelineStore` — Postgres {@link TimelineStore} adapter (ADR 49,
- * reference-adapter rung 4, the cloud pole). The **shared source of truth
+ * `postgresTimelineStore` — Postgres {@link TimelineStore} adapter (the cloud
+ * pole). The **shared source of truth
  * across stateless replicas**: any node rehydrates a session with
  * `read(sessionId)`; SQLite-on-local-disk cannot fill this role.
  *
- * Per ADR 49's "NO `define*` helper" amendment, this follows the
- * `CredentialsStore` precedent exactly — a factory returning an object that
+ * This follows the `CredentialsStore` precedent exactly — a factory returning an object that
  * `implements TimelineStore` DIRECTLY. No intermediate wrapper.
  *
  * ## The `seq` contract, satisfied by IDENTITY
@@ -44,8 +43,6 @@
  * Reads are cold (hydration once per open) over the PK index
  * `(session_id, seq)`. The default codec is near-zero: pg serializes the
  * entry object to `jsonb` and parses it back on read.
- *
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  */
 
 import type { Pool as PgPool } from "pg";

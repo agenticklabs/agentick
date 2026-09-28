@@ -1,5 +1,5 @@
 /**
- * Linux executors — strategies `"bwrap"` and `"unshare"` (ADR 59, #240).
+ * Linux executors — strategies `"bwrap"` and `"unshare"`.
  *
  * Both prefix the argv with their namespace tool. Neither closes inherited
  * file descriptors, so a supervised process keeps its control channel across

@@ -5,11 +5,6 @@
  * `McpClientHarness` already shipped at `@agentick/mcp` (default
  * export). Same wire vocabulary; opposite direction.
  *
- * **Skeleton commit (#171b).** This module ships the construction
- * shape + spec-type re-exports. Transport mounting, projection,
- * security pipeline, OAuth, and the Mode-A standalone CLI land in
- * #171c onward. See [ADR 40 §1 — Package layout](../../../../docs/proposals/v2/blueprint/40-mcp-server-harness.md).
- *
  * Import paths:
  *   - `@agentick/mcp`            — CLIENT (existing)
  *   - `@agentick/mcp/server`     — SERVER (this module)
@@ -18,7 +13,6 @@
  * Subpath isolation is deliberate: browser/edge bundles that only
  * consume MCP don't pull server-side Node fs / transport code.
  *
- * @see docs/proposals/v2/blueprint/40-mcp-server-harness.md
  * @see packages/spec/src/protocol/mcp-server-harness.ts
  */
 
@@ -31,7 +25,7 @@ export {
   type McpAdmissionFailureClass,
 } from "./harness.js";
 
-// ADR 92 §Slice A — the crossing-operation vocabulary. Adopters registering
+// The crossing-operation vocabulary. Adopters registering
 // guards / hooks on a crossing name them through these.
 export {
   crossingOpName,

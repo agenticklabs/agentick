@@ -89,7 +89,7 @@ async function makeStack() {
                     complete: completeFromList(["10", "15", "20", "25", "30"]),
                   },
                   // NAMED — addresses the registry below, resolved in hop 2.
-                  { name: "phase", required: true, complete: "knowify.phases" },
+                  { name: "phase", required: true, complete: "acme.phases" },
                   // Nothing to ask.
                   { name: "memo" },
                 ],
@@ -101,7 +101,7 @@ async function makeStack() {
         withCompletions(
           defineCompletions({
             sources: {
-              "knowify.phases": completeDependent({ requires: ["job"] }, (value, { job }) =>
+              "acme.phases": completeDependent({ requires: ["job"] }, (value, { job }) =>
                 [`${job} — Framing`, `${job} — Framing CO #2`].filter((p) => p.includes(value)),
               ),
             },

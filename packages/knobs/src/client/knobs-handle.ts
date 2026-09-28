@@ -1,15 +1,15 @@
 /**
  * `knobsHandle` — the client-side knobs resource handle, on the unified
- * `ClientHandle` contract (B2 slice 3, `docs/proposals/v2/client-handles.md`).
+ * `ClientHandle` contract.
  *
  * The knobs handle is nouns + verbs over one session's knob state:
  *   - CORE — `subscribe(cb)` (the zero-arg store contract) + `close()`.
  *   - {@link Enumerable} — `list()` returns the current knob DESCRIPTORS+values
- *     (friction #1: it consumes the `descriptors` field slice 2 put on the
- *     `knobs-state` snapshot, so a client renders labels/ranges/enums with no
- *     second round-trip), `get(id)` looks one knob up by id.
- *   - WRITE — `set(id, value)` over `knobs/set` (friction #13: the param is `id`,
- *     one name client-to-server, no `key`→`id` rename at the boundary).
+ *     (it consumes the `descriptors` field on the `knobs-state` snapshot, so a
+ *     client renders labels/ranges/enums with no second round-trip), `get(id)`
+ *     looks one knob up by id.
+ *   - WRITE — `set(id, value)` over `knobs/set` (the param is `id`, one name
+ *     client-to-server, no `key`→`id` rename at the boundary).
  *
  * Read is a keyed replace-fold over the `knobs-state` channel: the opening
  * snapshot seeds descriptors+values; each delta JSON-Patches the values doc.
@@ -23,7 +23,7 @@
  * delta on the same channel and re-folds the view (CQRS: one write path, one
  * read path). `subscribe(cb)` wraps the internal fold's state feed and invokes
  * `cb` with NO arguments (the dual-feed `onChange` frame-tap survives only
- * inside the fold — client-handles §3).
+ * inside the fold).
  *
  * @verifiedBy packages/knobs/src/client/__tests__/knobs-handle.spec.ts
  * @verifiedBy packages/knobs/src/client/__tests__/knobs-handle.conformance.spec.ts
@@ -60,7 +60,7 @@ export interface KnobsHandle extends ClientHandle, Enumerable<WireKnobDescriptor
   /**
    * Register a {@link ClientMiddleware} scoped to THIS handle's wire namespace
    * (`knobs/*`) — sugar over `client.use(...)` that fires only for the knobs
-   * verbs (B2 slice 4 §7). Returns an {@link Unsubscribe}. An inert no-op when
+   * verbs. Returns an {@link Unsubscribe}. An inert no-op when
    * the handle was minted off a bare-transport double (no `client.use`).
    */
   use(middleware: ClientMiddleware): Unsubscribe;

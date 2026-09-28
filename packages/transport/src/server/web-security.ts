@@ -1,6 +1,5 @@
 /**
- * Shared web-security policy for the HTTP-facing server transports
- * (STATUS A2 §4c — the security-defaults pass).
+ * Shared web-security policy for the HTTP-facing server transports.
  *
  * Every network-facing server edge (`transport-http`, `transport-websocket`)
  * runs its inbound crossing through one policy so the safe-by-default posture
@@ -35,8 +34,6 @@
  * CORS is NEVER permissive: {@link WebSecurityPolicy.corsHeadersFor} echoes an
  * explicitly-allowlisted origin and nothing else — there is no code path that
  * emits `Access-Control-Allow-Origin: *`.
- *
- * @see docs/proposals/v2/STATUS.md — ROADMAP A2
  */
 
 import { randomBytes } from "node:crypto";

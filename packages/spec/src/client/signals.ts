@@ -1,5 +1,5 @@
 /**
- * Client runtime-signal receive types (ADR 64) — the shapes `onLog` /
+ * Client runtime-signal receive types — the shapes `onLog` /
  * `onProgress` deliver. Defined in spec so they can type BOTH the
  * `ClientProtocol.onLog` / `.onProgress` instance methods AND the
  * tree-shakeable `onLog(client, …)` / `onProgress(client, …)` free
@@ -8,8 +8,6 @@
  * A tool / harness emits a `log` / `progress` bus event; the gateway
  * projects matching events to subscribed clients over the `subscribe`
  * channel. These are the decoded payload plus its origin scope.
- *
- * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
 import type { LogEventPayload, ProgressEventPayload } from "../data/signals.js";

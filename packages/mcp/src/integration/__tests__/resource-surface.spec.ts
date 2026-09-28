@@ -1,8 +1,7 @@
 /**
- * `surfaceRemoteResources` — proxy-registration of a remote MCP server's
- * resources into the session `ResourcesHarness` under the ADOPTER ALIAS
- * (ADR 62). Exercised against a REAL `ResourcesHarness` + lightweight
- * fake clients (no live transport).
+ * `surfaceRemoteResources` — proxy-registration of a remote MCP server's resources into the
+ * session `ResourcesHarness` under the ADOPTER ALIAS. Exercised against a REAL `ResourcesHarness`
+ * + lightweight fake clients (no live transport).
  *
  * The alias-trust-safety test is ADVERSARIAL + DIFFERENTIAL: two servers
  * advertise the SAME original uri, and one even self-reports a name
@@ -106,55 +105,55 @@ describe("surfaceRemoteResources", () => {
   });
 
   it("registers VERBATIM under an empty alias — the uri a server documents is the uri that works", async () => {
-    // The failure this closes: Knowify's MCP server instructions tell the model to
-    // read `knowify://me`. Aliased, the registry held `mcp://knowify/knowify://me`,
-    // so `resource_read("knowify://me")` missed, the model retried the same uri,
+    // The failure this closes: Acme's MCP server instructions tell the model to
+    // read `acme://me`. Aliased, the registry held `mcp://acme/acme://me`,
+    // so `resource_read("acme://me")` missed, the model retried the same uri,
     // failed again, and reported the resource broken. A uri is not a name — it is
     // frequently DOCUMENTED, so rewriting it makes the model's best source of truth
     // wrong.
     const resources = await makeResources("rs-verbatim");
     const client = fakeClient({
-      resources: [{ uri: "knowify://me", name: "Current User" }],
+      resources: [{ uri: "acme://me", name: "Current User" }],
       read: (uri) => [{ uri, text: `content-of:${uri}` }],
     });
 
     await surfaceRemoteResources(resources, "", client);
 
-    expect(resources.has("knowify://me")).toBe(true);
-    expect(resources.has("mcp:///knowify://me")).toBe(false);
-    const contents = await resources.read("knowify://me");
-    expect(client.reads).toEqual(["knowify://me"]);
-    expect(contents[0]).toMatchObject({ text: "content-of:knowify://me" });
+    expect(resources.has("acme://me")).toBe(true);
+    expect(resources.has("mcp:///acme://me")).toBe(false);
+    const contents = await resources.read("acme://me");
+    expect(client.reads).toEqual(["acme://me"]);
+    expect(contents[0]).toMatchObject({ text: "content-of:acme://me" });
   });
 
   it("the uri the SERVER publishes stays readable, without doubling the catalog", async () => {
     // The failure this closes, for every server and not just a configured one:
-    // Knowify's MCP instructions tell the model to read `knowify://me`. Namespaced,
-    // the registry held `mcp://knowify/knowify://me`, so the read missed, the model
+    // Acme's MCP instructions tell the model to read `acme://me`. Namespaced,
+    // the registry held `mcp://acme/acme://me`, so the read missed, the model
     // retried the same uri, failed again, and reported the resource broken. A uri is
     // not a name — it is DOCUMENTED, so rewriting it makes the model's best source
     // of truth wrong.
     const resources = await makeResources("rs-alias");
     const client = fakeClient({
-      resources: [{ uri: "knowify://me", name: "Current User" }],
+      resources: [{ uri: "acme://me", name: "Current User" }],
       read: (uri) => [{ uri, text: `content-of:${uri}` }],
     });
 
-    await surfaceRemoteResources(resources, "knowify", client);
+    await surfaceRemoteResources(resources, "acme", client);
 
     // Both uris read, and the remote is asked for its OWN uri either way.
-    const viaAlias = await resources.read("knowify://me");
-    expect(viaAlias[0]).toMatchObject({ text: "content-of:knowify://me" });
-    const viaCanonical = await resources.read("mcp://knowify/knowify://me");
-    expect(viaCanonical[0]).toMatchObject({ text: "content-of:knowify://me" });
-    expect(client.reads).toEqual(["knowify://me", "knowify://me"]);
+    const viaAlias = await resources.read("acme://me");
+    expect(viaAlias[0]).toMatchObject({ text: "content-of:acme://me" });
+    const viaCanonical = await resources.read("mcp://acme/acme://me");
+    expect(viaCanonical[0]).toMatchObject({ text: "content-of:acme://me" });
+    expect(client.reads).toEqual(["acme://me", "acme://me"]);
 
     // …and the catalog lists ONE entry. An alias resolves; it is not a resource.
     const listed = await resources.list();
-    expect(listed.resources.map((r) => r.uri)).toEqual(["mcp://knowify/knowify://me"]);
+    expect(listed.resources.map((r) => r.uri)).toEqual(["mcp://acme/acme://me"]);
     // `has` reports the REGISTERED uri only — an alias is a read affordance, so a
     // caller asking "is this registered" gets the honest answer.
-    expect(resources.has("mcp://knowify/knowify://me")).toBe(true);
+    expect(resources.has("mcp://acme/acme://me")).toBe(true);
   });
 
   it("REFUSES to guess when two servers publish the same uri", async () => {

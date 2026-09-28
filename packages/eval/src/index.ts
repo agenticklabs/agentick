@@ -37,8 +37,6 @@
  * Not built yet: cassette record/replay, cost accounting beyond whatever a
  * score records, and fixture/tool-stub injection (an eval stubs tools by
  * building a different app in its `app` thunk).
- *
- * @see [ADR 37](../../docs/proposals/v2/blueprint/37-eval-package-sketch.md)
  */
 
 export { defineEval } from "./define-eval.js";

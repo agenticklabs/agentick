@@ -31,8 +31,6 @@
  * `@agentick/compiler-react`. `defineCompiler` exists for the
  * cases where the React compiler isn't the right fit (Angular impl,
  * custom DSL, test harness with no JSX).
- *
- * @see docs/proposals/v2/IMPLEMENTATION-PLAN.md (FAÇADE.6)
  */
 
 import { Effect } from "effect";
@@ -145,9 +143,9 @@ class CallbackCompiler extends BaseHarness<"compiler"> implements CompilerProtoc
   }
 
   /**
-   * The Effect-canonical `.fx` surface (ADR 77, the dual-typed edge). The
+   * The Effect-canonical `.fx` surface (the dual-typed edge). The
    * loop reaches `compiler.fx.renderTree(...)` to compose the render
-   * into one fiber tree (Stage 3); the plain `renderTree(...)` Promise
+   * into one fiber tree; the plain `renderTree(...)` Promise
    * below is the derived facade. Both drive the SAME Operation —
    * `fx.renderTree` is `renderTree` minus the terminal `runPromise`.
    */

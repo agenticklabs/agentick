@@ -1,16 +1,15 @@
 /**
- * `LambdaSandbox` — a {@link SandboxHandle} backed by one AWS Lambda MicroVM
- * (ADR 60).
+ * `LambdaSandbox` — a {@link SandboxHandle} backed by one AWS Lambda MicroVM.
  *
  * The handle is a CLIENT STUB, not the workspace: it holds an
  * {@link EndpointClient} pointed at the microVM endpoint plus the resolved
  * workspace path, and each op is a request to the in-VM sandbox-agent. This is
- * exactly what ADR 59's async-handle contract allows for a remote provider —
+ * exactly what the async-handle contract allows for a remote provider —
  * `readFile`/`writeFile`/`editFile` are HTTP round-trips, `exec` is a
  * WebSocket stream. `editFile` runs `applyEdits` IN-VM (one hop), never a
  * client-side read→edit→write.
  *
- * Capability tiers (honest, per ADR 59 — never fake):
+ * Capability tiers (honest — never fake):
  *   - **Runtime mounts** (`addMount`/`removeMount`/`listMounts`) throw
  *     `SandboxUnsupportedError`: a host-path mount has NO referent in a remote
  *     microVM (there is no shared host). Unlike docker, DOMAIN-level network
@@ -21,8 +20,6 @@
  *
  * `destroy()` delegates to the provider's control-plane terminate (passed as
  * `onDestroy`) — the microVM, not a local resource, is what gets torn down.
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import type {
@@ -95,7 +92,7 @@ export class LambdaSandbox implements SandboxHandle {
     throw new SandboxUnsupportedError({
       capability:
         "addMount (a host-path mount has no referent in a remote microVM; " +
-        "EFS/S3-prefix attachment is a provider-extension follow-on — TODO(#226-followup))",
+        "EFS/S3-prefix attachment is a provider-extension follow-on)",
     });
   }
 

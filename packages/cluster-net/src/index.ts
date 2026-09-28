@@ -1,9 +1,9 @@
 /**
  * `@agentick/cluster-net` — TCP + Unix-socket cluster transport.
  *
- * Concrete wire impl on top of `@agentick/cluster-broker`. Phase
- * 4b ships TCP; Phase 4d adds Unix socket factories alongside (same
- * underlying Node `net` module, different bind address).
+ * Concrete wire impl on top of `@agentick/cluster-broker`: TCP and Unix
+ * socket factories side by side (same underlying Node `net` module,
+ * different bind address).
  *
  * See README.md for the full API reference + Quick Start.
  */

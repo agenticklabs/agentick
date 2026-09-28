@@ -1,6 +1,6 @@
 /**
  * `resourcesHandle` — the client-side resources resource handle, on the unified
- * `ClientHandle` contract (ADR 87). The wire twin of the server
+ * `ClientHandle` contract. The wire twin of the server
  * `session.resources`: nouns + verbs over one session's resource registry.
  *
  *   - CORE — `subscribe(cb)` (the zero-arg store contract) + `close()`.

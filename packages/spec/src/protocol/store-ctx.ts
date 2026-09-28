@@ -20,27 +20,21 @@
  * the `ctx` argument that `AsyncMiddleware` already receives explicitly for the
  * same off-fiber reason.
  *
- * ## Import discipline (data-layer plan §6-D)
+ * ## Import discipline
  *
- * `RuntimeContext` now lives in `@agentick/spec` (ADR 91 §1 moved the trunk out
- * of `@agentick/runtime`), so `StoreCtx` `extends RuntimeContext` literally —
- * the earlier structural inlining (and its `user: unknown` weakening) is gone.
- * A `RuntimeContext` value is assignable here because every store-only field is
- * optional; the runtime builds a `StoreCtx` from harness slots (Run A) and, later,
- * enriches it from `getContext` (Run B).
+ * `RuntimeContext` lives in `@agentick/spec`, so `StoreCtx`
+ * `extends RuntimeContext` literally. A `RuntimeContext` value is assignable
+ * here because every store-only field is optional; the runtime builds a
+ * `StoreCtx` from harness slots.
  *
- * ## The event-sourcing seam (Run B)
+ * ## The event-sourcing seam
  *
  * `journalReader` + `asOf` are the read-side seam a **derived / event-sourced**
  * store folds over: `journalReader` exposes the READ slice of the
  * `OperationJournal` ({@link JournalReader} — query-shaped historical reads
- * only, no append/tail), and `asOf` pins the fold's upper bound. Run A only
- * populates `journalReader` (from the harness's `this.journal`); the reference
- * event-sourced store that consumes it ships in Run B. `opId` is the idempotency
- * key a durable store dedups on — also wired in Run B.
- *
- * @see docs/proposals/v2/data-layer-plan.md §6-D, §E13
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
+ * only, no append/tail), and `asOf` pins the fold's upper bound. The runtime
+ * populates `journalReader` from the harness's `this.journal`. `opId` is the
+ * idempotency key a durable store dedups on.
  */
 
 import type { Stream } from "effect";
@@ -94,7 +88,7 @@ export interface StoreCtxExtensions {}
 /**
  * The explicit runtime-scope carrier threaded into every store DATA method as
  * the FINAL parameter — the store-side twin of `AsyncMiddleware`'s explicit
- * `ctx`. The {@link RuntimeContext} trunk (ADR 91) plus three store-only fields.
+ * `ctx`. The {@link RuntimeContext} trunk plus three store-only fields.
  *
  * The trunk fields (`opId` / `parentOpId` / `op` / `correlationId` /
  * `traceparent` / `user` + the `EventScope` identity axis) come from
@@ -102,8 +96,8 @@ export interface StoreCtxExtensions {}
  * they are `undefined`.
  *
  *   - `opId` — the operation id. The **idempotency key** a durable store dedups
- *     writes on (Run B wires the dedup; Run A only carries it).
- *   - `journalReader` / `asOf` — the **event-sourcing read seam** (Run B). A
+ *     writes on.
+ *   - `journalReader` / `asOf` — the **event-sourcing read seam**. A
  *     derived store folds `journalReader.readByQuery(...)` up to `asOf`; an
  *     in-memory store ignores both.
  *   - `signal` — an optional `AbortSignal` a long-running durable read/write can
@@ -118,6 +112,6 @@ export interface StoreCtx extends RuntimeContext, StoreCtxExtensions {
   readonly journalReader?: JournalReader;
   /** Optional abort signal a durable store may honor. */
   readonly signal?: AbortSignal;
-  /** Upper bound for an event-sourced store's fold (Run B). */
+  /** Upper bound for an event-sourced store's fold. */
   readonly asOf?: JournalReadFrom;
 }

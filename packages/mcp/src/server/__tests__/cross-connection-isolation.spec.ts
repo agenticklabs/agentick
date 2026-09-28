@@ -1,5 +1,5 @@
 /**
- * Cross-connection signal isolation (ADR 64) — the load-bearing
+ * Cross-connection signal isolation — the load-bearing
  * multi-tenant guarantee.
  *
  * TWO clients (A and B) connect to ONE `McpServerHarness`. A tool

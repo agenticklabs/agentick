@@ -2,7 +2,7 @@
  * `createTcpConnector(opts)` — opens a `net.Socket` to the target
  * host:port, returns a {@link Connection}-wrapped result.
  *
- * Phase 4.7 — thin wrapper around `createSocketConnector`. The shared
+ * A thin wrapper around `createSocketConnector`. The shared
  * connector body lives there; this file owns the TCP-specific
  * adopter-facing option shape + default values.
  */

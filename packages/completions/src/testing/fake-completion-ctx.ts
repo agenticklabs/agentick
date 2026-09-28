@@ -1,7 +1,7 @@
 /**
  * `fakeCompletionCtx` — a real branded {@link CompletionCtx} for exercising a
  * resolver directly in a test, without a harness. Routes through
- * `deriveTestContext` (the ADR 91 test deriver), so the trunk and the lazy
+ * `deriveTestContext`, so the trunk and the lazy
  * facets are the genuine article, not a hand-assembled bag.
  */
 

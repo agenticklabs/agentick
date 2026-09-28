@@ -8,7 +8,7 @@ const MODEL_CALL_OPS = new Set([
 
 /**
  * GenAI-semconv model identity (`gen_ai.request.model` / `gen_ai.system`,
- * verbatim — NOT whitelabeled) for the model-call spans (ADR 78 identity seam).
+ * verbatim — NOT whitelabeled) for the model-call spans (the identity seam).
  *
  * Shared by the real {@link LanguageModelExecutor} and its
  * {@link FakeLanguageModelExecutor} double so both stamp the identical span

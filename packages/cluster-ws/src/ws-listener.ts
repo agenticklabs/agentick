@@ -8,8 +8,7 @@
  *     handler to the adopter's existing `http.Server`. WebSocket
  *     traffic shares the port with whatever else the server is
  *     hosting (HTTP API, static files, etc.). This is the
- *     gateway-level deployment scenario per ADR 35 and the Phase 4
- *     design.
+ *     gateway-level deployment scenario.
  *
  *   - **Standalone** (`port` supplied): the listener owns its own
  *     HTTP server on a dedicated port. Used at the app-level when
@@ -20,8 +19,6 @@
  * against this fixed value. Mismatched subprotocols are rejected
  * with a 426 Upgrade Required response so clients see a clear
  * "wrong protocol version" signal.
- *
- * @see ADR 35 §6 (WebSocket gateway-level mount)
  */
 
 import { createServer as createHttpServer, type Server as HttpServer } from "node:http";

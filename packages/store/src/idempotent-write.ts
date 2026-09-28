@@ -1,6 +1,6 @@
 /**
  * `IdempotentCollectionStore` — a decorator that dedups retried writes on
- * {@link StoreCtx.opId} (E16, Run B).
+ * {@link StoreCtx.opId}.
  *
  * ## The point it demonstrates
  *
@@ -23,10 +23,9 @@
  * A write whose `ctx.opId` is `undefined` (outside any op scope) is NEVER
  * deduped — there is no key to dedup on, and such writes are direct host calls
  * the caller is responsible for. Dedup is keyed by `opId` alone (one op = one
- * effect, E16); a single op that both puts and deletes is out of scope for this
+ * effect); a single op that both puts and deletes is out of scope for this
  * reference (document it, don't over-engineer it).
  *
- * @see docs/proposals/v2/data-layer-plan.md §E16
  * @see StoreCtx.opId
  * @verifiedBy packages/store/src/__tests__/idempotent-write.spec.ts
  */

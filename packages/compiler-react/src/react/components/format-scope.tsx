@@ -19,11 +19,7 @@
  * The `format` intrinsic is INTERNAL — there is no JSX namespace
  * declaration for it (`<format />` is intentionally a TS error). All
  * authoring goes through `FormatScope` / `Markdown` / `XML` /
- * `PlainText`. v2's wider IntrinsicElements augmentation is deferred
- * to a later phase; see STATUS.md "Integration gaps" for the broader
- * intrinsic-typing story.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer A (HostScope)
+ * `PlainText`.
  */
 
 import React, { type ReactNode } from "react";

@@ -8,16 +8,12 @@
  * app- or gateway-level `withCredentials({ store })` install and
  * threaded into every session's bridge tree. The slot itself never
  * crosses the wire; only adopter-defined verbs over the wire-extensions
- * framework (#280) drive it from client code.
+ * framework drive it from client code.
  *
  * The protocol exposes the same CRUD shape as the underlying
  * `CredentialsStore` adapter — `get`, `set`, `delete`, `has`, `keys`
  * — wrapped with reactive `subscribe` semantics so adopter UIs can
  * render credential state without polling.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md — ADR 27
- *      modularity pattern that drives every substrate harness's slot
- *      shape.
  */
 
 import type { Unsubscribe } from "./inbox.js";
@@ -119,7 +115,7 @@ export interface CredentialsHarnessProtocol {
 }
 
 // ============================================================================
-// CredentialProvider — the adopter-implemented contract (ADR 107)
+// CredentialProvider — the adopter-implemented contract
 // ============================================================================
 //
 // Lives in spec, beside the harness protocol, for the same reason `ConnectorSpec`
@@ -146,8 +142,6 @@ export interface CredentialsHarnessProtocol {
  *
  * **Server-resident.** Providers are constructed at boot and never reached from
  * client code; credential material never crosses the wire.
- *
- * @see docs/proposals/v2/blueprint/107-credentials-as-builtin.md
  */
 export interface CredentialProvider {
   /**

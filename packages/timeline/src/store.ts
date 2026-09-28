@@ -1,9 +1,8 @@
 /**
  * `MemoryTimelineStore` — the bundled, zero-dependency default {@link
- * TimelineStore} (ADR 49, "stores, not snapshots"). The port itself now lives
- * in `@agentick/spec` as `TimelineStore extends LogStore<TimelineEntry>`
- * (the LOG archetype; data-layer plan §6-D, §2.7) — this file holds only the
- * in-memory default.
+ * TimelineStore} ("stores, not snapshots"). The port itself lives in
+ * `@agentick/spec` as `TimelineStore extends LogStore<TimelineEntry>` (the LOG
+ * archetype) — this file holds only the in-memory default.
  *
  * It is a **thin binding of the generic {@link MemoryLog}** (`T =
  * TimelineEntry`, `@agentick/store`): `MemoryLog` already provides the
@@ -15,12 +14,11 @@
  * harness constructs.
  *
  * `:memory:` semantics (lost on process exit); a full in-memory array per
- * session is the intended default (the framework legislates no memory strategy —
- * §2.7). Suitable for tests and the ephemeral local pole. This is the reference
+ * session is the intended default (the framework legislates no memory strategy).
+ * Suitable for tests and the ephemeral local pole. This is the reference
  * the {@link import("./store-conformance.js").runTimelineStoreConformance} suite
  * validates every durable adapter against.
  *
- * @see docs/proposals/v2/blueprint/49-stores-not-snapshots.md
  * @see MemoryLog — the generic log default this binds.
  */
 

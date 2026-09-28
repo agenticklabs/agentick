@@ -11,12 +11,9 @@
  *   4. `AgentContext.state`             → `StateReader`, a render's
  *                                          `ctx.state`.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the
- * spec's empty seeds with its own slot.
+ * Each harness package augments the spec's empty seeds with its own slot.
  *
  * Loaded as a side effect when anything imports from `@agentick/state`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import { registerNamespaceSlot } from "@agentick/runtime";
@@ -45,7 +42,7 @@ declare module "@agentick/spec" {
   }
 
   /**
-   * ADR 93 — the top-level `state` config slot: `createApp({ state: { store } })`.
+   * The top-level `state` config slot: `createApp({ state: { store } })`.
    * State is HOST-CONSTRUCTED (the session builds the harness for its required
    * bridge set), so the slot names the definition only.
    */

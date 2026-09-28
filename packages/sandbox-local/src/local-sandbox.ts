@@ -5,7 +5,7 @@
  * macOS seatbelt, Linux bwrap/unshare, or — where no jail primitive exists —
  * an honest unjailed passthrough. Whichever was selected is surfaced on
  * {@link isolation} so a caller can never mistake passthrough for confinement
- * (ADR 59: a jail that doesn't confine is worse than none). Streaming
+ * (a jail that doesn't confine is worse than none). Streaming
  * (`onOutput`), `timeoutMs`/`signal` abort → `exitCode:124 signaled:true`,
  * `cwd`/`env`/`stdin`, and process-group tree-kill are owned by the handle,
  * not the jail.
@@ -21,8 +21,6 @@
  * The `applyEdits` transform and the network matcher are pure, OS-free code
  * re-exported from the base package `@agentick/sandbox` — this handle
  * owns only the I/O around them.
- *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  */
 
 import { spawn as spawnProcess } from "node:child_process";
@@ -95,7 +93,7 @@ export class LocalSandbox implements SandboxHandle {
   /**
    * The OS-isolation tier `exec` actually runs under. `"none"` means the
    * command is UNCONFINED (path-confined fs + proxied egress only) — read it
-   * before trusting `exec` to confine. Never a false claim (ADR 59).
+   * before trusting `exec` to confine. Never a false claim.
    */
   readonly isolation: SandboxStrategy;
 

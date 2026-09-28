@@ -13,7 +13,6 @@
  * Structural subset of the harness protocol — no runtime wrapping.
  *
  * @see ./augment.ts (module augmentation onto `SessionHarnessProtocol`)
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { ContentBlock, Unsubscribe } from "@agentick/spec";

@@ -222,7 +222,7 @@ RESULT's `_meta` —
 ```jsonc
 "_meta": {
   "agentick/toolGroups": [
-    { "path": ["knowify-write", "service"], "title": "Service work",
+    { "path": ["acme-write", "service"], "title": "Service work",
       "summary": "Service tickets and visits: …", "order": 24 }
   ]
 }

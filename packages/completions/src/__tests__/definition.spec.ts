@@ -19,23 +19,23 @@ import { fakeCompletionCtx } from "../testing/index.js";
 
 describe("defineCompletion", () => {
   it("names a resolver without ceasing to be one", async () => {
-    const jobs = defineCompletion("knowify.jobs", completeFromList(["Miller", "Mercer"]));
+    const jobs = defineCompletion("acme.jobs", completeFromList(["Miller", "Mercer"]));
 
     expect(isNamedCompletionResolver(jobs)).toBe(true);
-    expect(jobs.completionName).toBe("knowify.jobs");
+    expect(jobs.completionName).toBe("acme.jobs");
     // Dual-use: the named source is directly callable as a resolver.
     expect(await jobs("Mi", fakeCompletionCtx())).toEqual({ values: ["Miller"] });
   });
 
   it("keeps the name out of enumeration", () => {
-    const jobs = defineCompletion("knowify.jobs", completeFromList(["Miller"]));
+    const jobs = defineCompletion("acme.jobs", completeFromList(["Miller"]));
     expect(Object.keys(jobs)).toEqual([]);
-    expect(JSON.stringify({ jobs })).not.toContain("knowify.jobs");
+    expect(JSON.stringify({ jobs })).not.toContain("acme.jobs");
   });
 
   it("carries a dependent resolver's requires across the naming", async () => {
     const phases = defineCompletion(
-      "knowify.phases",
+      "acme.phases",
       completeDependent({ requires: ["job"] }, (_v, { job }) => [`${job}: Framing`]),
     );
 
@@ -61,21 +61,21 @@ describe("defineCompletion", () => {
 describe("defineCompletions — the sources seam", () => {
   it("folds a barrel of named sources into the registry map", () => {
     const sources = [
-      defineCompletion("knowify.jobs", completeFromList(["Miller"])),
-      defineCompletion("knowify.phases", completeFromList(["Framing"])),
+      defineCompletion("acme.jobs", completeFromList(["Miller"])),
+      defineCompletion("acme.phases", completeFromList(["Framing"])),
     ];
     defineCompletions({ sources }); // define-time validation passes
-    expect(Object.keys(sourcesMapOf(sources)).sort()).toEqual(["knowify.jobs", "knowify.phases"]);
+    expect(Object.keys(sourcesMapOf(sources)).sort()).toEqual(["acme.jobs", "acme.phases"]);
   });
 
   it("throws on a duplicate name at define time", () => {
     const dup = () =>
       defineCompletions({
         sources: [
-          defineCompletion("knowify.jobs", completeFromList(["a"])),
-          defineCompletion("knowify.jobs", completeFromList(["b"])),
+          defineCompletion("acme.jobs", completeFromList(["a"])),
+          defineCompletion("acme.jobs", completeFromList(["b"])),
         ],
       });
-    expect(dup).toThrowError(/duplicate completion name "knowify\.jobs"/);
+    expect(dup).toThrowError(/duplicate completion name "acme\.jobs"/);
   });
 });

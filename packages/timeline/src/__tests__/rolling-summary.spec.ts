@@ -330,15 +330,15 @@ We reviewed Harbor View's retainage terms.`;
 
   it("asks for the questions on top of whatever rules the adopter set", async () => {
     const seen = vi.fn(stubGenerate());
-    await rollingSummary({ instructions: "Ernesto's rules.", keepVerbatim: 2 }).run({
+    await rollingSummary({ instructions: "Acme's rules.", keepVerbatim: 2 }).run({
       ...ctx(),
       entries: entries(10),
       generate: seen,
     });
     const sent = String(seen.mock.calls[0]![0].instructions);
-    expect(sent).toContain("Ernesto's rules.");
+    expect(sent).toContain("Acme's rules.");
     expect(sent).toContain(QUESTIONS_INSTRUCTION);
-    expect(sent.indexOf("Ernesto's rules.")).toBeLessThan(sent.indexOf(QUESTIONS_INSTRUCTION));
+    expect(sent.indexOf("Acme's rules.")).toBeLessThan(sent.indexOf(QUESTIONS_INSTRUCTION));
   });
 
   it("records them off the model's path, and the summary keeps none of the block", async () => {

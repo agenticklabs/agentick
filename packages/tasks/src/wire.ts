@@ -13,7 +13,6 @@
  * whose `getSession(sessionId)` resolves.
  *
  * @see packages/knobs/src/wire.ts
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  * @verifiedBy packages/tasks/src/__tests__/wire.spec.ts
  */
 

@@ -12,8 +12,6 @@
  * because it is a function of two spec types, and every layer that
  * needs it (loop-executor, session, app, adapters) already depends on
  * spec.
- *
- * @see docs/proposals/v2/usage-cost.md
  */
 
 import type { UsageStats } from "./execution-result.js";

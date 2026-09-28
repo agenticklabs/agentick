@@ -5,7 +5,7 @@
  * harness's `read` command derives the invoking op's branded `OperationCtx`
  * in-fiber (`currentOperationCtx`) and threads it in. The read command scopes
  * to `{ sessionId: this.scopeId }`, so the resolver sees that as its trunk —
- * the seam an identity-scoped resolver (`knowify://me`) reads to resolve
+ * the seam an identity-scoped resolver (`acme://me`) reads to resolve
  * per-principal content.
  */
 
@@ -34,15 +34,15 @@ describe("ADR 91 §2 — resource resolver ctx", () => {
 
     let received: OperationCtx | undefined;
     let receivedUri: string | undefined;
-    harness.register("knowify://me", (uri, ctx) => {
+    harness.register("acme://me", (uri, ctx) => {
       receivedUri = uri;
       received = ctx;
       return [{ uri, mimeType: "text/plain", text: "me" }] as ResourceContents[];
     });
 
-    await harness.read("knowify://me");
+    await harness.read("acme://me");
 
-    expect(receivedUri).toBe("knowify://me");
+    expect(receivedUri).toBe("acme://me");
     expect(received).toBeDefined();
     // Trunk — the read command scopes to `{ sessionId: scopeId }`.
     expect(received?.sessionId).toBe("res-sess-91");
@@ -69,12 +69,12 @@ describe("ADR 91 §2 — resource resolver ctx", () => {
     await harness.ready;
 
     let received: OperationCtx | undefined;
-    harness.registerTemplate("knowify://user/{id}", (uri, ctx) => {
+    harness.registerTemplate("acme://user/{id}", (uri, ctx) => {
       received = ctx;
       return [{ uri, mimeType: "text/plain", text: "u" }] as ResourceContents[];
     });
 
-    await harness.read("knowify://user/42");
+    await harness.read("acme://user/42");
 
     expect(received?.sessionId).toBe("res-tmpl-91");
     expect(typeof received?.log).toBe("function");

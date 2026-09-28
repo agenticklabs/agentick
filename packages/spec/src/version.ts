@@ -5,8 +5,6 @@
  * the wire format itself evolves; the package version changes for any
  * release. Both are intentional axes per the date-versioned, additive
  * evolution discipline.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §Versioning
  */
 export const SPEC_VERSION = "2026-05-08" as const;
 

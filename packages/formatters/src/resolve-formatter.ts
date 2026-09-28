@@ -18,8 +18,6 @@
  * Callers that own a diagnostics channel (the compiler harness) surface
  * `"fallback"` as a warning; callers that don't (`formatTree`, a pure
  * serializer) degrade quietly.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D2
  */
 
 import type { FormatterRef, FormatterResolver } from "@agentick/spec";

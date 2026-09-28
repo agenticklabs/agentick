@@ -32,8 +32,6 @@
  * timeline's ordering (a store-assigned `seq`, monotonic by construction), so
  * the cursor there is the framework's and stays a seq. The rule is the same one;
  * it just resolves the other way.
- *
- * @see docs/proposals/v2/STATUS.md — the cursor-ownership entry
  */
 
 /**

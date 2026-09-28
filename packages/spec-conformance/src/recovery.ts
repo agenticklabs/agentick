@@ -1,5 +1,5 @@
 /**
- * Conformance suite for malformed-generation recovery (ADR 99), end to end.
+ * Conformance suite for malformed-generation recovery, end to end.
  *
  * Every link in the chain is proven on its own elsewhere — an adapter's
  * classification, the loop's fold, the session's policy, the app option. None
@@ -10,13 +10,11 @@
  *
  * The clean-timeline invariant is asserted at the provider boundary: byte-equal
  * request payloads across the two calls. That is the strongest form of the
- * claim ADR 99 rests on — a failed tick persists nothing, so the retry is not
+ * claim recovery rests on — a failed tick persists nothing, so the retry is not
  * merely a second attempt but the SAME request.
  *
  * Dependency-inverted like every suite here: this file imports vitest and
  * types. The factory brings the app, the adapter, and the stub client.
- *
- * @see docs/proposals/v2/blueprint/99-tick-failure-recovery.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -94,7 +92,7 @@ export function runRecoveryConformance(
 ): void {
   const nonStreamingIt = options.nonStreaming === false ? it.skip : it;
 
-  describe("malformed-generation recovery (ADR 99)", () => {
+  describe("malformed-generation recovery", () => {
     it("streaming: the default policy recovers on a second provider call", async () => {
       const handle = await factory(["malformed", "ok"]);
       const result = await handle.run({ stream: true });

@@ -160,13 +160,13 @@ definePrompt({
 
 // The reusable form — a named resolver, referenced by string.
 defineCompletions({
-  sources: { "knowify.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)) },
+  sources: { "acme.jobs": completeFromAsync((value, ctx) => jobsApi.search(value, ctx)) },
 });
 definePrompt({
   name: "named_ref",
   description: "d",
   template: "t",
-  arguments: [{ name: "job", required: true, complete: "knowify.jobs" }],
+  arguments: [{ name: "job", required: true, complete: "acme.jobs" }],
 });
 
 // ── Misc exports the README names

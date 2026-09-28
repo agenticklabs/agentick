@@ -3,17 +3,14 @@
  * projects the `app/*` namespace over the Agentick client↔gateway
  * wire.
  *
- * Part of the ADR 46 eat-our-own-dogfood commitment (#295 Phase C):
- * every framework-supplied wire method is a `WireExtension`, dispatched
+ * Every framework-supplied wire method is a `WireExtension`, dispatched
  * through the same registry adopter extensions use. Registered by
  * default when a `GatewayHarness` is constructed — see
  * `../harness.ts`.
  *
  * `app/run_once` is NOT yet in this extension — no runtime handler
  * exists in the transport dispatcher today either. It lands when
- * app-level one-shot send is implemented (out of scope for #295).
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
+ * app-level one-shot send is implemented.
  */
 
 import { omitUndefined } from "@agentick/utils";
@@ -49,8 +46,8 @@ import {
  * Every miss is ONE refusal — no mounted app claims the source, the caller does
  * not own it, or the app they named is not the one it lives in. Indistinguishable
  * on purpose: resolution answers "which app hosts this id", so three separable
- * failures would hand any caller a map of every session on the gateway. ADR 100
- * law 4 covers the state read; this covers the address the read reveals.
+ * failures would hand any caller a map of every session on the gateway. The
+ * branch-from rule covers the state read; this covers the address the read reveals.
  */
 async function appForBranch(
   ctx: WireExtensionContext,

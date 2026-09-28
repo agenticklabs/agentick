@@ -4,16 +4,12 @@
  * Pure logic — no transport coupling. The same dispatcher serves
  * every `@agentick/transport-*` server adapter.
  *
- * Post-#295 (Phase B/C) + #303 (streaming primitives):
- * dispatch is uniform across ALL framework methods except three
+ * Dispatch is uniform across ALL framework methods except three
  * bootstrap builtins (`initialize`, `ping`, `_extensions/list`).
  * Every other framework method — including `session/send`,
  * `sub/subscribe`, `sub/unsubscribe` — is a `WireExtension` value
  * registered on `GatewayHarness` construction, dispatched through
  * the same registry adopter extensions use.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
  */
 
 import {
@@ -77,7 +73,7 @@ export interface DispatchSink {
  * same edge, and stay fixed for the connection's life.
  */
 export interface DispatchContext {
-  /** Ingress identity established at connection/request time (ADR 34/51). */
+  /** Ingress identity established at connection/request time. */
   readonly identity?: IngressIdentity;
   /**
    * This connection's id, for transports that have one. Absent on a stateless
@@ -459,7 +455,7 @@ function initialize(
 // WireExtension context builder — ADR 46
 // ============================================================================
 
-/** Verb-derived scope label: `a/b` → `a:b` (ADR 51 §3.3 — one label
+/** Verb-derived scope label: `a/b` → `a:b` (one label
  *  covers both lanes; grants are written once). */
 function methodScope(method: string): string {
   const slash = method.indexOf("/");
@@ -474,14 +470,14 @@ function methodScope(method: string): string {
  * finding: cross-principal access under surface-glob grants).
  *
  * The optional `methodAuth` is the resolved extension's declared
- * {@link WireMethodAuth} for this method (ADR 46 `WireExtension.auth`),
+ * {@link WireMethodAuth} for this method (`WireExtension.auth`),
  * finally wired in:
  *   - `required: false` → OPEN: the authorizer POLICY is skipped (the
  *     structural ceiling below still applies — it is un-waivable). For
  *     the rare method with no gated dynamic-lane counterpart.
  *   - `scope` (a declared role, e.g. `"admin"`) → checked ADDITIVELY, ON
- *     TOP of the verb-derived scope — NEVER as a replacement. ADR 51 §3.3
- *     (anti-bypass): a porcelain method's authz label is its verb name and
+ *     TOP of the verb-derived scope — NEVER as a replacement. Anti-bypass:
+ *     a porcelain method's authz label is its verb name and
  *     cannot be relabeled to reach a verb the plumbing lane would deny; an
  *     additive role can only tighten, never widen. So a role-gated method
  *     requires BOTH `verb:scope` AND the role.
@@ -588,8 +584,8 @@ async function authorizeDispatch(
  * consistent.
  *
  * `bridges()` returns an empty proxy for now — no
- * framework-shipped extension consumes it. Phase F
- * (`mcpControlWireExtension`) will resolve `HookBridges` from the
+ * framework-shipped extension consumes it. A future
+ * `mcpControlWireExtension` will resolve `HookBridges` from the
  * session's session-extension registry.
  */
 function buildWireExtensionContext(

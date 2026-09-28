@@ -9,8 +9,6 @@
  * between runs or matrix-axis cells. The thunk receives the
  * per-invocation overrides (`O`) and decides how to fold them in;
  * @agentick/eval does no option merging itself.
- *
- * @see docs/proposals/v2/blueprint/37-eval-package-sketch.md
  */
 
 import type { AppHarness, CreateAppOptions } from "@agentick/app";

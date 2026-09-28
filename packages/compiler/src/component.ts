@@ -18,8 +18,6 @@ const COMPONENT_FACTORY: unique symbol = Symbol.for("agentick.component-factory"
  * A function of props and `ctx` that returns nodes. Calling the factory
  * returns a deferred node the compiler resolves with the render's `ctx`. A
  * component that uses `position` must be called with a `key`.
- *
- * @see docs/site/specs/render-rule.md §4
  */
 export function component<P = void>(
   render: AgentComponent<P>,

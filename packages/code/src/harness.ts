@@ -2,7 +2,7 @@
  * `CodeHarness` — `BaseHarness<"code">` holding one {@link Runtime}.
  *
  * The harness owns the operation and nothing else. `code:execute` is a
- * declared command (ADR 51), so every program the model runs is journaled with
+ * declared command, so every program the model runs is journaled with
  * its source, its digest and its binding NAMES, is wrapped by the interceptor
  * cascade, and is vetoable by `guard({ codeExecute })` before the provider is
  * touched. What the program can reach, what language it is written in and how
@@ -15,7 +15,7 @@
  * `CodeAborted` — cancellation is not an answer, so it is not an outcome.
  *
  * `createContext` carries required binding FUNCTIONS, so it stays a plain
- * in-process method (ADR 51 §1.2) — and `dispose` stays with it, because
+ * in-process method — and `dispose` stays with it, because
  * splitting a lifecycle pair across two mechanisms buys an op no guard would
  * ever veto.
  *
@@ -24,7 +24,6 @@
  * with the trust the host process already has — where a remotely-addressable
  * eval verb would hand that trust to whoever reaches the wire.
  *
- * @see docs/proposals/v2/code.md
  * @see ./contract.ts
  */
 
@@ -108,7 +107,7 @@ export interface CodeHarnessOptions extends BaseHarnessOptions<unknown, "code"> 
    * configured, so a session can carry `code` at zero cost and an adopter can
    * bind late via {@link CodeHarness.bindRuntime}.
    *
-   * A live {@link Runtime} is bound eagerly (the ADR-42 live-instance arm), so
+   * A live {@link Runtime} is bound eagerly (the live-instance arm), so
    * its capabilities are legible at once. A {@link RuntimeProvider} is resolved
    * LAZILY — once, on the first `createContext` — so a placed engine reaches
    * the session's sandbox after every namespace has registered.

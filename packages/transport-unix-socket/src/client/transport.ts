@@ -4,12 +4,9 @@
  * Subclasses `BaseClientTransport` and supplies socket-specific
  * connection management. Reconnect, RPC correlation, subscription
  * multiplexing, cursor-aware resubscribe all live in the base.
- * Phase 33.C.2 moved the reconnect machinery (exponential backoff
- * with full jitter, scheduleReconnect, computeBackoff,
- * handleConnectionDrop) into the base so it's shared with the
- * WebSocket and HTTP transports.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
+ * The reconnect machinery (exponential backoff with full jitter,
+ * scheduleReconnect, computeBackoff, handleConnectionDrop) lives in the
+ * base, shared with the WebSocket and HTTP transports.
  */
 
 import { connect as netConnect, type Socket } from "node:net";

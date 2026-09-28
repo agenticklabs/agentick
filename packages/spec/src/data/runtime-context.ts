@@ -1,13 +1,13 @@
 /**
- * `RuntimeContext` — the pure-data causality/identity core (ADR 45/91).
+ * `RuntimeContext` — the pure-data causality/identity core.
  *
- * The trunk of the ctx spine (ADR 91): a spec-resident, dependency-free,
+ * The trunk of the ctx spine: a spec-resident, dependency-free,
  * frozen-data record that every boundary context derives from. It extends
  * `EventScope` (the canonical event-routing identity coordinates) with
  * operation-level identity, diagnostic ephemera, and an adopter-augmentable
  * `user` slot. It carries **zero runtime dependencies** — no closures, no
  * Effect, no FiberRef — which is why it lives here in spec and not in
- * `@agentick/runtime` (ADR 91 §1 moved it out of the runtime substrate).
+ * `@agentick/runtime`.
  *
  * The FiberRef PROPAGATION machinery (`RuntimeContextRef` / `getContext` /
  * `withContext` / `readContext`) stays in `@agentick/runtime` — spec owns the
@@ -19,11 +19,8 @@
  *   - **Inside Effect**: substrate code reads via `yield* getContext` and
  *     scopes via `withContext(scope, effect)`. FiberRef-backed.
  *   - **Outside Effect** (adopter tool handlers, middleware, hooks):
- *     receive `ctx` as a parameter (ADR 43); JS closure semantics propagate
+ *     receive `ctx` as a parameter; JS closure semantics propagate
  *     it through any async chain the function authors.
- *
- * Per ADR 45/91 — see `docs/proposals/v2/blueprint/45-runtime-context-model.md`
- * and `docs/proposals/v2/blueprint/91-ctx-spine.md`.
  *
  * @see EventScope (the canonical identity coordinates this extends)
  * @see RuntimeContextUser (the adopter-augmentable extension slot)
@@ -62,7 +59,7 @@ import type { Ops } from "./ops.js";
  * Mirrors the `HookBridges` / `EventScopeExtensions` empty-seed convention.
  *
  * ⚠️  **The framework's auth-bearing primitives do NOT consult
- * `ctx.user` for authorization decisions.** Per ADR 45's structural-
+ * `ctx.user` for authorization decisions.** By the structural-
  * identity rule, principal-bearing resources (MCP client harness,
  * sandbox runtime, etc.) encode the principal in their construction
  * identity. Adopters MAY put `userId` / `tenantId` in `ctx.user` for
@@ -70,8 +67,6 @@ import type { Ops } from "./ops.js";
  * context across plain-async boundaries is best-effort (closure
  * capture handles 90% of cases; ambient-via-FiberRef breaks at
  * Promise boundaries).
- *
- * @see docs/proposals/v2/blueprint/45-runtime-context-model.md
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RuntimeContextUser {}
@@ -100,7 +95,7 @@ export interface RuntimeContext extends EventScope {
   /** Parent operation id for causality. */
   readonly parentOpId?: string;
   /**
-   * The current operation's command SUFFIX (ADR 83 amendment) — the Pascal
+   * The current operation's command SUFFIX — the Pascal
    * key `deriveHookNames` yields for `op.name` (e.g. `"tool:command:dispatch"`
    * → `"ToolDispatch"`). Set by `runOperation` for the op's lifetime. An
    * `on<Command>` middleware (a hook desugared onto the shared `.use` chain via
@@ -162,8 +157,8 @@ export const EMPTY_CONTEXT: RuntimeContext = Object.freeze({});
 
 /**
  * `OperationCtx` — the trunk + the two capability facets: the canonical
- * boundary-context shape every framework handler/callback seam receives
- * (ADR 91 §1). It is exactly {@link RuntimeContext} (causality/identity data)
+ * boundary-context shape every framework handler/callback seam receives.
+ * It is exactly {@link RuntimeContext} (causality/identity data)
  * intersected with {@link Observability} (`log`/`trace`/`metrics`) and
  * {@link Ops} (`run`/`runner`) — the derived facets a boundary crossing
  * attaches over the pure-data trunk.
@@ -179,8 +174,6 @@ export const EMPTY_CONTEXT: RuntimeContext = Object.freeze({});
  * `OperationCtx & <boundary facets>`. The branded, framework-minted form is
  * `Derived<OperationCtx>` (or `Derived<OperationCtx & X>`) — see
  * {@link Derived}.
- *
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md §1
  */
 export type OperationCtx = RuntimeContext & Observability & Ops;
 
@@ -192,14 +185,12 @@ declare const DERIVED: unique symbol;
 
 /**
  * The nominal brand a boundary context earns by passing through the runtime's
- * `deriveContext` — the ONLY sanctioned producer (ADR 91). The brand's symbol
+ * `deriveContext` — the ONLY sanctioned producer. The brand's symbol
  * is module-private and unexported, so a `{}`-shaped hand-assembled bag cannot
  * satisfy `Derived<C>` structurally; a framework seam-invocation site typed to
  * accept `Derived<C>` therefore rejects a fabricated ctx at COMPILE time. The
  * brand is purely type-level (no runtime property) — `deriveContext` stamps it
  * with a single `as Derived<C>` cast; adopter handler signatures keep the plain
  * interfaces (a branded value satisfies a plain one — zero adopter friction).
- *
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md §Enforcement
  */
 export type Derived<C> = C & { readonly [DERIVED]: true };

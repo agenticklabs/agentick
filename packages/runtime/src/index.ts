@@ -7,8 +7,6 @@
  *   - LocalInbox         (MessageInbox impl)
  *   - BaseHarness        (inheritance point for concrete harnesses)
  *   - Small utilities (id generator, query matcher)
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md
  */
 
 export { MemoryJournal, type MemoryJournalOptions } from "./substrate/memory-journal.js";

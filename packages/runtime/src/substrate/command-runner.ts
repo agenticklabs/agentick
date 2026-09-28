@@ -1,27 +1,23 @@
 /**
- * CommandRunner (ADR 51 + A2.4) — the command subsystem as a standalone,
+ * CommandRunner — the command subsystem as a standalone,
  * per-harness deployable instance.
  *
- * A harness verb (ADR 51 §2) has ONE declaration site (`command` /
+ * A harness verb has ONE declaration site (`command` /
  * `commandStream`), whose canonical `name` is simultaneously the inbox message
  * type, the op-name root, the authz scope label, and (via `:` → `/`) the wire
  * method name. This module owns everything downstream of that string: the
  * registry {@link Map}, the ONE shared Operation-manufacture
  * ({@link CommandRunnerImpl.manufactureCommandRun}) both faces route through,
  * the wire-safe {@link CommandRunner.commands} listing, {@link CommandRunner.get}
- * for inbox dispatch, and the per-command chunk-interceptor lists (ADR 80
- * Phase 2 — command-scoped state, so it lives WITH the commands).
+ * for inbox dispatch, and the per-command chunk-interceptor lists
+ * (command-scoped state, so it lives WITH the commands).
  *
  * **`runOperation` is an INJECTED capability, not absorbed.** The runner never
- * touches journal / bus / interceptor-inheritance / identity — those stay fused
- * to the operation-execution layer on {@link BaseHarness} (the named-future
- * `createOperationRunner`, Tier 2). The runner receives a bound
+ * touches journal / bus / interceptor-inheritance / identity — those belong
+ * to the operation-execution layer (`createOperationRunner`). The runner receives a bound
  * {@link RunOperation} and composes the command layer on top. Each
  * `createCommandRunner` call yields an isolated instance (its own registry +
  * chunk maps) — the module holds NO shared registries.
- *
- * @see docs/proposals/v2/blueprint/51-invocation-and-authorization.md
- * @see docs/proposals/v2/STATUS.md — ROADMAP A2.4
  */
 
 import { Effect } from "effect";
@@ -82,7 +78,7 @@ export interface StreamCommand<I, Chunk, R, E = never> {
 }
 
 /**
- * A declared command in a harness's registry (ADR 51): the wire-safe
+ * A declared command in a harness's registry: the wire-safe
  * descriptor plus the bound runner that manufactures the Operation and
  * routes it through the injected {@link RunOperation}.
  */
@@ -109,7 +105,7 @@ export interface CommandDef<I, R, E> {
   readonly name: string;
   /** Standard Schema for the payload; validated at inbox dispatch. */
   readonly input?: StandardSchemaV1<I>;
-  /** Reachability (ADR 51 §2.3). Default `"addressable"`. */
+  /** Reachability. Default `"addressable"`. */
   readonly exposure?: CommandExposure;
   readonly description?: string;
   /**
@@ -120,7 +116,7 @@ export interface CommandDef<I, R, E> {
    */
   readonly scope?: (input: I) => EventScope;
   /**
-   * Deterministic opId derivation (ADR 51 idempotency). By default a fresh
+   * Deterministic opId derivation (idempotency). By default a fresh
    * `${name}:${generateId()}` opId per invocation; supply a pure function of the input
    * for a re-invocation that must replay the cached terminal.
    */
@@ -134,12 +130,12 @@ export interface StreamCommandDef<I, Chunk, R, E> {
   readonly name: string;
   /** Standard Schema for the payload; validated at inbox dispatch. */
   readonly input?: StandardSchemaV1<I>;
-  /** Reachability (ADR 51 §2.3). Default `"addressable"`. */
+  /** Reachability. Default `"addressable"`. */
   readonly exposure?: CommandExposure;
   readonly description?: string;
   /** Work-path scope dims (surface-specific — receives the input). */
   readonly scope?: (input: I) => EventScope;
-  /** Deterministic opId derivation (ADR 51 idempotency). */
+  /** Deterministic opId derivation (idempotency). */
   readonly opId?: (input: I) => string;
   /**
    * Emits chunks via `sink`, returns the final result. Runs INSIDE the
@@ -151,7 +147,7 @@ export interface StreamCommandDef<I, Chunk, R, E> {
     sink: (chunk: Chunk) => Effect.Effect<void>,
   ) => Effect.Effect<R, E, never>;
   /**
-   * Declaration-time per-chunk interceptors (ADR 80 Phase 2) — the programmatic
+   * Declaration-time per-chunk interceptors — the programmatic
    * twin of the minted `hooks.on<Verb>Chunk(...)` registrar. SINK-WRAP the
    * body's sink in list order; composed OUTERMOST of any dynamically-registered
    * interceptors (declared first = closest to the body).
@@ -173,7 +169,7 @@ export interface StreamCommandDef<I, Chunk, R, E> {
 
 /**
  * The heavy-path operation executor the runner composes the command layer on
- * top of — the {@link OperationRunner}'s bound `runOperation` (Tier 2),
+ * top of — the {@link OperationRunner}'s bound `runOperation`,
  * injected at construction. The runner treats it as an opaque capability: it
  * manufactures the {@link Operation} and hands off; journaling, idempotency,
  * the phase contract, the interceptor cascade, and identity stamping all live
@@ -210,12 +206,12 @@ export interface CommandRunner {
     input: I,
     opts?: CommandInvokeOpts,
   ): Effect.Effect<R, E | SubstrateError, never>;
-  /** Enumerate declared commands as wire-safe summaries (ADR 51 §2.4). */
+  /** Enumerate declared commands as wire-safe summaries. */
   commands(): readonly CommandInfo[];
   /** Look up a registered command by canonical name (for inbox dispatch). */
   get(name: string): RegisteredCommand | undefined;
   /**
-   * Register a per-chunk interceptor (ADR 80 Phase 2) under its minted hook name
+   * Register a per-chunk interceptor under its minted hook name
    * (`on<Verb>Chunk`). Returns an {@link Unsubscribe} removing exactly that
    * interceptor by identity.
    */
@@ -313,7 +309,7 @@ function runChunkStage<Chunk>(
 
 /**
  * Compose a chunk-interceptor list into a wrapped `sink` + a terminal `flush`
- * (ADR 80 Phase 2). The body emits into `sink` (stage 0), which cascades through
+ * The body emits into `sink` (stage 0), which cascades through
  * each stage to `realSink`. `flush` — run ONCE at the terminal boundary, after
  * the body's last emit and BEFORE `onAfter` — walks the stages in order,
  * releasing each transform's buffered tail into the NEXT stage's entry sink
@@ -368,14 +364,14 @@ class CommandRunnerImpl implements CommandRunner {
   private readonly runOperation: RunOperation;
 
   /**
-   * The command registry (ADR 51) — canonical name → {@link RegisteredCommand}.
+   * The command registry — canonical name → {@link RegisteredCommand}.
    * The single source of truth every invocation path (public method, `.fx`
    * twin, inbox dispatch, `commands()` listing) reads.
    */
   private readonly registry = new Map<string, RegisteredCommand>();
 
   /**
-   * Per-command chunk interceptors (ADR 80 Phase 2), keyed by the minted hook
+   * Per-command chunk interceptors, keyed by the minted hook
    * name (`on<Verb>Chunk`, via {@link deriveChunkHookName}). SINK-WRAPPING, not
    * op-scoped middleware — so they live HERE (command-scoped state), NOT on the
    * harness's interceptor chain. Read live per streaming run by
@@ -543,8 +539,8 @@ class CommandRunnerImpl implements CommandRunner {
   // ──────── shared manufacture (the dedup) ────────
 
   /**
-   * Validate a verb declaration and derive its op name. The prefix rule (ADR 51
-   * §1.2) and the duplicate rule are enforced HERE, once, shared by `command`
+   * Validate a verb declaration and derive its op name. The prefix rule
+   * and the duplicate rule are enforced HERE, once, shared by `command`
    * and `commandStream`. Returns `"${surface}:command:${verb}"`.
    */
   private declare(name: string): string {
@@ -561,7 +557,7 @@ class CommandRunnerImpl implements CommandRunner {
   }
 
   /**
-   * The ONE Operation-manufacture (A2.4 dedup). Given a `body`, returns the
+   * The ONE Operation-manufacture. Given a `body`, returns the
    * `run(input, opts) => Effect` that builds the canonical {@link Operation}
    * (`opId` per the idempotency rule, `surface`, `name`, causality, scope +
    * origin, input) and routes it through the injected {@link RunOperation}.

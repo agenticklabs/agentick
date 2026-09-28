@@ -4,8 +4,6 @@
  * Names follow the `/` separator convention shared with MCP. Notification
  * payloads live in `notifications.ts`. JSON-RPC envelope types live in
  * `json-rpc.ts`. Subscription scope discriminator lives in `scope.ts`.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Method namespaces"
  */
 
 import type { ToolGroupInfo } from "../data/declarations.js";
@@ -136,17 +134,17 @@ export interface AppCreateSessionParams extends WireRequestParams {
   readonly metadata?: Readonly<Record<string, unknown>>;
   /**
    * Persist the durable `SessionRecord` at genesis rather than on first
-   * mutation (E11). Default `false` — an unsent "new chat" leaves no row in the
+   * mutation. Default `false` — an unsent "new chat" leaves no row in the
    * durable list. Set `true` when the client renders the session row before the
    * first message and needs it enumerable / readable immediately.
    */
   readonly eager?: boolean;
   /**
-   * Where the new session comes from (ADR 100) — the door's bag, `seq`
+   * Where the new session comes from — the door's bag, `seq`
    * excluded (genesis resolves it from `entryId`).
    *
-   * Admitted ONLY when the caller's principal owns `from.sessionId` (ADR 100
-   * law 4, enforced at the gateway handler): `inherited` reads the source's
+   * Admitted ONLY when the caller's principal owns `from.sessionId` (enforced
+   * at the gateway handler): `inherited` reads the source's
    * timeline, knobs and state, so an unowned source is a cross-tenant state
    * read rather than a bad parameter.
    *
@@ -268,7 +266,7 @@ export interface SessionPageRequest {
  * `app/list_sessions` — one app's durable session registry, paged.
  *
  * Scoped to the CALLER: a record stamped with another principal is not in the
- * page (ADR 48). Absent from the list, not an error — a list answers with what
+ * page. Absent from the list, not an error — a list answers with what
  * you may see, and someone else's threads are not evidence you are owed.
  */
 export interface AppListSessionsParams extends WireRequestParams, SessionPageRequest {
@@ -310,7 +308,7 @@ export interface AppRunOnceResult {
  * `app/destroy_session` — the strongest, transitive session removal projected
  * over the wire. The `sessionId` param is load-bearing beyond addressing: the
  * dispatch gate resolves the TARGET session from it and applies the
- * same-principal rule (ADR 48 / ADR 51 §4.2), so a caller cannot destroy
+ * same-principal rule, so a caller cannot destroy
  * another principal's live session. The handler re-checks the DURABLE record's
  * principal, because a session that is no longer live has no target for the
  * gate to resolve and its record would otherwise be unprotected.
@@ -422,7 +420,7 @@ export interface SessionSendResult {
 }
 
 /**
- * `session/get` — the durable record for one id. PURE (session-doors.md §2):
+ * `session/get` — the durable record for one id. PURE:
  * it never mounts, resumes, or creates, so a client may read a thread header
  * without paying for a session tree.
  */
@@ -483,7 +481,7 @@ export interface SessionDispatchResult {
 
 /**
  * Params for `session/list_tools` — the wire read behind the client
- * `ToolsClientHandle`'s enumeration (three-audiences-plan §F). A DEDICATED
+ * `ToolsClientHandle`'s enumeration. A DEDICATED
  * session-namespace method rather than a dynamic-lane surface: the tool executor
  * harness's inbox address is `tool:<sessionId>` (its scopeId is the bare
  * sessionId), which does NOT match the dynamic lane's
@@ -528,7 +526,7 @@ export type SessionAbortResult = null;
 
 export interface SessionRebindParams extends WireRequestParams {
   readonly sessionId: string;
-  /** Opaque to spec — adopter-typed; ADR 34 will tighten when auth lands. */
+  /** Opaque to spec — adopter-typed. */
   readonly auth: unknown;
 }
 
@@ -630,7 +628,7 @@ export interface SessionSetClientToolsResult {
  * client's result.
  *
  * `correlationId` is the value carried on the tool-call REQUEST envelope's
- * `metadata.correlationId`. `result` is the ADR 70 result currency
+ * `metadata.correlationId`. `result` is the tool result currency
  * (`string` | `ContentBlock[]` | envelope). Idempotent: unknown /
  * already-resolved correlationIds are silent no-ops (first-write-wins).
  */
@@ -761,7 +759,7 @@ export interface InitializeParams extends WireRequestParams {
    */
   readonly clientId?: string;
   /**
-   * Scopes this client intends to use (#198, least privilege). The
+   * Scopes this client intends to use (least privilege). The
    * connection's effective identity scopes become the cover-aware
    * INTERSECTION of the credential's claims and this request — a client
    * cannot widen its grants, only narrow its own blast radius. Omitted
@@ -962,7 +960,7 @@ export interface WireMethods {
   /**
    * Open a durable subscription on a scope's event bus. Server
    * allocates a `subscriptionId`; the client uses `sub/unsubscribe`
-   * later to tear down. Wire-namespaced (per ADR 46) so the method
+   * later to tear down. Wire-namespaced so the method
    * fits under `subscriptionsWireExtension`.
    */
   "sub/subscribe": { params: SubscribeParams; result: SubscribeResult };
@@ -978,7 +976,7 @@ export interface WireMethods {
   ping: { params: PingParams; result: PingResult };
 
   /**
-   * Capability discovery (ADR 46). Returns every wire extension
+   * Capability discovery. Returns every wire extension
    * registered on the gateway: `{ name, namespace, version, methods,
    * notifications }[]`. SDKs call this immediately after `initialize`
    * to populate `client.capabilities`.
@@ -998,12 +996,11 @@ export type WireResult<M extends WireMethod> = WireMethods[M]["result"];
  * The GATEWAY's wire-dispatch command map — every `WireMethods` row projected to
  * its `wire:<method>` operation with `{ input; output }` shaped from the row.
  * This is the type-level twin of the runtime op the gateway mints at
- * `runWireDispatch` (op `name: "wire:<method>"`, ADR 83 §"Wire dispatch through
- * the seam"): folding it into the runtime `CommandRegistry` (which
+ * `runWireDispatch` (op `name: "wire:<method>"`): folding it into the runtime `CommandRegistry` (which
  * interface-extends this map) makes `CommandHooks` derive the FULLY-TYPED
  * gateway wire hooks — `onBeforeWire<Ns><Method>` / `onAfterWire<Ns><Method>` —
  * for both framework rows AND adopter `WireMethods` augmentations, with zero
- * per-method wiring. The `wire:` prefix is PERMANENT (ADR 83): it keeps the
+ * per-method wiring. The `wire:` prefix is PERMANENT: it keeps the
  * gateway boundary op distinct from the domain op it delegates to
  * (`wire:session/send` → `WireSessionSend`, distinct from `session:send` →
  * `SessionSend`), so the two seams never collide under live inheritance.

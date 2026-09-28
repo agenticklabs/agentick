@@ -2,7 +2,7 @@
  * Tools projection — per-connection `tools/list` + `tools/call`.
  *
  * The harness wires this onto each connection's SDK `Server` instance.
- * Each handler declares a CROSSING (ADR 92 §Slice A) and hands its body to
+ * Each handler declares a CROSSING and hands its body to
  * `runCrossing`, which owns admission, the `mcp:command:<verb>` operation
  * envelope, the security stages on the op's guard seam, and the per-request
  * ctx mint. This module keeps only the projection work:
@@ -81,13 +81,13 @@ export type ToolHandlerInvokeResult =
       readonly kind: "inline";
       readonly content: readonly ContentBlock[];
       /**
-       * ADR 70 — the `outputSchema`-validated typed machine result. Maps
+       * The `outputSchema`-validated typed machine result. Maps
        * to `CallToolResult.structuredContent` on the wire. Absent when
        * the handler returned no envelope `structuredContent`.
        */
       readonly structuredContent?: unknown;
       /**
-       * ADR 70 — SOFT/domain error flag from the handler's result
+       * SOFT/domain error flag from the handler's result
        * envelope. Maps to `CallToolResult.isError`. Absent → `false`
        * (successful call); a thrown handler still routes through the
        * `catch` below to `isError: true`.
@@ -134,7 +134,7 @@ export interface ToolsProjectionOptions {
    * Resolves `handlerRef` → concrete async handler. Returns the
    * Pattern-B-aware {@link ToolHandlerInvokeResult} discriminated
    * union so the projection can route TaskHandle returns to the
-   * server task registry (#171d.3).
+   * server task registry.
    */
   readonly resolveHandler: ToolHandlerResolver;
   /**
@@ -154,7 +154,7 @@ export interface ToolsProjectionOptions {
    */
   readonly toolGroups?: readonly ToolGroupInfo[];
   /**
-   * The crossing-operation runner for this connection (ADR 92 §Slice A). Owns
+   * The crossing-operation runner for this connection. Owns
    * admission, the `mcp:command:<verb>` envelope, the security stages on the
    * guard seam, and the per-request ctx mint.
    */
@@ -207,7 +207,7 @@ export function installToolsHandlers(
   sdkServer.setRequestHandler(
     CallToolRequestSchema,
     async (request: CallToolRequest, extra: McpHandlerExtra): Promise<CallToolResult> => {
-      // ADR 64 / A1 — the client's per-call `_meta.progressToken` rides into the
+      // the client's per-call `_meta.progressToken` rides into the
       // ctx mint so a handler calling `ctx.progress(ctx.mcp!.progressToken!, …)`
       // emits a signal the progress projection echoes back under the token the
       // client generated. Only `tools/call` carries one in the MCP spec.
@@ -216,7 +216,7 @@ export function installToolsHandlers(
         verb: "call-tool",
         operation: { type: "tool_call", name: request.params.name },
         params: { name: request.params.name },
-        // #254 — the caller's cancellation reaches the handler as `ctx.signal`.
+        // the caller's cancellation reaches the handler as `ctx.signal`.
         signal: extra.signal,
         // The sanitizer stage (and any `onBeforeCallTool` hook) rewrites this;
         // the body below reads the POST-CASCADE value off `input`.
@@ -296,14 +296,14 @@ export function installToolsHandlers(
               // typings cover both via separate aliases).
               return toCreateTaskResult(result.handle.info()) as unknown as CallToolResult;
             }
-            // ADR 70 — thread the handler's structuredContent + soft isError
+            // Thread the handler's structuredContent + soft isError
             // onto the wire result. `structuredContent` only when present;
             // `isError` defaults to false for a resolved (non-throwing) call.
             // 3b-0b-B — result-side `_meta` (step-up auth etc.) rides onto
             // `CallToolResult._meta` only when the handler produced one, so a
             // handler that carried none is byte-identical to before.
             return {
-              // #255 — the 23-member agentick union narrowed onto MCP's five,
+              // the 23-member agentick union narrowed onto MCP's five,
               // once, in `protocol/content.ts`. Native kinds byte-stable;
               // everything else fenced text naming what was projected.
               content: toWireContent(result.content),
@@ -380,7 +380,6 @@ export function projectTools(
  * The framework `annotations.taskSupport` still flows through to the
  * wire `execution` block below — it's a semantic flag that influences
  * agent behavior; mutating per-connection would be a safety footgun.
- * See ADR 40 §4.
  */
 export function toWireTool(decl: ToolDeclaration): McpWireTool {
   const meta = decl.metadata ?? {};
@@ -433,7 +432,7 @@ export function toWireTool(decl: ToolDeclaration): McpWireTool {
       wire.annotations = annotations;
     }
   }
-  // #171d.3 — translate framework `annotations.taskSupport` to the
+  // translate framework `annotations.taskSupport` to the
   // MCP wire `execution.taskSupport` enum so clients know to wrap
   // the tool in `ctx.tasks.submit(...)` (Pattern B). Mapping mirrors
   // @agentick/mcp's `mapMcpTaskSupport` on the inbound client side:

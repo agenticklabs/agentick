@@ -14,8 +14,7 @@
  *
  * The namespace prefix rename (bare `subscribe` / `unsubscribe` →
  * `sub/subscribe` / `sub/unsubscribe`) satisfies the wire-extension
- * validator (every method must start with `${namespace}/`) and
- * closes #300.
+ * validator (every method must start with `${namespace}/`).
  *
  * ## Scope, and what each one is for
  *
@@ -33,20 +32,19 @@
  * scope ceiling — keys on `params.sessionId`, which these params do not carry
  * (the target rides `params.scope.id`), so it does not run for ANY subscription
  * scope. It is the right shape when it does run: principal descends the spawn
- * tree (ADR 48), so admitting a root admits its tree. That gap is what leaves
+ * tree, so admitting a root admits its tree. That gap is what leaves
  * `session-tree` reaching further than a `session` subscription on the same
  * root — the latter is now carved by topology and the former still is not. It is
  * already named — `TODO(trail-session-resolution-seam)` in
  * `@agentick/transport`'s `authorizeDispatch`, which is where subscribe scopes
  * must route to be seen.
  *
- * Three of the four scopes resolve the same way, and TOPOLOGICALLY (ADR 102):
+ * Three of the four scopes resolve the same way, and TOPOLOGICALLY:
  * to an ATTACHMENT SET over the caller's own scope nodes. A frame from outside
  * that subtree never transits the buses the caller is attached to, so there is
  * nothing to filter and no emitter's stamping discipline to depend on. The
- * arrival filter this replaces (`onlyOwnedBy`, #299) closed the same leak by
- * inspecting every envelope, and failed closed on any emitter that forgot to
- * stamp (#304).
+ * alternative — an arrival filter inspecting every envelope — fails closed on
+ * any emitter that forgot to stamp.
  *
  * The two UNBOUNDED scopes (`gateway`, `app`) carry the full query on those
  * nodes plus a second attachment at the root restricted to
@@ -55,17 +53,14 @@
  *
  * `session` is the same attachment narrowed to one sessionId by TOPIC, and it
  * resolves NOTHING: live, evicted, and never-created ids are one shape, which is
- * what lets a client mint an id, subscribe, and only then send
- * (`session-doors.md` §4). Cross-principal visibility is what that costs —
- * another principal's session never transits your subtree — and sharing one back
- * is an `attachableNodes` grant (ADR 102 ship order 4), never a filter.
+ * what lets a client mint an id, subscribe, and only then send. Cross-principal
+ * visibility is what that costs — another principal's session never transits
+ * your subtree — and sharing one back is an `attachableNodes` grant, never a
+ * filter.
  *
  * `session-tree` is the exception. Subtree membership is a fact only a MOUNTED
  * tree holds, so it stays a root-ring read narrowed on arrival, and it is the
  * one scope that still answers `SessionNotFound`.
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md
- * @see docs/proposals/v2/blueprint/102-subscription-bus-topology.md
  */
 
 import {
@@ -122,7 +117,7 @@ async function* onlyInTree(
  * attachment at the ROOT. Fan-in goes up, so a root-level fact never reaches a
  * leaf on its own; mirroring it into every node instead would cost write
  * amplification proportional to the node count plus a second emitter discipline
- * to get wrong (ADR 102 §4).
+ * to get wrong.
  *
  * Selection is by TOPIC — what you hear, never whose frame arrived — so the
  * no-per-event-filter doctrine holds. HOST-OWNED per the ADR's resolved
@@ -137,7 +132,7 @@ const CONTROL_PLANE_NAMES: readonly string[] = [GATEWAY_CAPABILITIES_CHANGED];
 /**
  * One bus the caller is attached to, with the query it reads through.
  *
- * TODO(gateway-scope-subscription): what remains of #297 is the OPERATOR view —
+ * TODO(gateway-scope-subscription): what remains is the OPERATOR view —
  * a caller entitled to a node ABOVE their own. Under topology that is no longer
  * a filter question but an attachment one: `attachableNodes` already returns a
  * list, so an operator's entry is a broader path in it, authorized ONCE at
@@ -277,7 +272,7 @@ function ownsRoot(paths: readonly (readonly string[])[]): boolean {
 /**
  * The caller's own nodes, read through `query`. An unauthenticated caller
  * resolves to `[]`, which IS the root, so the local/no-auth pole keeps seeing
- * everything (ADR 102 §Resolved questions).
+ * everything.
  */
 function attachToOwnNodes(
   gateway: GatewayHarnessProtocol,
@@ -346,7 +341,7 @@ function narrowToSession(query: EventQuery | undefined, sessionId: string): Even
  * attach to. The live stream gets this from the bus tree and needs no such
  * question asked; a channel SNAPSHOT is a read of session state rather than a
  * delivery, so it asks the paths directly — once, at subscribe, which is where
- * ADR 102 puts every authorization decision.
+ * every authorization decision lives.
  */
 function withinAttachment(
   gateway: GatewayHarnessProtocol,

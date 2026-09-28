@@ -25,10 +25,10 @@
  * call would.
  *
  * Checkpoint — `persist()` flushes the value store, `hydrate()` rebuilds the
- * projection from it (checkpointing §3.2). Descriptors are never persisted;
+ * projection from it. Descriptors are never persisted;
  * components re-declare them on remount.
  *
- * Layer chain (ADR 34 cascade) — the harness optionally resolves over an
+ * Layer chain — the harness optionally resolves over an
  * ordered `[parent, self]` chain: a read-only fallback `parentLayer`
  * shadowed by this (self) layer. Reads (`get` / `has` / `list`) fall
  * through to the parent when self has no entry; self always shadows
@@ -42,8 +42,6 @@
  * tier drop in with no rewrite. (Named `parentLayer` — the parent *knob layer*
  * in a value-resolution cascade — to distinguish it from the harness scope
  * hierarchy that the interceptor/hook construction-fold threads.)
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import { Effect } from "effect";
@@ -113,7 +111,7 @@ import {
 
 /**
  * Construction options for {@link KnobsHarness}. Minimal today — knobs takes its
- * substrate + layer-chain parent positionally; this carries the ADR 82 resolved
+ * substrate + layer-chain parent positionally; this carries the resolved
  * hook layer forwarded by the SessionHarness (via `buildSessionBridges`).
  */
 /**
@@ -125,7 +123,7 @@ import {
  */
 export interface KnobsHarnessOptions extends BaseHarnessOptions<unknown, "knobs"> {
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * session's resolved interceptors (guards, `.use` transforms, AND declarative
    * command hooks adapted to op-scoped middleware), folded in at construction
    * and forwarded to {@link BaseHarness} so `session.use()` / `app.use()` and the
@@ -133,14 +131,14 @@ export interface KnobsHarnessOptions extends BaseHarnessOptions<unknown, "knobs"
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the SessionHarness, so a LATER
+   * LIVE interceptor parent — the SessionHarness, so a LATER
    * `session.use()` / `session.guard()` / `session.hook()` (or an app one that
    * folded into the session) reaches this per-session bridge too. Forwarded to
    * {@link BaseHarness}.
    */
   readonly interceptorParent?: BaseHarness;
   /**
-   * Durable backing for knob VALUES (data-layer plan §3.5, Phase 3). Defaults
+   * Durable backing for knob VALUES. Defaults
    * to a fresh per-harness in-memory {@link createKnobStore}. The store holds
    * `{ scope, id, value }` cells only — descriptors are tree-derived and never
    * stored. It is the durable truth; the synchronous {@link View} is its sync
@@ -185,7 +183,7 @@ export class KnobsHarness
   private readonly descriptors = new Map<string, KnobRegistration>();
 
   /**
-   * Optional read-only fallback LAYER (ADR 34 cascade). Reads fall
+   * Optional read-only fallback LAYER. Reads fall
    * through here when self has no entry; self shadows it by id. Never
    * mutated — writes hit SELF only. Absent today ⇒ single-layer behavior
    * (see class doc).
@@ -204,7 +202,7 @@ export class KnobsHarness
   private listCache: readonly KnobDescriptor[] | null = null;
 
   /**
-   * Monotonic frame counter for the `knobs-state` channel (ADR 73). Every
+   * Monotonic frame counter for the `knobs-state` channel. Every
    * emitted snapshot/delta frame carries the incremented value so a
    * subscriber can detect a dropped frame and re-seed from a snapshot.
    */
@@ -215,7 +213,7 @@ export class KnobsHarness
   }
 
   /**
-   * Declared commands (ADR 51) — pure layer logic in the handlers; the
+   * Declared commands — pure layer logic in the handlers; the
    * registry owns construction, inbox routing, and enumeration.
    * `set`'s body is the mutation: lifecycle handlers fire first
    * (`before` can veto), middleware wraps, the terminal envelope
@@ -284,7 +282,7 @@ export class KnobsHarness
   }
 
   /**
-   * The Effect-canonical async surface (ADR 77, the dual-typed edge) —
+   * The Effect-canonical async surface (the dual-typed edge) —
    * the composable Effect twins of `set` / `register` / `dispatch`. An
    * in-process caller reaches these to compose a knobs write into a
    * larger Effect (`yield* knobs.fx.set(...)`) and stay in one fiber
@@ -369,7 +367,7 @@ export class KnobsHarness
   }
 
   /**
-   * Subscribe to the typed change stream (ADR 75 notify seam). Each set /
+   * Subscribe to the typed change stream (the notify seam). Each set /
    * register / dispatch that mutates a cell emits a `ChangeEvent`
    * (`{ key, value?, prev? }`) carrying the delta. Read-only and
    * fire-and-forget — an observer cannot affect the mutation. This is the
@@ -431,7 +429,7 @@ export class KnobsHarness
 
   /**
    * Copy the SOURCE session's cells onto this harness's partition — the fork
-   * transport (checkpointing §5). A store-layer copy: nothing crosses the seam,
+   * transport. A store-layer copy: nothing crosses the seam,
    * and the projection is deliberately left alone because the fork path always
    * runs `hydrate` after the branch fan-out.
    *
@@ -449,7 +447,7 @@ export class KnobsHarness
   }
 
   /**
-   * Delete this harness's partition — the destroy transport (checkpointing §6).
+   * Delete this harness's partition — the destroy transport.
    * The store is shared app-wide, so only the cells this scope owns go; a
    * sibling session's partition is untouched. The projection is left alone
    * because destroy unmounts the session immediately after.
@@ -509,7 +507,7 @@ export class KnobsHarness
   }
 
   /**
-   * The current descriptor set projected for the wire (friction #1) — every
+   * The current descriptor set projected for the wire — every
    * knob's full {@link WireKnobDescriptor} (id, value, declared metadata), the
    * non-serializable `validate`/`schema` stripped. Derived from `list()` (the
    * layer-resolved descriptors+values the model sees), so it reflects the

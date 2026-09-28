@@ -9,8 +9,6 @@
  * Optional `wireParity: true` test mode routes payloads through
  * `JSON.parse(JSON.stringify(...))` so wire-shape regressions surface
  * at test time without paying the cost in production.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"The transports"
  */
 
 export {

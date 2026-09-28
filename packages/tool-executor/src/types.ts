@@ -11,8 +11,6 @@
  * `ToolExecutorHarnessOptions` — stay here. They reference runtime
  * impls (the resolver class, the channel publisher) and have no
  * business being in the spec.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type {
@@ -134,8 +132,7 @@ export interface ToolExecutorHarnessOptions {
    * `withTasks()` is in the extension list; gated on adopter
    * setup). Surfaced on `ctx.tasks` so handlers can `submit()`
    * long-running work. ToolExecutor also uses it to detect handler
-   * returns of shape `TaskHandle` and branch on `taskSupport` (#156,
-   * Pattern B behavior).
+   * returns of shape `TaskHandle` and branch on `taskSupport`.
    *
    * When omitted: `ctx.tasks` is `undefined`; handlers must
    * null-coalesce. The `taskSupport` annotation default
@@ -146,7 +143,7 @@ export interface ToolExecutorHarnessOptions {
   readonly tasks?: TasksHarnessProtocol;
 
   /**
-   * Resources harness (ADR 62) — surfaced on `ctx.resource` so tool
+   * Resources harness — surfaced on `ctx.resource` so tool
    * handlers resolve readable content by URI (`ctx.resource.read(uri)`
    * / `.list()`). Optional today: the AppHarness constructs ONE per
    * session at the single construction site and threads that instance
@@ -160,7 +157,7 @@ export interface ToolExecutorHarnessOptions {
   readonly resources?: Resources;
 
   /**
-   * Generic, harness-agnostic `ctx` extension bag (ADR 66). Every
+   * Generic, harness-agnostic `ctx` extension bag. Every
    * key/value here is spread onto the `ctx` passed to every tool
    * handler, surfacing as a top-level `ctx.<key>`. The executor treats
    * the record as OPAQUE — it never imports or inspects the values;
@@ -174,23 +171,21 @@ export interface ToolExecutorHarnessOptions {
    * at construction, but it points at live bridges — reads inside a
    * handler (`ctx.sandbox.get(...)`) hit the current harness state, not a
    * render-time capture.
-   *
-   * @see docs/proposals/v2/blueprint/66-tool-dependency-resolution.md
    */
   readonly ctxExtensions?: Readonly<Record<string, unknown>>;
 
   /**
    * Telemetry provider for the observability facet's `ctx.trace` /
-   * `ctx.metrics` half (ADR 78). Threaded by the AppHarness when its
+   * `ctx.metrics` half. Threaded by the AppHarness when its
    * `telemetry` switch is on; `undefined` ⇒ telemetry off ⇒ the shared
    * off-path singletons (zero per-op allocation). `ctx.log` is unaffected
-   * (always live, ADR 64).
+   * (always live).
    */
   readonly telemetryProvider?: TelemetryProvider;
 
   /**
    * Ambient metric labels seeded UNDER the per-dispatch defaults (`{ tool, op }`)
-   * on every `ctx.metrics.*` emission from this executor's handlers (ADR 78).
+   * on every `ctx.metrics.*` emission from this executor's handlers.
    * The AppHarness passes `{ app: <name> }` when the app is named, so metrics
    * from apps sharing ONE `MeterProvider` (the gateway multi-app pattern) stay
    * distinguishable — an app id is low-cardinality (few apps), so it is a safe
@@ -200,7 +195,7 @@ export interface ToolExecutorHarnessOptions {
   readonly defaultMetricLabels?: import("@agentick/spec").MetricLabels;
 
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * session's resolved interceptors (app-inherited + session's own: guards,
    * `.use` transforms, AND declarative `createApp`/`createSession({ hooks })`
    * adapted to op-scoped middleware), folded in at construction and forwarded to
@@ -209,7 +204,7 @@ export interface ToolExecutorHarnessOptions {
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness (the per-session tool
+   * LIVE interceptor parent — the AppHarness (the per-session tool
    * executor is constructed by the app). Passing `interceptorParent: app` keeps
    * the relation live so a LATER `app.use()` / `app.guard()` / `app.hook()` (and
    * gateway hooks, once the gateway links) reaches `tool:dispatch`, not just the

@@ -1,6 +1,6 @@
 /**
  * `@agentick/tasks-store-postgres` — Postgres {@link TaskStore} adapter
- * (ADR 68 pg tier, the flexible cloud pole).
+ * (the flexible cloud pole).
  *
  * The durable backing that unlocks cross-app-restart task resume: task
  * records outlive the process, so a fresh `TasksHarness` over the same
@@ -19,10 +19,7 @@
  * createApp(App, { tasks: { store: postgresTaskStore({ executor: pool }) } });
  * ```
  *
- * Per ADR 49's "NO `define*` helper" amendment, the adapter implements
- * `TaskStore` directly via a factory — the `postgresTimelineStore` shape.
- *
- * @see docs/proposals/v2/blueprint/68-persistent-tasks.md
+ * The adapter implements `TaskStore` directly via a factory — the `postgresTimelineStore` shape.
  */
 
 export {

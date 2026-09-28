@@ -1,14 +1,13 @@
 /**
- * Shared ingress-authentication helper (ADR 61 slice 1).
+ * Shared ingress-authentication helper.
  *
- * Every transport edge (ws / http / unix) — and, in slice 2, connectors
- * — builds an {@link IngressContext} from its native credential and runs
- * it through this one helper. Slice 1 is the degenerate single-interceptor
- * form: call the configured {@link AuthSource} directly. Slice 3
- * (`GatewayInstaller.interceptIngress`) generalizes this into the
- * installed chain-of-responsibility; the edges keep calling one function.
+ * Every transport edge (ws / http / unix) builds an {@link IngressContext}
+ * from its native credential and runs it through this one helper, which
+ * calls the configured {@link AuthSource} directly — the degenerate
+ * single-interceptor form of an ingress chain-of-responsibility. The edges
+ * keep calling one function either way.
  *
- * The rules (ADR 61 §"Default posture" + §"Security invariants"):
+ * The rules:
  *
  *   - **No `AuthSource` configured → the local/trusted pole.** The
  *     crossing carries NO principal (`identity` stays undefined); it is
@@ -19,14 +18,12 @@
  *     catches an auth failure and falls through to the local pole.
  *   - **Enrichment-only.** The helper stamps identity; it NEVER
  *     authorizes. Authorization is the Authorizer's job at dispatch.
- *
- * @see docs/proposals/v2/blueprint/61-ingress-authentication.md
  */
 
 import type { AuthSource, IngressAdmissionFailure, IngressContext } from "@agentick/spec";
 
 /**
- * Report a REFUSED crossing (ADR 92 §Family 1.3). The helper builds the
+ * Report a REFUSED crossing. The helper builds the
  * failure from what the crossing itself carries; the edge supplies this
  * callback, enriches with whatever else it knows (a peer address), and
  * publishes it on its host's bus via `DispatchHost.emitAdmissionFailure`.
@@ -68,7 +65,7 @@ export class IngressAuthnTimeout extends Error {
 /**
  * How one crossing is authenticated, beyond the `AuthSource` itself.
  *
- * Flat by convention (ADR 42 adopter APIs): no nested `config`, no duplicated
+ * Flat by convention: no nested `config`, no duplicated
  * lists. Every edge forwards its own option of the same name.
  */
 export interface IngressAuthnOptions {

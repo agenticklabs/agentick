@@ -6,14 +6,14 @@
  * The harness owns prompt mutation (register/update/remove). The
  * server harness only PROJECTS — it never mutates the registry.
  *
- * Each handler declares a CROSSING (ADR 92 §Slice A) whose `runCrossing`
+ * Each handler declares a CROSSING whose `runCrossing`
  * owns admission, the `mcp:command:<verb>` envelope, the security stages on
  * the guard seam, and the ctx mint. This module keeps the projection work:
  *
  *   1. Apply the per-connection `filter` over the canonical declarations.
  *   2. For `prompts/list`, return the projected list.
  *   3. For `prompts/get`, render via `source.fx.render(...)` composed on the
- *      crossing's fiber (ADR 92 §Slice A — so `prompts:command:render` is a
+ *      crossing's fiber (so `prompts:command:render` is a
  *      CHILD of the crossing and the declaration's `render(args, ctx)` sees the
  *      caller's identity) and map the resulting `MessageEntry[]` to MCP's
  *      `PromptMessage[]` wire form.
@@ -21,11 +21,10 @@
  * MCP `PromptMessage.role` is restricted to `"user" | "assistant"` —
  * v2's `MessageRole` is broader. We map:
  *   - `user` / `assistant` → carried through
- *   - `system` / `grounding` → `user` (instruction context, which MCP has no
- *     role for; consistent with how clients consume `prompts/get`, and with
- *     what Anthropic and Google adapters do with the same roles). A
- *     free-floating `<Section>` in a JSX prompt body arrives as `grounding`
- *     (ADR 94), so dropping it would silently empty such a prompt.
+ *   - `system` / `grounding` → `user` (instruction context, which MCP has no role for; consistent
+ *     with how clients consume `prompts/get`, and with what Anthropic and Google adapters do with
+ *     the same roles). A free-floating `<Section>` in a JSX prompt body arrives as `grounding`,
+ *     so dropping it would silently empty such a prompt.
  *   - `tool` / `event` / other → skipped (don't make sense in prompts/get)
  *
  * Message CONTENT narrows through the shared outbound mapper
@@ -70,7 +69,7 @@ export interface PromptsProjectionOptions {
   readonly source: Prompts;
   /** Per-connection visibility predicate. Hidden prompts cannot be fetched either. */
   readonly filter?: (decl: PromptDeclaration, ctx: McpRequestContext) => boolean;
-  /** The crossing-operation runner for this connection (ADR 92 §Slice A). */
+  /** The crossing-operation runner for this connection. */
   readonly runCrossing: RunCrossing;
 }
 
@@ -135,13 +134,13 @@ export function installPromptsHandlers(
             });
           }
 
-          // ON THE CROSSING'S FIBER (ADR 92 §Slice A): `prompts:command:render`
+          // ON THE CROSSING'S FIBER: `prompts:command:render`
           // runs as a CHILD of this crossing, so the declaration's
           // `render(args, ctx)` receives an `OperationCtx` carrying the caller's
           // identity + the connection dim. Through the Promise facade the render
           // re-entered Effect on a fresh root fiber and saw neither.
           //
-          // ADR 91 — `render(args, ctx)` receives the REDACTED trunk identity
+          // `render(args, ctx)` receives the REDACTED trunk identity
           // (`ctx.identity`, what the journal records) PLUS the `mcp` boundary
           // facet (`ctx.mcp.user`, the caller's authenticated record with its
           // credential) — in-fiber only, never serialized. The crossing publishes

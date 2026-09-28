@@ -1,5 +1,5 @@
 /**
- * `chatjimmy(model?, options?)` — the ChatJimmy `LanguageModelAdapter` (ADR 52).
+ * `chatjimmy(model?, options?)` — the ChatJimmy `LanguageModelAdapter`.
  *
  * ChatJimmy fronts Taalas's hardware-embodied Llama at
  * `POST https://chatjimmy.ai/api/chat`. The wire is its own: a `{ messages,

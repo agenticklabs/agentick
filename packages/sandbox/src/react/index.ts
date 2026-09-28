@@ -4,8 +4,6 @@
  * Adopters import from here when they're using the
  * `@agentick/compiler-react` compiler. The agnostic surface
  * (bridge, harness, types) ships from `@agentick/sandbox`.
- *
- * @see docs/proposals/v2/blueprint/24-sandbox-as-harness.md
  */
 
 // Module augmentation runs as a side effect of importing the bridge.

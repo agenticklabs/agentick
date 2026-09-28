@@ -1,5 +1,5 @@
 /**
- * `defineConnector` — validate one {@link ConnectorSpec} (ADR 104).
+ * `defineConnector` — validate one {@link ConnectorSpec}.
  *
  * A spec is DATA: a recipe the gateway's built-in connectors harness runs.
  * Registration is the gateway's job — `createGateway({ connectors: [spec] })`

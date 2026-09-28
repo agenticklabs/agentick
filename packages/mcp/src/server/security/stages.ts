@@ -37,7 +37,7 @@ export interface McpConnectionInfo {
   /**
    * Identity the HTTP auth pre-gate ({@link import("../transports/types.js").AuthPreGate})
    * resolved for this crossing, FORWARD-DERIVED onto the info handed to
-   * `accept` (ADR 91 §Phase-2 single-authenticator). Present ⇒ the pre-gate
+   * `accept`. Present ⇒ the pre-gate
    * already ran the `Authenticator`, so instructions resolution seeds
    * `ctx.mcp.user` from this instead of running the authenticator a second
    * time. `null` = pre-gate ran and the crossing was anonymous; `undefined` =

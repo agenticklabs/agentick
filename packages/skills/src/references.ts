@@ -22,8 +22,6 @@
  *    never reaches the durable store — it exists only on the in-memory record
  *    returned by `loader.load()`, consumed once at install by `extension.ts`.
  *    (Restore drift: see the `TODO(E2-reload)` in `extension.ts`.)
- *
- * @see docs/proposals/v2/three-audiences-plan.md §E2
  */
 
 import type { ResourceMeta, ResourceResolver, Skill, SkillsRegisterInput } from "@agentick/spec";

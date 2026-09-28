@@ -1,11 +1,10 @@
 /**
  * KnobsHarnessProtocol — model-visible reactive state as a harness.
  *
- * Per ADR 26 ("Harness as the single shape"), what v2 previously called
- * a "knob bridge" is a full harness — identity, lifecycle, substrate,
- * inbox addressability, journaled write Operations. The protocol mixes
- * synchronous local accessors (reads, subscriptions) and async
- * Operations (writes, registration).
+ * What v2 previously called a "knob bridge" is a full harness —
+ * identity, lifecycle, substrate, inbox addressability, journaled write
+ * Operations. The protocol mixes synchronous local accessors (reads,
+ * subscriptions) and async Operations (writes, registration).
  *
  *   Sync surface   — high-frequency, latency-sensitive, served from
  *                    local state. No envelope emission.
@@ -17,8 +16,6 @@
  * The Operation envelope IS the change-event audit trail; consumers
  * subscribe to `bus.subscribe({ surface: "knobs", phase: "terminal" })`
  * to see every mutation.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import type { HarnessFx } from "./middleware.js";
@@ -60,7 +57,7 @@ export interface KnobsDispatchInput {
 // Errors
 // ============================================================================
 
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   GroupEmpty,
   GroupTypeMismatch,
@@ -77,7 +74,7 @@ export {
 
 /**
  * The knobs harness's **canonical** async surface: the composable Effect
- * twins of its declared write commands (ADR 77, the dual-typed edge).
+ * twins of its declared write commands (the dual-typed edge).
  * Each method returns the operation Effect un-run, so an in-process
  * caller composes it with `yield*` and stays in one fiber tree —
  * exposed as `knobs.fx`. The plain Promise methods on

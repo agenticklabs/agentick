@@ -2,7 +2,7 @@
  * Model-facing `task_*` tools — auto-registered by
  * {@link withTasks}.
  *
- * **Naming: `<harness-noun>_<verb>`** (three-audiences-plan §D). The
+ * **Naming: `<harness-noun>_<verb>`**. The
  * tasks harness owns the `task` noun; its model tools sort together in
  * the model's list under that prefix — `task_list`, `task_get`,
  * `task_cancel`, `task_await`. The noun is deliberately domain-neutral

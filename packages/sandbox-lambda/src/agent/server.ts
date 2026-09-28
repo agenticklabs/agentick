@@ -1,5 +1,5 @@
 /**
- * The in-VM sandbox-agent HTTP + WebSocket server (ADR 60).
+ * The in-VM sandbox-agent HTTP + WebSocket server.
  *
  * This is the far-side "sandbox-agent" the `*-remote` convention
  * anticipates: AWS provides no in-guest agent, so we bake OURS into the
@@ -17,8 +17,6 @@
  * inbound. When `networkRules` are supplied it starts an in-VM egress proxy
  * and injects `HTTP(S)_PROXY` into every exec env (domain-level enforcement
  * that Lambda's coarse VPC egress connectors cannot express).
- *
- * @see docs/proposals/v2/blueprint/60-remote-microvm-sandbox.md
  */
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";

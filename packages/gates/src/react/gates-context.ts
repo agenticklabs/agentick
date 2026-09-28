@@ -3,7 +3,7 @@
  * {@link GatesController} into the tree.
  *
  * Gates deliberately gets NO `HookBridges` harness slot (it owns no
- * state; a gate's value is a knob value). Per ADR 27 the right vehicle
+ * state; a gate's value is a knob value). The right vehicle
  * for tree access to the controller is a compiler-react React context,
  * NOT a typed `HookBridges` slot. Resolution order in {@link useGatesController}:
  *
@@ -20,7 +20,7 @@
  *      wiring.
  *
  * Whatever the source, the hook only RESOLVES the controller and returns
- * it (ADR 67). Tick-end evaluation is driven by `session.notifyLifecycle`
+ * it. Tick-end evaluation is driven by `session.notifyLifecycle`
  * — the hook no longer subscribes a per-mount tick-end source.
  */
 
@@ -84,7 +84,7 @@ export function useGates(): GatesHandle {
 /**
  * INTERNAL accessor — resolve the in-scope {@link GatesController}
  * (context → session-transported → mount-local fallback). Registration
- * only (ADR 67): it does NOT subscribe a tick-end source. Evaluation is
+ * only: it does NOT subscribe a tick-end source. Evaluation is
  * driven by `session.notifyLifecycle`. Not exported from the package
  * index (`/react`); the PUBLIC hook is {@link useGates}, which returns
  * the curated {@link GatesHandle}. Kept for the fuller controller surface

@@ -1,6 +1,6 @@
 /**
  * `file://` URI ↔ path helpers + a minimal extension→mime guesser for
- * the sandbox↔MCP projections (ADR 65). Node-only — this subpath is a
+ * the sandbox↔MCP projections. Node-only — this subpath is a
  * server-side adapter (deps mcp + resources), never bundled to a browser.
  *
  * The path helpers wrap `node:url` so `file://` round-trips are correct

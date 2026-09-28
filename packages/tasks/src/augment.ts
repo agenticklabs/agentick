@@ -11,8 +11,7 @@
  *                                          needs to inspect / cancel
  *                                          tasks.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the
- * spec's empty seed with its own slot. The spec itself stays neutral.
+ * Each harness package augments the spec's empty seed with its own slot. The spec itself stays neutral.
  *
  * **Required slots.** Tasks is a substrate primitive — every session
  * gets one (even sessions that never `submit` a task — the harness
@@ -20,8 +19,6 @@
  *
  * Loaded as a side effect when anything imports from
  * `@agentick/tasks`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { Tasks } from "@agentick/spec";
@@ -33,7 +30,7 @@ declare module "@agentick/spec" {
      * skill providers, and any code that needs to spawn observable
      * managed work register tasks here. Typed as the `Tasks` adopter
      * alias (= `TasksHarnessProtocol`) so the `Harness`-word stays
-     * out of public surfaces per ADR 42.
+     * out of public surfaces.
      */
     readonly tasks: Tasks;
   }

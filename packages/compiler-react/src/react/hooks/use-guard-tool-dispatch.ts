@@ -1,5 +1,5 @@
 /**
- * `useGuardToolDispatch` — the flagship tree-side guard (ADR 89 §4). A
+ * `useGuardToolDispatch` — the flagship tree-side guard. A
  * component ADMITS, DENIES, DEFERS, or REPLACES the model's tool calls from
  * its render state — the tree declaring the agent's admission control, the
  * same move it already makes for tools / knobs / `gate()`.
@@ -33,8 +33,6 @@
  * useGuardToolDispatch((input) =>
  *   input.name === "delete_all" && !unlocked ? "veto" : "proceed",
  * );
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import type { DispatchInput, DispatchResult } from "@agentick/spec";

@@ -1,5 +1,5 @@
 /**
- * ADR 87 — contribute `session.prompts` to the client `SessionHandle`.
+ * Contribute `session.prompts` to the client `SessionHandle`.
  *
  * Importing `@agentick/prompts/client` both TYPES the slot (`declare
  * module`) and REGISTERS the runtime factory, so `client.session(id).prompts`

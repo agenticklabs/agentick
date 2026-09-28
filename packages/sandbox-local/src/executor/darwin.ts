@@ -1,5 +1,5 @@
 /**
- * macOS seatbelt executor — strategy `"seatbelt"` (ADR 59, #240).
+ * macOS seatbelt executor — strategy `"seatbelt"`.
  *
  * Compiles a per-invocation SBPL profile from {@link SpawnOptions}, writes it
  * to a per-instance temp dir (mode 0700, profile files 0600), and prefixes the

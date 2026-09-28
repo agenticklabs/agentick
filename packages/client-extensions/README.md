@@ -64,9 +64,7 @@ peer-deps out of bundles that don't use them.
 
 ## Status
 
-Phase 33.F of the v2 implementation plan — see
-[`docs/proposals/v2/STATUS.md`](../../docs/proposals/v2/STATUS.md). All
-four subpath behaviors are shipped with conformance tests and prior-art
+All four subpath behaviors are shipped with conformance tests and prior-art
 citations.
 
 ## Roadmap

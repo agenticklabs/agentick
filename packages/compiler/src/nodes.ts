@@ -1,8 +1,6 @@
 /**
  * Node builders for the content kinds the compiler owns. Each produces the
  * same intrinsic its React component lowers to.
- *
- * @see docs/site/specs/render-rule.md §5.1
  */
 
 import type {

@@ -5,8 +5,6 @@
  * before the rest of the transport touches it. The codec layer
  * enforces this discipline; downstream code can treat outputs as
  * typed.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 import {

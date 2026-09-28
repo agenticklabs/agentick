@@ -2,9 +2,9 @@
  * Extension protocol — uniform mechanism for installing harnesses onto
  * host harnesses (AppHarness, SessionHarness, ...).
  *
- * Per ADR 26 ("Harness as the single shape"): there is one concept —
- * Harness — and one mechanism for installing one harness inside another:
- * the {@link Extension} discriminated union, dispatched by `target`.
+ * There is one concept — Harness — and one mechanism for installing one
+ * harness inside another: the {@link Extension} discriminated union,
+ * dispatched by `target`.
  *
  * Each host harness type ships its own {@link AppInstaller}-like installer
  * interface documenting the slot bag + lifecycle hooks it offers to
@@ -23,8 +23,6 @@
  *
  * The framework filters by `target` and dispatches each extension to the
  * right installer at the right lifecycle phase.
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import type { EventQuery, ProtocolEvent } from "../data/events.js";
@@ -86,16 +84,16 @@ export interface SessionExtension extends ExtensionBase {
 }
 
 /**
- * Extension that installs at GatewayHarness construction (ADR 50).
+ * Extension that installs at GatewayHarness construction.
  * Receives a {@link GatewayInstaller}. Fires during construction,
  * before `gateway.ready`, before the wire-extension registry seals.
  * Used by extensions that equip the gateway itself — one shared
- * harness serving every app (credentials at gateway scope #283),
- * wire-method packages (MCP control plane #298), connectors, logging.
+ * harness serving every app (credentials at gateway scope),
+ * wire-method packages (MCP control plane), connectors, logging.
  *
  * Identical discipline to {@link AppExtension} / {@link SessionExtension}:
  * timing + host, not shape. What an extension *installs* (a harness, a
- * namespace, a bus subscriber, nothing) is ADR 32's business.
+ * namespace, a bus subscriber, nothing) is the extension's business.
  */
 export interface GatewayExtension extends ExtensionBase {
   readonly target: "gateway";
@@ -115,10 +113,10 @@ export interface GatewayExtension extends ExtensionBase {
 export type Extension = AppExtension | SessionExtension;
 
 /**
- * Composite produced by a `withX()` factory that spans scopes (#297).
+ * Composite produced by a `withX()` factory that spans scopes.
  * `createGateway({ extensions })` distributes each part to its correct
  * scope: `gateway` installs during gateway construction, `wire`
- * registers into the ADR 46 registry now, `app`/`session` become
+ * registers into the wire-extension registry now, `app`/`session` become
  * cascaded defaults for every `gateway.createApp` / `createSession`
  * beneath. One adoption site, correct scope per part.
  */
@@ -147,7 +145,7 @@ export type AnyExtension = GatewayExtension | AppExtension | SessionExtension | 
  */
 /**
  * The host's interceptor-inheritance handle, as carried on a
- * {@link BaseInstaller} (ADR 93 landmine 11). Structurally the
+ * {@link BaseInstaller}. Structurally the
  * `inheritedInterceptors` / `interceptorParent` pair a harness constructor
  * takes; spread it into your harness options via `inheritedFrom(installer)`.
  */
@@ -159,7 +157,7 @@ export interface InstallerInterceptors {
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * The host harness as the LIVE interceptor parent (ADR 83 §4), so a
+   * The host harness as the LIVE interceptor parent, so a
    * registration made AFTER the child exists still reaches it. Typed `unknown`
    * because the nominal `BaseHarness` lives in `@agentick/runtime`; use
    * `inheritedFrom(installer)` from that package to recover the precise type.
@@ -179,14 +177,14 @@ export interface BaseInstaller {
   readonly substrate: AppSubstrate;
 
   /**
-   * The host's INTERCEPTOR-INHERITANCE handle (ADR 93 landmine 11) — the
+   * The host's INTERCEPTOR-INHERITANCE handle — the
    * construction snapshot of the cascade plus the live parent, in exactly the
    * shape a harness constructor takes.
    *
    * **Why this exists.** An extension-installed harness that does not thread
    * this is INVISIBLE to `app.guard()` / `app.hook()` / `createApp({ hooks,
    * guards })` — its ops run outside the cascade. That was silently true for
-   * every extension-installed namespace (the ADR-92 escape at the subscriptions
+   * every extension-installed namespace (the escape at the subscriptions
    * extension), and it becomes a correctness bug the moment definitions
    * advertise `hooks:` / `guards:` bags: adopters will assume the app bag wraps
    * everything. Spread it into your harness options and the cascade is total:
@@ -203,7 +201,7 @@ export interface BaseInstaller {
 
   /**
    * Register command hooks on the HOST harness — the imperative twin of the
-   * adopter `hooks` config bag (ADR 80/83). Keys are the derived hook names
+   * adopter `hooks` config bag. Keys are the derived hook names
    * (`onBefore<Command>` / `onAfter<Command>` / bare `on<Command>` for the
    * full-middleware form). The precise bag type (`CommandHooks`) is
    * runtime-owned — middleware is a function type the spec firewall cannot
@@ -234,7 +232,7 @@ export interface BaseInstaller {
    * Lookup is dynamic — late-installed extensions become visible as
    * soon as their `install` returns.
    *
-   * ## Ordering: HOST bridges are not visible at install time (#257)
+   * ## Ordering: HOST bridges are not visible at install time
    *
    * A session is constructed AFTER its extensions install, so the bridges the
    * session owns (`timeline`, `knobs`, `state`, …) do not yet exist while
@@ -363,7 +361,7 @@ export interface SessionInstaller extends BaseInstaller {
   readonly sessionId: string;
 
   /**
-   * The session's owning principal (ADR 48) at install time — the same value
+   * The session's owning principal at install time — the same value
    * carried on the session harness + its durable `SessionRecord`. Exposed here
    * so a session extension can construct per-session, tier-scoped backing
    * stores keyed by identity at install (e.g.
@@ -390,7 +388,7 @@ export interface SessionInstaller extends BaseInstaller {
    * `app.getSession(...)` at install time; this slot is the
    * documented seam.
    *
-   * Single-construction-site invariant (#159): this is THE SAME
+   * Single-construction-site invariant: this is THE SAME
    * instance used by the session's `ToolExecutor` (`ctx.elicitation`)
    * and `bridges.elicitation`. Extensions must NOT construct their
    * own `ElicitationHarness` against the substrate — addresses would
@@ -406,7 +404,7 @@ export interface SessionInstaller extends BaseInstaller {
    * model-facing surfaces over the task substrate (`withTasks`,
    * MCP task-mode tools, etc.) read this instance directly.
    *
-   * Single-construction-site invariant (#159): this is THE SAME
+   * Single-construction-site invariant: this is THE SAME
    * instance used by the session's `ToolExecutor` (`ctx.tasks`),
    * `bridges.tasks`, and `session.tasks`. Extensions must NOT
    * construct their own `TasksHarness` against the substrate —
@@ -417,7 +415,7 @@ export interface SessionInstaller extends BaseInstaller {
   readonly tasks: import("./tasks-harness.js").TasksHarnessProtocol;
 
   /**
-   * The session's resources harness (ADR 62) — constructed by the host
+   * The session's resources harness — constructed by the host
    * BEFORE session-extension installs run, symmetrically with
    * {@link SessionInstaller.tasks} and {@link SessionInstaller.elicitation}.
    * Extensions that surface readable content over the registry read this
@@ -426,7 +424,7 @@ export interface SessionInstaller extends BaseInstaller {
    * `withMCP` proxy-registers each remote server's resources into it
    * (keyed by the adopter alias) at install time.
    *
-   * Single-construction-site invariant (#159): this is THE SAME instance
+   * Single-construction-site invariant: this is THE SAME instance
    * used by the session's `ToolExecutor` (`ctx.resource`) and
    * `bridges.resources`. Extensions must NOT construct their own
    * `ResourcesHarness` against the substrate — addresses would collide
@@ -474,18 +472,17 @@ export interface SessionInstaller extends BaseInstaller {
 }
 
 /**
- * GatewayHarness installer (ADR 50). Mirrors {@link AppInstaller}'s
+ * GatewayHarness installer. Mirrors {@link AppInstaller}'s
  * base surface plus gateway-only capabilities: the programmatic path
- * into the ADR 46 wire-extension registry, and typed namespace
+ * into the wire-extension registry, and typed namespace
  * registration into {@link GatewayBridges}.
  *
  * Runs during gateway construction, before `ready`, before the
  * wire-extension registry seals.
  *
  * (The auth seam — `interceptIngress`, token → principal at transport
- * ingress — is deferred to #302/ADR 34, which owns its context shape
- * and transport wiring. Recorded in ADR 50's 2026-07-01 amendment §1;
- * added there as a non-breaking `BaseInstaller` extension.)
+ * ingress — is not yet on this installer; it will land as a non-breaking
+ * `BaseInstaller` extension.)
  */
 export interface GatewayInstaller extends BaseInstaller {
   readonly kind: "gateway";
@@ -496,12 +493,10 @@ export interface GatewayInstaller extends BaseInstaller {
    * mirror of the type-level augmentation seam; prices version-skew
    * risk loudly rather than silently shadowing.
    *
-   * The gateway slot is a **hard singleton** by decision (ADR 50
-   * amendment §2): it has no outer scope, so a duplicate is two
-   * extensions fighting for one global slot — a bug. The app-side
-   * `extensionBridges` map is intentionally **last-writer-wins**: it
-   * sits under the outer→inner extension cascade, where a duplicate slot
-   * is an *override* (the more-specific scope wins), not a collision.
+   * The gateway slot is a **hard singleton** by decision: it has no outer scope, so a duplicate is
+   * two extensions fighting for one global slot — a bug. The app-side `extensionBridges` map is
+   * intentionally **last-writer-wins**: it sits under the outer→inner extension cascade, where a
+   * duplicate slot is an *override* (the more-specific scope wins), not a collision.
    */
   registerNamespace<K extends keyof GatewayBridges & string>(
     name: K,
@@ -509,7 +504,7 @@ export interface GatewayInstaller extends BaseInstaller {
   ): Unsubscribe;
 
   /**
-   * Programmatic install into the ADR 46 wire-extension registry —
+   * Programmatic install into the wire-extension registry —
    * the third route beside `createGateway({ wireExtensions })` and
    * framework self-install. Valid only before the registry seals;
    * throws after `ready` (no dynamic post-ready install in v2.0).
@@ -539,10 +534,10 @@ export interface GatewayInstallerHost {
   /** Live apps hosted by this gateway. */
   readonly apps: () => readonly import("./app-harness.js").AppHarnessProtocol[];
   /**
-   * The ADR 100 identity door, for extensions that act AS an authenticated
+   * The identity door, for extensions that act AS an authenticated
    * identity (a connector routing an external user's message). Runs the same
    * seam a transport dispatch runs — authorizer, adopter `onBeforeWire…`
-   * hooks, the ADR-48 principal stamp — terminating on the local harness.
+   * hooks, the principal stamp — terminating on the local harness.
    */
   readonly as: (
     identity: import("../wire/authorizer.js").IngressIdentity,
@@ -620,8 +615,8 @@ export interface SessionExtensions {}
 /**
  * Gateway-scope twin of {@link AppExtensions} — the typed bag of
  * gateway-extension-installed harnesses reachable via
- * `gateway.bridges.<name>` (ADR 50). Empty seed; the gateway-scope
- * mirror of `HookBridges` (ADR 27). Augmented the same way:
+ * `gateway.bridges.<name>`. Empty seed; the gateway-scope
+ * mirror of `HookBridges`. Augmented the same way:
  *
  *   declare module "@agentick/spec" {
  *     interface GatewayBridges {

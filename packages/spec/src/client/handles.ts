@@ -5,8 +5,6 @@
  * Mirror the in-process harness protocols (`GatewayHarnessProtocol`,
  * `AppHarnessProtocol`, `SessionHarnessProtocol`) so adopters write
  * the same code regardless of whether they're in-process or remote.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"The developer surface"
  */
 
 import type { ToolInfo } from "../protocol/tool-executor.js";
@@ -174,7 +172,7 @@ export interface AppHandle extends ResourceHandle, HandleSubscriptions {
 // ============================================================================
 
 /**
- * Empty-seed interface for per-harness client sub-handles (ADR 87) — the
+ * Empty-seed interface for per-harness client sub-handles — the
  * client-side twin of the server's `HookBridges`. Each harness `/client` package
  * augments this to contribute a typed sub-handle (`session.tasks`, `session.knobs`,
  * …), so the client `SessionHandle` self-assembles from installed harness client
@@ -297,7 +295,7 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
   abort(reason?: string, opts?: SessionAbortOptions): Promise<void>;
 
   /**
-   * ADR 100 conversation verbs — the client half of the harness's
+   * Conversation verbs — the client half of the harness's
    * `reply`/`fork`/`branch`. Each mints a fresh id and sends the create over
    * the wire (`app/create_session` with the `from` bag — no `seq`, no
    * `internal`: both server-resolved). Resolves with the new session's handle
@@ -356,8 +354,6 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
    * Rebind the session to a refreshed auth context. Used when a token
    * expires mid-session and the client refreshes without dropping the
    * session.
-   *
-   * Filled in by ADR 34.
    */
   rebind(auth: unknown): Promise<void>;
   close(): Promise<void>;
@@ -421,11 +417,11 @@ type MergedSessionNamespaces = {
 };
 
 /**
- * Client-side session handle = **WIRE PROXY + VIEW FACTORY** (B2 slice 4):
+ * Client-side session handle = **WIRE PROXY + VIEW FACTORY**:
  *
  *   - {@link SessionHandleBase} — the hand-written core (`send`, `dispatch`, …).
  *   - {@link SessionHandleExtensions} — per-harness rich sub-handles
- *     (`session.knobs`, `session.timeline`, …), contributed via ADR-87
+ *     (`session.knobs`, `session.timeline`, …), contributed via module
  *     augmentation. A slot with no wire namespace of its own
  *     (`session.clientToolCalls`) rides through as-is.
  *   - {@link MergedSessionNamespaces} — every session-scoped wire namespace,

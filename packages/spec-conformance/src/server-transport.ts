@@ -1,5 +1,5 @@
 /**
- * ServerTransport conformance (ADR 84 §2) — behavior every
+ * ServerTransport conformance — behavior every
  * `ServerTransport` implementation must satisfy regardless of wire format.
  *
  * The symmetric server-side counterpart to {@link runTransportConformance}.
@@ -14,8 +14,6 @@
  * Wire-specific behavior (real port binding, TLS, peer creds, HTTP topology)
  * lives in the per-transport package's own `__tests__`; this suite pins the
  * abstraction contract the gateway relies on when it fans out.
- *
- * @see docs/proposals/v2/blueprint/84-gateway-lifecycle-and-transports.md §2
  */
 
 import { describe, expect, it } from "vitest";

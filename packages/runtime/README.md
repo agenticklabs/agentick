@@ -89,7 +89,7 @@ Nodes are created on first use and refcount-closed: a lease is a hold, a node ho
 
 An app takes a topology by naming one — `createApp({ sessionNode: (ctx) => [ctx.principal] })` puts every session on its principal's node. Without that option there is no tree at all and sessions run on the app's own bus.
 
-**Where a harness's emissions land** is a second question, because the model executor, the loop, and the compiler are one instance per app, shared by every session — placing them on any one node is impossible. `withEmissionBus(bus, effect)` scopes an emission target for a dynamic call tree instead, the same mechanism and the same ADR 77 one-fiber spine that carries tier-4 middleware: every nested `runOperation`, `emit`, and `emitDelta` the effect reaches publishes to `bus` rather than to the emitting harness's own. A session wraps its loop run in it, so one shared executor's deltas reach whichever session is running. Emissions made outside that fiber — the log/progress signal family emits from a detached `Effect.runFork` — fall back to the harness's own bus. The journal is never redirected.
+**Where a harness's emissions land** is a second question, because the model executor, the loop, and the compiler are one instance per app, shared by every session — placing them on any one node is impossible. `withEmissionBus(bus, effect)` scopes an emission target for a dynamic call tree instead, the same mechanism and the same one-fiber spine that carries tier-4 middleware: every nested `runOperation`, `emit`, and `emitDelta` the effect reaches publishes to `bus` rather than to the emitting harness's own. A session wraps its loop run in it, so one shared executor's deltas reach whichever session is running. Emissions made outside that fiber — the log/progress signal family emits from a detached `Effect.runFork` — fall back to the harness's own bus. The journal is never redirected.
 
 ## Declaring a harness
 
@@ -591,9 +591,9 @@ The attribute bag is an open record at every seam, so a new dimension is a new k
 
 ### Extension-installed harnesses: the two obligations
 
-There is no `installer.installTelemetry(...)` — deliberately. A harness OWNS its ops' identity (ADR 78), so an install-time registration would put that fact in the wrong place and be exactly as forgettable as the override it replaced. An extension that installs a harness has two obligations instead, and everything else is automatic:
+There is no `installer.installTelemetry(...)` — deliberately. A harness OWNS its ops' identity, so an install-time registration would put that fact in the wrong place and be exactly as forgettable as the override it replaced. An extension that installs a harness has two obligations instead, and everything else is automatic:
 
-1. **Thread the cascade.** Spread `inheritedFrom(installer)` into your harness's construction options. Skip it and your ops run OUTSIDE the app's interceptor cascade — `app.guard()`, `app.hook()`, and every telemetry middleware silently never see them (ADR 93 landmine 11). This is the one that bites.
+1. **Thread the cascade.** Spread `inheritedFrom(installer)` into your harness's construction options. Skip it and your ops run OUTSIDE the app's interceptor cascade — `app.guard()`, `app.hook()`, and every telemetry middleware silently never see them. This is the one that bites.
 
    ```ts
    new MyHarness(id, journal, bus, inbox, { ...config, ...inheritedFrom(installer) });
@@ -601,7 +601,7 @@ There is no `installer.installTelemetry(...)` — deliberately. A harness OWNS i
 
 2. **Own your span identity.** Override `spanAttributes(op)` with your ops' cheap, input-derived identity (`<ns>.tool.name`, `<ns>.resource.uri`, …). Always-on like the base ids; the app's telemetry switch only gates the expensive result-derived enrichment.
 
-Plugin code that is NOT a harness (a polling loop, a store adapter) records through the ambient op it runs inside — `annotateOperationSpan` in-fiber, or `ctx.log`/facets at a boundary. A pre-scoped `installer.telemetry` tracer/meter facet is deliberately deferred until a real non-harness consumer needs one (#295 tracks it, with the structural nudges — a `registerNamespace` cascade tripwire and a conformance telemetry rung).
+Plugin code that is NOT a harness (a polling loop, a store adapter) records through the ambient op it runs inside — `annotateOperationSpan` in-fiber, or `ctx.log`/facets at a boundary. A pre-scoped `installer.telemetry` tracer/meter facet is deliberately deferred until a real non-harness consumer needs one.
 
 ### The attribute-key naming rule
 
@@ -646,7 +646,7 @@ A sink is just a bag of standard OTel objects, so a raw literal is a valid one: 
 | `deriveContext(...)` / `ContextFacets`                                         | The one branded boundary-ctx constructor                                              |
 | `getContext` · `withContext` · `readContext` · `EMPTY_CONTEXT`                 | Trunk propagation (`RuntimeContextRef` is the FiberRef behind them)                   |
 | `withCallMiddleware(mw, eff)`                                                  | Tier-4 call-scoped interceptors                                                       |
-| `withEmissionBus(bus, eff)` · `getEmissionBus`                                 | Scope where a call tree's emissions land (ADR 102)                                    |
+| `withEmissionBus(bus, eff)` · `getEmissionBus`                                 | Scope where a call tree's emissions land                                              |
 | `composeMiddleware` · `MiddlewareChain` · `liftMiddleware`                     | Composition primitives (`liftMiddleware` lifts async → Effect on the ambient runtime) |
 | `tagInterceptor` · `interceptorKind` · `orderInterceptors`                     | Interceptor kinds and the guard-outermost sort                                        |
 | `OperationVeto` · `OperationDefer` · `OperationReplace`                        | The control signals a guard raises                                                    |

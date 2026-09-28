@@ -1,19 +1,19 @@
 /**
- * Lifecycle projection wiring (ADR 89 §4) — the SESSION is the
+ * Lifecycle projection wiring — the SESSION is the
  * composition root, so IT registers the forwarders that project the
  * real command-hook lifecycle into the compiler's per-mount dispatch.
  * There is no bespoke lifecycle feed: the retired
  * `CompilerProtocol.notifyLifecycle` (the loop hand-feeding the
  * compiler) is gone, and every `useOn*` event below is a projection
- * of a declared command's ADR-80 hooks.
+ * of a declared command's hooks.
  *
  * ## The projection map (command hook → lifecycle event)
  *
  *  - `loop:run-execution` `onBefore`/`onAfter` → `execution-start` /
  *    `execution-end` (fire-and-forget, as the old feed was).
  *  - `loop:tick` `onBefore` → `tick-start` — AWAITED in-cascade before
- *    the render (a throw fails the run, the pinned pre-§4 behavior).
- *  - `loop:tick` `onAfter` → `tick-end` — THE SETTLE (ADR 67). The hook
+ *    the render (a throw fails the run).
+ *  - `loop:tick` `onAfter` → `tick-end` — THE SETTLE. The hook
  *    is an op-scoped `transform` middleware in the command cascade, so
  *    it is AWAITED **before the `loop:tick` terminal resolves** — i.e.
  *    before the loop's `yield* commandEffect` returns and before the
@@ -27,23 +27,23 @@
  *    `tool-end` (+ `error` with `phase: "tool"` on a HARD handler
  *    failure). The around form is used deliberately: `onAfter` hooks do
  *    not run on failed terminals, but the around interceptor's catch
- *    sees the failure in-path (ADR 83's one interceptor primitive — the
- *    in-process half of the ADR-89 observe/bus split). Loop-driven
+ *    sees the failure in-path (the one interceptor primitive — the
+ *    in-process half of the observe/bus split). Loop-driven
  *    dispatches only (`context.tickId` present): host-door
  *    `session.tools.dispatch()` calls never produced lifecycle events, and
  *    `LifecycleToolStart.tickId` is required.
  *  - `model:generate[_stream]` `onBefore`/`onAfter` →
  *    `model-generate-start` / `model-generate-end` (fire-and-forget).
- *    BOTH tick paths mint a command (ADR 89 §1): the streaming tick rides
+ *    BOTH tick paths mint a command: the streaming tick rides
  *    `model:generate_stream`, the non-streaming `fx.run` composes through
  *    `model:generate` — so these fire on either path (the event's `stream`
  *    flag distinguishes them). These are NOT registered on the session's
  *    default executor
- *    instance: the loop may run a per-tick `<Model>`-swapped executor
- *    (ADR 56), which is adopter-constructed and outside the session's
+ *    instance: the loop may run a per-tick `<Model>`-swapped executor,
+ * which is adopter-constructed and outside the session's
  *    interceptor tree. The ONLY seam that reaches whichever executor
- *    instance issues this send's model calls is the ADR-76 tier-4
- *    call-scoped middleware, which the ADR-77 one-fiber spine threads
+ *    instance issues this send's model calls is the tier-4
+ *    call-scoped middleware, which the one-fiber spine threads
  *    through every nested `runOperation` — so the session wraps each
  *    `loop.fx.runExecution` in `withCallMiddleware(projection
  *    .callMiddleware, …)`.
@@ -60,8 +60,6 @@
  * dispatches PROPAGATE (a missing mount fails the run — pinned).
  * Handler throws are isolated inside the compiler's dispatch either
  * way.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import {

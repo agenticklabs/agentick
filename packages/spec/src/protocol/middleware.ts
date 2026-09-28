@@ -1,5 +1,5 @@
 /**
- * Operation middleware — the dual-typed registration surface (ADR 76 + 77).
+ * Operation middleware — the dual-typed registration surface.
  *
  * Middleware wraps a harness operation body: call `next(input)` to proceed, or
  * return a value to short-circuit. It comes in TWO forms, registered through
@@ -42,7 +42,7 @@ export type Middleware<I = unknown, R = unknown, E = unknown> = (
 // Spec owns only the Effect-native `Middleware` (the `fx.use` contract).
 
 /**
- * Effect-native guard decider (ADR 83) — the Effect twin of the plain
+ * Effect-native guard decider — the Effect twin of the plain
  * `harness.guard` sugar's decider: receives the command's input plus the op's
  * {@link RuntimeContext} and returns a {@link HandlerVerdict} (or `void` ≡
  * `proceed`) on the success channel. Registered via `harness.fx.guard`;
@@ -55,7 +55,7 @@ export type GuardDecider<I = unknown, R = unknown, E = never> = (
 
 /**
  * The base of every harness's `.fx` surface: the Effect-native **primitives**
- * (ADR 96) — `fx.use` (middleware) and `fx.guard` (admission). Each concrete
+ * — `fx.use` (middleware) and `fx.guard` (admission). Each concrete
  * `XFx` (`ExecutorFx`, `LoopExecutorFx`, `KnobsFx`, `ToolExecutorFx`,
  * `CompilerFx`) extends this, so both are universal members alongside the
  * harness's operation twins. The Promise-facade twins are `harness.use` (the
@@ -63,13 +63,12 @@ export type GuardDecider<I = unknown, R = unknown, E = never> = (
  *
  * Sugar derived from the command registry (`hook`, `hooks.on*`) lives on the
  * harness surface only: `.fx` carries primitives, and an in-fiber hook is a
- * composition over `fx.use` (ADR 96 §4).
+ * composition over `fx.use`.
  */
 export interface HarnessFx {
   /**
    * Register an Effect-native {@link Middleware} around this harness's ops
-   * (tier 2). In-fiber. Returns an `Unsubscribe`. For structural (tier 3) and
-   * call-scoped (tier 4) middleware see ADR 76.
+   * (tier 2). In-fiber. Returns an `Unsubscribe`.
    */
   use<I = unknown, R = unknown, E = unknown>(mw: Middleware<I, R, E>): Unsubscribe;
   /**

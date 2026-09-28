@@ -1,6 +1,6 @@
 /**
  * LOG archetype — the append-only, ordered, cursored store port. A formal
- * PROFILE over {@link Store} (data-layer plan §2.1): `LogStore<T> extends
+ * PROFILE over {@link Store}: `LogStore<T> extends
  * Store<T, LogQuery, LogMutation<T>>`, so the append-only sugar
  * (`read`/`history`/`append`/`keys`) rides the same `query`/`mutate` seam every
  * store shares — `query` projects a log window ({@link LogQuery}), `mutate`
@@ -13,19 +13,19 @@
  * import("./event-log.js").EventLog}: `EventLog<E>` is the Effect-flavored
  * substrate primitive (bus + journal, `Effect`/`Stream`, live cursor pull);
  * `LogStore<T>` is the persistence port on the collection side of the
- * `Effect ↔ Promise` boundary (data-layer plan §E13). They share the **`Cursor`
+ * `Effect ↔ Promise` boundary. They share the **`Cursor`
  * concept** — a monotonic, never-reused, log-scoped position — but a `LogStore`
  * surfaces it as the concrete, frozen `seq: number` ordering identity (below),
  * and every method returns a `Promise`. Adopter code targets `LogStore`; Effect
  * stays confined to the substrate.
  *
- * Port home is @agentick/spec (data-layer plan §6-D): the cross-package contract —
+ * Port home is @agentick/spec: the cross-package contract —
  * the harness consumes it, adapter packages implement it, only @agentick/spec is a
  * shared dep. Defaults + conformance live in the substrate / harness packages
  * (`MemoryLog` + `runStoreConformance` in `@agentick/store`;
  * `runTimelineStoreConformance` in `@agentick/timeline`).
  *
- * ## `seq` — the ordering identity (frozen contract, #133)
+ * ## `seq` — the ordering identity (frozen contract)
  *
  * Every appended entry is assigned a **`seq`**: a per-`logKey` integer that is
  * **strictly increasing, never reused, and stable across {@link
@@ -46,8 +46,6 @@
  * `seq` is **store-assigned, not a field on the entry `T`** — it is the store's
  * ordering key, surfaced as the return of {@link LogStore.append}, the tag on
  * {@link SeqTagged}, and the argument to {@link LogStore.prune}.
- *
- * @see docs/proposals/v2/data-layer-plan.md §2.1, §2.7
  */
 
 import type { Store } from "./store.js";
@@ -174,7 +172,7 @@ export interface LogStore<T> extends Store<T, LogQuery, LogMutation<T>> {
 
   /**
    * Make `target` inherit `from.logKey`'s prefix through `from.seq` (INCLUSIVE;
-   * `-1` ⇒ nothing) — the fork transport (ADR 100 law 1, checkpointing §5),
+   * `-1` ⇒ nothing) — the fork transport,
    * owned by the STORE: how a log inherits is a fact about how it is persisted.
    * `from` is the session record's `SessionFrom` at the log layer. Idempotent by
    * destination — a `target` that already holds entries is left alone, so a
@@ -189,7 +187,7 @@ export interface LogStore<T> extends Store<T, LogQuery, LogMutation<T>> {
   branch(target: string, from: LogFrom, ctx: StoreCtx): Promise<void>;
 
   /**
-   * OPTIONAL cursored read (#187) — the additive extension the frozen `seq`
+   * OPTIONAL cursored read — the additive extension the frozen `seq`
    * contract exists for. Returns the {@link LogHistoryOptions} window as
    * seq-tagged entries in ASCENDING seq order, at most `limit` of them taken
    * from the anchor end. Omitting the options entirely reads everything (a

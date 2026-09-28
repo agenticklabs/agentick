@@ -15,8 +15,6 @@
  *
  * Props derive from {@link ProviderToolDeclaration}; every field forwards
  * by spread, guarded by the {@link _conformance} assertion.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type { ProviderToolDeclaration } from "@agentick/spec";

@@ -56,7 +56,7 @@ export interface MappedCallToolResult {
  * structurally.
  *
  * Embedded `resource` blocks map to the agentick {@link ResourceBlock}
- * (ADR 62) — the content round-trips instead of being flattened to a
+ * — the content round-trips instead of being flattened to a
  * text JSON blob.
  */
 export function mcpContentToBlocks(content: CallToolResult["content"]): readonly ContentBlock[] {
@@ -109,7 +109,7 @@ function mapBlock(block: CallToolResult["content"][number]): ContentBlock {
       });
     case "resource":
       // MCP embedded resource — `.resource: { uri, mimeType?, text | blob }`.
-      // Maps to the agentick `resource` content block (ADR 62) so the
+      // Maps to the agentick `resource` content block so the
       // content round-trips structurally instead of being flattened to
       // a text JSON blob.
       return blocks.resource(mapOneResourceContents(block.resource));

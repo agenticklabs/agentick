@@ -23,7 +23,7 @@ export type WsListenerOptions =
        * attaches an upgrade handler scoped to `path`; the adopter
        * keeps ownership of every other route on the server.
        *
-       * Gateway-level deployment scenario per ADR 35.
+       * The gateway-level deployment scenario.
        */
       readonly httpServer: HttpServer;
       readonly path?: string;

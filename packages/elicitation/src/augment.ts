@@ -11,8 +11,8 @@
  *                                              wire RPCs to
  *                                              `respond(...)`.
  *
- * Per ADR 27 (modular built-ins): each harness package augments the
- * spec's empty seed with its own slot. The spec itself stays neutral.
+ * Each harness package augments the spec's empty seed with its own slot. The
+ * spec itself stays neutral.
  *
  * **Required slots.** Elicitation is a substrate primitive — every
  * session has one. Consumer code reads through these slots without a
@@ -21,8 +21,6 @@
  *
  * Loaded as a side effect when anything imports from
  * `@agentick/elicitation`.
- *
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { Elicit, ElicitationHarnessProtocol } from "@agentick/spec";

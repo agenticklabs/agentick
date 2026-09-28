@@ -1,5 +1,5 @@
 /**
- * Module augmentation — the `delegation` ctx slot (ADR 66). Loaded as a side
+ * Module augmentation — the `delegation` ctx slot. Loaded as a side
  * effect of importing the delegation tools. A tool handler reaches spawn/fork
  * through `ctx.delegation`, a curated projection of the session (never
  * `ctx.session`). The app fills the slot at the tool-executor construction site

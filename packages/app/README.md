@@ -285,7 +285,7 @@ The door takes no `seq`. It resolves the entry to its position once, against the
 let cursor: string | undefined;
 do {
   const page = await client.gateway
-    .app("ernesto")
+    .app("acme")
     .listSessions({ status: "running" }, { cursor, limit: 50 });
   render(page.sessions);
   cursor = page.nextCursor;
@@ -302,7 +302,7 @@ That rule generalizes: **the cursor belongs to whoever owns the ordering.** Wher
 
 The framework's default (and what the bundled in-memory store uses) is a **keyset** cursor, because sessions are ordered newest-activity-first and last activity moves: a thread that receives a message while you are mid-walk jumps to the front and pushes everything behind it down one. An offset cursor would then re-serve rows you already have. A keyset holds a _position in the list_ rather than a count of rows before it. The trade is honest: a row that jumps ahead of your cursor is not seen again on that walk, because it sorted into a region you already passed. (`paginate()` in `@agentick/utils` is the offset mechanism for catalogs whose order does not move — tools, prompts, resources. A session list is not one of those.)
 
-**Scoped to the authenticated caller, inside the query.** Ownership rides `SessionStoreQuery.principal` rather than filtering the answer, because once a store cuts the page a filter applied afterward shortens it and leaves a `nextCursor` pointing past rows that were dropped. A record owned by another principal is absent from the page; a record owned by _nobody_ is visible to everyone, which is the ADR 48 rule the `destroy_session` handlers apply to a single named record. Absent, not an error: a list answers with what you may see, and a 403 would confirm the id exists.
+**Scoped to the authenticated caller, inside the query.** Ownership rides `SessionStoreQuery.principal` rather than filtering the answer, because once a store cuts the page a filter applied afterward shortens it and leaves a `nextCursor` pointing past rows that were dropped. A record owned by another principal is absent from the page; a record owned by _nobody_ is visible to everyone, which is the same rule the `destroy_session` handlers apply to a single named record. Absent, not an error: a list answers with what you may see, and a 403 would confirm the id exists.
 
 This is not redundant with the dispatch gate — the gate's same-principal rule resolves a target from `params.sessionId`, and a list names no session, so without this the verb would enumerate every principal's threads.
 
@@ -311,7 +311,7 @@ This is not redundant with the dispatch gate — the gate's same-principal rule 
 **Topology rides the events you already have.** There is no `session.added` / `session.removed` notification, because there does not need to be one: `app:command:create-session` and `app:command:destroy-session` are ops, and `session:command:close` is one too — all three land on the app bus, so a client subscribed to the app scope already sees sessions appear and disappear. Enumeration plus the existing events is the whole collection contract.
 
 ```ts
-for await (const e of client.gateway.app("ernesto").events({ surface: "app" })) {
+for await (const e of client.gateway.app("acme").events({ surface: "app" })) {
   if (e.name === "app:command:create-session" && e.phase === "terminal") refetch();
 }
 ```
@@ -409,19 +409,19 @@ The asymmetry between the two is the whole reason both exist. An execution id na
 An app declares the same `id` / `title` / `description` triple a tool or a prompt does:
 
 ```tsx
-const app = await createApp(<Ernesto />, {
+const app = await createApp(<AcmeAgent />, {
   model,
-  appId: "ernesto",
-  title: "Ernesto",
-  description: "Knowify's assistant",
+  appId: "acme",
+  title: "Acme",
+  description: "Acme's assistant",
 });
 ```
 
-A session records which app opened it, so **who answered is the app** — one app mounts one root element, and a client that reached the sessions through `app("ernesto")` already knows which app that is. It reads the name off the app:
+A session records which app opened it, so **who answered is the app** — one app mounts one root element, and a client that reached the sessions through `app("acme")` already knows which app that is. It reads the name off the app:
 
 ```ts
-const { title } = await client.gateway.getApp("ernesto"); // "Ernesto"
-const { sessions } = await client.gateway.app("ernesto").listSessions();
+const { title } = await client.gateway.getApp("acme"); // "Acme"
+const { sessions } = await client.gateway.app("acme").listSessions();
 sessions[0].title; // the THREAD's title — not the app's
 ```
 
@@ -683,7 +683,7 @@ await app.closeApp(); // closes the cluster too
 | `costResolver`              | `(input) => RateCard \| Cost \| undefined`             | Pricing seam; wins over a model's declared `rates`. See below                             |
 | _namespace slots_           | e.g. `timeline`                                        | Contributed by namespace packages; not declared here                                      |
 
-Also accepted: `models`, `session`, `toolExecutor`, `tasks`, `defaultMaxTicks`, `streaming`, `narrate`, `initialProps`, `initialKnobs`, `target`, `interceptorParent`, and the failed-tick recovery pair `tickFailurePolicy` / `maxConsecutiveFailedTicks` (ADR 99) — flat shortcuts that cascade like `defaultMaxTicks`, with `session.*` longhand winning; semantics in [@agentick/session](../session#retrying-a-failed-tick).
+Also accepted: `models`, `session`, `toolExecutor`, `tasks`, `defaultMaxTicks`, `streaming`, `narrate`, `initialProps`, `initialKnobs`, `target`, `interceptorParent`, and the failed-tick recovery pair `tickFailurePolicy` / `maxConsecutiveFailedTicks` — flat shortcuts that cascade like `defaultMaxTicks`, with `session.*` longhand winning; semantics in [@agentick/session](../session#retrying-a-failed-tick).
 
 #### `costResolver` — the pricing seam
 
@@ -762,7 +762,7 @@ const app = await createApp(<Agent />, { model, tools: [calculator] });
 - **The interruption mark has a best-effort window.** A crash between construction's record write-back and the mark landing loses the evidence, and the turn is never detected as interrupted. The loss is silent-drop-shaped rather than run-twice-shaped, which is the tradeoff taken deliberately.
 - **`resumeAttempts` is not in the store conformance suite.** The two resume slots are documented obligations on an adapter; nothing yet fails an adapter that drops them on the round trip.
 - **`onSessionClose` does not fire on eviction.** Leaving memory is not a lifecycle end, so the app-level handler stays quiet; the session's own bridge and extension close handlers do run. Observe evictions on `onBeforeSessionClose` instead, where the reason is `"evicted"`. `closeApp` is the exception that proves the rule: its sessions hibernate like evicted ones, but the handler DOES fire, because the adopter asked for the teardown and this is the last in-process moment they get.
-- **A session's emission target is scoped per EXECUTION, not per harness.** A configured topology puts the session and its per-session harnesses (elicitation, tasks, resources, tool executor) on the node bus, but the app-shared spine — model executor, loop, compiler — is one instance per app on the app's bus. What puts ITS frames on the node is the session scoping `withEmissionBus(session.bus)` around the loop run, which the ADR 77 one-fiber spine carries to every nested emission. The consequence is worth knowing: anything the execution's fiber emits lands on the session's bus, app-level ops included. Nothing is lost (fan-in still carries it to the app bus), but a node subscriber sees slightly more than that session's own surfaces. An emission made OUTSIDE the execution fiber — a detached `Effect.runFork`, which is how the log/progress signal family emits — falls back to the emitting harness's own bus.
+- **A session's emission target is scoped per EXECUTION, not per harness.** A configured topology puts the session and its per-session harnesses (elicitation, tasks, resources, tool executor) on the node bus, but the app-shared spine — model executor, loop, compiler — is one instance per app on the app's bus. What puts ITS frames on the node is the session scoping `withEmissionBus(session.bus)` around the loop run, which the one-fiber spine carries to every nested emission. The consequence is worth knowing: anything the execution's fiber emits lands on the session's bus, app-level ops included. Nothing is lost (fan-in still carries it to the app bus), but a node subscriber sees slightly more than that session's own surfaces. An emission made OUTSIDE the execution fiber — a detached `Effect.runFork`, which is how the log/progress signal family emits — falls back to the emitting harness's own bus.
 - **`onBeforeAppResumeSession` counts attempts, not resumes.** The wire's resolution walks every app asking "can you resume this id?", so the before-hook fires once per app asked — including apps that answer nothing, and ids that resume nowhere. The truthy signal is the around form: `onAppResumeSession` observing a session out of `next()` is a resume that actually happened. Telemetry and dashboards key on the around form; the before form is only right when attempts are the thing being measured. Concurrent resumes of one id (a cold open's history page + catalog polls arriving together) JOIN one op, so the around form fires once per rebuild, not once per asker. That join is process-local: cross-node double-mount is governed by session affinity — one session has one home at a time (the single-home assumption) — not by the framework.
 
 ## Verified by

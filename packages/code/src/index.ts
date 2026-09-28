@@ -24,8 +24,6 @@
  * the host app already runs, so it adds no trust boundary that was not there.
  * What stays refused is a default that ESCALATES: an implicit jail would imply
  * containment nobody built, an implicit isolate a tier nobody chose.
- *
- * @see docs/proposals/v2/code.md
  */
 
 // Side-effect import — registers the `code` slot on `HookBridges`,

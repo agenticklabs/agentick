@@ -26,8 +26,6 @@
  * The suite is parametrized by a `factory` that returns a fresh
  * executor + a small set of pre-registered fixture tools so the
  * substrate impl owns its handler-registry plumbing.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import { describe, expect, it } from "vitest";
@@ -166,7 +164,7 @@ function slowTool(name = "slow"): FixtureToolSpec {
 }
 
 /**
- * The three ADR 70 result-currency forms, each carrying the SAME logical
+ * The three result-currency forms, each carrying the SAME logical
  * payload. Registered together, they let the suite prove the currency is
  * genuinely unifying: a bare string, a `{ content }` envelope, and a
  * `ContentBlock[]` all normalize to ONE identical canonical
@@ -306,7 +304,7 @@ export function runToolExecutorConformance(factory: ToolExecutorConformanceFacto
     });
   });
 
-  describe("ToolExecutorProtocol — result currency (ADR 70)", () => {
+  describe("ToolExecutorProtocol — result currency", () => {
     it("string, envelope, and ContentBlock[] returns normalize to ONE identical canonical result", async () => {
       // The unifying claim: three handlers returning the SAME payload via the
       // three currency shapes MUST produce byte-identical canonical content at

@@ -12,8 +12,6 @@
  * `<XML>` / similar provider components to swap the formatter for
  * descendants — no module-level registry, no side-effecting
  * `registerRendererComponent` call. The information lives in props.
- *
- * @see docs/proposals/v2/blueprint/21-reconciler-implementation.md §Layer A
  */
 
 import type ReactReconciler from "react-reconciler";

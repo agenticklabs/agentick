@@ -1,5 +1,5 @@
 /**
- * The structured-output mechanism (three-audiences-plan §B2), shared by the two
+ * The structured-output mechanism, shared by the two
  * paths that ask a model for a shape: the loop's multi-tick execution and the
  * session's single-shot reflection pass. Both make the same three decisions —
  * which strategy the target can honor, what the terminal tool looks like, and
@@ -64,11 +64,9 @@ export function responseFormatDirective(
 
 /**
  * Resolve the `"auto"` structured-output strategy against the tick's tool count
- * + the target's capabilities (three-audiences-plan §B3 fix #1). The pre-B3
- * policy keyed ONLY on `modelTools > 0`, so a bare `output` send to a target
- * WITHOUT native `json_schema` (e.g. Anthropic — its adapter drops
- * `responseFormat`) resolved to `responseFormat` and reliably failed validation.
- * The terminal-tool strategy is provider-agnostic (tool arguments are
+ * + the target's capabilities. A target WITHOUT native `json_schema` (e.g.
+ * Anthropic — its adapter drops `responseFormat`) never resolves to
+ * `responseFormat`. The terminal-tool strategy is provider-agnostic (tool arguments are
  * constrained natively by every provider), so it is the correct default
  * whenever native structured decoding is absent.
  *

@@ -1,5 +1,5 @@
 /**
- * Command-executor contract — the STRATEGY interface (ADR 59, #240).
+ * Command-executor contract — the STRATEGY interface.
  *
  * A {@link CommandExecutor} knows how to wrap one argv in a particular
  * OS-isolation mechanism (seatbelt / bwrap / unshare / none). It returns the

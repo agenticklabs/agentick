@@ -19,8 +19,6 @@
  * Naming convention: `@agentick/{layer}-extensions` for first-party
  * middleware bundles per layer (client, gateway, harness, ...).
  * Third-party extensions name themselves freely.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export * from "./retry/index.js";

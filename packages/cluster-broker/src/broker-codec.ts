@@ -17,9 +17,8 @@
  * adapter, one cast, one place to fix when an adopter ships a typed
  * codec that needs a real broker schema.
  *
- * Phase 4f.5 lands this as the architectural placeholder. Phase 5+
- * — when a real msgpack/protobuf codec adopter appears — promotes
- * `BrokerCodec` from a thin adapter to a first-class interface
+ * This is an architectural placeholder. When a real msgpack/protobuf
+ * codec adopter appears, `BrokerCodec` graduates from a thin adapter to a first-class interface
  * adopters implement directly, with their own broker-frame schema.
  */
 

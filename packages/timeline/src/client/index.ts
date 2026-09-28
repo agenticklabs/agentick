@@ -16,7 +16,7 @@
  * `loadOlder()` for cursor-tracking scroll-back.
  *
  * Importing this subpath contributes the `client.session(id).timeline` property
- * (a `TimelineHandle`) to the client `SessionHandle` (ADR 87). The free
+ * (a `TimelineHandle`) to the client `SessionHandle`. The free
  * `timelineView` factory remains exported as the handle's implementation, for
  * the headless/composition case.
  */

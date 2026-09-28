@@ -1,6 +1,6 @@
 /**
  * Per-mount lifecycle dispatch — the compiler's HALF of the lifecycle
- * projection (ADR 89 §4).
+ * projection.
  *
  * Tracks handlers registered by user-supplied `useOnTickStart` /
  * `useOnTickEnd` / `useOnExecutionStart` / `useOnExecutionEnd` /
@@ -26,9 +26,6 @@
  *
  * The same pattern applies to `execution-start` for components that
  * mount mid-execution.
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
  */
 
 import type {
@@ -200,8 +197,7 @@ export class LifecycleDispatch {
    * Dispatch a lifecycle event. Invokes every registered handler for
    * `event.kind` and updates catch-up bookkeeping.
    *
-   * Awaits handlers serially — Phase 3.10+ may add parallel dispatch
-   * with a configurable join policy. For now serial gives deterministic
+   * Awaits handlers serially: serial gives deterministic
    * ordering for tests + matches v1's lifecycle semantics.
    */
   async dispatch(event: LifecycleEvent): Promise<void> {

@@ -1,5 +1,5 @@
 /**
- * `defineCode` — the code NAMESPACE DEFINITION (ADR 93).
+ * `defineCode` — the code NAMESPACE DEFINITION.
  *
  * Every field is optional, so naming the namespace is enough:
  *
@@ -15,9 +15,6 @@
  *
  * Identity + brand: nothing is constructed and no code runs. Definitions are
  * inert until install, where the harness is built per-session.
- *
- * @see docs/proposals/v2/code.md
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  */
 
 import type { HarnessInterceptors } from "@agentick/runtime";
@@ -49,7 +46,7 @@ export type BrandedCodeDefinition = CodeDefinition & {
   readonly [CODE_DEFINITION]: true;
 };
 
-/** Name a code definition (ADR 93). Identity + brand. */
+/** Name a code definition. Identity + brand. */
 export function defineCode(options: CodeDefinition = {}): BrandedCodeDefinition {
   return Object.defineProperty(options, CODE_DEFINITION, {
     value: true,
@@ -71,7 +68,7 @@ export function isCodeDefinition(value: unknown): value is BrandedCodeDefinition
 }
 
 /**
- * What `withCode` and the `code` slot accept — the ADR-42 dichotomy, no third
+ * What `withCode` and the `code` slot accept — the declarative-vs-live dichotomy, no third
  * form: a DEFINITION (constructed per-session) or a LIVE INSTANCE (the adopter
  * owns its lifecycle).
  */

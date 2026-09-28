@@ -7,9 +7,6 @@
  * is replaced by `rendererRef?: FormatterRef`. Function references cannot
  * cross the spec firewall — formatter identity is data, behavior lives
  * behind the formatter harness.
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md §Content blocks
- * @see docs/proposals/v2/blueprint/04-formatters.md
  */
 
 import type { CacheBoundary, ContentBlock } from "./content-blocks.js";
@@ -122,7 +119,7 @@ export interface SemanticMetadata {
  * `# Title` of markdown and the `<current_user>` of xml are the same section
  * told in two dialects, and only the formatter pass knows which one is in
  * scope. So collect emits this node as a sidecar and the formatter pass lowers
- * it, exactly as it already does for {@link SemanticNode} (ADR 94).
+ * it, exactly as it already does for {@link SemanticNode}.
  *
  * `content` is the section's own blocks, still unlowered — the formatter
  * renders them FIRST (escaping and all) and frames the result afterwards, so a
@@ -133,7 +130,7 @@ export interface SectionNode {
   readonly id: string;
   readonly title?: string;
   readonly content: readonly SemanticContentBlock[];
-  /** Prompt-cache breakpoint for this section (#185). Rides the LAST block. */
+  /** Prompt-cache breakpoint for this section. Rides the LAST block. */
   readonly cache?: CacheBoundary;
   /** Per-section provider knobs (Anthropic `cacheControl`). Rides the LAST block. */
   readonly providerMetadata?: Record<string, Record<string, unknown>>;

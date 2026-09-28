@@ -4,8 +4,6 @@
  *
  * Packages add members by augmenting {@link AgentContext} and implementing
  * {@link AgentContextContributor} on their bridge.
- *
- * @see docs/site/specs/render-rule.md §3.1
  */
 
 import type { HookBridges, SessionBridge } from "./hook-bridges.js";

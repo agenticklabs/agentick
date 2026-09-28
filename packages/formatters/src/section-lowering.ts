@@ -17,8 +17,6 @@
  * formatter pass calls {@link expandSections}, which renders the section's
  * body in the in-scope dialect and only then frames it. Body-first-then-frame
  * is what keeps an xml tag out of the escaper and the body out of it twice.
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  */
 
 import type {

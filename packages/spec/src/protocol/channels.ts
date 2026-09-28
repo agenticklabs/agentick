@@ -12,17 +12,8 @@
  *   - `LocalChannelPublisher` (in `@agentick/runtime`) — per-publisher
  *     sequence counter, dispatch through `EventBus.publishLazy`.
  *
- * Phase 4e — when the session harness lands, it becomes the canonical
- * `ChannelPublisher` impl. Per-session sequencing, retention policy,
- * replay-from-offset, durable persistence on the session record.
- * Harnesses depending on `ChannelPublisher` see no API change; the
- * implementation under the interface evolves.
- *
  * Wire-safe by construction — same shape applies whether the publisher
  * is in-process or routed across a cluster.
- *
- * @see docs/proposals/v2/blueprint/10-events-handlers-inbox.md §Channels
- * @see docs/proposals/v2/blueprint/08-session-harness.md §State the session owns
  */
 
 import type { Effect } from "effect";
@@ -58,7 +49,7 @@ export interface ChannelSeed<T = unknown> {
  * callers can recover differently — closed channel is configuration,
  * sequence overflow is structural.
  */
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/remaining.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/remaining.js`. */
 export {
   ChannelPublishError,
   type ChannelPublishErrorChannel,

@@ -15,7 +15,6 @@
  * single-consumes a stream and fans state out to many listeners), or open a
  * second `eventStream`.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy packages/client-core/src/__tests__/event-view.spec.ts
  */
 

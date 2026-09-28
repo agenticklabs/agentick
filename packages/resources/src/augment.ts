@@ -1,7 +1,7 @@
 /**
  * Module augmentation — adds the `resources` slot to TWO spec
- * interfaces (ADR 27: each harness package owns its own slot
- * declaration; the spec stays neutral):
+ * interfaces (each harness package owns its own slot declaration;
+ * the spec stays neutral):
  *
  *   1. `HookBridges.resources`            → React/render-time access
  *                                            (`<Resource>` / the
@@ -15,14 +15,11 @@
  * contract admits stub/substrate-stripped mounts that don't wire one
  * (mirrors `bridges.prompts`), so consumers feature-detect. In
  * PRODUCTION the AppHarness constructs one per session at the single
- * site (#159), exactly like tasks, so it is always present there —
+ * site, exactly like tasks, so it is always present there —
  * hence `SessionHarnessProtocol.resources` is REQUIRED.
  *
  * Loaded as a side effect when anything imports from
  * `@agentick/resources`.
- *
- * @see docs/proposals/v2/blueprint/62-resources-harness.md
- * @see docs/proposals/v2/blueprint/27-modular-built-ins.md
  */
 
 import type { Resources } from "@agentick/spec";
@@ -34,7 +31,7 @@ import "./wire-augment.js";
 declare module "@agentick/spec" {
   interface HookBridges {
     /**
-     * Application-controlled read-projection seam (ADR 62). A registry
+     * Application-controlled read-projection seam. A registry
      * of `URI → resolver` bindings the MCP server projects out over
      * `resources/*` and the `resources` default projection folds into a
      * catalog. Optional at the general-bridges layer (stub mounts);

@@ -36,8 +36,6 @@
  * The factory is typed against `CompilerFactory` from
  * `@agentick/spec` (via `defineCompiler`). When the protocol
  * changes, this fake fails to compile.
- *
- * @see docs/proposals/v2/blueprint/03-reconciler-harness.md
  */
 
 import type { RenderTreeResult } from "@agentick/spec";

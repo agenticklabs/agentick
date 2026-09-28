@@ -35,8 +35,6 @@
  * Spec uses `Promise<T>` for async return; errors are rejections with
  * values matching `ToolExecutorError`. Implementations using Effect
  * bridge at their protocol boundary.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type { InstallerInterceptors } from "./app-extension.js";
@@ -171,8 +169,7 @@ export interface DispatchInput extends ToolCallScopedInput {
    *     ref-mode; awaiting would defeat the purpose).
    *
    * The matrix is resolved inside the harness; callers do not have to
-   * inspect the declaration. Phase C (#174) refines the "supported"
-   * branch with capability negotiation.
+   * inspect the declaration.
    */
   readonly task?: "auto" | "ref" | "inline";
 }
@@ -182,7 +179,7 @@ export interface DispatchInput extends ToolCallScopedInput {
  * shape — the loop executor wraps into a `ToolResultBlock` for the
  * model; the session host door returns `content` directly.
  *
- * ## Two failure channels (ADR 70)
+ * ## Two failure channels
  *
  * HARD failure — the dispatch did not complete — is Promise **rejection**
  * with a `ToolExecutorError`. That stays the canonical "did this fail"
@@ -254,7 +251,7 @@ export interface DispatchResult {
 }
 
 // ============================================================================
-// Host handle projection — `session.tools` (three-audiences-plan §F)
+// Host handle projection — `session.tools`
 // ============================================================================
 
 /**
@@ -339,7 +336,7 @@ export interface ToolHandle {
 }
 
 /**
- * `session.tools` — the missing sibling handle (three-audiences-plan §F). Tools
+ * `session.tools` — the missing sibling handle. Tools
  * were the one session collection without a curated handle: the raw
  * `session.toolExecutor` plus the removed `session.dispatch` sugar. This reads
  * exactly like `session.knobs` / `session.state`: SYNC View reads
@@ -564,7 +561,7 @@ function stripServerOnlyAnnotations(ann: ClientToolAnnotations): ClientToolAnnot
  */
 export interface RespondToToolCallInput {
   readonly correlationId: string;
-  /** The ADR 70 result currency — `string` | `ContentBlock[]` | envelope. */
+  /** The tool result currency — `string` | `ContentBlock[]` | envelope. */
   readonly result: ToolResultInput;
 }
 
@@ -756,7 +753,7 @@ export interface ToolDispatchAborted {
  * rejection values; the `BaseHarness` wraps these into the
  * `terminal:failed` envelope.
  */
-/** Migrated to class hierarchy (ADR 41). Re-exports from `../errors/harnesses.js`. */
+/** Migrated to class hierarchy. Re-exports from `../errors/harnesses.js`. */
 export {
   ToolAbortedError,
   ToolAlreadyRegistered,
@@ -778,7 +775,7 @@ export {
 // ============================================================================
 
 // The tool executor defines NO custom inbox message type. `abort` is a
-// declared command (`tool:abort`, ADR 51) — an external actor cancels an
+// declared command (`tool:abort`) — an external actor cancels an
 // in-flight dispatch by `send`-ing the generic command-invocation shape
 // (`type: "tool:abort"`, `payload: AbortInput`) to the harness's
 // `tool:{scopeId}` address, where `BaseHarness.dispatchMessage`
@@ -806,9 +803,9 @@ export {
  */
 /**
  * The tool executor's **canonical** composable surface: the Effect twin
- * of `dispatch` (ADR 77, the dual-typed edge). The loop reaches
+ * of `dispatch` (the dual-typed edge). The loop reaches
  * `toolExecutor.fx.dispatch(...)` to compose a tool call into one fiber
- * tree (Stage 3); the plain Promise method on {@link ToolExecutorProtocol}
+ * tree; the plain Promise method on {@link ToolExecutorProtocol}
  * is the derived edge facade ({@link PromiseView} of this),
  * `runHarnessProtocol` at the boundary.
  *
@@ -860,7 +857,7 @@ export interface ToolExecutorFx extends HarnessFx {
 
 export interface ToolExecutorProtocol extends PromiseView<Omit<ToolExecutorFx, keyof HarnessFx>> {
   /**
-   * The Effect-canonical composable surface (ADR 77) — `fx.dispatch` for
+   * The Effect-canonical composable surface — `fx.dispatch` for
    * in-fiber composition by the loop. On the protocol so a protocol-typed
    * ref (the loop's `RunExecutionInput.toolExecutor`) composes without
    * severing the fiber at the Promise facade.
@@ -868,7 +865,7 @@ export interface ToolExecutorProtocol extends PromiseView<Omit<ToolExecutorFx, k
   readonly fx: ToolExecutorFx;
 
   /**
-   * The curated host handle — `session.tools` (three-audiences-plan §F). SYNC
+   * The curated host handle — `session.tools`. SYNC
    * View reads (`list`/`get`/`has`) over the registry, the host-door
    * `dispatch(name, input, opts?)` (`via: "dispatch"`), and the family
    * topology-subscription pair. The concrete harness builds this once over its
@@ -969,7 +966,7 @@ export interface ToolExecutorProtocol extends PromiseView<Omit<ToolExecutorFx, k
  * public APIs and `withX` slot signatures; reserve
  * `ToolExecutorProtocol` for internal/framework code that wants to
  * speak in spec-vocabulary. The two are structurally identical —
- * `Tools` is the noun-form chosen for ergonomics per ADR 42 (the
+ * `Tools` is the noun-form chosen for ergonomics (the
  * `Harness`-word stays out of adopter surfaces).
  *
  * Example — adopter-facing slot:
@@ -1015,7 +1012,6 @@ export function isToolsInstance(v: unknown): v is Tools {
 /**
  * Substrate dependencies a `ToolExecutorProtocol` is constructed with.
  * Mirrors the args every `BaseHarness` subclass takes.
- *
  */
 export interface ToolExecutorFactoryDeps {
   /**

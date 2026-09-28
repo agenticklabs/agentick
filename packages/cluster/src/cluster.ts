@@ -9,8 +9,6 @@
  * Cluster is NOT a harness — it's the substrate-wrapping layer.
  * Diagnostic events flow via the wrapped bus (`surface: "cluster"`);
  * state queries flow through this value.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §1a
  */
 
 import type { EventBus, MessageInbox, OperationJournal } from "@agentick/spec";
@@ -97,8 +95,8 @@ export interface ClusterParent {
 }
 
 /**
- * The factory shape `defineCluster(...)` returns. Per ADR 31's
- * `Factory<R, P>` primitive: takes a parent, returns the
+ * The factory shape `defineCluster(...)` returns — the `Factory<R, P>`
+ * primitive: takes a parent, returns the
  * materialized cluster (sync / Promise / Effect).
  *
  * Framework call sites invoke this at substrate-setup time inside

@@ -1,27 +1,5 @@
 /**
  * Data shapes — wire-format types that cross harness boundaries.
- *
- * Phase 1a–b landed (events, outcomes, operations, inbox, errors,
- * journaling-policy, standard-schema). Phase 1c (this batch) adds the
- * compiler-facing types needed to unblock Phase 3:
- *
- *   - content-blocks.ts   ContentBlock taxonomy (promoted from @agentick/shared), CacheBoundary
- *   - semantic.ts         SemanticNode, SemanticMetadata, SemanticContentBlock
- *   - formatter.ts        FormatterRef, FormatInput, FormatResult, FormatScope, FormatTrace
- *   - entries.ts          MessageEntry, MessageMetadata, ContextSpec
- *   - declarations.ts     ToolDeclaration, ResourceDeclaration, OutputDeclaration, MCPDeclaration
- *   - rendered-tree.ts    RenderedTree, SpecConfig, ProviderClientOptions, ProviderOptions, ProviderToolOptions
- *   - execution-result.ts ExecutionResult, ExecutorTerminal, LanguageModelExecutionResult, ExecutorDelta
- *   - execution-target.ts ExecutionTarget, LanguageModelTarget, TargetCapabilities, MediaSupport, MediaSourceKind
- *
- * Still pending (later phases):
- *   - timeline.ts          TimelineEntry
- *   - knobs.ts             KnobDeclaration, KnobState
- *   - subscriptions.ts     SubscriptionIntent
- *   - compiler-diagnostics.ts  diagnostics + subscription intents
- *   - session-record.ts    SessionRecord
- *
- * @see docs/proposals/v2/blueprint/02-data-model.md
  */
 
 export * from "./events.js";

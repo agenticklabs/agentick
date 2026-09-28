@@ -1,6 +1,5 @@
 /**
- * `generate()` / `generateStream()` — standalone single-shot helpers
- * (ADR 52).
+ * `generate()` / `generateStream()` — standalone single-shot helpers.
  *
  * Drive a `LanguageModelAdapter` directly: no harness, no substrate,
  * no Effect. One model call in, one `LanguageModelExecutionResult`
@@ -34,8 +33,6 @@
  * standalone helper. Adopters who need last-mile request interception use
  * the executor, or compose an adapter with {@link tapModel} for a
  * non-interceptor observability tap.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import type {

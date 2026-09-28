@@ -22,7 +22,7 @@
  *     for that id fails with `ProviderAborted`. In-flight runs are
  *     interrupted via fiber when the substrate scope tears down.
  *
- * Provider adapters (Phase 4c) replace `execute` + `normalize`; the
+ * Provider adapters replace `execute` + `normalize`; the
  * harness shape stays identical.
  */
 
@@ -92,8 +92,7 @@ import { modelIdentityAttributes } from "./model-span-identity.js";
 
 /**
  * The fake's twin of the real executor's `ProviderCallRef` — the per-call
- * context for its nested `model:provider-request` command (ADR 52 amendment
- * 2026-07-22). Same mechanism, so conformance for the nested op (parentOpId
+ * context for its nested `model:provider-request` command. Same mechanism, so conformance for the nested op (parentOpId
  * threading, journal, abort) runs against the fake identically. Fiber-scoped;
  * module-shared is safe. The fake has no provider SDK, so its "raw chunk"
  * currency is the scripted {@link AdapterDelta} itself (no separate raw layer).
@@ -222,7 +221,7 @@ export class FakeLanguageModelExecutor
   private readonly lifecycle = new ExecutorLifecycle();
 
   /**
-   * The command-ified provider call (ADR 89 §1) — the fake mirrors the real
+   * The command-ified provider call — the fake mirrors the real
    * {@link import("./language-model-executor.js").LanguageModelExecutor} surface
    * EXACTLY (a Meszaros fake typed against the executor protocol): `execute`
    * is the `model:generate` command, `executeStream` the `model:generate_stream`
@@ -242,7 +241,7 @@ export class FakeLanguageModelExecutor
   >;
 
   /**
-   * The nested provider-SDK call (ADR 52 amendment 2026-07-22) — the fake
+   * The nested provider-SDK call — the fake
    * mints it so the `model:provider-request` conformance (boundary hooks,
    * raw chunk hook, parentOpId threading, journal, abort) runs against the
    * fake exactly as against the real executor. Chunk = the scripted
@@ -424,7 +423,7 @@ export class FakeLanguageModelExecutor
   }
 
   /**
-   * The Effect-canonical `.fx` surface (ADR 77) — mirrors the real
+   * The Effect-canonical `.fx` surface — mirrors the real
    * `LanguageModelExecutor`. `fx.run` exposes the run Effect un-run;
    * `fx.executeStream` is the sink-fold twin over the scripted deltas.
    */
@@ -507,7 +506,7 @@ export class FakeLanguageModelExecutor
   // ──────── internals ────────
 
   /**
-   * The shared `model:generate[_stream]` command body (ADR 89 §1). Runs INSIDE
+   * The shared `model:generate[_stream]` command body. Runs INSIDE
    * the command cascade, so the ambient {@link RuntimeContext} carries this op's
    * `opId` / `parentOpId` / scope — rebuilt here into the {@link Operation}
    * shape {@link emitDelta} needs for bus parity. `sink` is `null` for

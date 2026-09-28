@@ -47,7 +47,7 @@ export interface FakeWireCallerOptions {
    * The caller ingress already resolved — `ctx.principal`, GIVEN rather than
    * derived (this fake still runs no auth). Handlers that read it decide what a
    * caller may name, not merely what they may see: `app/create_session` admits
-   * a `from` only from the source session's owner (ADR 100 law 4).
+   * a `from` only from the source session's owner.
    */
   readonly principal?: string;
 }

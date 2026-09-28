@@ -101,8 +101,7 @@ reject `/` and `.`) — `serverId__tool` from the MCP client is the same idea. A
 RENDERER may derive a filing path from a `__`-bearing name when the tool
 declares no `group`; the registry itself does not rewrite either half. Full
 canonical identity — deriving names from paths and vice versa at registration —
-is under study in blueprint 108 (canonical tool identity) and deliberately NOT
-shipped: it renames the model-visible fleet, which is a migration, not a patch.
+is deliberately NOT shipped: it renames the model-visible fleet, which is a migration, not a patch.
 
 ### Group prose — `toolExecutor.groups`
 
@@ -112,7 +111,7 @@ Subscriptions fire only from registration mutations (`register` / `unregister` /
 
 **Aliases.** `ToolDeclaration.aliases` gives a tool alternate dispatch names. Lookup is exact-name first, then an alias index built at register time, so `dispatch("ls", …)` reaches `list_directory` and an alias can never shadow a real tool.
 
-**On handler ctx.** The same handle rides every dispatch as `ctx.tools` (#273), so a handler composes sibling tools — code-mode executors, orchestrator tools — through the identical journaled door and `"dispatch"` exposure gate as host code. Nothing weaker rides on ctx by default: a `["model"]`-only tool rejects from a handler exactly as it does from the host, unless the caller claims the model door (below). Composition policy (recursion, budgets) belongs to guards at the dispatch seam. A sub-dispatch currently journals as a fresh host-door call; nesting under the calling tool's span is the open half of #273.
+**On handler ctx.** The same handle rides every dispatch as `ctx.tools`, so a handler composes sibling tools — code-mode executors, orchestrator tools — through the identical journaled door and `"dispatch"` exposure gate as host code. Nothing weaker rides on ctx by default: a `["model"]`-only tool rejects from a handler exactly as it does from the host, unless the caller claims the model door (below). Composition policy (recursion, budgets) belongs to guards at the dispatch seam. A sub-dispatch currently journals as a fresh host-door call; nesting under the calling tool's span is not yet implemented.
 
 ### `DispatchOptions` — claiming a door, keeping the envelope
 

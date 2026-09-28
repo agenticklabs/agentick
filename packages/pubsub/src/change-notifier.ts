@@ -7,7 +7,7 @@
  * `useSyncExternalStore` pattern). What it lacked is *push*: a typed
  * event that carries **what** changed — the new value, the old value,
  * and the key — so a consumer can project the delta without re-reading
- * and diffing. Building StateDelta (ADR 73) forced value-capture at
+ * and diffing. Building StateDelta forced value-capture at
  * every knob mutation site because the ping couldn't carry the value.
  *
  * `ChangeNotifier` is that push seam, kept **separate** from
@@ -18,17 +18,14 @@
  * both: a `KeyedNotifier` for render pings and a `ChangeNotifier` for
  * the delta stream.
  *
- * This is the **notify** phase of the three-seam operation model
- * (ADR 76): *intercept* (middleware) can transform or veto; *commit*
+ * This is the **notify** phase of the three-seam operation model:
+ * *intercept* (middleware) can transform or veto; *commit*
  * (the factory slot) mutates; *notify* (`ChangeNotifier`) observes the
  * committed fact. Observers are **read-only and fire-and-forget** — the
  * fan-out is synchronous and error-isolated, and their return value is
  * never awaited or inspected. An observer cannot change the outcome;
  * the instant it could, it would be middleware, and the power-level
  * distinction that keeps the system reason-about-able would be lost.
- *
- * @see docs/proposals/v2/blueprint/75-system-events-and-timeline-projection.md
- * @see docs/proposals/v2/blueprint/76-operation-middleware-scoping.md
  */
 
 import type { Unsubscribe } from "./types.js";
@@ -38,7 +35,7 @@ import type { Unsubscribe } from "./types.js";
  * primitive deliberately omits an `add`/`update`/`remove` discriminator.
  * Only the emitting harness knows whether a value change means
  * "completed", "reordered", or "budget lowered"; naming the transition
- * is its job (via an `eventKind`, ADR 75 Decision 3), not the
+ * is its job (via an `eventKind`), not the
  * substrate's. Derive the mechanical add/update/remove with
  * {@link changeKind} when a consumer (e.g. a JSON-Patch codec) needs it.
  *

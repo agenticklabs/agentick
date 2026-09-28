@@ -1,5 +1,5 @@
 /**
- * Bundled `Authorizer` policies (ADR 51 §4.2), conveniences over the port.
+ * Bundled `Authorizer` policies, conveniences over the port.
  *
  * The framework stamps the facts an authorizer reads — `principal`, `target`,
  * `targetOwner` — and never installs a policy of its own: a gateway whose

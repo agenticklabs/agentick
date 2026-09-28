@@ -3,10 +3,9 @@ import type { HarnessFx } from "@agentick/spec";
 /**
  * Conformance suite for BaseHarness implementations.
  *
- * Stub: signature only. Bodies populated in Phase 3.
+ * Stub: signature only.
  *
- * Invariants the suite will validate (per `01-harness-principle.md`,
- * `19-foundation.md`):
+ * Invariants the suite will validate:
  *
  *   Phase contract:
  *     - Every command emits exactly one `requested` and exactly one `terminal`
@@ -38,7 +37,7 @@ export function runHarnessConformance(
 }
 
 /**
- * The inert `HarnessFx` primitives (ADR 96) — every `.fx` surface carries
+ * The inert `HarnessFx` primitives — every `.fx` surface carries
  * `use` and `guard`, and a protocol stub that only needs its operation twins
  * spreads these rather than restating them:
  *

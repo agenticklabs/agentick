@@ -117,8 +117,6 @@ export interface OAuthTransportOptions {
    * path on the resource's origin). When neither is available and the
    * pre-gate fires, the `401` carries a bare `WWW-Authenticate: Bearer` (RFC 6750 MUST; a
    * bare challenge — there is nothing to point a client at).
-   *
-   * @see https://datatracker.ietf.org/doc/html/rfc9728 §5.1
    */
   readonly resourceMetadataUrl?: string;
 }
@@ -506,7 +504,7 @@ function createHttpCore(options: {
         writeUnauthorized(res, challengeUrl);
         return { proceed: false };
       }
-      // ADR 91 §Phase-2 — carry the pre-gate's authenticated identity forward
+      // Carry the pre-gate's authenticated identity forward
       // (`null` = pre-gate ran, anonymous) so `routeMcp` stamps it onto the
       // accept-path info; instructions resolution won't re-authenticate.
       return { proceed: true, user: verdict.user ?? null };
@@ -652,7 +650,7 @@ function createHttpCore(options: {
       return;
     }
 
-    // ADR 91 §Phase-2 — stamp the pre-gate's forward-derived identity onto the
+    // Stamp the pre-gate's forward-derived identity onto the
     // accept-path info so instructions resolution seeds `mcp.user` from it
     // instead of re-running the authenticator. Present-but-`undefined` (dormant
     // gate) reads as "no pre-gate" downstream, so keep it off in that case.

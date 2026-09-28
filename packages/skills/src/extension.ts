@@ -3,21 +3,20 @@
  *
  * Two ways to configure a session's skills, one type:
  *
- *   - `createApp({ skills: defineSkills({...}) })` — the top-level SLOT
- *     (ADR 93), lit by this package's `augment.ts`. The normal path.
+ *   - `createApp({ skills: defineSkills({...}) })` — the top-level SLOT,
+ * lit by this package's `augment.ts`. The normal path.
  *   - `extensions: [withSkills({...})]` — the fully-dynamic escape hatch
  *     (runtime-built arrays, conditional composition). Installs the same
  *     harness; an explicit entry here OVERRIDES the slot, because extensions run
  *     after the slot-minted install and namespace registration is
  *     last-writer-wins.
  *
- * Both take the SAME {@link SkillsDefinition} — "the definition IS the options"
- * (ADR 93 §Composition ruling). A live `Skills` instance is also accepted: the
+ * Both take the SAME {@link SkillsDefinition} — "the definition IS the options".
+ * A live `Skills` instance is also accepted: the
  * BYO / single-session escape hatch, whose lifecycle the adopter owns (so it is
  * NOT closed on session close, and genesis is NOT run — an instance the adopter
  * built is an instance the adopter has already prepared).
  *
- * @see docs/proposals/v2/blueprint/93-namespace-definitions.md
  * @see ./augment.ts — the top-level slot registration
  */
 
@@ -42,7 +41,7 @@ import { buildSkillsTools } from "./tools.js";
  * name because `withX` options types are part of the adopter vocabulary, but
  * structurally identical: there is one shape, not a parallel one.
  *
- * GONE (ADR 93): `initial` and `loaders`, the parallel source-config vocabulary.
+ * GONE: `initial` and `loaders`, the parallel source-config vocabulary.
  * Sources are named hydrators now — `withSkills({ initial: skills })` becomes
  * `withSkills({ hydrate: hydrateFrom(skills) })`, and
  * `withSkills({ loaders: [a, b] })` becomes

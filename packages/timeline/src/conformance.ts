@@ -4,14 +4,14 @@
  * Validates the two-tier (log + projection) contract every TimelineHarness
  * implementation must satisfy:
  *
- *   - Sync surface: read / subscribe (the projection; the log's only home is the store — §2.7)
+ *   - Sync surface: read / subscribe (the projection; the log's only home is the store)
  *   - Async surface: append / compact / replaceProjection / resetProjection
  *   - append writes the projection + the durable store
  *   - compact writes to projection ONLY; log untouched; lastCompaction recorded
  *   - replaceProjection writes to projection ONLY
  *   - resetProjection rebuilds projection as a mirror of log
  *   - snapshot round-trip preserves log + projection + provenance
- *   - GENESIS (ADR 93, optional section): the hydrator seeds and is never
+ *   - GENESIS (optional section): the hydrator seeds and is never
  *     re-appended; a throwing hydrator surfaces typed
  */
 
@@ -35,7 +35,7 @@ export interface TimelineHarnessFactoryDeps {
   /** Construct a fresh harness. Caller MUST await `harness.ready`. */
   readonly make: () => Promise<TimelineHarnessProtocol>;
   /**
-   * OPTIONAL — construct a harness from an ADR-93 {@link TimelineDefinition},
+   * OPTIONAL — construct a harness from a {@link TimelineDefinition},
    * lighting up the GENESIS and CHECKPOINT conformance sections. Implementations
    * that accept a definition should supply this; the harness's `hydrate()` and
    * `persist()` must be callable by the caller (the session drives both, so the
@@ -60,7 +60,7 @@ const dropCtx = (sessionId: string): DropCtx => ({
   storeCtx: stubStoreCtx(),
 });
 
-/** The durable log, through the cursored read — its only home is the store (§2.7). */
+/** The durable log, through the cursored read — its only home is the store. */
 async function logEntries(h: TimelineHarnessProtocol): Promise<readonly TimelineEntry[]> {
   const page = await h.history({ limit: 1000 });
   return page.map((t) => t.entry);
@@ -295,72 +295,69 @@ export function runTimelineHarnessConformance(deps: TimelineHarnessFactoryDeps):
     ((): never => {
       throw new Error("unreachable: the genesis section is skipped without a factory");
     });
-  describe.skipIf(deps.makeFromDefinition === undefined)(
-    "TimelineHarness — genesis seam (ADR 93)",
-    () => {
-      it("hydrate() seeds both tiers from the hydrator's return", async () => {
-        const seed = [messageEntry("g1", "a"), messageEntry("g2", "b")];
-        const h = await makeFromDefinition({ hydrate: async () => seed });
-        expect(h.read().entries).toEqual([]);
-        await h.hydrate();
-        expect(h.read().entries).toEqual(seed);
-        expect(h.read().entries).toEqual(seed);
-        await h.close();
-      });
+  describe.skipIf(deps.makeFromDefinition === undefined)("TimelineHarness — genesis seam", () => {
+    it("hydrate() seeds both tiers from the hydrator's return", async () => {
+      const seed = [messageEntry("g1", "a"), messageEntry("g2", "b")];
+      const h = await makeFromDefinition({ hydrate: async () => seed });
+      expect(h.read().entries).toEqual([]);
+      await h.hydrate();
+      expect(h.read().entries).toEqual(seed);
+      expect(h.read().entries).toEqual(seed);
+      await h.close();
+    });
 
-      it("THE SEED LAW: genesis entries never reach the store's append", async () => {
-        // The #1 adopter footgun (a hydrator whose output is written back
-        // duplicates the log on every resume). The store is spied end-to-end:
-        // after genesis + a flush barrier, `append` must not have been called.
-        const store = new MemoryTimelineStore();
-        const appended: TimelineEntry[][] = [];
-        const spy: TimelineStore = Object.assign(Object.create(store) as TimelineStore, {
-          append: (key: string, entries: readonly TimelineEntry[], ctx: never) => {
-            appended.push([...entries]);
-            return store.append(key, entries, ctx);
-          },
-        });
-        const h = await makeFromDefinition({
-          store: spy,
-          hydrate: async () => [messageEntry("g1", "a"), messageEntry("g2", "b")],
-        });
-        await h.hydrate();
-        await h.flush();
-        expect(appended).toEqual([]);
-        expect(h.read().entries).toHaveLength(2);
-        // A subsequent real append DOES reach the store — genesis is the only
-        // thing exempt.
-        await h.append(messageEntry("live", "c"));
-        await h.flush();
-        expect(appended.flat().map((e) => (e.kind === "message" ? e.message.id : ""))).toEqual([
-          "live",
-        ]);
-        await h.close();
+    it("THE SEED LAW: genesis entries never reach the store's append", async () => {
+      // The #1 adopter footgun (a hydrator whose output is written back
+      // duplicates the log on every resume). The store is spied end-to-end:
+      // after genesis + a flush barrier, `append` must not have been called.
+      const store = new MemoryTimelineStore();
+      const appended: TimelineEntry[][] = [];
+      const spy: TimelineStore = Object.assign(Object.create(store) as TimelineStore, {
+        append: (key: string, entries: readonly TimelineEntry[], ctx: never) => {
+          appended.push([...entries]);
+          return store.append(key, entries, ctx);
+        },
       });
+      const h = await makeFromDefinition({
+        store: spy,
+        hydrate: async () => [messageEntry("g1", "a"), messageEntry("g2", "b")],
+      });
+      await h.hydrate();
+      await h.flush();
+      expect(appended).toEqual([]);
+      expect(h.read().entries).toHaveLength(2);
+      // A subsequent real append DOES reach the store — genesis is the only
+      // thing exempt.
+      await h.append(messageEntry("live", "c"));
+      await h.flush();
+      expect(appended.flat().map((e) => (e.kind === "message" ? e.message.id : ""))).toEqual([
+        "live",
+      ]);
+      await h.close();
+    });
 
-      it("a throwing hydrator surfaces TimelineHydrateFailed (no half-genesis)", async () => {
-        const boom = new Error("catalog unreachable");
-        const h = await makeFromDefinition({
-          hydrate: () => Promise.reject(boom),
-        });
-        await expect(h.hydrate()).rejects.toBeInstanceOf(TimelineHydrateFailed);
-        // Nothing was installed — the harness is empty, not partially seeded.
-        expect(h.read().entries).toEqual([]);
-        await h.close();
+    it("a throwing hydrator surfaces TimelineHydrateFailed (no half-genesis)", async () => {
+      const boom = new Error("catalog unreachable");
+      const h = await makeFromDefinition({
+        hydrate: () => Promise.reject(boom),
       });
+      await expect(h.hydrate()).rejects.toBeInstanceOf(TimelineHydrateFailed);
+      // Nothing was installed — the harness is empty, not partially seeded.
+      expect(h.read().entries).toEqual([]);
+      await h.close();
+    });
 
-      it("no store and no hydrator ⇒ genesis is a no-op", async () => {
-        const h = await makeFromDefinition({});
-        await h.hydrate();
-        expect(h.read().entries).toEqual([]);
-        await h.close();
-      });
-    },
-  );
+    it("no store and no hydrator ⇒ genesis is a no-op", async () => {
+      const h = await makeFromDefinition({});
+      await h.hydrate();
+      expect(h.read().entries).toEqual([]);
+      await h.close();
+    });
+  });
 
   // ── CHECKPOINT (checkpointing §3.2) — optional section, same factory ──
   describe.skipIf(deps.makeFromDefinition === undefined)(
-    "TimelineHarness — checkpoint seam (checkpointing §3.2)",
+    "TimelineHarness — checkpoint seam",
     () => {
       it("is CheckpointCapable — how the session fold finds it", async () => {
         const h = await makeFromDefinition({ store: new MemoryTimelineStore() });
@@ -459,7 +456,7 @@ export function runTimelineHarnessConformance(deps: TimelineHarnessFactoryDeps):
     },
   );
 
-  describe("TimelineHarness — turn boundaries + trailing-input fold (ADR 53)", () => {
+  describe("TimelineHarness — turn boundaries + trailing-input fold", () => {
     const userEntry = (id: string): TimelineEntry => ({
       kind: "message",
       message: { id, role: "user", content: [blocks.text(id)], ts: 0 },
@@ -567,7 +564,7 @@ export function runTimelineHarnessConformance(deps: TimelineHarnessFactoryDeps):
     });
   });
 
-  describe("TimelineHarness — executionCursor (execution-resume §3.4)", () => {
+  describe("TimelineHarness — executionCursor", () => {
     const tickedEntry = (id: string, executionId: string, tickIndex: number): TimelineEntry => ({
       kind: "message",
       message: {

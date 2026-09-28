@@ -5,7 +5,7 @@
  *
  * Importing this module loads the `ctx.delegation` augmentation as a side effect
  * (`./augment.js`). The app composes {@link delegationTools} into a session's tool
- * set explicitly (ADR 27, bundled-not-privileged) and registers
+ * set explicitly (bundled, not privileged) and registers
  * {@link delegationHandlers}; the ctx slot is wired per session by the app with
  * {@link createDelegation}.
  */

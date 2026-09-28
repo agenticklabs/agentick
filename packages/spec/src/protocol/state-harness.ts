@@ -6,17 +6,14 @@
  * executor's `knob_set` tool doesn't reach here, and `list()` returns
  * `{ key, value }` entries for framework / debug use only.
  *
- * Per ADR 26, this is a full harness — identity, lifecycle, substrate,
- * inbox addressability, journaled write Operations. Sync reads + async
+ * This is a full harness — identity, lifecycle, substrate, inbox
+ * addressability, journaled write Operations. Sync reads + async
  * writes; envelopes flow through the bus + journal.
  *
  * Sibling of {@link KnobsHarnessProtocol}, but without descriptor
  * metadata, model-visibility, or validation pipeline. Just storage.
  * KnobsHarness composes a StateHarness internally for its value cells;
  * adopters use this directly for everything else they want to stash.
- *
- * @see docs/proposals/v2/blueprint/22-state-formatters-reconciler-shape.md §D1
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import type { Effect } from "effect";
@@ -64,7 +61,7 @@ export interface StateListEntry {
 // ============================================================================
 
 /**
- * The state harness's **canonical** async surface (ADR 77): the composable
+ * The state harness's **canonical** async surface: the composable
  * Effect twins of its declared WRITE commands. Each returns the operation
  * Effect un-run, so an in-process caller composes it with `yield*` and stays
  * in one fiber tree — which is what keeps the ambient `tickId` / `parentOpId`

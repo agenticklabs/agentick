@@ -47,8 +47,6 @@
  * Adopters checking `hasMethod("foo/bar")` on old servers get
  * `false` — technically correct: the client can't confirm the method
  * exists, so it's not safe to call.
- *
- * @see docs/proposals/v2/blueprint/46-wire-extensions.md §"Capability discovery"
  */
 
 import type { ServerCapabilities } from "../wire/params.js";

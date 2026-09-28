@@ -28,8 +28,6 @@
  *   close()         — cancels every in-flight elicitation
  *                     (`{ outcome: "failed", failure.kind: "aborted",
  *                     failure.reason: "harness_closed" }`).
- *
- * @see docs/proposals/v2/blueprint/26-harness-api-shape.md
  */
 
 import { Effect, Either } from "effect";
@@ -134,7 +132,7 @@ export interface ElicitationHarnessOptions extends BaseHarnessOptions<unknown, "
    * `buildSessionBridges`) thread the owning session's id through.
    */
   /**
-   * Resolved interceptor snapshot (ADR 76 tier 3 + ADR 83 amendment) — the
+   * Resolved interceptor snapshot — the
    * parent scope's resolved interceptors (guards, `.use` transforms, AND
    * declarative command hooks adapted to op-scoped middleware), folded in at
    * construction and forwarded to {@link BaseHarness} so ancestor-scope
@@ -142,7 +140,7 @@ export interface ElicitationHarnessOptions extends BaseHarnessOptions<unknown, "
    */
   readonly inheritedInterceptors?: readonly Middleware<unknown, unknown, unknown>[];
   /**
-   * LIVE interceptor parent (ADR 83 §4) — the AppHarness (this per-session
+   * LIVE interceptor parent — the AppHarness (this per-session
    * harness is constructed by the app). Keeps inheritance live so a LATER
    * `app.use()` / `app.guard()` / `app.hook()` reaches this harness's ops, not
    * just the construction snapshot. Forwarded to {@link BaseHarness}.
@@ -218,7 +216,7 @@ export class ElicitationHarness
 
   /**
    * Wrap an elicit round-trip in {@link BaseHarness.runOperation} so it fires
-   * the ADR-83 interceptor seam and the full phase contract (`requested` →
+   * the interceptor seam and the full phase contract (`requested` →
    * `before` → terminal), exactly as every other harness command does. Mints a
    * fresh `opId` per call (`elicitation:elicit:<id>`) — an elicit carries no
    * caller-supplied idempotency key, so each invocation is its own operation
@@ -476,7 +474,7 @@ export class ElicitationHarness
 
   /**
    * {@link ChannelSnapshotProvider} — every ask currently awaiting a response
-   * as the channel's opening frame (§6.1, the live-only defect fix). Projects
+   * as the channel's opening frame. Projects
    * `BaseHarness.pendingRequests(ELICITATION_CHANNEL)` — the in-flight
    * `request()`s the registry already holds — into a discriminated
    * `kind: "snapshot"` frame. An observation: reads pending state, publishes

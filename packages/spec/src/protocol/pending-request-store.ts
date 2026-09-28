@@ -9,23 +9,22 @@
  * `persist`s a {@link PendingRequestRecord} when a request suspends and reads
  * it back when the answer arrives — inline on the same tick (fast path, the
  * `Deferred` still lives) or out-of-band on a fresh process (resume, where the
- * record is all that survives). Store-driven per ADR 49: the record is the
- * serializable slice the store keeps and restores, NOT a snapshot blob.
+ * record is all that survives). Store-driven: the record is the serializable
+ * slice the store keeps and restores, NOT a snapshot blob.
  *
  * The record REUSES the escalation vocabulary rather than restating it — it
- * embeds an {@link EscalationEnvelopePayload} (ADR 69) verbatim as `payload`
+ * embeds an {@link EscalationEnvelopePayload} verbatim as `payload`
  * (the same `class` / `request` / `lineage` a blocked node forwards up its
  * ownership chain) and adds only correlation + lifecycle metadata. So the
- * owning `principal` lives inside `payload.lineage` (ADR 51), never restated at
+ * owning `principal` lives inside `payload.lineage`, never restated at
  * the top level.
  *
  * A `CollectionStore<PendingRequestRecord, PendingRequestQuery, number>` (the
- * collection archetype, data-layer plan §2.1), keyed by `correlationId`, with a
+ * collection archetype), keyed by `correlationId`, with a
  * ms-epoch `prune` cutoff over `expiresAt` for TTL GC. The default in-memory
  * backing is `MemoryCollection` (`@agentick/store`); a durable adapter
  * (Postgres, Redis) conforms to this SAME port for cross-replica resume.
  *
- * @see ./escalation.ts — the payload the record embeds (ADR 69).
  * @see ./store.ts — the CollectionStore archetype.
  */
 
@@ -53,10 +52,10 @@ export interface PendingRequestRecord {
    */
   readonly surface: string;
   /**
-   * The escalation envelope verbatim (ADR 69) — `class` (the payload
+   * The escalation envelope verbatim — `class` (the payload
    * discriminator: `"elicit"` today; `"sampling"` / `"permission"` /
    * `"credential"` later), `request` (the class-specific ask), and `lineage`
-   * (provenance + the owning `principal`, ADR 51). Embedded, not restated: this
+   * (provenance + the owning `principal`). Embedded, not restated: this
    * IS what the blocked node forwarded, held for replay.
    */
   readonly payload: EscalationEnvelopePayload;
@@ -90,7 +89,7 @@ export interface PendingRequestQuery {
   readonly surface?: string;
   /** Match one escalation payload class (`payload.class`). */
   readonly class?: string;
-  /** Match records whose `payload.lineage` names this principal (ADR 51). */
+  /** Match records whose `payload.lineage` names this principal. */
   readonly principal?: string;
 }
 

@@ -5,8 +5,6 @@
  * Handles are thin proxies: they forward method calls to
  * `client.request(method, params)` and `client.transport.subscribe(...)`,
  * with type-narrowed surfaces.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"The developer surface"
  */
 
 import type {
@@ -63,7 +61,7 @@ import { makeWireNamespace } from "./wire-namespace.js";
 interface InternalClient {
   readonly id: string;
   request: ClientProtocol["request"];
-  /** Present on a real client (B2 slice 4 §7); absent on bare test doubles, where
+  /** Present on a real client; absent on bare test doubles, where
    *  per-handle `use` degrades to an inert no-op. */
   use?: ClientProtocol["use"];
   readonly transport: ClientProtocol["transport"];
@@ -198,7 +196,7 @@ export function makeAppHandle(client: InternalClient, appId: string): AppHandle 
 }
 
 /**
- * The body the three ADR 100 conversation verbs share: mint the new id, fire
+ * The body the three conversation-branching verbs share: mint the new id, fire
  * the create carrying the `from` bag, hand back the new session's handle.
  *
  * No `appId` — a branch lives in its source's app, so the gateway resolves it
@@ -233,7 +231,7 @@ async function branchFrom(
 /**
  * The open session handles per client, keyed by session id, each with the
  * teardown for what it opened. A handle owns subscriptions — the tool-call fold,
- * the status view, every ADR-87 sub-handle — so handing out a second one for the
+ * the status view, every registered sub-handle — so handing out a second one for the
  * same session opens a second copy of each, and whichever half of the app holds
  * the other instance never sees the frames.
  *
@@ -395,7 +393,7 @@ export function makeSessionHandle(client: InternalClient, sessionId: string): Se
  * A view of the client whose `transport.request` funnels through the client's
  * middleware chain (`client.request`), while every other transport member
  * (`subscribe`, `progress`, `state`, …) and every other client member (`use`,
- * `request`, …) pass through untouched. Handed to ADR-87 sub-handle factories so
+ * `request`, …) pass through untouched. Handed to registered sub-handle factories so
  * their write verbs pick up `client.use(...)` for free.
  */
 function withMiddlewareTransport(client: InternalClient): ClientProtocol {
@@ -426,7 +424,7 @@ function withMiddlewareTransport(client: InternalClient): ClientProtocol {
 /**
  * Wrap the base session handle so property access on an UNREGISTERED wire
  * namespace (`session.billing`) returns a synthesized namespace proxy. Base
- * members and ADR-87 sub-handle getters (already `in handle`) are served
+ * members and registered sub-handle getters (already `in handle`) are served
  * untouched — a REGISTERED namespace reaches its leftover wire rows through its
  * own `wireFallthrough` wrapper one level down, installed by
  * `applySessionHandleExtensions`, not here; symbols and `then` never synthesize

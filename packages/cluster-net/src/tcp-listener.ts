@@ -2,7 +2,7 @@
  * `createTcpListener(opts)` — Node `net.Server` wrapped in the
  * `Listener` interface from `@agentick/cluster-broker`.
  *
- * Phase 4.7 — thin wrapper around `createSocketListener`. TCP doesn't
+ * A thin wrapper around `createSocketListener`. TCP doesn't
  * need pre/post-bind hooks (no stale-file cleanup, no chmod); this
  * file owns the adopter-facing option shape + default host.
  */

@@ -1,7 +1,6 @@
 /**
  * `ResourceStore` — the durable backing port for the resources library (the
- * **definition-library** archetype's **richest instance**, data-layer plan §6-C /
- * §3 disposition, Phase 5 run #9).
+ * **definition-library** archetype's **richest instance**).
  *
  * Resources is the archetype with the most axes turned on. Like prompts it splits
  * a serializable **declaration** from a non-serializable runtime augmentation —
@@ -11,15 +10,13 @@
  * and NEVER reaches the store — the record type makes that a compile-time
  * guarantee, exactly as `PromptDeclarationRecord` excludes `render`/`template`.
  *
- * Two source classes coexist (the resources-specific twist, data-layer plan
- * Phase 5): **durable** declarations from a {@link ResourceLoader} (DB/fs — the
- * source resources lacks today) land in this store; **transient** declarations
- * from `register`/`registerTemplate`/`<Resource>` tree-mounts are registry-only
- * and re-mount on restart. So — unlike prompts — NOT every declaration is stored.
- * This store is therefore the durable-source backing, NOT a snapshot: the
- * resources harness holds no snapshot pair. Durability = the
- * store reloads declarations from its `ResourceLoader` source on restart; the
- * transient bindings re-mount from the tree.
+ * Two source classes coexist (the resources-specific twist): **durable** declarations from a
+ * {@link ResourceLoader} (DB/fs — the source resources lacks today) land in this store;
+ * **transient** declarations from `register`/`registerTemplate`/`<Resource>` tree-mounts are
+ * registry-only and re-mount on restart. So — unlike prompts — NOT every declaration is stored.
+ * This store is therefore the durable-source backing, NOT a snapshot: the resources harness holds
+ * no snapshot pair. Durability = the store reloads declarations from its `ResourceLoader` source on
+ * restart; the transient bindings re-mount from the tree.
  *
  * **Dual-key model — one collection, `kind`-discriminated.** Fixed resources are
  * keyed by `uri`, templates by `uriTemplate`; the record's `kind` discriminates.
@@ -29,13 +26,12 @@
  * ResourceStoreQuery} enumerates one class (`list({ kind: "template" })`); exact
  * lookup is `get(uri)`.
  *
- * Port home is @agentick/spec (§6-D): the cross-package contract — the harness consumes
+ * Port home is @agentick/spec: the cross-package contract — the harness consumes
  * it, adapter packages implement it, only @agentick/spec is a shared dep. The bundled
  * in-memory default ({@link import("@agentick/resources").InMemoryResourceStore})
  * and the `runResourceStoreConformance` suite live in `@agentick/resources`
  * (mirrors `PromptStore` / `SkillStore`; @agentick/spec stays vitest-free).
  *
- * @see docs/proposals/v2/data-layer-plan.md §6-C
  * @see ./prompts-store.ts
  * @see ./resources-harness.ts
  */
@@ -90,7 +86,7 @@ export interface ResourceStoreQuery {
  * `@agentick/resources`), exactly like `PromptStore` / `SkillStore`.
  *
  * A `CollectionStore<ResourceDeclarationRecord, ResourceStoreQuery>` (the collection
- * archetype, data-layer plan §2.1). The method declarations below narrow the
+ * archetype). The method declarations below narrow the
  * archetype's contract to the resource-declaration shape; they MUST stay
  * assignable to {@link CollectionStore} so any generic collection-store tooling
  * accepts a `ResourceStore`. The record is the SERIALIZABLE slice only — the

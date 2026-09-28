@@ -39,7 +39,6 @@
  * silently — the client is told content was bounded and how to get the
  * rest (cross-references the grant-gated `timeline/history` read).
  *
- * @see docs/proposals/v2/STATUS.md ROADMAP A3
  * @verifiedBy packages/spec/src/__tests__/tool-output-bound.spec.ts
  */
 

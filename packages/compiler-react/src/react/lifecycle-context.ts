@@ -5,7 +5,7 @@
  *
  * Distinct from `BridgeContext` because the LifecycleDispatch is a
  * harness-internal concern (per-mount handler registry + catch-up
- * cache — the compiler's half of the ADR 89 §4 lifecycle projection),
+ * cache — the compiler's half of the lifecycle projection),
  * whereas bridges are runtime-supplied capability accessors. They're
  * wrapped separately at the harness's render boundary.
  */

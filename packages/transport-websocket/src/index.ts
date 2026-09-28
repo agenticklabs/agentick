@@ -7,8 +7,6 @@
  * same specifier — the server half reaches `node:http`/`ws` and cannot be
  * bundled. So the obvious import works in both environments and `./client` /
  * `./server` stay available for explicit, condition-independent targeting.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export {

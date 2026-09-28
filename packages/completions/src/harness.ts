@@ -8,16 +8,15 @@
  *
  * ## `resolve` is NOT a declared command — and that is the whole point
  *
- * Every other harness's read surface is a `this.command(...)`, which mints a
- * journaled operation with `requested → terminal` envelopes. Completion fires
- * PER KEYSTROKE. Journaling one operation per character typed would flood the
- * recovery/audit spine with ephemeral queries for zero durability benefit —
- * which is precisely the refutation that kept completion out of tool dispatch
- * (completions.md §5, refutation 1). So `resolve` is a plain async method:
+ * Every other harness's read surface is a `this.command(...)`, which mints a journaled
+ * operation with `requested → terminal` envelopes. Completion fires PER KEYSTROKE. Journaling
+ * one operation per character typed would flood the recovery/audit spine with ephemeral
+ * queries for zero durability benefit — which is precisely why completion stays out of tool
+ * dispatch. So `resolve` is a plain async method:
  *
  *   - no `runOperation`, no journal write, no bus envelope;
  *   - the resolver's ctx is still MINTED, never hand-assembled — through the
- *     branded boundary-ctx constructors (ADR 91), so a resolver sees an
+ *     branded boundary-ctx constructors, so a resolver sees an
  *     identity and the `log`/`trace`/`metrics`/`run` facets exactly like a
  *     `ResourceResolver` does.
  *
@@ -30,11 +29,10 @@
  *
  * Registration is likewise a plain synchronous insert: `register` carries a
  * REQUIRED resolver function, which makes it unaddressable over a wire by
- * construction (ADR 51 §1.2). The one notifier stream is registry topology —
+ * construction. The one notifier stream is registry topology —
  * `subscribeAll` fires on register / unregister, which is what tells a composer
  * its completable slot set changed.
  *
- * @see docs/proposals/v2/completions.md
  * @see packages/spec/src/protocol/completions-harness.ts
  */
 
@@ -97,7 +95,7 @@ export class CompletionsHarness
     // does not journal.
   }
 
-  // ─────────── Registration (plain methods — ADR 51 §1.2) ───────────
+  // ─────────── Registration (plain methods) ────────────────────────────
 
   register(name: string, resolver: CompletionResolver): Unsubscribe {
     this.resolvers.set(name, resolver);
@@ -174,7 +172,7 @@ export class CompletionsHarness
       if (resolver === undefined) {
         return yield* Effect.fail(new CompletionNotFound({ completionName: name }));
       }
-      // IN-FIBER mint (ADR 91): the trunk comes from the ambient operation, and
+      // IN-FIBER mint: the trunk comes from the ambient operation, and
       // the two boundary facets compose INTO the branded mint via `extras` — not
       // a post-mint spread, which would erase the brand and force the lazy
       // facets. Fiber-published boundary facets (the MCP crossing's `ctx.mcp`)
@@ -240,7 +238,7 @@ export class CompletionsHarness
   }
 
   /**
-   * Mint the resolver's {@link CompletionCtx} (ADR 91).
+   * Mint the resolver's {@link CompletionCtx}.
    *
    * `deriveOperationCtx` — never a hand-assembled bag — so the ctx carries the
    * trunk (the owning session's `sessionId` / `principal`), the lazy

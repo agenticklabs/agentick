@@ -1,5 +1,5 @@
 /**
- * The `CommandRegistry` rows for the compile verbs (ADR 80/83).
+ * The `CommandRegistry` rows for the compile verbs.
  *
  * These live in `@agentick/compiler` — the package that owns the
  * `CompilerProtocol` contract — and NOT in an implementation. The verbs are part

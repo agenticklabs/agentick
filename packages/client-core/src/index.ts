@@ -5,8 +5,6 @@
  * Runs in every JS runtime (Node, browser, Bun, Deno, edge) — no
  * DOM-specific assumptions. Transports are pluggable via
  * `ClientTransport` (defined in `@agentick/spec/client`).
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  */
 
 export {

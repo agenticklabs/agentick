@@ -1,7 +1,7 @@
 /**
  * In-process EventBus implementation.
  *
- * **Phase C of ADR 29.** EventBus is a specialisation of `EventLog<ProtocolEvent>`:
+ * EventBus is a specialisation of `EventLog<ProtocolEvent>`:
  * appends to a shared ring buffer, reads via per-subscriber cursor pull.
  * The previous push-based model (one bounded `Effect.Queue` per
  * subscriber, fan-out via `Queue.offer`) is gone. Subscribers now pull
@@ -12,14 +12,11 @@
  * an event's key, the lazy publish-construction step is skipped. The
  * per-surface subscriber index drives `hasSubscriberFor`.
  *
- * Per-surface batching (Phase B). Matching events accumulate per
+ * Per-surface batching. Matching events accumulate per
  * `<surface>:<phase>` policy key and flush when either trigger fires
  * (time-window via `setTimeout`, or count-cap reached). Subscribers
  * still receive events one at a time; only the producer-side fan-out
  * cost amortises across the batch.
- *
- * @see docs/proposals/v2/blueprint/19-foundation.md §The PubSub bus
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md §Phase B + §Phase C
  */
 
 import { Effect, Option, Stream } from "effect";
@@ -74,9 +71,6 @@ import { compileQuery } from "./query.js";
  * `max(defaultRetention.maxEvents ?? 4096, 4096)`. Controls how far
  * back any subscriber can replay (independent of the per-surface
  * retention bound).
- *
- * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md §Composable substrate primitives
- * @see docs/proposals/v2/blueprint/29-bus-overhaul.md
  */
 export interface LocalEventBusOptions {
   readonly parent?: EventBus;
@@ -250,8 +244,6 @@ export class LocalEventBus implements EventBus {
    * the upstream by default — wrapping the parent's bus produces
    * fan-in writes + isolated reads. Adopters return
    * `{ parent: undefined }` to suppress and construct a leaf bus.
-   *
-   * @see docs/proposals/v2/blueprint/31-harness-hierarchy.md
    */
   static createFactory<P extends LocalEventBusFactoryParent>(
     configFn?: (parent: P) => LocalEventBusOptions,

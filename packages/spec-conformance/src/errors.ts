@@ -1,5 +1,5 @@
 /**
- * Conformance suite for the `AgentickError` class hierarchy (ADR 41).
+ * Conformance suite for the `AgentickError` class hierarchy.
  *
  * Pins the invariants every typed error in v2 must satisfy:
  *

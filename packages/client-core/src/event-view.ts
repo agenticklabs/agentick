@@ -21,7 +21,6 @@
  * MEANS. Streams with no meaningful state, or too large to hold, skip the fold
  * and use {@link eventStream} directly.
  *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md
  * @verifiedBy packages/client-core/src/__tests__/event-view.spec.ts
  */
 

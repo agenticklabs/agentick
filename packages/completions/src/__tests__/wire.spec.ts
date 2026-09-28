@@ -152,7 +152,7 @@ describe("completions/complete — hop 2, the registry", () => {
       PHASE_PARAMS,
       stubCtx(
         stubSession(
-          { outcome: { kind: "ref", completeRef: "knowify.phases" }, registry: { resolve } },
+          { outcome: { kind: "ref", completeRef: "acme.phases" }, registry: { resolve } },
           [],
         ),
       ),
@@ -161,7 +161,7 @@ describe("completions/complete — hop 2, the registry", () => {
     expect(result).toEqual({ values: ["Framing"], total: 1 });
     // `context.arguments` FLATTENS onto the seam's own name here — the registry
     // speaks `resolvedArguments`.
-    expect(resolve).toHaveBeenCalledWith("knowify.phases", {
+    expect(resolve).toHaveBeenCalledWith("acme.phases", {
       value: "fra",
       resolvedArguments: { job: "Miller Residence" },
     });
@@ -170,7 +170,7 @@ describe("completions/complete — hop 2, the registry", () => {
   it("answers empty when no registry is mounted to answer the ref", async () => {
     const result = await complete(
       PHASE_PARAMS,
-      stubCtx(stubSession({ outcome: { kind: "ref", completeRef: "knowify.phases" } }, [])),
+      stubCtx(stubSession({ outcome: { kind: "ref", completeRef: "acme.phases" } }, [])),
     );
     expect(result).toEqual({ values: [] });
   });
@@ -179,13 +179,13 @@ describe("completions/complete — hop 2, the registry", () => {
     // A shared prompt library may name a source this deployment never mounted.
     // An unanswered question is not a wire fault.
     const resolve = vi.fn(async () => {
-      throw new CompletionNotFound({ completionName: "knowify.phases" });
+      throw new CompletionNotFound({ completionName: "acme.phases" });
     });
     const result = await complete(
       PHASE_PARAMS,
       stubCtx(
         stubSession(
-          { outcome: { kind: "ref", completeRef: "knowify.phases" }, registry: { resolve } },
+          { outcome: { kind: "ref", completeRef: "acme.phases" }, registry: { resolve } },
           [],
         ),
       ),
@@ -196,7 +196,7 @@ describe("completions/complete — hop 2, the registry", () => {
   it("surfaces a resolver that threw — that is a failure, not an empty answer", async () => {
     const resolve = vi.fn(async () => {
       throw new CompletionResolveFailed({
-        completionName: "knowify.phases",
+        completionName: "acme.phases",
         cause: "upstream 503",
       });
     });
@@ -205,7 +205,7 @@ describe("completions/complete — hop 2, the registry", () => {
         PHASE_PARAMS,
         stubCtx(
           stubSession(
-            { outcome: { kind: "ref", completeRef: "knowify.phases" }, registry: { resolve } },
+            { outcome: { kind: "ref", completeRef: "acme.phases" }, registry: { resolve } },
             [],
           ),
         ),

@@ -1,5 +1,5 @@
 /**
- * Surgical code editing — the crown-jewel edit transform (ADR 59).
+ * Surgical code editing — the crown-jewel edit transform.
  *
  * Ported faithfully from v1 `@agentick/sandbox/edit.ts`. LLM-driven
  * editing with layered matching that recovers from trailing whitespace,
@@ -10,15 +10,13 @@
  * OS-free. It lives in the BASE package `@agentick/sandbox`
  * (re-exported from the index) so BOTH the harness and every provider
  * (`@agentick/sandbox-local`, `@agentick/sandbox-docker`) — which dep the base —
- * share one implementation, mirroring `@agentick/model-openai → @agentick/model`
- * (ADR 59).
+ * share one implementation, mirroring `@agentick/model-openai → @agentick/model`.
  *
  * The `editFile` file-wrapper (read → transform → atomic temp+rename)
  * deliberately lives in the PROVIDER, not here: temp+rename is a
  * filesystem concern owned by the provider layer. This module is the
  * pure text transform, nothing more.
  *
- * @see docs/proposals/v2/blueprint/59-sandbox-providers.md
  * @verifiedBy packages/sandbox/src/__tests__/edit.spec.ts
  */
 

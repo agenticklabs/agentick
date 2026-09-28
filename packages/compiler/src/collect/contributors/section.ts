@@ -15,8 +15,6 @@
  *   - at entry level — the collector wraps them in an anonymous message at
  *     exactly this tree position, `role: "grounding"` unless the author
  *     named another with the `role` prop.
- *
- * @see docs/proposals/v2/blueprint/94-positional-sections.md
  */
 
 import type { CacheBoundary, MessageRole, SemanticContentBlock } from "@agentick/spec";

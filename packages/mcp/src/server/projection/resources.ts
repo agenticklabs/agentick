@@ -1,5 +1,5 @@
 /**
- * Resources projection (ADR 62, #237) — per-connection `resources/list`,
+ * Resources projection — per-connection `resources/list`,
  * `resources/templates/list`, `resources/read`, `resources/subscribe`,
  * `resources/unsubscribe`, plus the two server→client notifications
  * (`notifications/resources/updated`, `.../list_changed`) driven by the
@@ -11,15 +11,15 @@
  * harness's declared `read` command; the resolver runs there.
  *
  * Every harness read composes through the crossing's `onFiber` runner
- * (`source.fx.*`, ADR 92 §Slice A) rather than the Promise facade, so the
+ * (`source.fx.*`) rather than the Promise facade, so the
  * `resources:command:*` op it drives is a CHILD of the `mcp:command:*`
  * crossing — inheriting its connection dim + identity — and the resolver
- * receives an `OperationCtx` carrying the caller's identity (ADR 91
- * stop-rule #2). Through the Promise facade each read would re-enter Effect
+ * receives an `OperationCtx` carrying the caller's identity.
+ * Through the Promise facade each read would re-enter Effect
  * on a fresh root fiber and lose both.
  *
  * Provider seam only: this projects agentick's OWN resources OUT. Reading
- * an external server's resources is a `McpClientHarness` concern (Wave 2);
+ * an external server's resources is a `McpClientHarness` concern;
  * compose it via a wrapping resolver, not here.
  */
 
@@ -80,7 +80,7 @@ export interface ResourcesProjectionOptions {
   readonly source: Resources;
   /** Per-connection visibility predicate for fixed resources. */
   readonly filter?: ResourcesFilter;
-  /** The crossing-operation runner for this connection (ADR 92 §Slice A). */
+  /** The crossing-operation runner for this connection. */
   readonly runCrossing: RunCrossing;
 }
 
@@ -154,13 +154,13 @@ export function installResourcesHandlers(
             throw notFound(request.params.uri);
           }
 
-          // ON THE CROSSING'S FIBER (ADR 92 §Slice A): `resources:command:read`
+          // ON THE CROSSING'S FIBER: `resources:command:read`
           // runs as a CHILD of this crossing, so the resolver's `OperationCtx`
           // carries the caller's identity + the connection dim. `onFiber`
           // normalizes the Exit exactly like the Promise facade did, so
           // `ResourceNotFound` still arrives as itself.
           //
-          // ADR 91 — a `ResourceResolver(uri, ctx)` receives the REDACTED trunk identity
+          // A `ResourceResolver(uri, ctx)` receives the REDACTED trunk identity
           // (`ctx.identity`, what the journal records) PLUS the `mcp` boundary
           // facet (`ctx.mcp.user`, the caller's authenticated record with its
           // credential) — in-fiber only, never serialized. The crossing publishes

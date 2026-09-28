@@ -1,7 +1,7 @@
 /**
  * Substrate-level error taxonomies.
  *
- * **Migration in progress (ADR 41).** Most substrate errors moved to
+ * **Migration in progress.** Most substrate errors moved to
  * `../errors/substrate.ts` as `AgentickError` subclasses. This file
  * now hosts only the cross-cutting `SubstrateError` union which mixes
  * spec-side classes with `OperationOutcomeError` (whose class home is
@@ -12,9 +12,6 @@
  * Per-domain error classes (`JournalError`, `InboxError`,
  * `MessageHandlerError`, `LifecycleHandlerError` + their concrete
  * subclasses) re-export from `@agentick/spec/errors`.
- *
- * @see docs/proposals/v2/blueprint/41-error-hierarchy.md
- * @see docs/proposals/v2/blueprint/19-foundation.md
  */
 
 import type { CommandOutcome, TerminalEvent } from "./outcomes.js";

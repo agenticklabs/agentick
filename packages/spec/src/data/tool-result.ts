@@ -1,5 +1,5 @@
 /**
- * Tool result currency (ADR 70).
+ * Tool result currency.
  *
  * A tool handler's synchronous/promised/Effect return is a small
  * message-input-style currency — a bare string (sugar for one text
@@ -19,8 +19,6 @@
  * The `outputSchema` validation of `structuredContent` lives in the tool
  * executor (`@agentick/tool-executor`), next to `inputSchema`
  * validation; this file only shapes + normalizes.
- *
- * @see docs/proposals/v2/blueprint/70-tool-result-currency.md
  */
 
 import type { ContentBlock } from "./content-blocks.js";
@@ -87,7 +85,7 @@ export function isToolResultEnvelope(v: ToolResultInput): v is ToolResultEnvelop
  * The envelope's `content` gets the same string-sugar treatment via
  * {@link toContentBlocks}. `structuredContent` / `isError` / `metadata`
  * are carried through only when present (undefined stays absent, so the
- * bare-array path is behavior-identical to before ADR 70).
+ * bare-array path is unchanged).
  */
 export function normalizeToolResult(result: ToolResultInput): NormalizedToolResult {
   if (typeof result === "string") return { content: toContentBlocks(result) };

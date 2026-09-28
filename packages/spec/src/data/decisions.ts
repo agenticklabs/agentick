@@ -1,5 +1,5 @@
 /**
- * The decision-model family (ADR 112): a state and a map of typed questions in,
+ * The decision-model family: a state and a map of typed questions in,
  * typed answers with probability distributions out. No messages, no text.
  */
 

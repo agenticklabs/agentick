@@ -1,6 +1,6 @@
 /**
  * `useTransformToolDispatch` — a tree-side `transform` over the model's tool
- * calls (ADR 89 §4). A component RESHAPES a dispatch's input and/or result
+ * calls. A component RESHAPES a dispatch's input and/or result
  * in-path, from render state — e.g. inject a default arg, clamp a value,
  * annotate the result — without touching the tool's own handler.
  *
@@ -21,8 +21,6 @@
  * useTransformToolDispatch(async (input, next) =>
  *   next(input.name === "search" ? { ...input, input: { ...input.input, locale } } : input),
  * );
- *
- * @see docs/proposals/v2/blueprint/89-model-harness-and-lifecycle-projection.md §4
  */
 
 import type { AsyncMiddleware } from "@agentick/runtime";

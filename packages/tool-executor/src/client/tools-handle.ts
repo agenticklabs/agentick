@@ -1,6 +1,6 @@
 /**
  * `toolsHandle` — the client-side tools resource handle, on the unified
- * `ClientHandle` contract (ADR 87). The wire twin of the server `session.tools`
+ * `ClientHandle` contract. The wire twin of the server `session.tools`
  * ({@link ToolsHandle}): nouns + verbs over one session's tool registry.
  *
  *   - CORE — `subscribe(cb)` (the zero-arg store contract) + `close()`.
@@ -14,7 +14,7 @@
  * `tools-state` delta channel; enumeration rides the dedicated
  * `session/list_tools` wire read (the tool executor's `tool:<sessionId>` inbox
  * address does not fit the dynamic-command lane, so a session-namespace read
- * carries it — three-audiences-plan §F). So the read side is a poll: the handle
+ * carries it). So the read side is a poll: the handle
  * keeps a local snapshot seeded by an eager `session/list_tools` fetch and
  * RE-FETCHES on `refresh()` (fire-and-refetch). `list()`/`get()` read that
  * snapshot synchronously (the `Enumerable` contract, so the handle drops into

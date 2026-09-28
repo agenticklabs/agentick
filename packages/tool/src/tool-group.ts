@@ -5,8 +5,6 @@
  * plain `ToolDeclaration`s, prepending its own name onto each descendant's
  * `group` path, and returns that flat array. Nesting a group is nesting an
  * array. Adopters spread the result into any `tools:` slot.
- *
- * @see docs/proposals/v2/blueprint/07-tool-executor.md
  */
 
 import type { ToolDeclaration } from "@agentick/spec";
@@ -27,8 +25,7 @@ export interface ToolGroupSpec {
    * by the flatten (nothing group-shaped survives it): it exists so ONE
    * authored literal serves both registration and the app's capability
    * section, where the group's prose does most of the talking and tool names
-   * carry themselves. The deferred `groups` wire enumeration (BACKLOG §A)
-   * reads it too, when the dock builds that panel.
+   * carry themselves.
    */
   readonly summary?: string;
   readonly tools: readonly ToolGroupMember[];

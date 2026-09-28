@@ -1,7 +1,7 @@
 /**
  * `@agentick/live/testing` — in-process / test-composition helpers.
  *
- * `inProcessLiveMedia(gateway)` is the in-memory `MediaTransport` (ADR 88) that
+ * `inProcessLiveMedia(gateway)` is the in-memory `MediaTransport` that
  * carries frames client↔server without a network — compose it with the generic
  * control transport (`inProcessTransport({ gateway, media: inProcessLiveMedia(gateway) })`)
  * to run a full live media plane in one process.

@@ -7,8 +7,6 @@
  * outermost (runs first; sees the call before downstream middleware).
  * Implemented via `Array.prototype.reduceRight`, identical to
  * `MiddlewareChain.compose` on the server side.
- *
- * @see docs/proposals/v2/blueprint/33-client-and-transports.md §"Extensions"
  */
 
 import type {

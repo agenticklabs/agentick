@@ -1,5 +1,5 @@
 /**
- * `@agentick/model` — the model layer (ADR 52). Zero Effect, zero
+ * `@agentick/model` — the model layer. Zero Effect, zero
  * substrate.
  *
  * Owns the currencies and machinery between provider SDKs and the
@@ -16,8 +16,6 @@
  *   - Canonical projection (`defaultProject` + the composable parts).
  *   - `generate()` / `generateStream()` — standalone single-shot
  *     helpers driving an adapter directly, no harness required.
- *
- * @see docs/proposals/v2/blueprint/52-executors-and-model-adapters.md
  */
 
 import "./augment.js";

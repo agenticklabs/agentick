@@ -9,7 +9,7 @@
  * it: the whole catalog is now browsable through the standard resources surface
  * (including the MCP projection) with zero bespoke wire work.
  *
- * Two doors, one capability (three-audiences-plan §0): the `skill_read` model
+ * Two doors, one capability: the `skill_read` model
  * tool is the MODEL-directed door (progressive disclosure in-band); `skill://`
  * is the UNIFORM-ADDRESSING door (MCP clients + restricted agents pull it like
  * any other resource). They coexist deliberately.
@@ -25,8 +25,6 @@
  * (via `skills:register` / `harness.register`) project on the next mutation, and
  * removed skills unregister. The resolver additionally reads content live, so an
  * `update` needs no re-wire — the next read reflects it.
- *
- * @see docs/proposals/v2/three-audiences-plan.md §E2 / §0
  */
 
 import {

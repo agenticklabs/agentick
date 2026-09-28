@@ -1,7 +1,7 @@
 /**
  * `useModelRegistration` — registers `source` on the mount's model bridge
  * under a per-instance ref and returns the `<model>` host element that
- * declares that ref, with `settings`, in this render's IR (ADR 56).
+ * declares that ref, with `settings`, in this render's IR.
  */
 
 import * as React from "react";

@@ -1,6 +1,6 @@
 /**
- * `LiveSessionHandle` — the PORTABLE client surface of a live media session
- * (ADR 88). Spec-level: imperative + callback, Node === browser (NO
+ * `LiveSessionHandle` — the PORTABLE client surface of a live media session.
+ * Spec-level: imperative + callback, Node === browser (NO
  * stream-type dependency here — the `WritableStream`/`ReadableStream`
  * `uplink`/`downlink` faces are first-class RUNTIME projections that live in
  * `@agentick/live/client`, built over this surface).
@@ -9,8 +9,6 @@
  * `@agentick/live/client`). Auto-bound to `(sessionId, streamId)` — the
  * caller never threads ids again. Asymmetric by direction: the client SENDS
  * uplink (`sendFrame`) and RECEIVES downlink (`onFrame`).
- *
- * @see docs/proposals/v2/blueprint/88-live-media-sessions.md
  */
 
 import type { Unsubscribe } from "../protocol/inbox.js";

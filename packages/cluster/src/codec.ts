@@ -5,8 +5,6 @@
  * shapes (`MessageEnvelope`, `EventEnvelope`) stay the same;
  * the codec is the swap point for JSON / MessagePack / protobuf /
  * custom wires.
- *
- * @see docs/proposals/v2/blueprint/35-cluster-protocol.md §2
  */
 
 import type { EventEnvelope, MessageEnvelope } from "@agentick/spec";

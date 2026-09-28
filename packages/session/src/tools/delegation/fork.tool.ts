@@ -1,6 +1,6 @@
 /**
  * `fork` — delegate a task to a sub-agent that INHERITS this conversation
- * (ADR 100: a worker, internal ∧ inherited). It sees everything said so far
+ * (a worker, internal ∧ inherited). It sees everything said so far
  * and works on beside it; only its final answer comes back.
  */
 

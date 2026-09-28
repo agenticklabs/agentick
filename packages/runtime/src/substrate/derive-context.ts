@@ -1,5 +1,5 @@
 /**
- * `deriveContext` (ADR 91 §2) — the ONE, branded constructor for a boundary
+ * `deriveContext` — the ONE, branded constructor for a boundary
  * context. It is the promotion of `BaseHarness.defineOperationFacets`: it takes
  * a parent {@link RuntimeContext} trunk (the op's `ctxScope`, a connection
  * crossing, a session's construction identity) + the boundary {@link
@@ -8,10 +8,7 @@
  *
  * ## Why one deriver
  *
- * Before ADR 91 the facets were hand-assembled at ~six sites (the MCP
- * fabrication trio, the tool-executor dispatch ctx, the interceptor ctx, the
- * gateway wire ctx), each calling `deriveObservability` / `deriveOps` directly.
- * That is the code smell the ADR retires: those raw derivers are now called in
+ * The raw `deriveObservability` / `deriveOps` derivers are called in
  * exactly ONE place — {@link attachOperationFacets} below — and every boundary
  * ctx routes through {@link deriveContext} (or, for the in-place gateway/
  * interceptor case, `BaseHarness.defineOperationFacets`, which shares the same
@@ -34,7 +31,6 @@
  * off-path singletons (referential identity, zero build). This is the
  * perf-conscious pattern absorbed verbatim from `defineOperationFacets`.
  *
- * @see docs/proposals/v2/blueprint/91-ctx-spine.md
  * @see ./observability.ts — `deriveObservability` (the sole caller is here)
  * @see ./ops.ts — `deriveOps` (the sole caller is here)
  */
@@ -63,7 +59,7 @@ import { getContext } from "./runtime-context.js";
 /** The facet-derivation inputs a boundary supplies to {@link deriveContext}. */
 export interface ContextFacets {
   /**
-   * The surface's scope-bound, trace-aware `log` emitter (ADR 64) — the raw
+   * The surface's scope-bound, trace-aware `log` emitter — the raw
    * bus emit `deriveObservability` wraps into the callable `Log`.
    */
   readonly log: LogEmitWithTrace;
@@ -129,13 +125,13 @@ export function attachOperationFacets(target: object, facets: ContextFacets): vo
 
 /**
  * Derive a branded boundary context from a parent trunk + facets (+ optional
- * boundary extras) — the ONLY legal boundary-ctx constructor (ADR 91).
+ * boundary extras) — the ONLY legal boundary-ctx constructor.
  *
  * Overloads:
  *   - `deriveContext(parent, facets, extras?)` — off-fiber boundaries (MCP
  *     accept, the tool-dispatch/wire crossings, a task's work ctx, a session's
  *     construction identity) pass the parent trunk explicitly. The optional
- *     `extras` (ADR 91 §Phase-2 "brand totalization") composes the boundary's
+ *     `extras` composes the boundary's
  *     OWN fields — `toolCallId` / `transport` on a tool ctx, the wire
  *     `session`/`app` handles, a task's `signal`/`onProgress` — INTO the same
  *     branded mint, so the WHOLE composed ctx (`Derived<OperationCtx & X>`)

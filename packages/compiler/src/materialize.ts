@@ -1,8 +1,6 @@
 /**
  * Agent nodes → host instances, and the per-mount table of state kept under
  * deferred nodes' keys.
- *
- * @see docs/site/specs/render-rule.md §3.2
  */
 
 import type {
