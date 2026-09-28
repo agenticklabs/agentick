@@ -65,8 +65,8 @@ Covers A-18, A-21, D-07, D-16, D-17, D-18, F-12 and L5/L20 (`research/authoring.
 >     });
 >     return [
 >       system(verbose ? "Explain each step." : "Answer in one sentence."),
->       knobs(),
 >       timeline(),
+>       knobs(),
 >     ];
 >   },
 >   {
