@@ -38,7 +38,7 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 ## 5. Packages and names
 
 - The unscoped `agentick` name is v1 in Knowify (`catalog:agentick` pins `^0.15.x`; v1 `libs/ernesto` imports `from "agentick"` in ~17 files). Adopting the v2 metapackage needs a pnpm alias or removing v1 first. `^0.15` won't resolve `1.0.0-next`, so nothing breaks by accident.
-- v1 leftovers that look dead (moderate confidence): `apps/knowify-app/app/src/ai/services/assistant-session.service.ts`, `feedback-controller.service.ts`, `threads-controller.service.ts`, `mcp-app-bridge.service.ts`, and the `@agentick/angular`, `@agentick/client-v1`, `@agentick/shared` dependencies. Confirm and delete.
+- v1 client code is dead (confirmed by Ryan, 2026-09-28): `apps/knowify-app/app/src/ai/services/assistant-session.service.ts`, `feedback-controller.service.ts`, `threads-controller.service.ts`, `mcp-app-bridge.service.ts`, and the `@agentick/angular`, `@agentick/client-v1`, `@agentick/shared` dependencies. Delete them. The v1 MCP server and the v1 gateway that hosts it (`apps/assistant-api/src/v2/gateway.ts`) stay until the v2 MCP server replaces them.
 
 ## 6. Order
 
