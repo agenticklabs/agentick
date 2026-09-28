@@ -44,7 +44,7 @@ _Two panes side by side, stacked on mobile. Left: the code, with Twoslash hovers
 
 > An agent is a component. Props, lists, conditions and composition work the way you expect. The difference is the render target: instead of DOM, your tree becomes the model's context.
 
-**Left pane:** `[Preview: D-01 tool shape, F-01 imports. <Model> Planned: D-02.]`
+**Left pane:** `[Shipped: examples/travel-agent/src/hero.tsx, typechecked, with <Model> in the tree]`
 
 ```tsx
 import { createApp, createTool, Model, System, Section } from "agentick";
@@ -79,7 +79,7 @@ function TravelAgent({ user, trips }: { user: string; trips: string[] }) {
 const app = await createApp(<TravelAgent user="Ada" trips={["Lisbon", "Kyoto"]} />);
 ```
 
-_Review note: the model is part of the tree, not app config. That's the point of the section: configuration renders too. Until D-02 ships, the typechecked version passes `model` to `createApp`._
+_Review note: the model is part of the tree, not app config. That's the point of the section: configuration renders too. D-02 shipped (99bf52bf9); the typechecked file declares `<Model>`._
 
 **Right pane, "What the model sees":** `[Shipped: verified runtime output, today's shape]`
 
@@ -140,7 +140,7 @@ useOnToolEnd((call) => {
 });
 ```
 
-**Card 4: Configuration is state too.** `[Planned: D-02]`
+**Card 4: Configuration is state too.** `[Shipped: the component from the public repo's examples/drive-a-session/src/model-knob.tsx, run with the scripted model]`
 
 > The model, its settings and its capabilities are components, so they change with state like everything else.
 
@@ -151,7 +151,7 @@ const [hard] = useKnob("hard_problem", false, {
 return <Model model={hard ? deep : fast} />;
 ```
 
-_Layout: four cards become a 2×2 grid. Card 4 is the most striking of the set and the least shipped; if D-02 isn't done at launch, drop the card rather than badge it._
+_Layout: four cards in a 2×2 grid. Card 4 renders `<Knobs />` and uses `useKnob<boolean>`; its run prints the fast model's answer, then the deep model's after `hard_problem` is set._
 
 _Review note: card 3 shows `stopAfterTick`. If D-14 renames tick to step, this becomes `stopAfterStep`._
 
@@ -181,71 +181,27 @@ _Review note: the budget contract has `timeMs`, `memoryMb` and `outputBytes`; wh
 
 ---
 
-## 5. A coding agent in twelve lines
+## 5. A coding agent, with or without JSX
 
-_Full-width code block. One sentence above, one line below._
+_Sections 5 and 6 merged: one tabbed code block, "React" and "Without JSX", each tab a real file in the public repo's `examples/coding-agent`, read from disk. Two sentences above, one note below._
 
-**Heading:** A coding agent in twelve lines.
+**Heading:** A coding agent, with or without JSX. (The React tab is ~26 lines with expanded objects, so "in twelve lines" is not true.)
 
-**Above:** Shell and file tools inside a jail, with the person approving anything outside the allow list.
+**Above:**
 
-`[Preview: D-01 shape. Shipped today as <Bash.Tool/>.]`
+> Shell and file tools inside a jail, with the person approving anything outside the allow list. Every capability is a plain definition in the framework, and its components are thin wrappers over it, so the same agent works either way.
 
-```tsx
-import { createApp, System } from "agentick";
-import { Bash, ReadFile, WriteFile, EditFile } from "@agentick/sandbox/react";
-import { defineSandbox } from "@agentick/sandbox-local";
+**React tab** (`src/react.tsx`): `[Preview: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
 
-const Coder = () => (
-  <>
-    <System>You are a careful engineer. Run the tests before you finish.</System>
-    <Bash /> <ReadFile /> <WriteFile /> <EditFile />
-  </>
-);
+**Without JSX tab** (`src/core.ts`): `[Shipped: sandbox option + tools]` `createApp(agent, { model, sandbox: defineSandbox({ allow }), tools: [Bash, ReadFile, WriteFile, EditFile] })`, the agent built with `createElement(System, …)`.
 
-const app = await createApp(<Coder />, {
-  model,
-  sandbox: defineSandbox({ allow: { exec: { allow: ["npm test"] } } }),
-});
-```
+**Below:** Two `<Sandbox>` elements with the same `id` silently overwrite each other. On macOS the sandbox is a real OS jail, and it tells you when one isn't available.
 
-**Below:** On macOS and Linux the sandbox is a real OS jail, and it tells you when one isn't available.
-
-_Review note: "tells you" means it reports `isolation: "none"`. The Linux jail is not run by the test suite on this machine; keep the claim to macOS until it is._
+_Verified 2026-09-28 with the scripted model: both tabs, and `<Sandbox>` with `sandbox: {}` instead of `withSandbox()`, register the four tools and a `"primary"` sandbox; `<Sandbox>` with neither fails on first send._
 
 ---
 
-## 6. Capability lives below the compiler
-
-_Tabbed code block with two tabs, "React" and "Without JSX". Short heading, two sentences._
-
-**Heading:** Components are the interface, not the implementation.
-
-**Body:**
-
-> Every capability is a plain definition in the framework: `defineSandbox`, `defineMCP`, `defineCode`. React components are thin wrappers over them, so the same capability works with or without JSX, and in whatever you render with next.
-
-**React tab:** `[Preview]`
-
-```tsx
-<Sandbox id="docker" provider={dockerProvider({ image: "node:22-slim" })}>
-  <Bash />
-</Sandbox>
-```
-
-**Without JSX tab:** `[Shipped]`
-
-```ts
-createApp(agent, {
-  sandbox: defineSandbox({ provider: dockerProvider({ image: "node:22-slim" }) }),
-});
-```
-
-_Review note: this is D-17's promise in its smallest form. The React tab exists today (`<Sandbox>` is Preview because of duplicate-id overwrite, B-14). Pick an example whose two forms both typecheck at launch._
-
----
-
-## 6a. One agent, every channel
+## 6. One agent, every channel
 
 _Split: a small diagram on the left (the gateway in the centre; browser, terminal, Telegram and another service around it), code on the right. Badge only what isn't Shipped._
 
@@ -255,7 +211,7 @@ _Split: a small diagram on the left (the gateway in the centre; browser, termina
 
 > The gateway hosts your apps and answers on HTTP, WebSocket and Unix sockets, and connectors turn a source such as Telegram or SMS into sessions. Every request carries who is calling, and your authorizer decides what they can do.
 
-**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway` from `@agentick/gateway/react`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: ownerOnly()`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
+**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway`, `ownerOnly`, HTTP and WebSocket transports from `agentick/server`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: ownerOnly()`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
 
 **Diagram:** Browser (`useChat` over HTTP) `[Planned: F-03]` · Terminal (Unix socket) · Telegram (a connector you write; no packaged Telegram connector) · Another service (HTTP or WebSocket).
 
@@ -295,7 +251,7 @@ _One line of provider names as text. No logos until each provider has a live smo
 
 **Body:** Anthropic, OpenAI and Google natively, plus every provider the Vercel AI SDK supports. Switch per app, per session, or per part of the tree.
 
-`[Preview: per-subtree switching needs <Model>, D-02. Provider claims are stub-verified only.]`
+`[Preview: provider claims are stub-verified only.]`
 
 ---
 

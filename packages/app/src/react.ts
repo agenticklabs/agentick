@@ -38,7 +38,8 @@ import { run as baseRun, type RunHandle, type RunOptions } from "./run.js";
 
 export async function createApp<P = unknown>(
   rootElement: unknown,
-  options: Omit<CreateAppOptions<P>, "compiler"> & Partial<Pick<CreateAppOptions<P>, "compiler">>,
+  options: Omit<CreateAppOptions<P>, "compiler"> &
+    Partial<Pick<CreateAppOptions<P>, "compiler">> = {},
 ): Promise<AppHarness<P>> {
   return baseCreateApp(rootElement, {
     compiler: reactCompiler(),

@@ -71,6 +71,19 @@ UI hooks: rendering a session for a person.
 | Browser tools       | Tools that run in the browser, called by the model on the server.                                                                                                                                    | Shipped                             |
 | Custom channels     | Streaming app-specific state to the UI.                                                                                                                                                              | Preview                             |
 
+### Drive a session
+
+Your own code, no JSX: the imperative side of an app. Every page runs its code against the scripted model and shows the printed output.
+
+| Page                       | Content                                                                                                                                                                                 | Status  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Apps and sessions          | `createApp`, `app.createSession({ sessionId })`, reopening by id, `session.close()`.                                                                                                    | Shipped |
+| Sending and streaming      | `session.send`, `handle.result`, `handle.events()` for `content-delta`, `handle.abort()`.                                                                                               | Shipped |
+| Writing to the timeline    | `session.timeline.append(...)`; the appended entry reaches the model on the next send.                                                                                                  | Shipped |
+| The session's layers       | `session.knobs`, `session.tools.dispatch` (needs `"dispatch"` exposure; tree tools mount on first send), `resources`, `skills.run`, `prompts.invoke`, `model.setModel`, `tasks.submit`. | Shipped |
+| Branching                  | `session.fork()`, `session.reply(entryId)`.                                                                                                                                             | Shipped |
+| Rendering the conversation | `<Timeline>` (default and render prop) vs `useTimeline()` + `<Message>`; rendering entries yourself without `<Timeline>` duplicates the conversation.                                   | Shipped |
+
 ### Deploy
 
 | Page            | Content                                                                                                                                                                                | Status                                                                                                |
