@@ -45,6 +45,7 @@
  * ```
  */
 
+import type { ReactElement } from "react";
 import type { CompilerFactory, CompilerFactoryDeps } from "@agentick/spec";
 import {
   LocalEventBus,
@@ -55,7 +56,7 @@ import {
 } from "@agentick/runtime";
 import { CompilerHarness, type CompilerHarnessOptions } from "./harness/compiler-harness.js";
 
-export function reactCompiler(options: CompilerHarnessOptions = {}): CompilerFactory {
+export function reactCompiler(options: CompilerHarnessOptions = {}): CompilerFactory<ReactElement> {
   // `deps` is optional per `CompilerFactory`: a parent harness passes its
   // substrate (the normal path — that is the whole point of the factory form),
   // while a STANDALONE caller gets a private local substrate. Same fallback as

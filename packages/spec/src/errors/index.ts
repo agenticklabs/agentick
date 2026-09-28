@@ -143,6 +143,8 @@ export {
   type UrlElicitationSpec,
   NormalizationFailed,
   NotMounted,
+  MissingNodeKey,
+  UnsupportedRoot,
   PromptAlreadyExists,
   PromptArgumentInvalid,
   PromptArgumentMissing,

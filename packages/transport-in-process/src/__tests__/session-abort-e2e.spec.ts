@@ -85,7 +85,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "abort-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   const session = await app.createSession({ sessionId: "abort-session" });

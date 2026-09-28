@@ -265,6 +265,26 @@ export class FormatterFailed extends ReconcileError {
 }
 registerAgentickError("FormatterFailed", FormatterFailed);
 
+export class UnsupportedRoot extends ReconcileError {
+  readonly _tag = "UnsupportedRoot" as const;
+  readonly mountId: string;
+  constructor(args: { readonly mountId: string; readonly fix: string }) {
+    super(`mount ${args.mountId}: this compiler cannot mount that root. ${args.fix}`);
+    this.mountId = args.mountId;
+  }
+}
+registerAgentickError("UnsupportedRoot", UnsupportedRoot);
+
+export class MissingNodeKey extends ReconcileError {
+  readonly _tag = "MissingNodeKey" as const;
+  readonly node: string;
+  constructor(args: { readonly node: string }) {
+    super(`${args.node} uses its position and needs a key: ${args.node}({ key, … }).`);
+    this.node = args.node;
+  }
+}
+registerAgentickError("MissingNodeKey", MissingNodeKey);
+
 export type ReconcileErrorChannel =
   | NotMounted
   | AlreadyMounted
@@ -274,7 +294,9 @@ export type ReconcileErrorChannel =
   | UnstableTree
   | InvalidElement
   | BridgeUnavailable
-  | FormatterFailed;
+  | FormatterFailed
+  | UnsupportedRoot
+  | MissingNodeKey;
 
 // ============================================================================
 // ExecuteError — model-provider call failures

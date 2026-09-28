@@ -77,6 +77,7 @@ export {
   useOnModelGenerateEnd,
   useContextInfo,
   useRenderContext,
+  useAgentContext,
   useActiveModel,
   useResponseFormat,
   useOnError,

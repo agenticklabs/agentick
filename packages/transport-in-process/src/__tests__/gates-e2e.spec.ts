@@ -52,7 +52,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "gates-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   // `session.gates` is a built-in bridge constructed unconditionally per session

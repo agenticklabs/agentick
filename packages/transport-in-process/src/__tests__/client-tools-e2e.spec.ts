@@ -100,7 +100,7 @@ async function makeStack(sessionTools?: readonly ToolDeclaration[]) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "ct-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler(), target },
   });
   // The concrete session exposes `toolExecutor` at runtime (session/harness.ts);
@@ -336,7 +336,7 @@ describe("several sessions open on one client", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "ct-multi-app",
-      rootElement: null,
+      root: null,
       options: { modelExecutor: executor, compiler: fakeCompiler(), target },
     });
     await app.createSession({ sessionId: "thread-a" });

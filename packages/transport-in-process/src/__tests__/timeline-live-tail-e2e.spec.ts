@@ -62,7 +62,7 @@ async function mkSession(sessionId: string) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: `live-tail-app-${Math.random().toString(36).slice(2)}`,
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   const session = await app.createSession({ sessionId });

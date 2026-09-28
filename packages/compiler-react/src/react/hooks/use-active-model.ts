@@ -1,6 +1,5 @@
-import { useContext } from "react";
 import type { RenderContext } from "@agentick/spec";
-import { RenderContextContext } from "../render-context-context.js";
+import { useAgentContext } from "./use-agent-context.js";
 
 /** The active model for this render — a projection of the {@link ExecutionTarget}. */
 export type ActiveModel = NonNullable<RenderContext["activeModel"]>;
@@ -24,5 +23,5 @@ export type ActiveModel = NonNullable<RenderContext["activeModel"]>;
  * @see packages/compiler-react/src/react/hooks/use-context-info.ts
  */
 export function useActiveModel(): ActiveModel | undefined {
-  return useContext(RenderContextContext)?.activeModel;
+  return useAgentContext().model;
 }

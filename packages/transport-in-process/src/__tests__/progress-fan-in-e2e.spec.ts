@@ -280,7 +280,7 @@ async function makeStack(specs: readonly AppSpec[]) {
   for (const spec of specs) {
     const app = await gateway.createApp({
       appId: spec.appId,
-      rootElement: null,
+      root: null,
       options: {
         modelExecutor: await mkExec(spec.appId, spec.script),
         compiler: fakeCompiler(),

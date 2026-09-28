@@ -37,7 +37,7 @@ async function makeStack(models?: Record<string, unknown>) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "mi-app",
-    rootElement: null,
+    root: null,
     options: {
       modelExecutor: executor,
       compiler: fakeCompiler(),

@@ -30,7 +30,7 @@ import { websocketServer } from "../server/index.js";
 /** Minimal app deps — this suite exercises the wire, not the agent loop. */
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -79,7 +79,7 @@ describe("WebSocket — a late subscriber receives the channel snapshot FIRST", 
     // session, which is the case the snapshot was built for.
     const app = await gateway.createApp({
       appId: "ws-first-frame",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     const session = await app.createSession({

@@ -205,6 +205,35 @@ export function isDropCapable(x: unknown): x is DropCapable {
 }
 
 // ============================================================================
+// PlacementSource — content that reaches the model only where it is placed
+// ============================================================================
+
+/**
+ * A bridge whose content reaches the model only where the root places it
+ * under `placement.key`. `unplaced()` describes what would be lost when
+ * nothing does, or is `undefined` when there is nothing to lose.
+ *
+ * @see docs/site/specs/render-rule.md §6.2
+ */
+export interface PlacementSource {
+  readonly placement: {
+    readonly key: string;
+    unplaced(): { readonly message: string; readonly count: number } | undefined;
+  };
+}
+
+export function isPlacementSource(bridge: unknown): bridge is PlacementSource {
+  if (typeof bridge !== "object" || bridge === null) return false;
+  const placement = (bridge as { placement?: unknown }).placement;
+  return (
+    typeof placement === "object" &&
+    placement !== null &&
+    typeof (placement as { key?: unknown }).key === "string" &&
+    typeof (placement as { unplaced?: unknown }).unplaced === "function"
+  );
+}
+
+// ============================================================================
 // Data bridge — the no-Suspense contract
 // ============================================================================
 

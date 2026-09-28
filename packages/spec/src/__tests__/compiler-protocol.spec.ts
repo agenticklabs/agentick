@@ -11,6 +11,8 @@ import {
   NotMounted,
   RenderFailed,
   UnstableTree,
+  UnsupportedRoot,
+  MissingNodeKey,
 } from "../index.js";
 
 import type {
@@ -165,8 +167,10 @@ describe("@agentick/spec — compiler protocol", () => {
         new InvalidElement({ reason: "not a react element" }),
         new BridgeUnavailable({ bridge: "mcp", hook: "useMCP" }),
         new FormatterFailed({ cause: "missing renderer" }),
+        new UnsupportedRoot({ mountId: "x", fix: "pass an element" }),
+        new MissingNodeKey({ node: "Counter" }),
       ];
-      expect(errs).toHaveLength(9);
+      expect(errs).toHaveLength(11);
     });
   });
 

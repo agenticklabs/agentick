@@ -176,6 +176,25 @@ const { tree } = collect({ roots: [project], registry: createBuiltInRegistry(), 
 
 Every contribution is provenance-tagged on `tree.provenance` — `authored:content`, `authored:<key>`, or `default:<key>` — so you can tell what the tree wrote from what a default folded in. Default contributions append _after_ the tree-order stream, because they have no tree position.
 
+## The function compiler and `BaseCompilerHarness`
+
+`functionCompiler()` mounts a root `(ctx, props) => nodes` and re-runs it on every render with that render's `AgentContext`. Nodes come from builders: `system`, `user`, `assistant`, `grounding`, `section`, `messages`, and `component`.
+
+```ts
+import { component, functionCompiler, section, system } from "@agentick/compiler";
+
+const Facts = component<{ title: string }>((props, ctx) =>
+  section({ id: "facts", title: props.title }, `Model: ${ctx.model?.modelId ?? "unknown"}`),
+);
+
+const compiler = functionCompiler();
+const root = () => [system("You are terse."), Facts({ title: "Facts" })];
+```
+
+A component that keeps state with its `position` argument needs a `key`. Without one the render fails with `MissingNodeKey`. A root that isn't a function fails at mount with `UnsupportedRoot`.
+
+Both compilers extend `BaseCompilerHarness`, which owns the op plumbing, `assembleAgentContext`, `collect`, the placement check and the formatter pass. A new compiler implements `createMount`, `renderHost`, `replaceRoot` and `release`. `materialize` turns agent nodes into host instances for any compiler that wants them.
+
 ## `defineCompiler`
 
 A callback bundle that satisfies the compiler protocol. Reach for it when React isn't the right fit — another framework, a custom DSL, or a stub:

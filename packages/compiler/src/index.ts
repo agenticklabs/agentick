@@ -173,3 +173,30 @@ export { CommandInterceptorRegistry } from "./command-interceptor-registry.js";
 
 // Callback-style factory
 export { defineCompiler, type DefineCompilerInput } from "./define-compiler.js";
+
+// The shared compile pipeline every compiler extends
+export {
+  BaseCompilerHarness,
+  type BaseCompilerHarnessOptions,
+  type CompilerMount,
+  type HostRender,
+} from "./harness/base-compiler-harness.js";
+export {
+  applyFormatters,
+  mimeForFormatter,
+  resolveFormatterFromMap,
+  unresolvedFormatterDiagnostic,
+  type ApplyFormattersInput,
+} from "./harness/format-pass.js";
+export { assembleAgentContext } from "./agent-context.js";
+export { materialize, PositionTable, type Materialized } from "./materialize.js";
+export { unplacedContent } from "./placement.js";
+
+// The function compiler and its node builders
+export {
+  functionCompiler,
+  FunctionCompilerHarness,
+  type FunctionCompilerOptions,
+} from "./function/function-compiler.js";
+export { component, type ComponentFactory } from "./component.js";
+export { assistant, grounding, messages, section, system, user } from "./nodes.js";

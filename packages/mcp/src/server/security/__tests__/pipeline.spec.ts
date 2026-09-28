@@ -75,7 +75,6 @@ function ctx(overrides: CtxOverrides = {}): McpRequestContext {
   return {
     toolCallId: "tc:test",
     signal: overrides.signal ?? new AbortController().signal,
-    setState: () => {},
     emit: () => {},
     log: createLog(() => {}),
     progress: createProgress(() => {}, "tc:test"),

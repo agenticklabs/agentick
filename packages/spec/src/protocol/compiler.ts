@@ -527,6 +527,8 @@ export {
   type ReconcileErrorChannel,
   RenderFailed,
   UnstableTree,
+  UnsupportedRoot,
+  MissingNodeKey,
 } from "../errors/harnesses.js";
 
 // ============================================================================
@@ -638,6 +640,8 @@ export interface CompilerProtocol extends PromiseView<Omit<CompilerFx, keyof Har
 // CompilerFactory — deferred construction with shared substrate
 // ============================================================================
 
+declare const COMPILER_ROOT: unique symbol;
+
 export interface CompilerFactoryDeps {
   /**
    * The host's interceptor cascade, in the SAME nested shape a
@@ -670,8 +674,13 @@ export interface CompilerFactoryDeps {
  * Marker symbol `compilerFactory` disambiguates a factory from a
  * pre-constructed instance.
  */
-export interface CompilerFactory {
+export interface CompilerFactory<R = unknown> {
   readonly compilerFactory: true;
+  /**
+   * Phantom: the root type this compiler mounts. A method, so it is checked
+   * bivariantly: `CompilerFactory<unknown>` fits any root, unrelated roots don't.
+   */
+  [COMPILER_ROOT]?(root: R): void;
   (deps?: CompilerFactoryDeps): CompilerProtocol;
 }
 

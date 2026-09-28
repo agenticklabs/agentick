@@ -83,7 +83,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "typed-error-app",
-    rootElement: null,
+    root: null,
     options: {
       modelExecutor: executor,
       compiler: fakeCompiler(),

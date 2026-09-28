@@ -53,7 +53,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "refused-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler(), journal, bus, inbox },
   });
 

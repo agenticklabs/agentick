@@ -169,7 +169,6 @@ export class ToolExecutorHarness
   private readonly registry = new InMemoryToolRegistry();
   private readonly handlerResolver: HandlerResolver;
   private readonly inFlight = new Map<string, InFlightEntry>();
-  private readonly stateStore = new Map<string, unknown>();
   private readonly defaultTimeoutMs?: number;
   private readonly defaultConfirmationTimeoutMs?: number;
   private readonly dispatchPolicy: ToolDispatchPolicy;
@@ -655,22 +654,6 @@ export class ToolExecutorHarness
     );
   }
 
-  // ──────────────────────── State store (handler ctx) ────────────────────────
-
-  /**
-   * Read state previously set by a tool handler via
-   * `ctx.setState(key, value)`. Used by the stateful tool render
-   * pattern (`<Tool render={() => …}>`).
-   */
-  getState(key: string): unknown {
-    return this.stateStore.get(key);
-  }
-
-  /** Snapshot the entire handler state map. */
-  snapshotState(): Readonly<Record<string, unknown>> {
-    return Object.fromEntries(this.stateStore.entries());
-  }
-
   // ──────────────────────── lifecycle hooks (4a.6) ────────────────────────
   //
   // `use(middleware)` is inherited from BaseHarness — it's the universal
@@ -1077,9 +1060,6 @@ export class ToolExecutorHarness
           // readable content by URI (`ctx.resource.read(uri)`); the
           // AppHarness wired the single per-session ResourcesHarness here.
           ...omitUndefined({ resource: this.resources }),
-          setState: (key: string, value: unknown): void => {
-            this.stateStore.set(key, value);
-          },
           emit: (seed: HandlerChannelSeed): void => {
             // Always retain seeds for observability tests / inspection;
             // route to the publisher when one is wired.

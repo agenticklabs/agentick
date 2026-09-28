@@ -20,7 +20,7 @@ import { unixSocketServer } from "../server/index.js";
 
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -79,7 +79,7 @@ describe("Unix socket transport — end-to-end with real GatewayHarness", () => 
   it("gateway.listApps reflects createApp", async () => {
     await gateway.createApp({
       appId: "app-u",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     const client = await createClient({
@@ -109,12 +109,12 @@ describe("Unix socket transport — end-to-end with real GatewayHarness", () => 
   it("multiplexes concurrent RPCs on one socket", async () => {
     await gateway.createApp({
       appId: "u-1",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await gateway.createApp({
       appId: "u-2",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     const client = await createClient({

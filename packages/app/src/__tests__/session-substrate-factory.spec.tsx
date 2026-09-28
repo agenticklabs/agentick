@@ -305,17 +305,17 @@ describe("createSession close-op semantics (ADR 31 Option G)", () => {
 });
 
 describe("createSession input — new fields from ADR 31 Phase 3", () => {
-  it("rootElement override changes the agent for this session", async () => {
+  it("root override changes the agent for this session", async () => {
     const OtherAgent = () => React.createElement("message" as never, { role: "user" }, "alt");
     const app = await createApp(React.createElement(MinimalAgent), {
       modelExecutor: mkExecutor(),
       target: mkTarget(),
     });
     // We can't trivially observe which JSX renders without exercising
-    // the model, but createSession should not reject — the rootElement
+    // the model, but createSession should not reject — the root
     // override field is accepted at the API.
     const session = await app.createSession({
-      rootElement: React.createElement(OtherAgent),
+      root: React.createElement(OtherAgent),
     });
     expect(session).toBeDefined();
     await app.closeApp();

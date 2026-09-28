@@ -189,17 +189,27 @@ declare module "@agentick/runtime" {
  * `options` opaque (no App-package dep in spec); this alias narrows
  * to the real shape at the gateway impl boundary.
  */
-export interface CreateGatewayAppInput<P = unknown> extends Omit<CreateAppInput<P>, "options"> {
+export interface CreateGatewayAppInput<P = unknown, R = unknown> extends Omit<
+  CreateAppInput<P>,
+  "options" | "root"
+> {
+  /** The app's root, the kind the gateway's compiler mounts. */
+  readonly root: R;
   /**
-   * App construction options sans `rootElement` (supplied separately
-   * on this input) and sans `appId` (supplied at the gateway level).
-   * `compiler` defaults to the gateway's.
+   * App construction options sans `root` (supplied separately on this
+   * input) and sans `appId` (supplied at the gateway level). `compiler`
+   * defaults to the gateway's.
    */
-  readonly options?: Omit<AppHarnessOptions<P>, "rootElement" | "appId" | "compiler"> &
-    Partial<Pick<AppHarnessOptions<P>, "compiler">>;
+  readonly options?: Omit<AppHarnessOptions<P, R>, "root" | "appId" | "compiler"> &
+    Partial<Pick<AppHarnessOptions<P, R>, "compiler">>;
 }
 
-export interface GatewayHarnessOptions extends BaseHarnessOptions<unknown, "gateway"> {
+/** An app that names its own compiler, whose root type then governs the app's root. */
+interface AppCompiler<A> {
+  readonly options: { readonly compiler: CompilerProtocol | CompilerFactory<A> };
+}
+
+export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<unknown, "gateway"> {
   /**
    * What to do with a caller's `_meta.traceparent`. Default `"link"` — the
    * caller is untrusted, so the two traces stay joinable without this server
@@ -215,7 +225,7 @@ export interface GatewayHarnessOptions extends BaseHarnessOptions<unknown, "gate
    */
   readonly authorizer?: import("@agentick/spec").Authorizer;
   /** The compiler for apps whose options name none. */
-  readonly compiler?: CompilerProtocol | CompilerFactory;
+  readonly compiler?: CompilerProtocol | CompilerFactory<R>;
   /**
    * Truncate oversized tool results in the copy sent to CLIENTS over the
    * wire (ROADMAP A3) — STRICTLY OPT-IN. When enabled, bounds oversized
@@ -405,7 +415,10 @@ export interface GatewayHarnessOptions extends BaseHarnessOptions<unknown, "gate
 
 const SURFACE = "gateway" as const;
 
-export class GatewayHarness extends BaseHarness<typeof SURFACE> implements GatewayHarnessProtocol {
+export class GatewayHarness<R = unknown>
+  extends BaseHarness<typeof SURFACE>
+  implements GatewayHarnessProtocol
+{
   private readonly _apps = new Map<string, AppHarnessProtocol>();
   /** ADR 51 §4 — read by the wire dispatch choke point (every method,
    *  both lanes) and by commands/list's visibility filter. */
@@ -447,7 +460,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    * was omitted — the fan-out is then a clean no-op.
    */
   private readonly serverTransports: readonly ServerTransport[];
-  private readonly compilerDefault: CompilerProtocol | CompilerFactory | undefined;
+  private readonly compilerDefault: CompilerProtocol | CompilerFactory<R> | undefined;
   private ownerRecordsIncomplete = false;
 
   /**
@@ -550,7 +563,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     return this.scopeId;
   }
 
-  constructor(options: GatewayHarnessOptions = {}) {
+  constructor(options: GatewayHarnessOptions<R> = {}) {
     const gatewayId = options.gatewayId ?? `gateway:${generateId()}`;
     const journal =
       options.journal instanceof Function
@@ -1378,27 +1391,36 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     return sessionKeysetPage(sortSessionRecords(union), page);
   }
 
-  async createApp<P>(
-    rootElement: CreateGatewayAppInput<P>["rootElement"],
-    input: Omit<CreateGatewayAppInput<P>, "rootElement">,
+  // Positional overloads last: TypeScript reports the last overload's error,
+  // and a mistyped `createApp(<X />, input)` should name its own problem.
+  async createApp<P>(input: CreateGatewayAppInput<P, R>): Promise<AppHarnessProtocol<P>>;
+  async createApp<P, A>(
+    input: CreateGatewayAppInput<P, A> & AppCompiler<A>,
   ): Promise<AppHarnessProtocol<P>>;
-  async createApp<P>(input: CreateGatewayAppInput<P>): Promise<AppHarnessProtocol<P>>;
+  async createApp<P, A>(
+    root: A,
+    input: Omit<CreateGatewayAppInput<P, A>, "root"> & AppCompiler<A>,
+  ): Promise<AppHarnessProtocol<P>>;
   async createApp<P>(
-    rootOrInput: CreateGatewayAppInput<P>["rootElement"] | CreateGatewayAppInput<P>,
-    maybeInput?: Omit<CreateGatewayAppInput<P>, "rootElement">,
+    root: R,
+    input: Omit<CreateGatewayAppInput<P, R>, "root">,
+  ): Promise<AppHarnessProtocol<P>>;
+  async createApp<P>(
+    rootOrInput: unknown,
+    maybeInput?: Omit<CreateGatewayAppInput<P, unknown>, "root">,
   ): Promise<AppHarnessProtocol<P>> {
-    // Two-door signature, mirroring `createApp(rootElement, options)`: the
+    // Two-door signature, mirroring `createApp(root, options)`: the
     // positional form is discriminated by the presence of the second arg
     // (arity), so no structural sniffing of the first is needed. Normalize
     // FIRST so the op — and its `onBeforeGatewayCreateApp` hook — always sees
     // one canonical `CreateGatewayAppInput` shape regardless of the door used.
-    const input: CreateGatewayAppInput<P> =
+    const input: CreateGatewayAppInput<P, R> =
       maybeInput === undefined
-        ? (rootOrInput as CreateGatewayAppInput<P>)
+        ? (rootOrInput as CreateGatewayAppInput<P, R>)
         : ({
             ...maybeInput,
-            rootElement: rootOrInput as CreateGatewayAppInput<P>["rootElement"],
-          } as CreateGatewayAppInput<P>);
+            root: rootOrInput,
+          } as CreateGatewayAppInput<P, R>);
 
     // Checked BEFORE the `gateway:create-app` op fires, so
     // `onBeforeGatewayCreateApp` never runs on a closed gateway.
@@ -1412,7 +1434,7 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
     // the normalized input (multi-tenant gating); the body receives the
     // possibly-transformed input; the after-hook (`onAfterGatewayCreateApp`)
     // observes the mounted `AppHarnessProtocol`.
-    const op: Operation<CreateGatewayAppInput<P>, AppHarnessProtocol<P>, GatewayError> = {
+    const op: Operation<CreateGatewayAppInput<P, R>, AppHarnessProtocol<P>, GatewayError> = {
       opId: `gateway:create-app:${generateId()}`,
       surface: SURFACE,
       name: "gateway:command:create-app",
@@ -1442,7 +1464,9 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
    * before-hook operates on the raw input and the after-hook observes the
    * finished app. The closed guard is a pre-gate in {@link createApp}.
    */
-  private async createAppBody<P>(input: CreateGatewayAppInput<P>): Promise<AppHarnessProtocol<P>> {
+  private async createAppBody<P>(
+    input: CreateGatewayAppInput<P, R>,
+  ): Promise<AppHarnessProtocol<P>> {
     await this.gatewayReady;
     const options = input.options ?? {};
     const appId = input.appId ?? `app:${generateId()}`;
@@ -1487,10 +1511,10 @@ export class GatewayHarness extends BaseHarness<typeof SURFACE> implements Gatew
           "createGateway or to the app's options.",
       );
     }
-    const appOptions: AppHarnessOptions<P> = {
+    const appOptions: AppHarnessOptions<P, R> = {
       ...options,
       appId,
-      rootElement: input.rootElement,
+      root: input.root,
       compiler,
       // Telemetry inheritance (ADR 78). The app-supplied `telemetry` (spread
       // above via `...options`) always wins; only when the app omits it

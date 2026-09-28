@@ -71,11 +71,15 @@ export interface CollectInput {
    * binding passes an augmented list that also folds the timeline.
    */
   readonly defaults?: readonly DefaultProjection[];
+  /** Drop an entry a second placement of the same key repeats (`DUPLICATE_PLACEMENT`). */
+  readonly placementCheck?: boolean;
 }
 
 export interface CollectResult {
   readonly tree: RenderedTree;
   readonly diagnostics: readonly FormatDiagnostic[];
+  /** Keys a placement in the tree claimed. */
+  readonly placed: ReadonlySet<string>;
 }
 
 /**
@@ -141,6 +145,16 @@ const multipleModelDeclarations = (
   },
 });
 
+const duplicatePlacement = (id: string, key: string): FormatDiagnostic => ({
+  severity: "error",
+  code: "DUPLICATE_PLACEMENT",
+  message: `Entry \`${id}\` is placed twice under \`${key}\`; the second is dropped.`,
+  metadata: {
+    key,
+    id,
+  },
+});
+
 const MID_STREAM_SYSTEM: FormatDiagnostic = {
   severity: "warning",
   code: "MID_STREAM_SYSTEM",
@@ -167,7 +181,7 @@ export function collect(input: CollectInput): CollectResult {
     }
   }
 
-  return foldFragments(allFragments, defaults);
+  return foldFragments(allFragments, defaults, input.placementCheck ?? false);
 }
 
 // ============================================================================
@@ -399,6 +413,7 @@ function deriveFormatScope(
 function foldFragments(
   fragments: readonly IRFragment[],
   defaults: readonly DefaultProjection[],
+  placementCheck: boolean,
 ): CollectResult {
   // ── Surfacing accumulators (ADR 63) ──
   // `entries` is built with a parallel `entryProvenance` array; the two
@@ -413,6 +428,7 @@ function foldFragments(
   const toolSources: ToolDeclaration[] = [];
   /** Keys a component overrode — suppresses that key's lazy default. */
   const overriddenKeys = new Set<string>();
+  const placedIds = new Map<string, Set<string>>();
 
   const resources: ResourceDeclaration[] = [];
   const outputs: OutputDeclaration[] = [];
@@ -488,7 +504,16 @@ function foldFragments(
         // this tree position, tagged authored:<key>.
         overriddenKeys.add(frag.key);
         const prov: SurfacingProvenance = `authored:${frag.key}`;
+        const ids = placedIds.get(frag.key) ?? new Set<string>();
+        placedIds.set(frag.key, ids);
         for (const e of frag.result.entries ?? []) {
+          if (placementCheck && e.id !== undefined) {
+            if (ids.has(e.id)) {
+              diagnostics.push(duplicatePlacement(e.id, frag.key));
+              continue;
+            }
+            ids.add(e.id);
+          }
           if (e.role === "system") {
             if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
           } else {
@@ -619,7 +644,11 @@ function foldFragments(
       : {}),
   };
 
-  return { tree, diagnostics };
+  return {
+    tree,
+    diagnostics,
+    placed: overriddenKeys,
+  };
 }
 
 function computeFeatures(input: {

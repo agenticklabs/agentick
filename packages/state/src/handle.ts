@@ -13,7 +13,12 @@
  */
 
 import type { Unsubscribe } from "@agentick/spec";
-import type { StateDeleteInput, StateListEntry, StateSetInput } from "@agentick/spec";
+import type {
+  StateDeleteInput,
+  StateListEntry,
+  StateSetInput,
+  StateUpdateInput,
+} from "@agentick/spec";
 
 export interface StateHandle {
   /** Current value at `key`, or undefined. */
@@ -26,6 +31,8 @@ export interface StateHandle {
   set(input: StateSetInput): Promise<void>;
   /** Delete a key through the harness's Operation envelope. */
   delete(input: StateDeleteInput): Promise<void>;
+  /** Write `fn(current)` at `key`; the read and the write are one step inside the op. */
+  update(input: StateUpdateInput): Promise<void>;
   /** Notify when the value at `key` changes (including deletes). */
   subscribe(key: string, listener: () => void): Unsubscribe;
   /** Notify when ANY entry changes. */

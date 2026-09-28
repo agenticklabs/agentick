@@ -68,7 +68,7 @@ async function makeStack(bulk = 0) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "reads-app",
-    rootElement: null,
+    root: null,
     options: {
       modelExecutor: executor,
       compiler: fakeCompiler(),

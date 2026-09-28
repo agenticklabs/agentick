@@ -63,7 +63,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "tasks-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   // `session.tasks` is added by the @agentick/tasks module augmentation (loaded above)

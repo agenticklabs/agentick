@@ -73,8 +73,6 @@ export interface ToolHandlerCtxExtensions {}
  *
  * - `signal`: the dispatch's `AbortSignal`. Composes the harness-internal
  *   abort + the caller-supplied `DispatchInput.signal`.
- * - `setState(key, value)`: stash arbitrary state under a string key.
- *   Used by the stateful tool pattern.
  * - `emit(seed)`: surface a session channel event seed. The tool
  *   executor doesn't sequence channels — the session harness wires
  *   this through to the bus on its end.
@@ -111,7 +109,6 @@ export interface ToolHandlerCtx
   // (ADR 91) — no longer re-declared flat here.
   readonly toolCallId: string;
   readonly signal: AbortSignal;
-  setState(key: string, value: unknown): void;
   emit(seed: HandlerChannelSeed): void;
 
   // NOTE: `log` + `trace` + `metrics` are inherited from the

@@ -72,7 +72,7 @@ async function makeStack(replyText: string) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "test-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   // `eager` so the durable record is enumerable immediately (the "exposes the

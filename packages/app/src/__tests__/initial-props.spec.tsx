@@ -17,7 +17,7 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { ExecutionTarget } from "@agentick/spec";
 
-import { createApp, type CreateAppOptions } from "../react.js";
+import { createApp, type ReactCreateAppOptions } from "../react.js";
 
 interface AgentProps {
   readonly persona?: string;
@@ -35,7 +35,7 @@ function Agent({ persona = "unset-persona", medium = "unset-medium" }: AgentProp
 const mkTarget = (): ExecutionTarget =>
   ({ kind: "language-model", provider: "fake", modelId: "m", capabilities: {} }) as ExecutionTarget;
 
-async function mkApp(id: string, options: Partial<CreateAppOptions<AgentProps>> = {}) {
+async function mkApp(id: string, options: ReactCreateAppOptions<AgentProps> = {}) {
   const journal = new MemoryJournal();
   const bus = new LocalEventBus();
   const inbox = new LocalInbox();

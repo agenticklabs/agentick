@@ -152,11 +152,10 @@ export interface CreateSessionInput<P = unknown> {
   readonly inbox?: MessageInbox | MessageInboxFactory<SessionSubstrateParent>;
   readonly journal?: OperationJournal | OperationJournalFactory<SessionSubstrateParent>;
   /**
-   * Override the app's rootElement for this session. Lets adopters
-   * construct sessions with a different agent JSX without instantiating
-   * a separate app.
+   * Override the app's root for this session: a different agent without a
+   * separate app. The same kind of root the app's compiler mounts.
    */
-  readonly rootElement?: unknown;
+  readonly root?: unknown;
   /** Per-session abort signal. Closes the session if it fires. */
   readonly signal?: AbortSignal;
   /**

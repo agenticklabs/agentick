@@ -418,26 +418,6 @@ describe("ToolExecutorHarness — registry surface", () => {
   });
 });
 
-describe("ToolExecutorHarness — state store", () => {
-  it("setState in a handler is observable via getState", async () => {
-    const { harness } = await createTestHarness({
-      tools: [echoReg("setter")],
-      handlers: [
-        {
-          handlerRef: "h.setter",
-          handler: async (input, deps) => {
-            deps.ctx.setState("seen", input);
-            return [text("ok")];
-          },
-        },
-      ],
-    });
-    await harness.dispatch(dispatchOf("setter", "dispatch", { v: 42 }));
-    expect(harness.getState("seen")).toEqual({ v: 42 });
-    expect(harness.snapshotState()).toEqual({ seen: { v: 42 } });
-  });
-});
-
 // ============================================================================
 // dispatch as a declared command (ADR 51/66) — provenance + inbox-by-name
 // ============================================================================

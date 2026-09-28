@@ -64,7 +64,7 @@ async function makeStack() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "live-app",
-    rootElement: null,
+    root: null,
     options: {
       modelExecutor: executor,
       compiler: fakeCompiler(),

@@ -1,11 +1,13 @@
 /**
- * Module augmentation — adds the state slot to two spec interfaces:
+ * Module augmentation — adds the state slot to three spec interfaces:
  *
  *   1. `HookBridges.state`              → full `StateHarnessProtocol`,
  *                                          for internal bridge plumbing.
  *   2. `SessionHarnessProtocol.state`   → curated user-facing handle,
  *                                          exposed at the top of every
  *                                          session.
+ *   3. `ToolHandlerCtxExtensions.state` → `HandlerState`, a tool
+ *                                          handler's `ctx.state`.
  *
  * Per ADR 27 (modular built-ins): each harness package augments the
  * spec's empty seeds with its own slot.
@@ -19,6 +21,7 @@ import { registerNamespaceSlot } from "@agentick/runtime";
 import { omitUndefined } from "@agentick/utils";
 import type { StateHarnessProtocol } from "@agentick/spec";
 import type { StateHandle } from "./handle.js";
+import type { HandlerState } from "./handler-state.js";
 import { createStateStore, type StateDefinition } from "./store.js";
 
 declare module "@agentick/spec" {
@@ -33,6 +36,11 @@ declare module "@agentick/spec" {
    */
   interface NamespaceSlots {
     readonly state?: StateDefinition;
+  }
+
+  interface ToolHandlerCtxExtensions {
+    /** The session's state store. Absent where no session backs the dispatch (the MCP server). */
+    readonly state?: HandlerState;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

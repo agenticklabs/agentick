@@ -76,7 +76,7 @@ async function reservePort(): Promise<number> {
 /** Minimal app deps — these suites exercise the wire, not the agent loop. */
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -111,7 +111,7 @@ async function standServer(port = 0, options: { authorizer?: Authorizer } = {}):
   await gateway.listen();
   const app = await gateway.createApp({
     appId: APP_ID,
-    rootElement: {} as unknown,
+    root: {} as unknown,
     options: makeAppOptions() as never,
   });
   const httpServer: HttpServer = createServer();

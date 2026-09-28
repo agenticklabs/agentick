@@ -34,6 +34,7 @@ export * from "./compiler.js";
 export * from "./hook-bridges.js";
 export * from "./namespace-slots.js";
 export * from "./render-context.js";
+export * from "./agent-context.js";
 export * from "./tool-executor.js";
 export * from "./executor.js";
 export * from "./loop-executor.js";

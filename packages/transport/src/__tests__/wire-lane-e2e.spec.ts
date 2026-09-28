@@ -26,7 +26,7 @@ import { claims, createGateway, staticGrants, type GatewayHarness } from "@agent
 
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,

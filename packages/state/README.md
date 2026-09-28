@@ -57,11 +57,12 @@ session.state.list(); // readonly StateListEntry[] — [{ key, value }, …]
 const off = session.state.subscribe("draft.revisions", () => rerender());
 session.state.subscribeAll(() => refreshDashboard());
 
+await session.state.update({ key: "draft.revisions", fn: (n) => (n as number) + 1 });
 await session.state.delete({ key: "draft.revisions" }); // fires the subscriber too
 off();
 ```
 
-Both verbs are inbox-addressable at `state:{scopeId}` — `state:set` and `state:delete` — so a message from outside the process runs the identical operation an in-process call would.
+`set` and `delete` are inbox-addressable at `state:{scopeId}` — `state:set` and `state:delete` — so a message from outside the process runs the identical operation an in-process call would. `state:update` carries a function, so it is in-process only.
 
 > [!IMPORTANT]
 > `get` cannot distinguish "absent" from "present, holding `undefined`" — like `Map.get`. Presence is a `has()` question, and `has()` is a key-membership check all the way down to the stored cell. An `undefined`-valued key survives write-through and `hydrate()` as a _present_ key.
@@ -90,6 +91,40 @@ function SearchStatus() {
 ```
 
 Two components reading the same key share one cell for the same reason — write in one, the other re-renders.
+
+## Tool handlers write through `ctx.state`
+
+A tool handler reaches the same cells through `ctx.state`, so what it writes is what the next step renders. `update` reads and writes in one step inside the operation, so parallel tool calls updating one key all land — a `get` followed by a `set` would lose one of them.
+
+```tsx
+import { createTool, Section } from "@agentick/compiler-react";
+import { useSessionState } from "@agentick/state/react";
+import { z } from "zod";
+
+const AddTodo = createTool({
+  name: "add_todo",
+  description: "Add a todo",
+  inputSchema: z.object({ title: z.string() }),
+  handler: async ({ title }, { ctx }) => {
+    await ctx.state!.update<string[]>("todos", (todos = []) => [...todos, title]);
+    return "added";
+  },
+});
+
+function Todos() {
+  const [todos] = useSessionState<string[]>("todos", []);
+  return <Section id="todos">Open: {todos.join(", ")}</Section>;
+}
+```
+
+| Method            | Returns                                                     |
+| ----------------- | ----------------------------------------------------------- |
+| `get<T>(key)`     | `T \| undefined`                                            |
+| `set(key, value)` | `Promise<void>` — journaled write                           |
+| `update(key, fn)` | `Promise<void>` — `fn(current)`, read and write in one step |
+| `delete(key)`     | `Promise<void>` — journaled removal                         |
+
+`ctx.state` is optional on the handler ctx: an MCP-server dispatch has no session behind it. Under `createApp` it is always present.
 
 ## Durable values
 
@@ -139,16 +174,17 @@ state.close();
 
 ### `@agentick/state`
 
-| Export                                   | Purpose                                                    |
-| ---------------------------------------- | ---------------------------------------------------------- |
-| `withState(options?)`                    | Session extension: `initial` seed entries, `store` backing |
-| `StateHarness` / `StateHarnessOptions`   | The implementation, for direct construction                |
-| `createStateStore()`                     | The bundled in-memory value store                          |
-| `StateHandle` (type)                     | What `session.state` exposes                               |
-| `StateEntry` / `StateStoreQuery` (types) | The stored `{ scope, key, value }` cell and its query      |
-| `StateStore` (type) / `stateStoreKey()`  | The `Store` seam at state's parameterization, and its key  |
-| `StateDefinition` (type)                 | The `createApp({ state })` slot — durability, nothing else |
-| `stateScope(sessionId)`                  | The store partition a session's state occupies             |
+| Export                                                | Purpose                                                    |
+| ----------------------------------------------------- | ---------------------------------------------------------- |
+| `withState(options?)`                                 | Session extension: `initial` seed entries, `store` backing |
+| `StateHarness` / `StateHarnessOptions`                | The implementation, for direct construction                |
+| `createStateStore()`                                  | The bundled in-memory value store                          |
+| `StateHandle` (type)                                  | What `session.state` exposes                               |
+| `HandlerState` (type) / `createHandlerState(resolve)` | A tool handler's `ctx.state`, over a `StateHandle`         |
+| `StateEntry` / `StateStoreQuery` (types)              | The stored `{ scope, key, value }` cell and its query      |
+| `StateStore` (type) / `stateStoreKey()`               | The `Store` seam at state's parameterization, and its key  |
+| `StateDefinition` (type)                              | The `createApp({ state })` slot — durability, nothing else |
+| `stateScope(sessionId)`                               | The store partition a session's state occupies             |
 
 ### `session.state`
 
@@ -159,6 +195,7 @@ state.close();
 | `list()`              | `readonly StateListEntry[]` — `{ key, value }`   |
 | `set({ key, value })` | `Promise<void>` — journaled write                |
 | `delete({ key })`     | `Promise<void>` — journaled removal              |
+| `update({ key, fn })` | `Promise<void>` — `fn(current)` in one step      |
 | `subscribe(key, fn)`  | Fires when that key changes, deletes included    |
 | `subscribeAll(fn)`    | Fires on any entry change                        |
 
@@ -207,6 +244,8 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 - `src/__tests__/store-backing.spec.ts` — every `set` / `delete` / `seed` reaching the store, upsert on re-set, `hydrate()` replacing the read cache and pinging subscribers without emitting deltas, a sibling scope's cells staying invisible, cells set on one harness reading back on a second sharing the store, `persist()` surfacing a failed store write, the construction seed upserting over a hydrated cell rather than wiping it, and the `undefined`-value round-trip staying a present key.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update on `set`, remove on `delete`, nothing for a no-op delete, the presence-based discriminator (`set(undefined)` then `set(value)` reads as add then update), unsubscribe, and multiple projections on one stream.
 - `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` seeding on first render, not overwriting an existing value on remount, surviving unmount → remount, and re-rendering on an external `set`.
+- The conformance suite's update section — `update` writing `fn(current)`, receiving `undefined` for an absent key, and ten concurrent updates on one key all landing.
+- `packages/app/src/__tests__/handler-state.spec.tsx` — at `createApp`: a handler's `ctx.state.update` visible to the next step's `useSessionState`, two parallel tool calls updating one key both landing, and `session.state` reading what a handler wrote.
 - `src/client/__tests__/state-handle.spec.ts` + `session-state.spec.ts` — the eager `state/list` poll seeding `list()`/`get()`, each verb's request shape, fire-and-refetch after a mutation, `refresh()` resolving the fresh snapshot, the zero-arg `subscribe` contract, and `session.state` self-assembling on the client session handle.
 - `src/conformance.ts` — `runStateHarnessConformance`: the protocol battery, including `list()` returning `{ key, value }` entries.
 - [@agentick/transport-in-process](../transport-in-process) `src/__tests__/wire-reads-e2e.spec.ts` — `state/get`, `state/list`, and `state/set` round-tripping the real gateway and dynamic lane, enumerating via `commands/list`, with deny-by-default preserved.

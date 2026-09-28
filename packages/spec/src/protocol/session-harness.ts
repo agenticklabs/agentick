@@ -1346,8 +1346,9 @@ export interface SpawnInput<P = unknown> {
   /**
    * Child agent root. Defaults to the parent session's own agent root
    * (a same-image child). Opaque to the session boundary — forwarded to
-   * the bound compiler at mount time. Same type contract as
-   * `AppHarnessOptions.rootElement`.
+   * the bound compiler at mount time, whose mount throws `UnsupportedRoot`
+   * for a root it cannot render. Same type contract as
+   * `AppHarnessOptions.root`.
    */
   readonly agent?: unknown;
   /**

@@ -46,6 +46,8 @@
 import type { ReactNode } from "react";
 import React from "react";
 import {
+  applyFormatters,
+  assembleAgentContext,
   collect,
   createBuiltInRegistry,
   createContainer,
@@ -54,6 +56,7 @@ import {
   type ContributorRegistry,
 } from "@agentick/compiler";
 import type {
+  AgentContext,
   FormatterRef,
   HookBridges,
   LoopBridge,
@@ -64,14 +67,13 @@ import type {
 import { RenderFailed } from "@agentick/spec";
 import {
   builtInFormatters,
-  declaredFormatterResolver,
   formatTree,
   markdownFormatter,
-  resolveFormatterRef,
   type DefinedFormatter,
 } from "@agentick/formatters";
 import { isThenable, omitUndefined } from "@agentick/utils";
 
+import { AgentContextContext } from "./react/agent-context-context.js";
 import { BridgeContext } from "./react/bridge-context.js";
 import { createCompiler } from "./react/compiler.js";
 
@@ -204,6 +206,7 @@ async function compileInternal(
     loop: stubLoopBridge(),
     session: stubSessionBridge(mountId),
   } as unknown as HookBridges;
+  const ctx = assembleAgentContext(bridges, {});
 
   let renderError: unknown = null;
   const compiler = createCompiler({
@@ -224,7 +227,7 @@ async function compileInternal(
   try {
     for (iterations = 0; iterations < maxIterations; iterations++) {
       renderError = null;
-      renderOnce(compiler, root, bridges, element);
+      renderOnce(compiler, root, bridges, ctx, element);
 
       const pending = dataBridge.pending();
 
@@ -278,7 +281,14 @@ async function compileInternal(
     }
 
     return {
-      tree: applyFormatters(collected.tree, rootScope.formatters.default, pinned),
+      // Silent about an unresolvable ref: a template has no formatter registry
+      // to configure, and markdown is the documented answer to a miss.
+      tree: applyFormatters(collected.tree, {
+        formatters: builtInFormatters(),
+        defaultFormatterId: markdownFormatter.__identity.id,
+        fallback: rootScope.formatters.default,
+        ...omitUndefined({ pinned }),
+      }),
       diagnostics,
       iterations: hitMax ? maxIterations : iterations + 1,
     };
@@ -291,55 +301,18 @@ async function compileInternal(
   }
 }
 
-/**
- * The formatter pass, standalone: replace each entry's content with the
- * formatter-flattened version, resolving per-entry `renderedWith` against the
- * built-in registry. `pinned` forces one formatter over every entry.
- *
- * The same pass `CompilerHarness.renderTree` runs — deliberately, because the
- * two are the only ways to get a `RenderedTree` out of JSX and an adopter
- * should not have to know which one produced theirs. Unlike the harness's
- * copy this one is silent about an unresolvable ref: `compileTemplate` has no
- * formatter registry to configure, so a miss is the caller's `defaultFormatter`
- * naming something the built-ins do not carry, and markdown is the documented
- * answer to that rather than a warning.
- */
-function applyFormatters(
-  tree: RenderedTree,
-  fallback: FormatterRef,
-  pinned: DefinedFormatter | undefined,
-): RenderedTree {
-  const registry = builtInFormatters();
-  const resolve = (ref: FormatterRef): DefinedFormatter =>
-    pinned ?? resolveFormatterRef(registry, ref, markdownFormatter).formatter;
-  // Threaded into the formatter so a section that declared its own dialect is
-  // lowered in it (ADR 94 §islands). Withheld under `pinned`: pinning means
-  // one dialect renders everything, and honouring an island would defeat the
-  // caller who asked for exactly one format.
-  const islands = pinned ? undefined : declaredFormatterResolver(registry);
-
-  const entries = tree.context.entries.map((entry) => ({
-    ...entry,
-    content: resolve(entry.renderedWith ?? fallback)(entry.content, islands),
-  }));
-  const content =
-    tree.content && tree.content.length > 0
-      ? resolve(tree.renderedWith ?? fallback)(tree.content, islands)
-      : tree.content;
-  return {
-    ...tree,
-    context: { ...tree.context, entries },
-    ...omitUndefined({ content }),
-  };
-}
-
 function renderOnce(
   compiler: ReturnType<typeof createCompiler>,
   root: ReturnType<ReturnType<typeof createCompiler>["createRoot"]>,
   bridges: HookBridges,
+  ctx: AgentContext,
   element: ReactNode,
 ): void {
-  const wrapped = React.createElement(BridgeContext.Provider, { value: bridges }, element);
+  const wrapped = React.createElement(
+    BridgeContext.Provider,
+    { value: bridges },
+    React.createElement(AgentContextContext.Provider, { value: ctx }, element),
+  );
   try {
     compiler.render(wrapped, root);
   } catch (err) {

@@ -81,7 +81,7 @@ describe("connector — streaming", () => {
     gateways.push(gateway);
     await gateway.listen();
     await gateway.createApp({
-      rootElement: React.createElement(Agent),
+      root: React.createElement(Agent),
       options: {
         modelExecutor: makeExec([blocks.text("the answer is 42")]),
         compiler: reactCompiler(),
@@ -128,7 +128,7 @@ describe("connector — streaming", () => {
     gateways.push(gateway);
     await gateway.listen();
     await gateway.createApp({
-      rootElement: React.createElement(Agent),
+      root: React.createElement(Agent),
       options: {
         modelExecutor: makeExec([blocks.text("ack")]),
         compiler: reactCompiler(),

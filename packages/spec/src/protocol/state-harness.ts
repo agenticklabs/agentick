@@ -40,6 +40,15 @@ export interface StateDeleteInput {
 }
 
 /**
+ * Read-modify-write on one key. `fn` makes this an in-process-only command
+ * (`exposure: "internal"`): a function does not cross the wire.
+ */
+export interface StateUpdateInput {
+  readonly key: string;
+  readonly fn: (current: unknown) => unknown;
+}
+
+/**
  * One row of {@link StateHarnessProtocol.list} — a `{ key, value }` entry, the
  * same projection depth as the sibling collection handles (knobs descriptors,
  * skills records). `list()` returns entries, not bare keys, so a caller (and the
@@ -82,6 +91,12 @@ export interface StateFx extends HarnessFx {
 
   /** Delete a key. Same Operation contract as {@link set}. */
   delete(input: StateDeleteInput): Effect.Effect<void, SubstrateError, never>;
+
+  /**
+   * Read the current value and write `fn(current)` in one synchronous step
+   * inside the op body, so concurrent updates to one key all land.
+   */
+  update(input: StateUpdateInput): Effect.Effect<void, SubstrateError, never>;
 }
 
 // ============================================================================
@@ -116,7 +131,7 @@ export interface StateHarnessProtocol extends HarnessEdge<StateFx> {
 
   // ─────────── Async surface (Operations) ───────────
   //
-  // BOTH faces come from `HarnessEdge<StateFx>`: `set` / `delete` as the
+  // BOTH faces come from `HarnessEdge<StateFx>`: `set` / `delete` / `update` as the
   // Promise facade, and `fx` as the Effect-canonical twin. An in-process
   // caller composes `state.fx.set(...)` and stays in the calling fiber, so the
   // op carries the ambient tick; only the adopter edge takes the Promise face.

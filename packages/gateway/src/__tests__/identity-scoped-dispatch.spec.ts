@@ -64,7 +64,7 @@ async function mkGateway() {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "classifier",
-    rootElement: NULL_ROOT,
+    root: NULL_ROOT,
     options: mkAppOptions(),
   });
   return { gateway, app };
@@ -130,7 +130,7 @@ describe("gateway.as(identity) — the wire mechanism without the framing", () =
     const gateway = await createGateway({ authorizer: staticGrants({ grants: {} }) });
     await gateway.createApp({
       appId: "classifier",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions(),
     });
 
@@ -150,7 +150,7 @@ describe("gateway.as(identity) — the wire mechanism without the framing", () =
     const gateway = await createGateway();
     await gateway.createApp({
       appId: "classifier",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions(),
     });
     const session = await gateway.as(IDENTITY).app("classifier")!.createSession();

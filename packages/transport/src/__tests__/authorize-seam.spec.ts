@@ -48,7 +48,7 @@ const probeExt: WireExtension = defineWireExtension({
 /** Minimal AppHarness construction stub (no real React / model needed). */
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -125,7 +125,7 @@ describe("authorizeDispatch — the fine contextual auth layer (ADR 84 §5)", ()
     const gw = await createGateway({ authorizer: claims(), wireExtensions: [probeExt] });
     await gw.listen();
     const app = await gw.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     // A session with a structural ceiling: callers MUST hold `kyc:verified`.

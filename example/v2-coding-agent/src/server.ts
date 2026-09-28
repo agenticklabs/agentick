@@ -36,7 +36,7 @@ export async function startCodingServer(workspaceDir: string): Promise<CodingSer
 
   const app = await gateway.createApp({
     appId: "coding",
-    rootElement: React.createElement(CodingAgent),
+    root: React.createElement(CodingAgent),
     options: {
       model: aisdk(openai("gpt-4o-mini")),
       compiler: reactCompiler(),

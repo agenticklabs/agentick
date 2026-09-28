@@ -55,7 +55,7 @@ describe("residency hooks through the gateway door + wire send", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "residency-repro",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: {
         compiler: new CompilerHarness("r-residency", journal, bus, inbox),
         modelExecutor: executor,
@@ -131,7 +131,7 @@ describe("residency hooks through the gateway door + wire send", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "sweep-live",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: {
         compiler: new CompilerHarness("r-sweep-live", journal, bus, inbox),
         modelExecutor: executor,
@@ -177,7 +177,7 @@ describe("residency hooks through the gateway door + wire send", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "shutdown-cascade",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: {
         compiler: new CompilerHarness("r-shutdown", journal, bus, inbox),
         modelExecutor: executor,

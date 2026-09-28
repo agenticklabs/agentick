@@ -179,7 +179,7 @@ describe("app/list_sessions — the page and its shape", () => {
   it("lists newest-first and projects the record's descriptive slots", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     await app.createSession({
       sessionId: "older",
@@ -213,7 +213,7 @@ describe("app/list_sessions — the page and its shape", () => {
   it("answers an app with no sessions with an empty page and no cursor", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     expect(await listApp(gateway, app.id, {})).toEqual({ sessions: [] });
 
@@ -225,7 +225,7 @@ describe("app/list_sessions — the keyset walk", () => {
   it("walks three pages without duplicates while rows move underneath it", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     // Oldest → newest, so the list reads s5, s4, s3, s2, s1, s0.
     await seed(app, ["s0", "s1", "s2", "s3", "s4", "s5"]);
@@ -278,7 +278,7 @@ describe("app/list_sessions — the keyset walk", () => {
     // rows. Asserted as a set, since the ordering WITHIN the tie is the id's.
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     await app.createSession({ sessionId: "a", eager: true });
     await app.createSession({ sessionId: "b", eager: true });
@@ -302,7 +302,7 @@ describe("app/list_sessions — the keyset walk", () => {
     // error; page one is a walk it can finish. Same contract as `paginate()`.
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     await seed(app, ["x", "y"]);
 
     const page = await listApp(gateway, app.id, { cursor: "not-a-cursor" });
@@ -318,7 +318,7 @@ describe("app/list_sessions — principal scoping", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     await seed(app, ["a-1", "a-2"], "userA");
     await seed(app, ["b-1"], "userB");
@@ -339,7 +339,7 @@ describe("app/list_sessions — principal scoping", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     // Interleaved by recency: b3 b2 b1 alternate with a3 a2 a1, so a page cut
     // BEFORE the ownership filter would hand userA one row instead of two.
@@ -433,7 +433,7 @@ describe("gateway/list_sessions — the index seam", () => {
     await gateway.listen();
     // A real app with a real session, which the index knows nothing about. If the
     // gateway were still merging the apps' stores, this row would appear.
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     await app.createSession({ sessionId: "not-in-the-index", eager: true });
 
     const page1 = await listGateway(gateway, { limit: 2 });
@@ -482,8 +482,8 @@ describe("gateway/list_sessions — the index seam", () => {
     // caller cannot tell which mode answered — only the cost differs.
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const first = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
-    const second = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     await seed(first, ["from-first"]);
     await seed(second, ["from-second"]);
 
@@ -560,7 +560,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: { ...mkAppOptions(), sessions: { store } },
     });
     await seed(app, ["s0", "s1", "s2"]);
@@ -586,7 +586,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: { ...mkAppOptions(), sessions: { store: new SnapshotOnlyStore() } },
     });
     await seed(app, ["s0", "s1", "s2"]);
@@ -609,7 +609,7 @@ describe("app/list_sessions — the store's cursor, and the fallback when it has
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: { ...mkAppOptions(), sessions: { store } },
     });
     for (const [id, kind] of [
@@ -638,8 +638,8 @@ describe("gateway/list_sessions — the cross-app union", () => {
   it("merges two apps into one recency order and names the app on every row", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const first = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
-    const second = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     // Created alternately, so a handler that concatenated per-app lists instead
     // of merging them fails here.
@@ -658,8 +658,8 @@ describe("gateway/list_sessions — the cross-app union", () => {
   it("pages the union with ONE cursor that crosses the app boundary", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const first = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
-    const second = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     await seed(first, ["one"]);
     await seed(second, ["two"]);
@@ -682,8 +682,8 @@ describe("gateway/list_sessions — the cross-app union", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const first = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
-    const second = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     // The verb names no session, so the dispatch gate's same-principal target
     // rule has nothing to resolve — the handler's filter is the whole defense.
@@ -704,8 +704,8 @@ describe("gateway/list_sessions — the cross-app union", () => {
   it("answers a gateway whose apps hold no sessions with an empty page", async () => {
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
-    await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     expect(await listGateway(gateway, {})).toEqual({ sessions: [] });
 
@@ -721,7 +721,7 @@ describe("gateway/list_sessions — the cross-app union", () => {
     // is every bit a conversation.
     const gateway = await createGateway({ authorizer: ownerOnly() });
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     await app.createSession({ sessionId: "conversation", eager: true });
     await apart();

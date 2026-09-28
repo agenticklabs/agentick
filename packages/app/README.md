@@ -29,18 +29,21 @@ await app.closeApp();
 
 `createApp` is async because the substrate's inbox registrations must be complete before the first command — awaiting it is the guarantee that `app.createSession()` on the next line cannot race.
 
-The `/react` subpath defaults `compiler` to the JSX compiler. Bring your own and import from `@agentick/app` instead:
+The `/react` subpath takes an element root and defaults `compiler` to the JSX compiler; `createApp(Agent)` (a component, not `<Agent />`) is a type error. `@agentick/app` takes a function root and defaults to `functionCompiler()` from `@agentick/compiler`:
 
 ```ts
 import { createApp } from "@agentick/app";
-import type { CompilerFactory } from "@agentick/spec";
+import { messages, system } from "@agentick/compiler";
 
-declare const myCompiler: CompilerFactory;
-
-const app = await createApp(rootElement, { model, compiler: myCompiler });
+const app = await createApp(
+  (ctx) => [system("You are terse."), messages(ctx.bridges.timeline.read().entries)],
+  { model },
+);
 ```
 
-`rootElement` is opaque to the app — the bound compiler owns its type.
+The root runs before every model call with that step's `ctx` (session, model, context info, tools, bridges). Name another compiler and its root type governs `root` and `agents`: `createApp(root, { model, compiler: myCompiler })`. A root the compiler cannot mount fails at mount with `UnsupportedRoot`.
+
+Compiler diagnostics at `warning` and above go to `console.warn` once per session per (code, key), except when `NODE_ENV === "production"`. Pass `onDiagnostic` to receive them instead.
 
 ## One execution, nothing persists — `run()`
 
@@ -645,8 +648,8 @@ await app.closeApp(); // closes the cluster too
 
 | Export                                           | Purpose                                                  |
 | ------------------------------------------------ | -------------------------------------------------------- |
-| `createApp(rootElement, options)`                | Construct an app; resolves once the substrate is ready   |
-| `run(rootElement, options)`                      | One execution, nothing persists; awaitable and iterable  |
+| `createApp(root, options)`                       | Construct an app; resolves once the substrate is ready   |
+| `run(root, options)`                             | One execution, nothing persists; awaitable and iterable  |
 | `createTelemetry(options, ...sinks)`             | Build a telemetry setting from standard OTel instruments |
 | `AppHarness`                                     | The implementation, for direct construction              |
 | `builtinWireExtensions`                          | The bundled wire methods, for a hand-assembled gateway   |

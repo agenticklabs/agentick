@@ -102,12 +102,12 @@ describe("Gateway telemetry (ADR 78) — two apps share one MeterProvider withou
     // The SECOND createApp would crash on a re-bind without the shared-meter fix.
     const a = await gateway.createApp({
       appId: "a",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions("ernesto"),
     });
     const b = await gateway.createApp({
       appId: "b",
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions("ask"),
     });
 

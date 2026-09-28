@@ -65,7 +65,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     const gateway = await createGateway();
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions({ title: "Ernesto", description: "Knowify's assistant" }),
     });
 
@@ -84,7 +84,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     const gateway = await createGateway();
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions({ title: "Ernesto" }),
     });
 
@@ -103,7 +103,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     // sentinel, and an app that never faces a person needs no title at all.
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
 
     const info = await fakeWireCaller({ apps: [app] }).call<AppInfo>("gateway/get_app", {
       appId: app.id,
@@ -120,7 +120,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
     const gateway = await createGateway();
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions({ title: "Ernesto" }),
     });
     const session = await app.createSession({
@@ -158,7 +158,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
     const gateway = await createGateway();
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: mkAppOptions({ title: "Ernesto" }),
     });
     const source = await app.createSession({ title: "a real conversation", eager: true });
@@ -222,7 +222,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
   it("omits them for a thread that has none", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ rootElement: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
     const session = await app.createSession({ eager: true });
 
     const entry = await fakeWireCaller({ apps: [app] }).call<SessionEntry>("app/get_session", {

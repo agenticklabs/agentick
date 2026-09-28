@@ -67,7 +67,7 @@ async function makeStack(sessionId: string, initialKnobs?: Readonly<Record<strin
   await gateway.listen();
   const app = await gateway.createApp({
     appId: `first-frame-app-${sessionId}`,
-    rootElement: null,
+    root: null,
     options: { compiler: fakeCompiler() },
   });
   const session = await app.createSession({

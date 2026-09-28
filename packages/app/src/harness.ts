@@ -85,6 +85,8 @@ import {
   createDelegation,
   type SessionHarnessOptions,
 } from "@agentick/session";
+import { createHandlerState } from "@agentick/state";
+import { compilerDiagnosticSink, type DiagnosticListener } from "./compiler-diagnostics.js";
 import type {
   InstallerInterceptors,
   CursorPage,
@@ -336,7 +338,7 @@ export interface SessionNodeContext {
   readonly metadata: Readonly<Record<string, unknown>>;
 }
 
-export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
+export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSlots {
   /** Stable app id; defaults to `app:${generateId()}`. */
   readonly appId?: string;
   /**
@@ -357,12 +359,10 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
   /** One line on what this app is, for a picker or a catalog. */
   readonly description?: string;
   /**
-   * Root agent element passed to every session's compiler mount.
-   * Opaque to the app — the compiler impl owns the type contract.
-   * For React this is a `React.ReactNode`; for an Angular compiler
-   * it'd be the framework's root component reference.
+   * The agent root every session's compiler mounts: a function root under
+   * the function compiler, an element under the React compiler.
    */
-  readonly rootElement: unknown;
+  readonly root: R;
   /**
    * The model to call — a `LanguageModelAdapter` from any provider
    * package (`openai("gpt-4o")`, `anthropic(...)`,
@@ -479,7 +479,12 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    * For the React default, use `createApp` from `@agentick/app/react`
    * which defaults `compiler: reactCompiler()` automatically.
    */
-  readonly compiler: CompilerProtocol | CompilerFactory;
+  readonly compiler: CompilerProtocol | CompilerFactory<R>;
+  /**
+   * Receives compiler diagnostics at `warning` and above, once per session per
+   * (code, key). Replaces the default sink, `console.warn` outside production.
+   */
+  readonly onDiagnostic?: DiagnosticListener;
 
   /**
    * Loop executor slot. Accepts:
@@ -715,7 +720,7 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    * (`ctx.delegation.spawn({ agent: "extractor" })`). Absent or unnamed, a
    * spawned worker is a fresh instance of the session's own agent.
    */
-  readonly agents?: Readonly<Record<string, unknown>>;
+  readonly agents?: Readonly<Record<string, R>>;
 
   // ────────── Substrate slots ──────────
 
@@ -973,7 +978,7 @@ interface SessionBuildOverrides {
 // AppHarness
 // ============================================================================
 
-export class AppHarness<P = unknown>
+export class AppHarness<P = unknown, R = unknown>
   extends BaseHarness<"app">
   implements AppHarnessProtocol<P>, SpawnContext<P>
 {
@@ -986,8 +991,9 @@ export class AppHarness<P = unknown>
   /** @see AppHarnessOptions.description */
   readonly description: string | undefined;
 
-  private readonly rootElement: unknown;
-  private readonly agents: Readonly<Record<string, unknown>> | undefined;
+  private readonly root: R;
+  private readonly agents: Readonly<Record<string, R>> | undefined;
+  private readonly diagnosticSink: ReturnType<typeof compilerDiagnosticSink>;
   /**
    * The app-default model-executor, or `undefined` for a model-less app (no
    * `model` / `modelExecutor` at construction). Model-less apps are legal —
@@ -1278,7 +1284,7 @@ export class AppHarness<P = unknown>
   /** Pending install promise resolved once all app-targeted extensions complete `install()`. */
   private readonly extensionsReady: Promise<void>;
 
-  constructor(options: AppHarnessOptions<P>) {
+  constructor(options: AppHarnessOptions<P, R>) {
     const appId = options.appId ?? `app:${generateId()}`;
 
     // Substrate slot resolution is owned by BaseHarness (ADR 31). The
@@ -1328,6 +1334,8 @@ export class AppHarness<P = unknown>
     // every transform (and ahead of any narrower guard, since the sort is stable
     // and the app layer seeds a child's inherited layer first).
     for (const bag of interceptorLayers(options.guards)) this.guard(bag);
+    this.diagnosticSink = compilerDiagnosticSink(options.onDiagnostic);
+    this.onClose(this.diagnosticSink.listen(this.bus));
     // Local aliases for convenience in the rest of the constructor.
     const journal = this.journal;
     const bus = this.bus;
@@ -1347,7 +1355,7 @@ export class AppHarness<P = unknown>
       this.onClose(() => owned.close());
     }
 
-    this.rootElement = options.rootElement;
+    this.root = options.root;
     this.agents = options.agents;
     // Model/executor slots (ADR 52): `model` takes an adapter — the
     // app wraps it in the ONE LanguageModelExecutor on the app's
@@ -1947,9 +1955,11 @@ export class AppHarness<P = unknown>
 
   // ──────── AppHarnessProtocol ────────
 
-  createSession(input: CreateSessionInput<P> = {}): Promise<SessionHarnessProtocol<P>> {
+  createSession(
+    input: CreateSessionInput<P> & { readonly root?: R } = {},
+  ): Promise<SessionHarnessProtocol<P>> {
     // ADR 51 classification: createSession/runOnce inputs may carry a
-    // JSX rootElement + live extension objects — in-process-only by
+    // live root + live extension objects — in-process-only by
     // doctrine (§1.2). The wire reaches these via the app/* porcelain
     // methods. close-app is serializable (no input) and is a declared-
     // command candidate; its exposure is a verb-matrix decision
@@ -2995,6 +3005,9 @@ export class AppHarness<P = unknown>
         metadata: () => this.registry.get(sessionId)?.metadata,
       }),
     );
+    // F-12 — `ctx.state`: the session's state store, resolved at dispatch because
+    // the harness is born inside `buildSessionBridges`, after this executor.
+    ctxExtensionEntries.state = createHandlerState(() => this.getSession(sessionId)?.state);
     const ctxExtensions: Readonly<Record<string, unknown>> | undefined =
       Object.keys(ctxExtensionEntries).length > 0 ? ctxExtensionEntries : undefined;
 
@@ -3060,8 +3073,8 @@ export class AppHarness<P = unknown>
       ...this.sessionDefaults,
       sessionId,
       // Agent cascade: spawn-supplied (overrides.agent) > per-call
-      // input.rootElement > app's rootElement.
-      agent: overrides.agent ?? input.rootElement ?? this.rootElement,
+      // input.root > the app's root.
+      agent: overrides.agent ?? input.root ?? this.root,
       compiler: this.compiler,
       loop: this.loop,
       modelExecutor: this.modelExecutor,
@@ -3989,6 +4002,7 @@ export class AppHarness<P = unknown>
     }
     if (mode === "shutdown") await this.checkpointForShutdown(entry);
     this.registry.delete(sessionId);
+    this.diagnosticSink.forget(sessionId);
 
     // The teardown that actually RELEASES the inbox addresses (session.close →
     // BaseHarness unregister). Published on `disposing` — with no await between
@@ -4210,7 +4224,7 @@ function isCompilerInstance(v: unknown): v is CompilerProtocol {
 }
 
 function resolveCompiler(
-  slot: CompilerProtocol | CompilerFactory | undefined,
+  slot: CompilerProtocol | CompilerFactory<unknown> | undefined,
   scopeId: string,
   journal: OperationJournal,
   bus: EventBus,

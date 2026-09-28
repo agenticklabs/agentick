@@ -22,7 +22,7 @@ import { websocketServer } from "../server/index.js";
 
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -98,7 +98,7 @@ describe("WebSocket transport — end-to-end with real GatewayHarness", () => {
   it("gateway.listApps reflects server-side createApp", async () => {
     await gateway.createApp({
       appId: "app-x",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
 
@@ -129,12 +129,12 @@ describe("WebSocket transport — end-to-end with real GatewayHarness", () => {
   it("multiple in-flight RPCs multiplex on one connection", async () => {
     await gateway.createApp({
       appId: "app-a",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await gateway.createApp({
       appId: "app-b",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
 

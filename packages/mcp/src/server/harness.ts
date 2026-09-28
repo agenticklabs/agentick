@@ -896,9 +896,6 @@ export class McpServerHarness
           // Absent (the admission ctx, minted before the crossing declares
           // itself) ⇒ a signal that never aborts.
           signal: overrides?.signal ?? NEVER_ABORTS,
-          setState: () => {
-            /* no-op for MCP-server ctx — sessions own this */
-          },
           emit: () => {
             /* no-op for MCP-server ctx — sessions own channel emit */
           },
@@ -1292,9 +1289,6 @@ export class McpServerHarness
         // pre-gate / instructions resolution run before the SDK sees one),
         // so there is no caller cancellation to carry.
         signal: NEVER_ABORTS,
-        setState: () => {
-          /* no-op — no session behind an off-connection crossing */
-        },
         emit: () => {
           /* no-op — no channel behind an off-connection crossing */
         },

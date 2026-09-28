@@ -78,7 +78,7 @@ async function gatewayRig(appIds: readonly string[] = ["solo"]) {
   for (const appId of appIds) {
     await gateway.createApp({
       appId,
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: {
         compiler: new CompilerHarness(`r-${appId}`, journal, bus, inbox),
         modelExecutor: executor,

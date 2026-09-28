@@ -54,7 +54,6 @@ async function fixture(sessionId = "test-session", options: FixtureOptions = {})
   const baseCtx = {
     toolCallId: "tc",
     signal: new AbortController().signal,
-    setState: () => {},
     emit: () => {},
     tasks,
   } as unknown as ToolHandlerCtx;

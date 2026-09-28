@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Elicit } from "@agentick/spec";
 import {
@@ -19,7 +20,7 @@ describe("agentick surface", () => {
         knobs: {},
         state: {},
       });
-    expectTypeOf(build).returns.resolves.toEqualTypeOf<AppHarness<unknown>>();
+    expectTypeOf(build).returns.resolves.toEqualTypeOf<AppHarness<unknown, ReactElement>>();
   });
 
   it("rejects an unknown slot", () => {

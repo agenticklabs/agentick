@@ -24,7 +24,6 @@ export interface FakeToolHandlerCtxOverrides {
   readonly elicitation?: ElicitationHarnessProtocol;
   readonly tasks?: TasksHarnessProtocol;
   readonly metadata?: Readonly<Record<string, unknown>>;
-  readonly setState?: (key: string, value: unknown) => void;
   readonly emit?: ToolHandlerCtx["emit"];
   readonly log?: ToolHandlerCtx["log"];
   readonly progress?: ToolHandlerCtx["progress"];
@@ -75,15 +74,13 @@ const fakeRunner: ToolHandlerCtx["runner"] = {
  * `McpRequestContext` (per ADR 43, that's a type alias of
  * `ToolHandlerCtx & { transport: "mcp"; mcp: McpRequestExtras }`).
  *
- * The `setState` / `emit` defaults are no-ops; override to spy in
- * tests that care.
+ * The `emit` default is a no-op; override to spy in tests that care.
  */
 export function fakeToolHandlerCtx(overrides: FakeToolHandlerCtxOverrides = {}): ToolHandlerCtx {
   const transport = overrides.transport ?? "in-process";
   const base: Omit<ToolHandlerCtx, "mcp"> = {
     toolCallId: overrides.toolCallId ?? "tc:test",
     signal: overrides.signal ?? new AbortController().signal,
-    setState: overrides.setState ?? (() => {}),
     emit: overrides.emit ?? (() => {}),
     // ADR 64 — universal signal slots; no-op defaults (override to spy).
     // `log` is the callable {@link Log} (level methods + `.with`); the default

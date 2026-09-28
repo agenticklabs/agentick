@@ -569,6 +569,7 @@ function noopStateHandle(): StateHandle {
     list: () => [],
     set: async () => {},
     delete: async () => {},
+    update: async () => {},
     subscribe: () => unsubscribe,
     subscribeAll: () => unsubscribe,
   };

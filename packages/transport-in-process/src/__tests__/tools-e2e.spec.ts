@@ -68,7 +68,7 @@ async function makeStack(extraTools: readonly ToolDeclaration[] = []) {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "tools-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   const session = await app.createSession({

@@ -34,7 +34,7 @@ import { spyServerTransport } from "../testing/index.js";
  */
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     // Use a mock executor — real shape doesn't matter for the gateway-level
     // tests; AppHarness must be constructible.
     executor: {
@@ -173,7 +173,7 @@ describe("GatewayHarness — gateway:create-app op (ADR 84 §4)", () => {
     });
     // Caller passes NO appId; the before-hook supplies one.
     const app = await gateway.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     expect(app.id).toBe("tenant-scoped-app");
@@ -191,7 +191,7 @@ describe("GatewayHarness — gateway:create-app op (ADR 84 §4)", () => {
       },
     });
     await expect(
-      gateway.createApp({ rootElement: {} as unknown, options: makeAppOptions() as never }),
+      gateway.createApp({ root: {} as unknown, options: makeAppOptions() as never }),
     ).rejects.toThrow(/tenant not provisioned/);
     // The veto short-circuited the mount body: nothing was registered.
     expect(gateway.apps()).toEqual([]);
@@ -249,7 +249,7 @@ describe("GatewayHarness — app creation and startup", () => {
   it("createApp before listen() mounts the app; listen() afterwards serves it", async () => {
     const gateway = await createGateway();
     const app = await gateway.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await gateway.listen();
@@ -260,17 +260,20 @@ describe("GatewayHarness — app creation and startup", () => {
   it("createApp without a compiler uses the gateway's compiler", async () => {
     const { compiler, ...options } = makeAppOptions();
     const gateway = await createGateway({ compiler });
-    const app = await gateway.createApp({ rootElement: {} as unknown, options: options as never });
+    const app = await gateway.createApp({ root: {} as unknown, options: options as never });
     expect(gateway.app(app.id)).toBe(app);
     await gateway.close();
   });
 
-  it("createApp without a compiler on either side names the React entry", async () => {
+  it("createApp without a compiler on either side mounts with the function compiler", async () => {
     const { compiler: _, ...options } = makeAppOptions();
     const gateway = await createGateway();
-    await expect(
-      gateway.createApp({ appId: "a", rootElement: {} as unknown, options: options as never }),
-    ).rejects.toThrow(/@agentick\/gateway\/react/);
+    const app = await gateway.createApp({
+      appId: "a",
+      root: {} as never,
+      options: options as never,
+    });
+    await expect(app.createSession()).rejects.toThrow(/function compiler mounts/);
     await gateway.close();
   });
 
@@ -303,7 +306,7 @@ describe("GatewayHarness — partial durability (B-19)", () => {
     });
     const created = gateway.createApp({
       appId: "chat",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: { ...makeAppOptions(), timeline: durable } as never,
     });
     await expect(created).rejects.toBeInstanceOf(PartialDurabilityError);
@@ -317,7 +320,7 @@ describe("GatewayHarness — partial durability (B-19)", () => {
       authorizer: ownerOnly(),
     });
     await gateway.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: {
         ...makeAppOptions(),
         timeline: durable,
@@ -332,7 +335,7 @@ describe("GatewayHarness — partial durability (B-19)", () => {
     const gateway = await createGateway();
     expect(gateway.ownerRecordsComplete).toBe(true);
     await gateway.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: { ...makeAppOptions(), timeline: durable } as never,
     });
     expect(gateway.ownerRecordsComplete).toBe(false);
@@ -370,7 +373,7 @@ describe("GatewayHarness — createApp", () => {
     const gateway = await createGateway();
     await gateway.listen();
     const app = await gateway.createApp({
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     expect(app.id).toMatch(/^app:/);
@@ -384,7 +387,7 @@ describe("GatewayHarness — createApp", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "my-app",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     expect(app.id).toBe("my-app");
@@ -397,13 +400,13 @@ describe("GatewayHarness — createApp", () => {
     await gateway.listen();
     await gateway.createApp({
       appId: "dup",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await expect(
       gateway.createApp({
         appId: "dup",
-        rootElement: {} as unknown,
+        root: {} as unknown,
         options: makeAppOptions() as never,
       }),
     ).rejects.toBeInstanceOf(AppAlreadyExistsError);
@@ -438,7 +441,7 @@ describe("GatewayHarness — createApp", () => {
     await new Promise((r) => setImmediate(r));
     const app = await gateway.createApp({
       appId: "observed-app",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
       metadata: { tenant: "alpha" },
     });
@@ -463,12 +466,12 @@ describe("GatewayHarness — close cascade", () => {
     await gateway.listen();
     await gateway.createApp({
       appId: "a",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await gateway.createApp({
       appId: "b",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     expect(gateway.apps()).toHaveLength(2);
@@ -481,7 +484,7 @@ describe("GatewayHarness — close cascade", () => {
     await gateway.close();
     await expect(
       gateway.createApp({
-        rootElement: {} as unknown,
+        root: {} as unknown,
         options: makeAppOptions() as never,
       }),
     ).rejects.toBeInstanceOf(GatewayClosedError);
@@ -495,7 +498,7 @@ describe("GatewayHarness — per-app substrate factory override", () => {
     const localBus = new LocalEventBus();
     const app = await gateway.createApp({
       appId: "tenant-a",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
       bus: localBus, // explicit instance override; factory form covered in app-level tests
     });

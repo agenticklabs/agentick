@@ -9,7 +9,7 @@
  *   Sync surface   — get / has / list / subscribe / subscribeAll.
  *                     Reads the sync {@link View} (the store's read
  *                     cache); no envelopes.
- *   Async surface  — set / delete. Declared commands (ADR 51): each
+ *   Async surface  — set / delete / update. Declared commands (ADR 51): each
  *                     runs through `runOperation` with canonical
  *                     naming; the terminal envelope IS the change-event
  *                     audit; the same verbs are inbox-addressable over
@@ -58,6 +58,7 @@ import type {
   StateListEntry,
   StateFx,
   StateSetInput,
+  StateUpdateInput,
   StoreCtx,
 } from "@agentick/spec";
 import { HandlerError } from "@agentick/spec";
@@ -124,6 +125,7 @@ export class StateHarness
    */
   readonly set: (input: StateSetInput) => Promise<void>;
   readonly delete: (input: StateDeleteInput) => Promise<void>;
+  readonly update: (input: StateUpdateInput) => Promise<void>;
 
   /**
    * The Effect-canonical twin (ADR 77). An in-process caller composes
@@ -184,6 +186,16 @@ export class StateHarness
       handler: (i: StateDeleteInput) =>
         Effect.gen(this, function* () {
           this.applyDelete(i, yield* this.storeCtxEffect());
+        }),
+    });
+
+    this.update = this.command({
+      name: "state:update",
+      exposure: "internal",
+      handler: (i: StateUpdateInput) =>
+        Effect.gen(this, function* () {
+          const ctx = yield* this.storeCtxEffect();
+          this.applySet({ key: i.key, value: i.fn(this.get(i.key)) }, ctx);
         }),
     });
 

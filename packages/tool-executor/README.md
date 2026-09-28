@@ -202,7 +202,7 @@ const handler: ToolHandler = async (input, { ctx, use }) => {
   ctx.task; // "auto" | "ref" | "inline" — resolved task mode for this call
   ctx.sessionId; // work-path identity, derived from the dispatching crossing
   ctx.responseFormat; // the output shape THIS send is bound to, when it carried one
-  ctx.setState("last", input); // readable from a tool's render()
+  await ctx.state?.set("last", input); // the session store useSessionState reads
   ctx.emit({ name: "session:channel:my_channel", payload: input });
 
   // Out-of-band diagnostics + liveness. Each emits ONE bus event, fire-and-forget.

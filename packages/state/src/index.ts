@@ -19,6 +19,7 @@ import "./wire-augment.js";
 
 export { StateHarness, type StateHarnessOptions } from "./harness.js";
 export type { StateHandle } from "./handle.js";
+export { createHandlerState, type HandlerState } from "./handler-state.js";
 export { withState, type WithStateOptions } from "./extension.js";
 export {
   createStateStore,

@@ -58,7 +58,7 @@ async function rig(gatewayImages: ImageModelAdapter) {
   const app = (appId: string, images?: ImageModelAdapter) =>
     gateway.createApp({
       appId,
-      rootElement: NULL_ROOT,
+      root: NULL_ROOT,
       options: {
         compiler: new CompilerHarness(`r-${appId}`, journal, bus, inbox),
         modelExecutor: executor,

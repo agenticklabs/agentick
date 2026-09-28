@@ -38,9 +38,8 @@ export interface WithStateOptions {
 // `resources/src/tools.ts` + `skills/src/tools.ts`. DEFERRED: model-visible
 // session state overlaps knobs (`knob_set`) — whether state gets its own
 // model surface, and how it relates to knobs, is a policy question, so the
-// convention does not launch it as filler. When added: reach the harness
-// through a `ctx.state` slot (NOT `ctx.session`) + augment
-// `ToolHandlerCtxExtensions`.
+// convention does not launch it as filler. When added: reach the store
+// through the handler's `ctx.state` (NOT `ctx.session`).
 export function withState(options: WithStateOptions = {}): SessionExtension {
   return {
     name: "@agentick/state",

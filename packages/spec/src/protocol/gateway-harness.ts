@@ -84,7 +84,7 @@ export interface GatewaySubstrateParent {
  * slots default to Gateway's substrate (fan-in writes, isolated
  * reads — the canonical composition).
  *
- * `rootElement` is required and matches the App-level field of the
+ * `root` is required and matches the App-level field of the
  * same name. `options` is opaque to spec — concrete shape lives in
  * `@agentick/app`'s `AppHarnessOptions<P>`. Spec defines the gateway-
  * level fields (id, metadata, substrate) and routes the rest opaquely.
@@ -95,15 +95,14 @@ export interface CreateAppInput<P = unknown> {
   /** Per-app metadata bag. Surfaces to App-level substrate factories. */
   readonly metadata?: Readonly<Record<string, unknown>>;
   /**
-   * Root agent element passed to every session's compiler mount.
-   * Opaque to spec (avoids a React dep); concrete type contract lives
-   * in `@agentick/app`'s compiler.
+   * Agent root passed to every session's compiler mount. Opaque to spec;
+   * the app's compiler owns the type contract.
    */
-  readonly rootElement: unknown;
+  readonly root: unknown;
   /**
-   * Opaque App-level construction options sans `rootElement` /
+   * Opaque App-level construction options sans `root` /
    * `appId` (supplied at the gateway level). Concrete shape is
-   * `Omit<AppHarnessOptions<P>, "rootElement" | "appId">` from
+   * `Omit<AppHarnessOptions<P>, "root" | "appId">` from
    * `@agentick/app`; spec accepts it as opaque to avoid pulling the
    * App package into spec's dep graph.
    */

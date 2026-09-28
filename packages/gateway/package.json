@@ -74,6 +74,7 @@
   "dependencies": {
     "@agentick/app": "workspace:*",
     "@agentick/cluster": "workspace:*",
+    "@agentick/compiler": "workspace:*",
     "@agentick/connector": "workspace:*",
     "@agentick/credentials": "workspace:*",
     "@agentick/runtime": "workspace:*",

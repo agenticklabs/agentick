@@ -1,6 +1,5 @@
-import { useContext } from "react";
 import type { RenderContext } from "@agentick/spec";
-import { RenderContextContext } from "../render-context-context.js";
+import { useAgentContext } from "./use-agent-context.js";
 
 /** The output shape the current send is bound to. */
 export type BoundResponseFormat = NonNullable<RenderContext["responseFormat"]>;
@@ -19,5 +18,5 @@ export type BoundResponseFormat = NonNullable<RenderContext["responseFormat"]>;
  * Returns `undefined` when the send carried no `responseFormat`.
  */
 export function useResponseFormat(): BoundResponseFormat | undefined {
-  return useContext(RenderContextContext)?.responseFormat;
+  return useAgentContext().responseFormat;
 }

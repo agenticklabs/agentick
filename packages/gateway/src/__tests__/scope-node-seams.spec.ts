@@ -64,7 +64,7 @@ describe("gateway node resolution — the app inherits the tree", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "inherit",
-      rootElement: null,
+      root: null,
       options: stubCompiler(),
     });
     const session = await app.createSession({ principal: "alice" });
@@ -81,7 +81,7 @@ describe("gateway node resolution — the app inherits the tree", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "own-resolver",
-      rootElement: null,
+      root: null,
       options: { ...stubCompiler(), sessionNode: () => ["app-decides"] },
     });
     const session = await app.createSession({ principal: "alice" });
@@ -104,7 +104,7 @@ describe("gateway node resolution — the app inherits the tree", () => {
     await gateway.listen();
     const app = await gateway.createApp({
       appId: "own-bus",
-      rootElement: null,
+      root: null,
       bus: new LocalEventBus(),
       options: stubCompiler(),
     });

@@ -36,6 +36,7 @@ import type {
   StateDeleteInput,
   StateHarnessProtocol,
   StateSetInput,
+  StateUpdateInput,
   TimelineEntry,
   TimelineHarnessProtocol,
   TimelineReplaceProjectionInput,
@@ -266,6 +267,13 @@ export function mockStateHarness(
     fire(key);
   };
 
+  const updateValue = ({ key, fn }: StateUpdateInput): void => {
+    setValue({
+      key,
+      value: fn(values.get(key)),
+    });
+  };
+
   return {
     id: "mock:state",
     ready: Promise.resolve(),
@@ -279,9 +287,11 @@ export function mockStateHarness(
       guard: () => () => {},
       set: (input) => Effect.sync(() => setValue(input)),
       delete: (input) => Effect.sync(() => deleteKey(input)),
+      update: (input) => Effect.sync(() => updateValue(input)),
     },
     set: async (input: StateSetInput) => setValue(input),
     delete: async (input: StateDeleteInput) => deleteKey(input),
+    update: async (input: StateUpdateInput) => updateValue(input),
     seed: (snap: Readonly<Record<string, unknown>>) => {
       for (const [k, v] of Object.entries(snap)) values.set(k, v);
       for (const k of Object.keys(snap)) fire(k);

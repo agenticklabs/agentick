@@ -35,7 +35,7 @@
  * the session — which owns the target + injected `models` registry —
  * resolves `effectiveModelInfo(target, registry)` per render and threads
  * it through the loop into `renderTree({ renderContext })`; the compiler
- * provides it via `RenderContextContext`, and this hook reads it
+ * provides it on the render's `AgentContext`, and this hook reads it
  * synchronously so adaptive-compaction components react to the window
  * WHILE producing the IR. `usedTokens` is a past fact — it rides the async
  * tick-end / execution-end bridge (one-tick-behind is correct).
@@ -50,7 +50,7 @@
  * @see packages/model/src/model-info.ts (contextUtilization / effectiveModelInfo)
  */
 
-import { useContext, useState } from "react";
+import { useState } from "react";
 import type {
   LifecycleExecutionEnd,
   LifecycleTickEnd,
@@ -59,7 +59,7 @@ import type {
 } from "@agentick/spec";
 import { useOnExecutionEnd } from "./use-on-execution-end.js";
 import { useOnTickEnd } from "./use-on-tick-end.js";
-import { RenderContextContext } from "../render-context-context.js";
+import { useAgentContext } from "./use-agent-context.js";
 
 export interface ContextInfo {
   /** Model context window in tokens; `undefined` when unknown. */
@@ -101,7 +101,7 @@ export function useContextInfo(): ContextInfo {
   // 55) — read it from the RenderContext envelope, not an async lifecycle
   // setState (which races the compiler's sync render and never reaches
   // this IR). `contextInfo` is the seeded foundational slot.
-  const rendered = useContext(RenderContextContext)?.contextInfo;
+  const rendered = useAgentContext().contextInfo;
   const [observed, setObserved] = useState<{
     usedTokens: number;
     estimated?: TokenEstimate;

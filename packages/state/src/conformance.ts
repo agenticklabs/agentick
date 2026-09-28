@@ -151,6 +151,51 @@ export function runStateHarnessConformance(deps: StateHarnessFactoryDeps): void 
     });
   });
 
+  describe("StateHarness — update", () => {
+    it("update() writes fn(current) and fires subscribers", async () => {
+      const h = await deps.make();
+      await h.set({
+        key: "n",
+        value: 1,
+      });
+      let count = 0;
+      h.subscribe("n", () => {
+        count++;
+      });
+      await h.update({
+        key: "n",
+        fn: (current) => (current as number) + 1,
+      });
+      expect(h.get("n")).toBe(2);
+      expect(count).toBe(1);
+      await h.close();
+    });
+
+    it("update() on an absent key receives undefined", async () => {
+      const h = await deps.make();
+      await h.update({
+        key: "list",
+        fn: (current) => [...((current as string[] | undefined) ?? []), "a"],
+      });
+      expect(h.get("list")).toEqual(["a"]);
+      await h.close();
+    });
+
+    it("concurrent update() calls on one key all land", async () => {
+      const h = await deps.make();
+      await Promise.all(
+        Array.from({ length: 10 }, () =>
+          h.update({
+            key: "n",
+            fn: (current) => ((current as number | undefined) ?? 0) + 1,
+          }),
+        ),
+      );
+      expect(h.get("n")).toBe(10);
+      await h.close();
+    });
+  });
+
   describe("StateHarness — construction seed", () => {
     it("seed upserts entries and fires subscribers for the keys it touched", async () => {
       const h = await deps.make();

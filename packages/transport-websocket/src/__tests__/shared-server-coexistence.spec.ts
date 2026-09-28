@@ -37,7 +37,7 @@ import { webSocketServerTransport } from "../server/index.js";
 
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -120,7 +120,7 @@ describe("shared Node http.Server — HTTP + WS transports coexist with foreign 
   it("(a) gateway RPC round-trips over HTTP on /agentick", async () => {
     await gateway.createApp({
       appId: "app-shared",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
 
@@ -166,7 +166,7 @@ describe("shared Node http.Server — HTTP + WS transports coexist with foreign 
   it("all four consumers work on the SAME server concurrently", async () => {
     await gateway.createApp({
       appId: "app-concurrent",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
 

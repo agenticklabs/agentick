@@ -682,7 +682,7 @@ describe("AppHarness — slot cascade", () => {
     const executor = mkExecutor();
     await executor.ready;
     const app = new AppHarness({
-      rootElement: React.createElement(MinimalAgent),
+      root: React.createElement(MinimalAgent),
       modelExecutor: executor,
       compiler: reactCompiler(),
       target: mkTarget(),
@@ -714,7 +714,7 @@ describe("AppHarness — slot cascade", () => {
     const executor = mkExecutor();
     await executor.ready;
     const app = new AppHarness({
-      rootElement: React.createElement(MinimalAgent),
+      root: React.createElement(MinimalAgent),
       modelExecutor: executor,
       compiler: reactCompiler(),
       target: mkTarget(),
@@ -748,7 +748,7 @@ describe("AppHarness — constructor variant", () => {
     const executor = mkExecutor();
     await executor.ready;
     const app = new AppHarness({
-      rootElement: React.createElement(MinimalAgent),
+      root: React.createElement(MinimalAgent),
       modelExecutor: executor,
       compiler: reactCompiler(),
       target: mkTarget(),

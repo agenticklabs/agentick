@@ -1,6 +1,6 @@
 /**
  * `createGateway(options)` — top-level factory function. Mirrors
- * `createApp(rootElement, options)` shape — adopters get a ready
+ * `createApp(root, options)` shape — adopters get a ready
  * GatewayHarness without manual `await harness.ready` boilerplate.
  *
  * **Cluster integration.** Pass `cluster: ClusterFactory` to wrap
@@ -20,6 +20,8 @@
  */
 
 import type { ClusterFactory, ClusterParent } from "@agentick/cluster";
+import { functionCompiler } from "@agentick/compiler";
+import type { AgentFn, CompilerFactory, CompilerProtocol } from "@agentick/spec";
 import { generateId } from "@agentick/utils";
 
 import { GatewayHarness, type GatewayHarnessOptions } from "./harness.js";
@@ -28,7 +30,7 @@ import { GatewayHarness, type GatewayHarnessOptions } from "./harness.js";
  * Options for {@link createGateway}. Extends
  * {@link GatewayHarnessOptions} with a `cluster` slot.
  */
-export interface CreateGatewayOptions extends GatewayHarnessOptions {
+export interface CreateGatewayOptions<R = unknown> extends GatewayHarnessOptions<R> {
   /**
    * Optional cluster factory — produced by `defineUnixCluster`,
    * `defineTcpCluster`, `defineWsCluster`, `defineRedisCluster`,
@@ -43,10 +45,23 @@ export interface CreateGatewayOptions extends GatewayHarnessOptions {
   readonly cluster?: ClusterFactory;
 }
 
-export async function createGateway(options: CreateGatewayOptions = {}): Promise<GatewayHarness> {
+/** Every app's compiler defaults to `functionCompiler()`; `@agentick/gateway/react` defaults to React. */
+export function createGateway(
+  options?: CreateGatewayOptions<AgentFn> & { readonly compiler?: undefined },
+): Promise<GatewayHarness<AgentFn>>;
+export function createGateway<R>(
+  options: CreateGatewayOptions<R> & { readonly compiler: CompilerProtocol | CompilerFactory<R> },
+): Promise<GatewayHarness<R>>;
+export async function createGateway<R>(
+  options: CreateGatewayOptions<R> = {},
+): Promise<GatewayHarness<R>> {
   const { cluster, ...rest } = options;
 
-  let gatewayOptions: GatewayHarnessOptions = rest;
+  let gatewayOptions: GatewayHarnessOptions<R> = {
+    ...rest,
+    compiler:
+      rest.compiler ?? (functionCompiler() as CompilerFactory<unknown> as CompilerFactory<R>),
+  };
   let clusterClose: (() => Promise<void>) | undefined;
 
   if (cluster) {
@@ -85,7 +100,7 @@ export async function createGateway(options: CreateGatewayOptions = {}): Promise
     const resolved = await Promise.resolve(cluster(parent));
 
     gatewayOptions = {
-      ...rest,
+      ...gatewayOptions,
       bus: resolved.bus,
       inbox: resolved.inbox,
       journal: resolved.journal,
@@ -102,7 +117,7 @@ export async function createGateway(options: CreateGatewayOptions = {}): Promise
     };
   }
 
-  const gateway = new GatewayHarness(gatewayOptions);
+  const gateway = new GatewayHarness<R>(gatewayOptions);
 
   if (clusterClose) {
     gateway.addInternalCloseHandler(clusterClose);

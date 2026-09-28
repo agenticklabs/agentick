@@ -1,6 +1,5 @@
-import { useContext } from "react";
 import type { RenderContext } from "@agentick/spec";
-import { RenderContextContext } from "../render-context-context.js";
+import { useAgentContext } from "./use-agent-context.js";
 
 /**
  * `useRenderContext` — read the current render's {@link RenderContext}
@@ -8,11 +7,9 @@ import { RenderContextContext } from "../render-context-context.js";
  * today; active model / budget / principal via augmented slots) the tree
  * reads synchronously while producing the IR.
  *
- * Returns an empty object when the mount has no render-context (rendered
- * outside a runtime, or the session supplied none). Per-slot readers
- * (`useContextInfo`, and future `useActiveModel` / `useBudget`) are thin
- * wrappers over this.
+ * Returns an empty object when the session supplied none. The envelope is
+ * `useAgentContext().renderContext`.
  */
 export function useRenderContext(): RenderContext {
-  return useContext(RenderContextContext) ?? {};
+  return useAgentContext().renderContext;
 }

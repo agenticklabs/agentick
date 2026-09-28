@@ -4,7 +4,7 @@
  * applications use:
  *
  * ```ts
- * const app = await createApp(<MyAgent />, {
+ * const app = await createApp(() => [system("You are terse."), timeline()], {
  *   model: openai("gpt-4o"),
  * });
  *
@@ -14,9 +14,8 @@
  * await app.closeApp();
  * ```
  *
- * Mirrors v1's `createApp(rootElement, options)` ergonomic; the v2
- * variant is async so the substrate's inbox registrations are guaranteed
- * complete before the first session command.
+ * Async so the substrate's inbox registrations are complete before the
+ * first session command. React agents use `@agentick/app/react`.
  *
  * **Cluster integration.** Pass a `cluster: ClusterFactory` (from any
  * of the `defineXCluster` factories) to wrap the app's local substrate
@@ -31,6 +30,8 @@
  */
 
 import type { ClusterFactory, ClusterParent } from "@agentick/cluster";
+import { functionCompiler } from "@agentick/compiler";
+import type { AgentFn, CompilerFactory, CompilerProtocol } from "@agentick/spec";
 import { generateId } from "@agentick/utils";
 
 import { AppHarness, type AppHarnessOptions } from "./harness.js";
@@ -57,7 +58,12 @@ export type { AppHarnessOptions };
  * hit those three walls. Revisit with the metapackage / D4, and with the first
  * real multi-app file-grammar tree as the evidence.
  */
-export interface CreateAppOptions<P = unknown> extends Omit<AppHarnessOptions<P>, "rootElement"> {
+export interface CreateAppOptions<P = unknown, R = AgentFn<P>> extends Omit<
+  AppHarnessOptions<P, R>,
+  "root" | "compiler"
+> {
+  /** Defaults to `functionCompiler()`. */
+  readonly compiler?: CompilerProtocol | CompilerFactory<R>;
   /**
    * Optional cluster factory — produced by `defineUnixCluster`,
    * `defineTcpCluster`, `defineWsCluster`, `defineRedisCluster`,
@@ -76,16 +82,21 @@ export interface CreateAppOptions<P = unknown> extends Omit<AppHarnessOptions<P>
  * Construct an `AppHarness` and wait until it (and its shared
  * sub-harnesses) are ready to serve commands.
  *
- * @param rootElement Agent root — opaque to the app harness; the bound
- *   compiler impl interprets it (React.ReactNode for the React
- *   compiler, the framework's root for others).
- * @param options Executor, target, per-session defaults, and optional
- *   cluster wiring.
+ * @param root The agent: `(ctx) => nodes` under the default function
+ *   compiler, or whatever root a custom `compiler` mounts.
  */
-export async function createApp<P = unknown>(
-  rootElement: unknown,
-  options: CreateAppOptions<P>,
-): Promise<AppHarness<P>> {
+export function createApp<P = unknown>(
+  root: AgentFn<P>,
+  options?: CreateAppOptions<P>,
+): Promise<AppHarness<P, AgentFn<P>>>;
+export function createApp<P = unknown, R = unknown>(
+  root: R,
+  options: CreateAppOptions<P, R> & { readonly compiler: CompilerProtocol | CompilerFactory<R> },
+): Promise<AppHarness<P, R>>;
+export async function createApp<P, R>(
+  root: R,
+  options: CreateAppOptions<P, R> = {},
+): Promise<AppHarness<P, R>> {
   const { cluster, ...rest } = options;
 
   // Substrate slot resolution: if the adopter supplied instances,
@@ -158,7 +169,12 @@ export async function createApp<P = unknown>(
     };
   }
 
-  const app = new AppHarness<P>({ ...appOptions, rootElement });
+  const app = new AppHarness<P, R>({
+    ...appOptions,
+    root,
+    compiler:
+      appOptions.compiler ?? (functionCompiler() as CompilerFactory<unknown> as CompilerFactory<R>),
+  });
 
   if (clusterClose) {
     app.addInternalCloseHandler(clusterClose);

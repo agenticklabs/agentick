@@ -22,12 +22,12 @@ import type { AppHarnessProtocol, SendResult } from "@agentick/spec";
 
 /**
  * Default override shape — every `createApp` slot is optional, plus
- * `rootElement` (which `CreateAppOptions` excludes by design).
+ * `root` (which `CreateAppOptions` excludes by design).
  * Adopters who want a domain-shaped override (e.g.
  * `{ profile: "ci" | "prod" }`) parameterize `O` themselves.
  */
 export type DefaultAppOverrides = Partial<CreateAppOptions> & {
-  readonly rootElement?: unknown;
+  readonly root?: unknown;
 };
 
 /**

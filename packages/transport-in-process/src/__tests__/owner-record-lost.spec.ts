@@ -40,7 +40,7 @@ async function boot(timeline: MemoryTimelineStore, sessions?: SessionStore) {
   const gateway = await createGateway({ authorizer: ownerOnly() });
   const app = await gateway.createApp({
     appId: "chat",
-    rootElement: null,
+    root: null,
     options: {
       modelExecutor: executor,
       compiler: fakeCompiler(),

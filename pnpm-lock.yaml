@@ -335,6 +335,9 @@ importers:
       '@agentick/cluster':
         specifier: workspace:*
         version: link:../cluster
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@agentick/completions':
         specifier: workspace:*
         version: link:../completions
@@ -368,6 +371,9 @@ importers:
       '@agentick/spec':
         specifier: workspace:*
         version: link:../spec
+      '@agentick/state':
+        specifier: workspace:*
+        version: link:../state
       '@agentick/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -417,9 +423,6 @@ importers:
       '@agentick/code':
         specifier: workspace:*
         version: link:../code
-      '@agentick/compiler':
-        specifier: workspace:*
-        version: link:../compiler
       '@agentick/compiler-react':
         specifier: workspace:*
         version: link:../compiler-react
@@ -435,9 +438,6 @@ importers:
       '@agentick/skills':
         specifier: workspace:*
         version: link:../skills
-      '@agentick/state':
-        specifier: workspace:*
-        version: link:../state
       '@agentick/store':
         specifier: workspace:*
         version: link:../store
@@ -981,6 +981,9 @@ importers:
       '@agentick/cluster':
         specifier: workspace:*
         version: link:../cluster
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@agentick/connector':
         specifier: workspace:*
         version: link:../connector

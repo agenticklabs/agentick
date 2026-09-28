@@ -13,7 +13,7 @@
  * });
  * ```
  *
- * Zero ceremony, React compiler wired automatically. Adopters who
+ * The root is an element; the React compiler is wired automatically. Adopters who
  * want to customize the compiler (custom contributors, devtools opt-in,
  * etc.) pass an explicit `compiler: reactCompiler({ ... })` to
  * override the default.
@@ -26,25 +26,31 @@
  * single-import convenience.
  */
 
+import type { ReactElement } from "react";
 import { reactCompiler } from "@agentick/compiler-react";
+import type { CompilerFactory, CompilerProtocol } from "@agentick/spec";
 
-import {
-  createApp as baseCreateApp,
-  type AppHarnessOptions,
-  type CreateAppOptions,
-} from "./create-app.js";
-import { AppHarness } from "./harness.js";
+import { createApp as baseCreateApp, type CreateAppOptions } from "./create-app.js";
+import type { AppHarness } from "./harness.js";
 import { run as baseRun, type RunHandle, type RunOptions } from "./run.js";
 
+export type ReactCreateAppOptions<P = unknown> = Omit<
+  CreateAppOptions<P, ReactElement>,
+  "compiler"
+> & {
+  /** Defaults to `reactCompiler()`. */
+  readonly compiler?: CompilerProtocol | CompilerFactory<ReactElement>;
+};
+
+/** `createApp(<Agent />)`; a component (`createApp(Agent)`) is a type error. */
 export async function createApp<P = unknown>(
-  rootElement: unknown,
-  options: Omit<CreateAppOptions<P>, "compiler"> &
-    Partial<Pick<CreateAppOptions<P>, "compiler">> = {},
-): Promise<AppHarness<P>> {
-  return baseCreateApp(rootElement, {
-    compiler: reactCompiler(),
+  root: ReactElement,
+  options: ReactCreateAppOptions<P> = {},
+): Promise<AppHarness<P, ReactElement>> {
+  return baseCreateApp<P, ReactElement>(root, {
     ...options,
-  } as CreateAppOptions<P>);
+    compiler: options.compiler ?? reactCompiler(),
+  });
 }
 
 /**
@@ -56,19 +62,20 @@ export async function createApp<P = unknown>(
  * ```
  */
 export function run<P = unknown>(
-  rootElement: unknown,
-  options: Omit<RunOptions<P>, "compiler"> & Partial<Pick<RunOptions<P>, "compiler">>,
+  root: ReactElement,
+  options: Omit<RunOptions<P, ReactElement>, "compiler"> & ReactCreateAppOptions<P> = {},
 ): RunHandle {
-  return baseRun(rootElement, {
-    compiler: reactCompiler(),
+  return baseRun<P, ReactElement>(root, {
     ...options,
-  } as RunOptions<P>);
+    compiler: options.compiler ?? reactCompiler(),
+  });
 }
 
 // Re-export the rest of the public surface so adopters can pull
 // everything from this subpath.
 export { AppHarness, type AppHarnessOptions } from "./harness.js";
 export { type CreateAppOptions } from "./create-app.js";
+export type { ReactElement } from "react";
 export { type RunHandle, type RunOptions } from "./run.js";
 export {
   createTelemetry,

@@ -83,7 +83,7 @@ async function makeStack(replyText = "ok") {
   await gateway.listen();
   const app = await gateway.createApp({
     appId: "elic-app",
-    rootElement: null,
+    root: null,
     options: { modelExecutor: executor, compiler: fakeCompiler() },
   });
   // AppHarness.createSession returns a real SessionHarnessProtocol<P>

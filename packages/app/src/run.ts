@@ -33,13 +33,15 @@ import { omitUndefined } from "@agentick/utils";
 import { MemoryTimelineStore, type TimelineDefinition } from "@agentick/timeline";
 import { generateId } from "@agentick/utils";
 
+import type { AgentFn, CompilerFactory, CompilerProtocol } from "@agentick/spec";
+
 import { createApp, type CreateAppOptions } from "./create-app.js";
 
 /**
  * Options for {@link run}: everything `createApp` accepts plus the
  * send-level fields for the single execution.
  */
-export interface RunOptions<P = unknown> extends CreateAppOptions<P> {
+export interface RunOptions<P = unknown, R = AgentFn<P>> extends CreateAppOptions<P, R> {
   /** Messages queued for the single execution. */
   readonly messages?: ReadonlyArray<SendMessageInput>;
   /**
@@ -82,11 +84,16 @@ export type RunHandle = Promise<SessionExecutionHandle> & {
  * so the execution runs to completion and then tears down. To cancel
  * early, pass `signal`.
  */
-export function run<P = unknown>(rootElement: unknown, options: RunOptions<P>): RunHandle {
+export function run<P = unknown>(root: AgentFn<P>, options?: RunOptions<P>): RunHandle;
+export function run<P = unknown, R = unknown>(
+  root: R,
+  options: RunOptions<P, R> & { readonly compiler: CompilerProtocol | CompilerFactory<R> },
+): RunHandle;
+export function run<P, R>(root: R, options: RunOptions<P, R> = {}): RunHandle {
   const { messages, props, maxTicks, signal, history, ...appOptions } = options;
 
   const handlePromise = (async (): Promise<SessionExecutionHandle> => {
-    let finalOptions = appOptions as CreateAppOptions<P>;
+    let finalOptions = appOptions as CreateAppOptions<P, R>;
     const sessionId = `run:${generateId()}`;
     if (history !== undefined && history.length > 0) {
       // Pre-populate a store under the run's session id and hand it to
@@ -105,7 +112,12 @@ export function run<P = unknown>(rootElement: unknown, options: RunOptions<P>): 
         timeline: { ...(finalOptions.timeline as TimelineDefinition | undefined), store },
       };
     }
-    const app = await createApp(rootElement, finalOptions);
+    const app = await createApp<P, R>(
+      root,
+      finalOptions as CreateAppOptions<P, R> & {
+        readonly compiler: CompilerProtocol | CompilerFactory<R>;
+      },
+    );
     try {
       const session = await app.createSession({ sessionId });
       const handle = await session.send({

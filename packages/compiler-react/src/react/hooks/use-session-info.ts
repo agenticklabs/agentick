@@ -10,8 +10,8 @@
  */
 
 import type { SessionBridge } from "@agentick/spec";
-import { useBridges } from "../bridge-context.js";
+import { useAgentContext } from "./use-agent-context.js";
 
 export function useSessionInfo(): SessionBridge {
-  return useBridges().session;
+  return useAgentContext().session;
 }

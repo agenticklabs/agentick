@@ -18,7 +18,7 @@ import { httpServer } from "../server/index.js";
 
 function makeAppOptions() {
   return {
-    rootElement: {} as unknown,
+    root: {} as unknown,
     executor: {
       target: { kind: "language-model" as const, provider: "mock", modelId: "stub" },
       project: () => ({}) as never,
@@ -74,7 +74,7 @@ describe("Streamable HTTP transport — end-to-end with real GatewayHarness", ()
   it("gateway.listApps reflects createApp", async () => {
     await gateway.createApp({
       appId: "app-h",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     const client = await createClient({
@@ -104,12 +104,12 @@ describe("Streamable HTTP transport — end-to-end with real GatewayHarness", ()
   it("multiplexes concurrent RPCs on the same client", async () => {
     await gateway.createApp({
       appId: "a-h-1",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     await gateway.createApp({
       appId: "a-h-2",
-      rootElement: {} as unknown,
+      root: {} as unknown,
       options: makeAppOptions() as never,
     });
     const client = await createClient({

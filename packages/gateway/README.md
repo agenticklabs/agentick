@@ -70,12 +70,12 @@ export { POST as GET, POST as DELETE };
 const gateway = await createGateway();
 
 // Inherits the gateway substrate.
-const tenantA = await gateway.createApp({ appId: "tenant-a", rootElement: <AgentA />, options });
+const tenantA = await gateway.createApp({ appId: "tenant-a", root: <AgentA />, options });
 
 // Own bus + journal, still reachable through the same gateway.
 const tenantB = await gateway.createApp({
   appId: "tenant-b",
-  rootElement: <AgentB />,
+  root: <AgentB />,
   options: { ...options, bus: new LocalEventBus(), journal: new MemoryJournal() },
 });
 
@@ -99,7 +99,7 @@ const { apps } = await client.gateway.listApps();
 ```ts
 await gateway.createApp({
   appId: "tenant-a",
-  rootElement: <Root />,
+  root: <Root />,
   options: { ...options, title: "Ernesto", description: "Knowify's assistant" },
 });
 ```
