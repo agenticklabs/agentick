@@ -81,7 +81,7 @@ const app = await createApp(<TravelAgent user="Ada" trips={["Lisbon", "Kyoto"]} 
 
 _Review note: the model is part of the tree, not app config. That's the point of the section: configuration renders too. D-02 shipped (99bf52bf9); the typechecked file declares `<Model>`._
 
-_Compiler note: once the function compiler lands, the hero gets one line under the code: the same agent runs on React or on plain functions. The code pane becomes a compiler-tabs block (React default, preference remembered). Not shown before then._
+_Compiler note: the function compiler landed (49a94c6ce). The hero code pane is a compiler-tabs block (React default, preference remembered; `examples/travel-agent/src/{react/hero.tsx,function/hero.ts}`) with one line under it: "The same agent runs on React or on plain functions." The function hero sets the model in `createApp` (no `model()` builder yet)._
 
 **Right pane, "What the model sees":** `[Shipped: verified runtime output, today's shape]`
 
@@ -129,8 +129,9 @@ const [verbose] = useKnob<boolean>("verbose", false, {
 });
 return (
   <>
-    <System>{verbose ? "Explain step by step." : "Be terse."}</System>
+    <System>You are a support assistant.</System>
     <Timeline />
+    <Section id="style">{verbose ? "Explain step by step." : "Be terse."}</Section>
     <Knobs />
   </>
 );
