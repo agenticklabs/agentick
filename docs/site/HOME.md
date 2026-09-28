@@ -245,6 +245,22 @@ _Review note: this is D-17's promise in its smallest form. The React tab exists 
 
 ---
 
+## 6a. One agent, every channel
+
+_Split: a small diagram on the left (the gateway in the centre; browser, terminal, Telegram and another service around it), code on the right. Badge only what isn't Shipped._
+
+**Heading:** One agent, every channel.
+
+**Body:**
+
+> The gateway hosts your apps and answers on HTTP, WebSocket and Unix sockets, and connectors turn a source such as Telegram or SMS into sessions. Every request carries who is calling, and your authorizer decides what they can do.
+
+**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway` from `@agentick/gateway/react`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: ownerOnly()`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
+
+**Diagram:** Browser (`useChat` over HTTP) `[Planned: F-03]` · Terminal (Unix socket) · Telegram (a connector you write; no packaged Telegram connector) · Another service (HTTP or WebSocket).
+
+---
+
 ## 7. Put a UI on it
 
 _Split: a short diagram on the left (agent components on the server → gateway → UI hooks in the browser), code on the right._
