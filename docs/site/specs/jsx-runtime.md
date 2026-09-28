@@ -6,30 +6,17 @@ JSX without React. `jsxImportSource: "agentick"` compiles JSX to the function co
 
 ```tsx
 // React: agentick/react
-import {
-  createApp,
-  Knobs,
-  Message,
-  Section,
-  System,
-  Timeline,
-  Tool,
-  useKnob,
-} from "agentick/react";
+import { createApp, Message, Section, System, Timeline, useKnob } from "agentick/react";
 
 function Agent() {
   const [verbose] = useKnob("verbose", false, { description: "Explain each step" });
   return (
     <>
       <System>You are a travel assistant.</System>
-      <Section id="style" title="Style">
-        {verbose ? "Explain each step." : "One sentence."}
-      </Section>
-      <Tool definition={searchFlights} />
+      <Section id="style">{verbose ? "Explain each step." : "One sentence."}</Section>
       <Timeline>
         {({ entries }) => entries.map((e) => <Message key={e.message.id} {...e.message} />)}
       </Timeline>
-      <Knobs />
     </>
   );
 }
@@ -38,30 +25,17 @@ await createApp(<Agent />, { model });
 
 ```tsx
 /** @jsxImportSource agentick */ // agentick JSX: no React installed
-import {
-  createApp,
-  Knobs,
-  Message,
-  Section,
-  System,
-  Timeline,
-  Tool,
-  type AgentContext,
-} from "agentick";
+import { createApp, Message, Section, System, Timeline, type AgentContext } from "agentick";
 
 function Agent(_props: unknown, ctx: AgentContext) {
   const verbose = ctx.knob("verbose", false, { description: "Explain each step" });
   return (
     <>
       <System>You are a travel assistant.</System>
-      <Section id="style" title="Style">
-        {verbose ? "Explain each step." : "One sentence."}
-      </Section>
-      <Tool definition={searchFlights} />
+      <Section id="style">{verbose ? "Explain each step." : "One sentence."}</Section>
       <Timeline>
         {({ entries }) => entries.map((e) => <Message key={e.message.id} {...e.message} />)}
       </Timeline>
-      <Knobs />
     </>
   );
 }
@@ -70,29 +44,32 @@ await createApp(() => <Agent />, { model });
 
 ```ts
 // Functions: agentick
-import { createApp, knobs, messages, section, system, timeline, tool } from "agentick";
+import { createApp, messages, section, system, timeline } from "agentick";
 
 await createApp(
   (ctx) => {
     const verbose = ctx.knob("verbose", false, { description: "Explain each step" });
     return [
       system("You are a travel assistant."),
-      section({ id: "style", title: "Style" }, verbose ? "Explain each step." : "One sentence."),
-      tool(searchFlights),
+      section({ id: "style" }, verbose ? "Explain each step." : "One sentence."),
       timeline({ render: ({ entries }) => messages(entries) }),
-      knobs(),
     ];
   },
   { model },
 );
 ```
 
-All three send identical model requests over two turns (`agentick/src/__tests__/jsx-parity.spec.ts`). The root is still a function: `createApp(() => <Agent />)`. A component is not a root: a component is `(props, ctx)`, a root `(ctx, props)`. The types don't catch `createApp(Agent)` when `Agent` declares `ctx` (the root's props infer as `AgentContext`); it fails at the first render.
+All three send identical model requests over two turns; the parity test (`agentick/src/__tests__/jsx-parity.spec.ts`) adds a tool and `knobs()`. The root is still a function: `createApp(() => <Agent />)`. A component is not a root: a component is `(props, ctx)`, a root `(ctx, props)`. The types don't catch `createApp(Agent)` when `Agent` declares `ctx` (the root's props infer as `AgentContext`); it fails at the first render.
 
-## 2. The entry
+## 2. The entries
 
-- `agentick/jsx-runtime` exports `jsx`, `jsxs`, `Fragment` and the `JSX` namespace; `agentick/jsx-dev-runtime` exports `jsxDEV`, `Fragment`, `JSX`. Both re-export `@agentick/compiler/jsx-runtime` / `jsx-dev-runtime`, where the runtime lives: the compiler owns nodes, `component()` and the function compiler, and depends on nothing React. `jsxImportSource: "@agentick/compiler"` works too.
-- Opt in per project (`"jsx": "react-jsx", "jsxImportSource": "agentick"` in tsconfig) or per file (`/** @jsxImportSource agentick */`). A Next.js app keeps React for its pages and marks agent files with the pragma, or the reverse.
+| `jsxImportSource` | Module                                      | Functions                      | `JSX` namespace                     |
+| ----------------- | ------------------------------------------- | ------------------------------ | ----------------------------------- |
+| `agentick`        | `@agentick/compiler/jsx-runtime` (no React) | agent nodes                    | agent intrinsics + agent components |
+| `agentick/react`  | `@agentick/compiler-react/jsx-runtime`      | React's, re-exported unchanged | React's + the agent intrinsics      |
+| `react` (default) | React                                       | React's                        | React's only                        |
+
+Each has a `jsx-dev-runtime` twin. Inside this repo, packages use the scoped names (`@agentick/compiler`, `@agentick/compiler-react`), since they can't depend on the metapackage.
 
 ## 3. How JSX maps to nodes
 
@@ -109,24 +86,13 @@ A component is `(props, ctx, position) => AgentNodes`, exported as `AgentCompone
 
 ## 4. The capitalized components
 
-Thin components over the builders, each in the package that owns its builder, exported from that package's root and from `agentick`:
-
-| Component                                    | Over                              | Package               |
-| -------------------------------------------- | --------------------------------- | --------------------- |
-| `System`, `User`, `Assistant`, `Grounding`   | `system()` … `grounding()`        | `@agentick/compiler`  |
-| `Section`, `Message`                         | `section()`, `element("message")` | `@agentick/compiler`  |
-| `Model`                                      | `model()` (new, §6)               | `@agentick/compiler`  |
-| `Tool` (`definition` or inline spec)         | `tool()` (inline: `defineTool`)   | `@agentick/tool`      |
-| `Timeline` (render callback as `children`)   | `timeline()`                      | `@agentick/timeline`  |
-| `Knobs` (render callback as `children`)      | `knobs()`                         | `@agentick/knobs`     |
-| `Resources` (render callback as `children`)  | `resources()`                     | `@agentick/resources` |
-| `McpServers` (render callback as `children`) | `mcpServers()`                    | `@agentick/mcp`       |
+Thin components over the builders, each in the package that owns its builder, exported from that package's root and from `agentick`: `System`, `User`, `Assistant`, `Grounding`, `Section`, `Message`, `Model` (`@agentick/compiler`); `Tool`, with `definition` or an inline spec (`@agentick/tool`); `Timeline`, `Knobs`, `Resources`, `McpServers` (their packages), each taking its render callback as `children`.
 
 **Same names as `agentick/react`, on purpose.** The docs tabs read the same; the import line is the difference. The entry decides the runtime: `agentick` is agent nodes, `agentick/react` is React. Mixing them is a type error both ways: agentick JSX's `ElementType` is an intrinsic name or `(props, ctx, position) => AgentNodes`, and a React component returns a `ReactElement`; React's needs `(props) => ReactNode`, and an agentick component returns an `AgentElement`/`AgentDeferred`. At runtime a React element reaching the function compiler is `INVALID_NODE` (`render-rule.md` §6.2).
 
 ## 5. The `JSX` namespace
 
-Exported from the runtime module only. No `declare global`, no `declare module "react"`. TypeScript reads it only for files whose JSX import source is `agentick`, so `<message>`, `<tool>` and `<json>` don't exist in DOM files of the same program. L17 stays open for `agentick/react`: compiler-react still augments React's global `JSX` (`jsx-intrinsics.ts`); its fix is the same move (a `@agentick/compiler-react/jsx-runtime`), a separate change (`TODO(l17-react)`).
+Exported from the runtime module only. No `declare global`, no `declare module "react"`. TypeScript reads it only for files on that import source, so `<message>`, `<tool>` and `<json>` don't exist in DOM files of the same program. The same holds for `agentick/react`: compiler-react's global `declare module "react"` augmentation is deleted, and its intrinsics (`AgentIntrinsicElements`) reach only files on `agentick/react`. Capitalized React components (`<System>`, `<Timeline>`) need no pragma; only lowercase intrinsics do.
 
 - `Element` = `AgentNode`; `ElementType` as §4; `ElementChildrenAttribute` = `children`; `IntrinsicAttributes` = `{ key?: string }`.
 - `IntrinsicElements`: every built-in contributor intrinsic typed with its contributor's props (`MessageProps`, `SectionProps`, `ToolProps`, `ModelProps`, the block props, …) plus `children`, the semantic HTML tags (`p`, `h1`–`h6`, `ul`, `li`, `strong`, `table`, …), and hyphenated application tags (`<relevant-context>`).
@@ -148,3 +114,29 @@ Exported from the runtime module only. No `declare global`, no `declare module "
 - `<Timeline onEvict>`, momentary knobs, `<Knobs.Provider>`/`<Knobs.Controls>`: need an effect phase (`TODO(timeline-on-evict)`, `TODO(fn-momentary-knob)`).
 - Formatter scopes (`<Markdown>`, `<XML>`, `<FormatScope>`), `<Output>`, `<ProviderTool>`, `<ToolGate>`/`useGate`, `<Compaction>`: no builders yet (`render-rule.md` §2.2). `<formatted>`, `<output>` and `<provider-tool>` exist as raw intrinsics.
 - Capitalized content-block components (`<Text>`, `<Code>`, `<Json>`, `<H1>`, `<List>`, `<Table>`): use the intrinsics (`<code language="ts">`, `<json data={…}>`, `<h1>`, `<ul>`).
+
+## 8. TypeScript setup
+
+Setups, by what the program holds. The pragma and tsconfig forms are equivalent; bundlers (esbuild, Vite, Next) read both.
+
+**A React app with agents** (Next.js, Vite). Keep `"jsxImportSource": "react"`. Agent files built with React components need nothing; one that writes intrinsics (`<message>`, `<json>`) adds `/** @jsxImportSource agentick/react */`; one written for the function compiler adds `/** @jsxImportSource agentick */`.
+
+**An agent-only project.** `"jsx": "react-jsx"` and `"jsxImportSource": "agentick"` (function compiler, React not installed) or `"agentick/react"` (React compiler).
+
+**A monorepo, or a folder of agents.** An `agents/tsconfig.json` sets the source once:
+
+```json
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "jsx": "react-jsx", "jsxImportSource": "agentick" }
+}
+```
+
+| Compiler                             | Needs            |
+| ------------------------------------ | ---------------- |
+| function compiler, builders          | no JSX setting   |
+| function compiler, JSX               | `agentick`       |
+| React compiler, components           | `react`          |
+| React compiler, lowercase intrinsics | `agentick/react` |
+
+A React element handed to the function compiler fails at mount with `UnsupportedRoot` naming both fixes: use `agentick/react`, or add `/** @jsxImportSource agentick */` to the file that builds it.

@@ -1,3 +1,4 @@
+/** @jsxRuntime automatic */
 import { useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { Project, Section } from "@agentick/compiler-react";
 

@@ -66,7 +66,9 @@ describe("materialize", () => {
         code: "INVALID_NODE",
       },
     ]);
-    expect(diagnostics[0]!.message).toContain("agentick/react");
+    expect(diagnostics[0]!.message).toContain(
+      "use `agentick/react`, or add `/** @jsxImportSource agentick */`",
+    );
   });
 
   it("resolves deferred nodes with the render's ctx and records their keys", () => {
@@ -293,6 +295,17 @@ describe("functionCompiler", () => {
 
   it("refuses a non-function root with UnsupportedRoot", async () => {
     await expect(mount({ type: "div" })).rejects.toBeInstanceOf(UnsupportedRoot);
+  });
+
+  it("names both fixes when the root is a React element", async () => {
+    const reactElement = {
+      $$typeof: Symbol.for("react.transitional.element"),
+      type: "div",
+      props: {},
+    };
+    await expect(mount(reactElement)).rejects.toThrow(
+      "use `agentick/react`, or add `/** @jsxImportSource agentick */` to the file that builds it",
+    );
   });
 
   it("fails the render with RenderFailed when the root throws", async () => {

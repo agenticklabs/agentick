@@ -6,79 +6,11 @@ import { createApp as createReactApp } from "@agentick/app/react";
 import { system } from "@agentick/compiler";
 import { Project, System } from "@agentick/compiler-react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
-import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
-import {
-  InMemoryMcpTransport,
-  McpServers as McpServersNode,
-  mcpServerLine,
-  mcpServers,
-  NoneAuth,
-  withMCP,
-} from "../../index.js";
+import { McpServers as McpServersNode, mcpServerLine, mcpServers } from "../../index.js";
 import { McpServerLine, McpServers } from "../index.js";
-
-async function connectedMcp() {
-  const [clientTransport, serverTransport] = InMemoryMcpTransport.createLinkedPair();
-  const server = new Server(
-    {
-      name: "knowify",
-      version: "0.0.4",
-    },
-    {
-      capabilities: { tools: {} },
-      instructions: "# Usage\n\nAlways read knowify://me before answering.",
-    },
-  );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
-  await server.connect(serverTransport);
-  return {
-    server,
-    extension: withMCP({
-      servers: [
-        {
-          serverId: "kfy",
-          transport: clientTransport,
-          auth: new NoneAuth(),
-        },
-      ],
-    }),
-  };
-}
-
-async function modelExecutor() {
-  const executor = new FakeLanguageModelExecutor(
-    "mcp-servers",
-    new MemoryJournal(),
-    new LocalEventBus(),
-    new LocalInbox(),
-    { scripted: [] },
-  );
-  await executor.ready;
-  return executor;
-}
-
-/** What the model would see from `root`, with the MCP server connected. */
-async function modelInput(
-  make: (options: { modelExecutor: FakeLanguageModelExecutor; extensions: unknown[] }) => Promise<{
-    createSession(): Promise<{ dryRun(): Promise<{ input: unknown }> }>;
-    closeApp(): Promise<void>;
-  }>,
-) {
-  const { server, extension } = await connectedMcp();
-  const app = await make({
-    modelExecutor: await modelExecutor(),
-    extensions: [extension],
-  });
-  const session = await app.createSession();
-  const { input } = await session.dryRun();
-  await app.closeApp();
-  await server.close();
-  return input;
-}
+import { connectedMcp, modelExecutor, modelInput } from "./model-input.js";
 
 describe("mcpServers() and <McpServers> with a connected server", () => {
   it("send the model the same input", async () => {

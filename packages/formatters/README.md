@@ -180,7 +180,7 @@ custom-elements rule, imported:
 </relevant-context>
 ```
 
-typechecks with zero declaration and renders — in every dialect — as:
+typechecks with zero declaration in an agent file (JSX import source `agentick` or `agentick/react`) and renders — in every dialect — as:
 
 ```
 <relevant-context source="rag" limit="3">

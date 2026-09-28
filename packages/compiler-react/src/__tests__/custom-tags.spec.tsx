@@ -1,3 +1,4 @@
+/** @jsxImportSource @agentick/compiler-react */
 import { describe, expect, it } from "vitest";
 import React from "react";
 import {

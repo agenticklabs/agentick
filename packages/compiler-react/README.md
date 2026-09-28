@@ -223,9 +223,10 @@ That is the hand-written-prompt shape: markdown prose with literal tagged blocks
 
 ### Content blocks
 
-Non-text content — images, code, JSON, documents, media, reasoning — enters as typed blocks. These are lowercase host intrinsics:
+Non-text content — images, code, JSON, documents, media, reasoning — enters as typed blocks. These are lowercase host intrinsics. They type-check only in files on this package's JSX runtime, so DOM components in the same program never see them: add `/** @jsxImportSource agentick/react */` (`@agentick/compiler-react` inside this repo) to the file, or set it in a tsconfig for a folder of agents.
 
 ```tsx
+/** @jsxImportSource agentick/react */
 import { Section } from "@agentick/compiler-react";
 
 const WithBlocks = () => (
@@ -237,7 +238,7 @@ const WithBlocks = () => (
 ```
 
 > [!NOTE]
-> `<code>`, `<image>`, `<audio>`, `<video>`, and `<text>` are handled by the compiler but are **not** declared in the JSX namespace — TypeScript keeps React's built-in HTML/SVG typings for those tag names and declaration merging can't override them. Use the PascalCase wrappers `<Code>`, `<Image>`, `<Audio>`, `<Video>`, `<Text>`, which emit byte-identical IR. `<json>`, `<document>`, `<csv>`, `<xml-block>`, `<reasoning>`, `<custom>`, and `<content>` have no such collision and stay lowercase — no wrapper is minted where none is forced.
+> `<code>`, `<image>`, `<audio>`, `<video>`, and `<text>` are handled by the compiler but are **not** declared in the JSX namespace — it extends React's, which keeps its HTML/SVG typings for those tag names. Use the PascalCase wrappers `<Code>`, `<Image>`, `<Audio>`, `<Video>`, `<Text>`, which emit byte-identical IR. `<json>`, `<document>`, `<csv>`, `<xml-block>`, `<reasoning>`, `<custom>`, and `<content>` have no such collision and stay lowercase — no wrapper is minted where none is forced.
 
 ### Events
 

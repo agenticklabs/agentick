@@ -1,3 +1,4 @@
+/** @jsxImportSource @agentick/compiler-react */
 /**
  * `<Event>` — the `event`-role sugar, and the shape an event is authored in.
  *

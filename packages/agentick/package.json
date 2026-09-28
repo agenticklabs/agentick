@@ -35,6 +35,16 @@
       "import": "./src/react.ts",
       "default": "./src/react.ts"
     },
+    "./react/jsx-runtime": {
+      "types": "./src/react-jsx-runtime.ts",
+      "import": "./src/react-jsx-runtime.ts",
+      "default": "./src/react-jsx-runtime.ts"
+    },
+    "./react/jsx-dev-runtime": {
+      "types": "./src/react-jsx-dev-runtime.ts",
+      "import": "./src/react-jsx-dev-runtime.ts",
+      "default": "./src/react-jsx-dev-runtime.ts"
+    },
     "./jsx-runtime": {
       "types": "./src/jsx-runtime.ts",
       "import": "./src/jsx-runtime.ts",
@@ -84,6 +94,16 @@
         "import": "./dist/react.js",
         "default": "./dist/react.js"
       },
+      "./react/jsx-runtime": {
+        "types": "./dist/react-jsx-runtime.d.ts",
+        "import": "./dist/react-jsx-runtime.js",
+        "default": "./dist/react-jsx-runtime.js"
+      },
+      "./react/jsx-dev-runtime": {
+        "types": "./dist/react-jsx-dev-runtime.d.ts",
+        "import": "./dist/react-jsx-dev-runtime.js",
+        "default": "./dist/react-jsx-dev-runtime.js"
+      },
       "./jsx-runtime": {
         "types": "./dist/jsx-runtime.d.ts",
         "import": "./dist/jsx-runtime.js",
@@ -126,6 +146,12 @@
       "*": {
         "react": [
           "./dist/react.d.ts"
+        ],
+        "react/jsx-runtime": [
+          "./dist/react-jsx-runtime.d.ts"
+        ],
+        "react/jsx-dev-runtime": [
+          "./dist/react-jsx-dev-runtime.d.ts"
         ],
         "jsx-runtime": [
           "./dist/jsx-runtime.d.ts"

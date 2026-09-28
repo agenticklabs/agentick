@@ -96,16 +96,23 @@ export function materialize(
   };
 }
 
+export const REACT_ELEMENT_FIX =
+  "It is a React element: use `agentick/react`, or add `/** @jsxImportSource agentick */` to the file that builds it.";
+
+export function isReactElement(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    REACT_ELEMENT_TYPES.has((value as { $$typeof?: symbol }).$$typeof as symbol)
+  );
+}
+
 function invalidNode(node: unknown): ReconcileDiagnostic {
-  const isReactElement =
-    typeof node === "object" &&
-    node !== null &&
-    REACT_ELEMENT_TYPES.has((node as { $$typeof?: symbol }).$$typeof as symbol);
   return {
     severity: "error",
     code: "INVALID_NODE",
-    message: isReactElement
-      ? "A React element in a function root; use `agentick/react` to render React elements."
+    message: isReactElement(node)
+      ? `A function root returned a node it cannot render. ${REACT_ELEMENT_FIX}`
       : `A function root returned ${describe(node)}, which is not a node; it was dropped.`,
   };
 }

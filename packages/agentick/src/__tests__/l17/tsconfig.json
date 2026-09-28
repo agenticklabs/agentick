@@ -7,5 +7,5 @@
     "lib": ["ES2023", "DOM"],
     "jsxImportSource": "react"
   },
-  "include": ["dom.tsx", "agent.tsx"]
+  "include": ["dom.tsx", "agent.tsx", "react-agent.tsx"]
 }

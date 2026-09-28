@@ -27,7 +27,7 @@ import {
   type CompilerMount,
   type HostRender,
 } from "../harness/base-compiler-harness.js";
-import { materialize, PositionTable } from "../materialize.js";
+import { isReactElement, materialize, PositionTable, REACT_ELEMENT_FIX } from "../materialize.js";
 
 export type FunctionCompilerOptions = Omit<
   BaseCompilerHarnessOptions,
@@ -84,7 +84,9 @@ function functionRoot(mountId: string, root: unknown): AgentFn {
   if (typeof root !== "function") {
     throw new UnsupportedRoot({
       mountId,
-      fix: "The function compiler mounts `(ctx) => nodes`; a React element needs `agentick/react`.",
+      fix: isReactElement(root)
+        ? REACT_ELEMENT_FIX
+        : "The function compiler mounts a function, `(ctx) => nodes`.",
     });
   }
   return root as AgentFn;

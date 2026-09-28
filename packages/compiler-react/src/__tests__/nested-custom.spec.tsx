@@ -1,3 +1,4 @@
+/** @jsxImportSource @agentick/compiler-react */
 /**
  * A custom tag nests. Its children used to be flattened by `collectText`, so
  * only the outermost tag survived and everything inside became bare words —

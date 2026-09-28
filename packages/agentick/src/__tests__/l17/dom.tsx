@@ -1,4 +1,5 @@
 import { createApp } from "agentick";
+import { createApp as createReactApp } from "agentick/react";
 
 export const page = (
   <main>
@@ -8,4 +9,4 @@ export const page = (
   </main>
 );
 
-export const start = () => createApp(() => null);
+export const start = () => [createApp(() => null), createReactApp(<main />)];
