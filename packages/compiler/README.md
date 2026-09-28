@@ -1,6 +1,6 @@
 # @agentick/compiler
 
-**A compiler turns an agent definition into the one thing a provider can consume: a `RenderedTree`.** This package owns every part of that pipeline that isn't tied to a JSX runtime — the host-tree shapes, the contributor protocol, the `collect` walker, the built-in vocabulary, the surfacing projections, and the reference bridges.
+**A compiler turns an agent definition into the one thing a provider can consume: a `RenderedTree`.** This package owns every part of that pipeline that isn't tied to a JSX runtime — the host-tree shapes, the contributor protocol, the `collect` walker, the built-in vocabulary, placement, and the reference bridges.
 
 The split matters because the vocabulary is not React's. `<Section>`, `<Tool>`, `<Message>`, every content block — those are contributors living here, so an Angular binding, a custom DSL, or a plain-object test harness all produce the same IR through the same code. Nothing in this package imports React.
 
@@ -119,62 +119,32 @@ A spec key in neither partition makes `UnhandledSpecKeys` non-`never`, `Exhauste
 
 Three contributors carry a documented exception with no partition: `content-passthrough` (its prop _is_ `ContentBlock[]`), `project` (emits a compiler-internal fragment with no spec type), and the semantic-HTML contributors (raw attributes flow into an open `SemanticNode.props`, so the assertion guards the output shape instead).
 
-## Content and projections
+## Content and placement
 
-`collect` folds two different kinds of contribution, and the distinction is the reason context doesn't get double-counted.
+`collect` folds content in tree order. Nothing reaches the IR that the tree didn't produce.
 
 **Content** is `<Message>` / `<Section>` / text written directly in the tree. It appends to the entry stream in tree order.
 
 A `<Section>` is content in the strict sense: it emits a `section-content` fragment, not an entry, and where those blocks land is the CONTAINER's call. Inside a `<message>` they splice into that message's content; at entry level the collector wraps them in an anonymous `role: "grounding"` message at that position. This is also the fix for a real defect — a `<section>` nested in a `<message>` used to fall off the content walker's fragment switch and vanish with no diagnostic.
 
-**Projections** are one-per-surfacing-key. A harness with something to surface — the timeline, the tool set — gets exactly one projection into the IR: either its framework **default**, or a component that **overrides** it. Accumulation lives in the harness; a projection only surfaces what the harness already holds.
-
-Defaults run **lazily** — only when the tree did not override their key:
-
-```ts
-import { builtInDefaultProjections, collect, createBuiltInRegistry } from "@agentick/compiler";
-import type { DefaultProjection, ProjectionResult, ProjectionSources } from "@agentick/compiler";
-
-const namesProjection: DefaultProjection = {
-  key: "tool-names",
-  project: (sources: ProjectionSources): ProjectionResult =>
-    sources.tools.length === 0
-      ? {}
-      : {
-          entries: [
-            {
-              kind: "message",
-              role: "grounding",
-              id: "tool-names",
-              content: [{ type: "text", text: sources.tools.map((t) => t.name).join(", ") }],
-              renderedWith: { id: "default" },
-            },
-          ],
-        },
-};
-
-const { tree } = collect({
-  roots,
-  registry: createBuiltInRegistry(),
-  rootScope,
-  defaults: [...builtInDefaultProjections, namesProjection],
-});
-```
-
-Omit `defaults` and `collect` applies `builtInDefaultProjections` — currently just `builtInToolsProjection`, so tools surface with zero configuration. The `timeline` default needs a live timeline and is contributed by the compiler binding, not here.
-
-A `<project projectionKey="…">` node is the override. Its children are the projected content; the contributor collects their entries and emits one `projection-override` fragment, which suppresses that key's default:
+**Placements** put a framework content source (the conversation, the resource catalog, the knobs section, the MCP server summary) at a position. A `<project projectionKey="…">` node is one: its entry-level children fold into one `placement` fragment, and `collect` reports the key in `placed`:
 
 ```ts
 const project = createElementInstance("project", { projectionKey: "timeline" }, rootScope);
-// ... append the <message> children a <Timeline> folded ...
-const { tree } = collect({ roots: [project], registry: createBuiltInRegistry(), rootScope });
+// ... append the <message> children a <Timeline> placed ...
+const { tree, placed } = collect({
+  roots: [project],
+  registry: createBuiltInRegistry(),
+  rootScope,
+});
+placed.has("timeline"); // true, even when the placement rendered nothing
 ```
 
-> [!IMPORTANT]
-> Overriding changes _surfacing_, not registration. Tool declarations and diagnostics produced inside a `<project>` subtree are re-emitted unchanged — only the projection is replaced. A `<project>` with no `projectionKey` contributes a `MISSING_PROJECTION_KEY` warning instead of silently overriding nothing.
+The same entry id placed twice under one key is dropped the second time with a `DUPLICATE_PLACEMENT` error. Tool declarations and diagnostics inside a `<project>` subtree pass through unchanged. A `<project>` with no `projectionKey` contributes a `MISSING_PROJECTION_KEY` warning.
 
-Every contribution is provenance-tagged on `tree.provenance` — `authored:content`, `authored:<key>`, or `default:<key>` — so you can tell what the tree wrote from what a default folded in. Default contributions append _after_ the tree-order stream, because they have no tree position.
+`BaseCompilerHarness` then asks every bridge that is a `PlacementSource` whether it holds content under a key nothing placed, and adds one `UNPLACED_CONTENT` warning per such key.
+
+Every entry and tool is provenance-tagged on `tree.provenance`: `authored:content` for content, `authored:<key>` for a placement, `authored:tools` for a tool declaration.
 
 ## The function compiler and `BaseCompilerHarness`
 
@@ -322,8 +292,8 @@ One documented non-defect: `hostId`-derived automatic element ids differ across 
 
 | Export                                             | Purpose                                                      |
 | -------------------------------------------------- | ------------------------------------------------------------ |
-| `collect(input)` → `CollectResult`                 | Walk roots, fold fragments, produce `{ tree, diagnostics }`. |
-| `CollectInput`                                     | `roots`, `registry`, `rootScope`, optional `defaults`.       |
+| `collect(input)` → `CollectResult`                 | Walk roots, fold fragments: `{ tree, diagnostics, placed }`. |
+| `CollectInput`                                     | `roots`, `registry`, `rootScope`.                            |
 | `Contributor` / `CollectContext`                   | The protocol and the per-invocation context.                 |
 | `IRFragment` / `NO_FRAGMENTS`                      | The fragment union and an empty return.                      |
 | `ContributorRegistry`                              | `register` / `override` / `lookup` / `has` / `size`.         |
@@ -331,16 +301,6 @@ One documented non-defect: `hostId`-derived automatic element ids differ across 
 | `Exhausted` / `UnhandledSpecKeys` / `BaseBlockKey` | The compile-time drift gate.                                 |
 
 Individual contributors are exported alongside their props types: `sectionContributor`/`SectionProps`, `messageContributor`/`MessageProps`, `toolContributor`/`ToolProps`, `providerToolContributor`, `resourceContributor`, `outputContributor`, `mcpContributor`, `modelContributor`, `modelDeclarationContributor`, `projectContributor`/`ProjectProps`, the media set (`image`/`document`/`audio`/`video`), the textual set (`textBlock`/`code`/`json`/`xmlBlock`/`csv`/`html`/`reasoning`), the event set (`userAction`/`systemEvent`/`stateChange`), `customBlockContributor`, and `contentPassthroughContributor`.
-
-### Projections
-
-| Export                      | Purpose                                               |
-| --------------------------- | ----------------------------------------------------- |
-| `DefaultProjection`         | `{ key, project(sources) }` — runs lazily, per key.   |
-| `ProjectionResult`          | `{ entries?, tools? }`.                               |
-| `ProjectionSources`         | What a default reads; currently `tools`.              |
-| `builtInToolsProjection`    | The `tools` default.                                  |
-| `builtInDefaultProjections` | The set `collect` applies when `defaults` is omitted. |
 
 ### Compiler, bridges, dispatch
 
@@ -365,7 +325,7 @@ Individual contributors are exported alongside their props types: `sectionContri
 > [!WARNING]
 > `fakeCompiler()` is for tests orthogonal to rendering — wire paths, session lifecycle, cross-layer integration. Its empty IR satisfies the protocol surface without exercising a renderer, so using it for component output, IR diagnostics, or hook lifecycle produces false-green results. Those need the real compiler from [@agentick/compiler-react](../compiler-react).
 
-`timelineCompiler()` exists for the case between the two: a test driving a REAL model adapter through the REAL loop, where the conversation must actually reach the provider. `fakeCompiler()` renders no messages at all, so every provider request it produces is empty — invisible when a `FakeLanguageModelExecutor` ignores the prompt, false green when the assertion is about the request. It folds message entries off `bridges.timeline` structurally, mirroring `timelineDefaultProjection`, and contributes nothing else: no sections, tools, or knobs. A test needing one of those needs the real compiler.
+`timelineCompiler()` exists for the case between the two: a test driving a REAL model adapter through the REAL loop, where the conversation must actually reach the provider. `fakeCompiler()` renders no messages at all, so every provider request it produces is empty — invisible when a `FakeLanguageModelExecutor` ignores the prompt, false green when the assertion is about the request. It folds message entries off `bridges.timeline` structurally, as `<Timeline />` with no props places them, and contributes nothing else: no sections, tools, or knobs. A test needing one of those needs the real compiler.
 
 The doubles are typed against the protocol interfaces, so a protocol change breaks them at compile time. They are also re-exported from the package root for convenience; prefer the `/testing` subpath in new code.
 
@@ -382,8 +342,7 @@ The doubles are typed against the protocol interfaces, so a protocol change brea
 ## Roadmap & known gaps
 
 - **Inbox dispatch is not wired.** A message delivered to a `defineCompiler` compiler fails with an explicit "not yet wired" error. The callback factory supports commands and lifecycle, not cluster-routed message dispatch.
-- **`builtInToolsProjection` advertises every tool source.** It does not filter to declarations exposed to the model; the executor filters downstream. An authored override component for filtering or suppressing tools isn't shipped.
-- **`ProjectionSources` carries only `tools`.** Resources, MCP servers, and other surfacing-capable keys have no default projection at this layer yet.
+- **`declarations.tools` carries every mounted tool.** It does not filter to declarations exposed to the model; the executor filters downstream.
 - **Lifecycle dispatch is serial.** Handlers are awaited one at a time for deterministic ordering. Parallel dispatch with a configurable join policy is unbuilt.
 - **`<format>` validates leniently.** A missing or malformed `formatter` prop passes through with the parent scope and produces no diagnostic, so the mistake is silent.
 

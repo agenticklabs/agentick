@@ -27,7 +27,10 @@ import type {
   ToolDeclaration,
 } from "@agentick/spec";
 
-export type IRFragment =
+export type IRFragment = EntryFragment | OtherFragment;
+
+/** A fragment that lands as one context entry at entry level. */
+export type EntryFragment =
   | { readonly kind: "context-entry"; readonly entry: MessageEntry }
   /**
    * A `<section>`'s content blocks — one `sectionNode` carrier holding the
@@ -50,23 +53,19 @@ export type IRFragment =
       readonly role?: MessageRole;
       readonly renderedWith?: FormatterRef;
       readonly metadata?: Record<string, unknown>;
-    }
-  /**
-   * A component overriding its harness's projection for `key` (ADR 63).
-   * Emitted by the `<project>` contributor; carries the entries (and/or
-   * tools) the override produced. Presence of this fragment for a key
-   * SUPPRESSES that harness's lazy default projection (last-writer-wins
-   * per key). `<Timeline>{fn}` ≡ `ctx.project("timeline", fn)`.
-   */
+    };
+
+type OtherFragment =
+  /** A placement of the framework content source `key` (the `<project>` intrinsic). */
   | {
-      readonly kind: "projection-override";
+      readonly kind: "placement";
       readonly key: string;
-      readonly result: import("./projection.js").ProjectionResult;
+      readonly contents: readonly EntryFragment[];
     }
   | { readonly kind: "tool-declaration"; readonly tool: ToolDeclaration }
   /**
    * A PROVIDER-EXECUTED tool request (Pass D). Unlike `tool-declaration`
-   * (a dispatchable source the `tools` projection surfaces), this bypasses
+   * (a dispatchable tool surfaced in `declarations.tools`), this bypasses
    * the tool executor entirely — the collector folds it straight onto
    * `RenderedTree.declarations.providerTools`, which the loop threads to
    * the executor's `project` phase. Emitted by the `<provider-tool>`

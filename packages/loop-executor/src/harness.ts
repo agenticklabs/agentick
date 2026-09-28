@@ -1072,7 +1072,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
     const logRenderDiagnostics = (diagnostics: readonly ReconcileDiagnostic[]) => {
       for (const d of diagnostics) {
         void Effect.runFork(
-          this.emitLog(modelScope, d.severity === "error" ? "warning" : "debug", d, "compiler"),
+          this.emitLog(modelScope, d.severity === "info" ? "debug" : d.severity, d, "compiler"),
         );
       }
     };

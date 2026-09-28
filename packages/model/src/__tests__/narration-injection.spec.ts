@@ -3,8 +3,8 @@
  *
  * `buildTools` injects the reserved {@link TOOL_NARRATION_FIELD} into each
  * model-facing tool schema so the model can self-narrate a call. The
- * injection is gated on the app-level narrate switch, the per-tool
- * `annotations.narrate` opt-out, and an already-present `_summary` field.
+ * injection is opt-in: the app-level narrate switch, the per-tool
+ * `annotations.narrate`, and an already-present `_summary` field decide.
  *
  * @verifiedBy this suite
  */
@@ -37,8 +37,8 @@ function narrationProp(schema: Record<string, unknown>): unknown {
 }
 
 describe("buildTools — model-narration `_summary` injection", () => {
-  it("injects a `_summary` string property when narration is enabled (default)", () => {
-    const [projected] = buildTools([tool()]);
+  it("injects a `_summary` string property when the app narrates", () => {
+    const [projected] = buildTools([tool()], true);
     const prop = narrationProp(projected.inputSchema) as Record<string, unknown>;
     expect(prop).toBeDefined();
     expect(prop.type).toBe("string");
@@ -48,16 +48,19 @@ describe("buildTools — model-narration `_summary` injection", () => {
   });
 
   it("adds `_summary` to `required`, preserving the author's own required keys", () => {
-    const [projected] = buildTools([tool()]);
+    const [projected] = buildTools([tool()], true);
     expect(projected.inputSchema.required).toEqual(["query", TOOL_NARRATION_FIELD]);
   });
 
   it("adds `_summary` to `required` on a schema that declared none", () => {
-    const [projected] = buildTools([
-      tool({
-        inputSchema: jsonSchema({ type: "object", properties: { query: { type: "string" } } }),
-      }),
-    ]);
+    const [projected] = buildTools(
+      [
+        tool({
+          inputSchema: jsonSchema({ type: "object", properties: { query: { type: "string" } } }),
+        }),
+      ],
+      true,
+    );
     expect(projected.inputSchema.required).toEqual([TOOL_NARRATION_FIELD]);
   });
 
@@ -73,26 +76,38 @@ describe("buildTools — model-narration `_summary` injection", () => {
     expect((projected.inputSchema.properties as Record<string, unknown>).query).toBeDefined();
   });
 
-  it("skips injection for a tool that opts out via annotations.narrate === false", () => {
-    const [projected] = buildTools([tool({ annotations: { narrate: false } })]);
+  it("narration is off by default; annotations.narrate: true opts one tool in", () => {
+    const [plain, optedIn] = buildTools([
+      tool(),
+      tool({ name: "opted", annotations: { narrate: true } }),
+    ]);
+    expect(narrationProp(plain.inputSchema)).toBeUndefined();
+    expect(narrationProp(optedIn.inputSchema)).toBeDefined();
+  });
+
+  it("skips a tool annotated narrate: false while the app narrates", () => {
+    const [projected] = buildTools([tool({ annotations: { narrate: false } })], true);
     expect(narrationProp(projected.inputSchema)).toBeUndefined();
   });
 
-  it("still injects when annotations.narrate is true or unset while enabled globally", () => {
-    const [onTrue] = buildTools([tool({ annotations: { narrate: true } })]);
-    expect(narrationProp(onTrue.inputSchema)).toBeDefined();
+  it("app narrate: false wins over a tool annotated narrate: true", () => {
+    const [projected] = buildTools([tool({ annotations: { narrate: true } })], false);
+    expect(narrationProp(projected.inputSchema)).toBeUndefined();
   });
 
   it("leaves the author's `_summary` field intact (implicit opt-out on collision)", () => {
     const authorSummary = { type: "number" as const };
-    const [projected] = buildTools([
-      tool({
-        inputSchema: jsonSchema({
-          type: "object",
-          properties: { [TOOL_NARRATION_FIELD]: authorSummary },
+    const [projected] = buildTools(
+      [
+        tool({
+          inputSchema: jsonSchema({
+            type: "object",
+            properties: { [TOOL_NARRATION_FIELD]: authorSummary },
+          }),
         }),
-      }),
-    ]);
+      ],
+      true,
+    );
     // The author's typing wins — we never clobber it.
     expect(narrationProp(projected.inputSchema)).toEqual(authorSummary);
   });
@@ -106,7 +121,7 @@ describe("buildTools — model-narration `_summary` injection", () => {
       type: "object",
       properties: { query: { type: "string" } },
     });
-    const [on] = buildTools([tool({ inputSchema: source })]);
+    const [on] = buildTools([tool({ inputSchema: source })], true);
     expect(narrationProp(on.inputSchema)).toBeDefined();
     const [off] = buildTools([tool({ inputSchema: source })], false);
     expect(narrationProp(off.inputSchema)).toBeUndefined();

@@ -1,25 +1,28 @@
 # agentick
 
-**agentick in one install.** Applications for models, built with React: the app, the JSX compiler, Timeline, knobs, state, gates, tools, the gateway, the wire transports and the client, re-exported from one package. It holds no code of its own; every name is an explicit re-export of the package that owns it.
+**agentick in one install.** Applications for models, written as functions or as React: the app, both compilers, Timeline, knobs, state, gates, tools, the gateway, the wire transports and the client, re-exported from one package. It holds no code of its own; every name is an explicit re-export of the package that owns it.
 
 ## Install
 
 ```bash
-npm i agentick@next @agentick/model-openai@next react
+npm i agentick@next @agentick/model-openai@next
+npm i react   # only for agentick/react
 ```
 
 > [!IMPORTANT]
 > Keep `@next` on every install line. `npm i agentick` without a tag resolves `latest`, which is the unrelated 0.15 line.
 
-Model providers stay separate installs because each one pulls in its provider's SDK.
+`react` is an optional peer: the `agentick` root never imports it. Model providers stay separate installs because each one pulls in its provider's SDK.
 
 ## Quick start
 
-```tsx
-import { createApp, System } from "agentick";
+An agent is a function from its context to nodes:
+
+```ts
+import { createApp, system, timeline } from "agentick";
 import { openai } from "@agentick/model-openai";
 
-const app = await createApp(<System>You are a helpful assistant.</System>, {
+const app = await createApp(() => [system("You are a helpful assistant."), timeline()], {
   model: openai("gpt-4o-mini"),
 });
 
@@ -30,31 +33,51 @@ console.log((await handle.result).response);
 await app.closeApp();
 ```
 
+The same agent in React, from `agentick/react`:
+
+```tsx
+import { createApp, System, Timeline } from "agentick/react";
+import { openai } from "@agentick/model-openai";
+
+const app = await createApp(
+  <>
+    <System>You are a helpful assistant.</System>
+    <Timeline />
+  </>,
+  { model: openai("gpt-4o-mini") },
+);
+```
+
+Each entry types its root: `createApp` from `agentick` takes a function, from `agentick/react` an element. A tool defined once with `defineTool` mounts in either form, `tool(Weather)` or `<Tool definition={Weather} />`.
+
 ## Entry points
 
 Each entry targets one environment. Server entries never reach a browser bundle, and browser entries never import Node modules.
 
-| Entry                   | Environment | Re-exports from                                                                                                                                                                                                                     |
-| ----------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agentick`              | server      | [app](../app) (`/react`), [compiler-react](../compiler-react), [timeline](../timeline), [knobs](../knobs), [state](../state), [gates](../gates), [tool](../tool), [session](../session), [model](../model), [spec](../spec) (types) |
-| `agentick/server`       | Node        | [gateway](../gateway), [transport-websocket](../transport-websocket), [transport-http](../transport-http), [transport-in-process](../transport-in-process)                                                                          |
-| `agentick/client`       | browser     | [client](../client), the WebSocket and HTTP client transports                                                                                                                                                                       |
-| `agentick/client/react` | browser     | [client-react](../client-react)                                                                                                                                                                                                     |
-| `agentick/stores`       | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store)                                                                                                    |
-| `agentick/testing`      | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                        |
+| Entry                   | Environment | Exports                                                                                                                                                                                                                                                                                |
+| ----------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agentick`              | server      | `createApp`, `run`, `createGateway` (function roots); `component` and the builders `system`, `user`, `assistant`, `grounding`, `section`, `messages`, `timeline`, `knobs`, `resources`, `tool`; `defineTool`, `defineTimeline`, gates, delegation, model utilities, types. No React    |
+| `agentick/react`        | server      | `createApp`, `run`, `createGateway` (element roots); `reactCompiler`; the components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Model`, `Tool`, …), `createTool`, and the hooks (`useKnob`, `useSessionState`, `useHistory`, `useAgentContext`, `useGate`, …) |
+| `agentick/server`       | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)) and the gateway authorizers `allowAll`, `ownerOnly`, `staticGrants`, `claims`, `anonymousIdentity`                                                       |
+| `agentick/client`       | browser     | [client](../client), the WebSocket and HTTP client transports                                                                                                                                                                                                                          |
+| `agentick/client/react` | browser     | [client-react](../client-react)                                                                                                                                                                                                                                                        |
+| `agentick/stores`       | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store)                                                                                                                                                       |
+| `agentick/testing`      | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                                                                           |
 
 ### Serve an agent
 
+`createGateway` accepts roots, so it comes from the entry whose roots you write; `agentick/server` supplies the transport.
+
 ```tsx
-import { createGateway, webSocketServerTransport } from "agentick/server";
-import { reactCompiler } from "agentick";
+import { createGateway } from "agentick/react";
+import { webSocketServerTransport } from "agentick/server";
 import { openai } from "@agentick/model-openai";
 
 const gateway = await createGateway({ transports: [webSocketServerTransport({ port: 8080 })] });
 await gateway.listen();
 await gateway.createApp(<Support />, {
   appId: "support",
-  options: { compiler: reactCompiler(), model: openai("gpt-4o-mini") },
+  options: { model: openai("gpt-4o-mini") },
 });
 ```
 
@@ -68,7 +91,7 @@ const client = await createClient({ transport: websocket({ url: "wss://example.c
 await client.connect();
 const session = client.session("sess-123");
 
-export function Transcript() {
+export function Conversation() {
   const entries = useHandle(session.timeline);
   return (
     <ul>
@@ -82,22 +105,23 @@ export function Transcript() {
 
 ### Test without a provider
 
-```tsx
-import { createApp, System } from "agentick";
+```ts
+import { createApp, system } from "agentick";
 import { scriptedAdapter } from "agentick/testing";
 
-const app = await createApp(<System>x</System>, { model: scriptedAdapter("ok") });
+const app = await createApp(() => system("x"), { model: scriptedAdapter("ok") });
 ```
 
 ## Installed separately
 
-These carry drivers, SDKs or optional capability, so they are not bundled: model providers (`@agentick/model-openai`, `-anthropic`, `-google`, `-ai-sdk`, `-typesafe`, `-chatjimmy`), `@agentick/mcp`, `@agentick/sandbox` and its providers, `@agentick/code`, `@agentick/skills`, `@agentick/prompts`, `@agentick/live`, `@agentick/subscriptions`, `@agentick/connector`, `@agentick/eval`, `@agentick/credentials`, `@agentick/telemetry-otlp`, the durable stores (`@agentick/timeline-postgres`, `@agentick/timeline-fs`, `@agentick/tasks-store-postgres`, `@agentick/session-store-postgres`), and `@agentick/cluster`.
+These carry drivers, SDKs or optional capability, so they are not bundled: model providers (`@agentick/model-openai`, `-anthropic`, `-google`, `-ai-sdk`, `-typesafe`, `-chatjimmy`), `@agentick/mcp` (`mcpServers()` and `<McpServers>` live there), `@agentick/sandbox` and its providers, `@agentick/code`, `@agentick/skills`, `@agentick/prompts`, `@agentick/live`, `@agentick/subscriptions`, `@agentick/connector`, `@agentick/eval`, `@agentick/credentials`, `@agentick/telemetry-otlp`, the durable stores (`@agentick/timeline-postgres`, `@agentick/timeline-fs`, `@agentick/tasks-store-postgres`, `@agentick/session-store-postgres`), and `@agentick/cluster`.
 
 > [!WARNING]
 > Install `agentick` and every `@agentick/*` package at one version. `agentick` pins its bundled packages exactly, so mixing versions loads two copies of `@agentick/runtime`; the second copy throws `DuplicateRuntimeError` at load.
 
 ## Roadmap & known gaps
 
-- `<Model>` (declaring the model in the tree), `useChat` in `agentick/client/react`, and a string form of `session.send("Hi")` land here when their packages ship them.
+- Planned: `useChat` in `agentick/client/react`, `defineMCP`, and a string form of `session.send("Hi")`; they land here when their packages ship them.
 - A Next.js entry is not planned as a subpath yet; serving from a route handler uses `fetchServerTransport` from `agentick/server`.
 - `agentick/testing` re-exports vitest-based conformance suites, so importing it needs vitest installed even when you only want `scriptedAdapter`. Import `@agentick/model/testing` directly to avoid that.
+- Verified by `src/__tests__/no-react.spec.ts` (the root loads and runs with React unresolvable) and `src/__tests__/surface.spec.tsx` (slot augmentations and root typing from both entries, one `defineTool` mounted in both forms).

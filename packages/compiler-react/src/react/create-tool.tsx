@@ -6,6 +6,7 @@ import {
   type NoDeps,
   type ToolDefinition,
   type ToolDeps,
+  type ToolNodeOptions,
   type ToolOverrides,
   type ToolSpec,
 } from "@agentick/tool";
@@ -51,7 +52,22 @@ export function createTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
   return Object.assign(Component, definition);
 }
 
+/** A definition mounted at this position, the React face of `tool(definition, options)`. */
+export type DefinedToolProps<TInput, TDeps extends ToolDeps> = {
+  readonly definition: ToolDefinition<TInput, TDeps>;
+} & ToolNodeOptions<TInput, TDeps>;
+
 /** An inline tool: the same fields as `createTool`, minus `use` (the handler closes over render values). */
-export function Tool<TInput = unknown>(props: ToolSpec<TInput>): React.ReactElement {
-  return useMountedTool(defineTool(props), NO_DEPS);
+export type InlineToolProps<TInput> = ToolSpec<TInput> & { readonly definition?: never };
+
+export type ToolProps<TInput = unknown, TDeps extends ToolDeps = NoDeps> =
+  | InlineToolProps<TInput>
+  | DefinedToolProps<TInput, TDeps>;
+
+export function Tool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
+  props: ToolProps<TInput, TDeps>,
+): React.ReactElement {
+  if (props.definition === undefined) return useMountedTool(defineTool(props), NO_DEPS);
+  const { definition, use = NO_DEPS as TDeps, ...overrides } = props;
+  return useMountedTool(definition, use, overrides);
 }

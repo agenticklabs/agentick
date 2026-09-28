@@ -300,13 +300,7 @@ export interface RunExecutionInput {
   /** Optional metadata passed through to per-tick lifecycle events. */
   readonly metadata?: Readonly<Record<string, unknown>>;
 
-  /**
-   * App/session-level model-narration switch (default `true`). Threaded
-   * straight into the per-tick `project` / `run` call so the projector
-   * gates injection of the reserved `TOOL_NARRATION_FIELD` (`_summary`)
-   * into each model-facing tool schema. `false` disables narration
-   * app-wide — the token-cost off-switch. See `ProjectInput.narrate`.
-   */
+  /** App/session-level model narration, threaded into `project` / `run`. See `ProjectInput.narrate`. */
   readonly narrate?: boolean;
 
   /**
@@ -693,7 +687,7 @@ export interface TickInput {
    * respond without calling it); the terminal tick by construction.
    */
   readonly toolChoice?: ToolChoice;
-  /** Model-narration switch (default `true`) threaded into `project` / `run`. */
+  /** Model narration threaded into `project` / `run`. See `ProjectInput.narrate`. */
   readonly narrate?: boolean;
   /** Concurrency for this tick's tool-call dispatch (default `"unbounded"`). */
   readonly toolConcurrency?: number | "unbounded";

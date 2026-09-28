@@ -374,16 +374,17 @@ Two facts make the rest cheap and are worth knowing before you build on it. `bou
 
 `buildTools(tools, narrate)` injects a reserved optional `_summary` string property into each model-facing tool schema so the model can narrate what a call is doing in one first-person sentence — the text that lights a tool-start spinner in a UI. It is never added to `required`, never mutates the source schema, and [@agentick/tool-executor](../tool-executor) strips it before validation, so it never reaches a handler or a `tool_result`.
 
-Three independent opt-outs, each of which skips injection:
+Narration is off by default: it costs one extra schema property per tool plus one extra model-emitted sentence per call. The app's `narrate` flag and each tool's `annotations.narrate` decide:
 
-| Opt-out                                            | Scope                                              |
-| -------------------------------------------------- | -------------------------------------------------- |
-| `buildTools(tools, false)`                         | App-wide, threaded from the app's `narrate` flag   |
-| `annotations: { narrate: false }` on a declaration | That one tool                                      |
-| The tool's schema already declares `_summary`      | That one tool — an author field is never clobbered |
+| App `narrate` | Tool `annotations.narrate` | Injected |
+| ------------- | -------------------------- | -------- |
+| unset         | unset or `false`           | no       |
+| unset         | `true`                     | yes      |
+| `true`        | unset or `true`            | yes      |
+| `true`        | `false`                    | no       |
+| `false`       | anything                   | no       |
 
-> [!WARNING]
-> Narration is on by default and costs real tokens on every tool-using tick — one extra schema property per tool plus one extra model-emitted sentence per call. Turn it off app-wide with `narrate: false` if that trade isn't worth it for your workload.
+A schema that already declares `_summary` is never touched.
 
 ### Provider-executed tools
 
@@ -639,7 +640,7 @@ Imports vitest; run it from an adapter package's own spec.
 - `src/__tests__/media-support.spec.ts` — undeclared targets unscreened (by reference); a declared kind carried and an undeclared one declined; an entire omitted modality declined, and `[]` read the same as omission; a declined image not taking neighbouring text with it; a message emptied by the removal dropped while an already-empty one is left alone; and declines joining provenance to name a durable entry id, over a tree where the filtered list diverges from the indexed one.
 - `src/__tests__/cache-support.spec.ts` — messages returned by identity when nothing is declared, whatever the target; every boundary declined and stripped from the wire on a target that caches on its own terms; a well-formed set (longer lifetimes first, within the limit) untouched; a longer lifetime after a shorter one declined; and the boundaries nearest the end kept when more are declared than the target takes.
 - `src/__tests__/provenance.spec.ts` — the alignment invariant (`provenance[i][j]` describes `messages[i].content[j]`) over the trees a divergent walk would go off by one on: cache-hinted section blocks keeping one part each, several system entries merging into one message, a system entry contributing no parts, no system entry at all, a free-floating grounding message, mixed blocks, empty content; plus the timeline message id rather than a position, the section's stable id for a system part, two adjacent sections each attributable once a boundary makes them two parts, a joined part named by the block it starts at, `entryId` omitted rather than invented when there is none, and out-of-range lookups returning `undefined`.
-- `src/__tests__/narration-injection.spec.ts` — `_summary` injected when enabled, never in `required`, skipped on the app-level off-switch, on `annotations.narrate: false`, and on an author-owned `_summary`; source schema never mutated; dispatch-only tools dropped.
+- `src/__tests__/narration-injection.spec.ts` — `_summary` off by default, injected when the app narrates or a tool opts in, added to `required`, skipped on `annotations.narrate: false`, on app `narrate: false` over a tool opt-in, and on an author-owned `_summary`; source schema never mutated; dispatch-only tools dropped.
 - `src/__tests__/cache-hints.spec.ts` — message-level cache boundaries carried, a block-level boundary reaching the part it rides, and a message-level one marking the last part it covers. Plus the adjacent-text join: two sections producing the exact bytes the formatter's merge produced before it moved here, the refusal across a cache boundary and across per-part provider knobs in either direction, a media part breaking the run, and a message with nothing to join coming back untouched.
 - `src/__tests__/semantic-roles.spec.ts` — the fold keeping `grounding` / `event` intact, an unknown role throwing rather than being cast, the three adapter tables including `grounding` → `developer` on OpenAI, a partial table throwing rather than emitting `undefined`, leading system entries merging in order, every other entry keeping its index, and no system message at all when the tree has no system entry.
 - `src/__tests__/model-info.spec.ts` — longest-prefix resolution, `mergeRegistry` layering, the adopter > self > seed precedence in every direction, `undefined` when no layer knows the model, utilization ratio and clamping, token estimation, single-source pricing parity, and distinct rows per serving provider for the same underlying model.

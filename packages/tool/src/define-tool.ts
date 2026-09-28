@@ -123,11 +123,9 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
     | string
     | ((input: TInput, ctx: ToolHandlerCtx) => string | Promise<string>);
   /**
-   * Opt this tool OUT of the injected model-narration `_summary` field.
-   * `false` skips injecting `_summary` into this tool's model-facing
-   * schema even when the app-level narrate switch is ON. Default
-   * (unset / `true`): narration is injected. Threaded onto
-   * {@link ToolAnnotations.narrate}.
+   * This tool's model narration (`_summary`), threaded onto
+   * {@link ToolAnnotations.narrate}: `true` opts in while the app leaves
+   * `narrate` unset, `false` opts out while the app sets `narrate: true`.
    */
   readonly narrate?: boolean;
   /**

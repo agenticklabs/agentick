@@ -23,9 +23,15 @@ follows from that one decision:
 import { createApp } from "@agentick/app/react";
 import { System } from "@agentick/compiler-react";
 import { anthropic } from "@agentick/model-anthropic";
+import { Timeline } from "@agentick/timeline/react";
 
 function Agent() {
-  return <System>You are a terse, precise assistant.</System>;
+  return (
+    <>
+      <System>You are a terse, precise assistant.</System>
+      <Timeline />
+    </>
+  );
 }
 
 const app = await createApp(<Agent />, { model: anthropic("claude-sonnet-4-5") });
@@ -38,9 +44,9 @@ const { response, ticks, usage } = await handle.result;
 console.log(response, `(${ticks} ticks, ${usage.totalTokens} tokens)`);
 ```
 
-The conversation is already there. `session.send` appended the user message to the
-durable log, and the log folded into context on its own — you write `<Timeline/>`
-only when you want to **change** how it folds.
+`session.send` appended the user message to the durable log, and `<Timeline/>`
+placed the log in context. Leave it out and the model sees no conversation; the
+session logs `UNPLACED_CONTENT` naming what to add.
 
 ## Configuring a layer — the slot is the front door
 
@@ -173,7 +179,7 @@ export function CodingAgent() {
       {/* The model can read and set every knob through one tool. */}
       <Knobs />
 
-      {/* Override the default fold: keep the budget, evict whole entries. */}
+      {/* The conversation, budgeted: evict whole entries. */}
       <Timeline maxTokens={120_000} strategy="sliding-window" preserveRoles={["system", "user"]} />
     </Sandbox>
   );

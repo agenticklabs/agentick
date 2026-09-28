@@ -1,44 +1,15 @@
 /**
- * Projection-override contributor — `<project>` intrinsic (ADR 63).
- *
- * A `<project projectionKey="timeline">…</project>` node declares that a
- * component is OVERRIDING its harness's projection for that key. The
- * children are the projected content (e.g. the `<Message>`s a `<Timeline>`
- * folded); this contributor collects their `context-entry` fragments into
- * the override's {@link ProjectionResult} and emits a single
- * `projection-override` fragment.
- *
- * Presence of that fragment suppresses the harness's lazy default
- * projection for the key (an overridden timeline is never re-folded).
- * Non-entry fragments produced inside the subtree (diagnostics, and any
- * `tool-declaration` sources) are re-emitted unchanged so they are not
- * lost — only the *surfacing* is overridden, not upstream registration.
- *
- * This intrinsic is the React front-end onto the compiler-general
- * projection seam; a functional compiler calls `ctx.project(key, fn)`
- * for the same effect.
- *
- * @see docs/proposals/v2/blueprint/63-compiler-surfacing.md
+ * `<project projectionKey="timeline">…</project>` places a framework content
+ * source. Its entry-level children (messages, sections) fold into one
+ * `placement` fragment; other fragments from the subtree pass through unchanged.
  */
 
-import type { MessageEntry } from "@agentick/spec";
 import type { ElementInstance } from "../../host/host-instance.js";
 import type { CollectContext, Contributor } from "../contributor.js";
-import type { IRFragment } from "../fragments.js";
+import type { EntryFragment, IRFragment } from "../fragments.js";
 
-/**
- * `<project>` props. NO spec-derivation partition here (a deliberate
- * exception to the contributor ownership convention): this contributor
- * emits a COMPILER-INTERNAL `projection-override` IR fragment (ADR 63),
- * not one of the spec's `RuntimeDeclarations` / `MessageEntry` types. Its
- * only prop — `projectionKey` — is a compiler surfacing key with no spec
- * type to derive from, so there is nothing to `Omit`/partition.
- */
 export interface ProjectProps {
-  /**
-   * Surfacing key this node overrides. Named `projectionKey` (not `key`)
-   * because React reserves the `key` prop.
-   */
+  /** The placement key. Not `key`, which React reserves. */
   readonly projectionKey?: string;
 }
 
@@ -59,12 +30,12 @@ export const projectContributor: Contributor = {
       ];
     }
 
-    const entries: MessageEntry[] = [];
+    const contents: EntryFragment[] = [];
     const passthrough: IRFragment[] = [];
     for (const child of instance.children) {
       for (const frag of ctx.walk(child)) {
-        if (frag.kind === "context-entry") {
-          entries.push(frag.entry);
+        if (frag.kind === "context-entry" || frag.kind === "section-content") {
+          contents.push(frag);
         } else {
           passthrough.push(frag);
         }
@@ -72,7 +43,11 @@ export const projectContributor: Contributor = {
     }
 
     return [
-      { kind: "projection-override", key: props.projectionKey, result: { entries } },
+      {
+        kind: "placement",
+        key: props.projectionKey,
+        contents,
+      },
       ...passthrough,
     ];
   },

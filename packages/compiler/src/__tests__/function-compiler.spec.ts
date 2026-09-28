@@ -259,7 +259,6 @@ describe("placement", () => {
       roots: [...place("e1", "e2"), ...place("e2", "e3")],
       registry: createBuiltInRegistry(),
       rootScope,
-      placementCheck: true,
     });
     expect(result.tree.context.entries.map((e) => e.id)).toEqual(["e1", "e2", "e3"]);
     expect(result.diagnostics.map((d) => d.code)).toEqual(["DUPLICATE_PLACEMENT"]);

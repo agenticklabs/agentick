@@ -7,7 +7,7 @@ import { system } from "@agentick/compiler";
 import { Project, System } from "@agentick/compiler-react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
-import type { HookBridges } from "@agentick/spec";
+import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
@@ -131,22 +131,63 @@ describe("mcpServers() and <McpServers> with a connected server", () => {
   });
 });
 
-// TODO(render-rule-step3): delete with the default projections.
-it("mcpServers() places the same input the default projection appends", async () => {
-  const placed = await modelInput((options) =>
-    createApp(() => [system("sys"), mcpServers()], options as never),
-  );
-  const byDefault = await modelInput((options) =>
-    createReactApp(
-      <>
-        <System>sys</System>
-        <Project projectionKey="timeline" />
-      </>,
-      options as never,
-    ),
-  );
+describe("an unplaced MCP server", () => {
+  async function unplacedKeys(
+    make: (options: {
+      modelExecutor: FakeLanguageModelExecutor;
+      extensions: unknown[];
+      onDiagnostic: (diagnostic: ReconcileDiagnostic) => void;
+    }) => Promise<{
+      createSession(): Promise<{
+        send(input: unknown): Promise<{ result: Promise<unknown> }>;
+      }>;
+      closeApp(): Promise<void>;
+    }>,
+  ) {
+    const delivered: ReconcileDiagnostic[] = [];
+    const { server, extension } = await connectedMcp();
+    const app = await make({
+      modelExecutor: await modelExecutor(),
+      extensions: [extension],
+      onDiagnostic: (diagnostic) => delivered.push(diagnostic),
+    });
+    const session = await app.createSession();
+    const handle = await session.send({ messages: [{ role: "user", content: "hi" }] });
+    await handle.result;
+    await app.closeApp();
+    await server.close();
+    return delivered
+      .filter((d) => d.code === "UNPLACED_CONTENT" && d.metadata?.key !== "timeline")
+      .map((d) => d.metadata?.key);
+  }
 
-  expect(placed).toEqual(byDefault);
+  it("logs UNPLACED_CONTENT under mcpServers in both compilers", async () => {
+    expect(
+      await unplacedKeys((options) => createApp(() => [system("sys")], options as never)),
+    ).toEqual(["mcpServers"]);
+    expect(
+      await unplacedKeys((options) => createReactApp(<System>sys</System>, options as never)),
+    ).toEqual(["mcpServers"]);
+  });
+
+  it("stays silent when placed with a render that returns null", async () => {
+    expect(
+      await unplacedKeys((options) =>
+        createApp(() => [system("sys"), mcpServers({ render: () => null })], options as never),
+      ),
+    ).toEqual([]);
+    expect(
+      await unplacedKeys((options) =>
+        createReactApp(
+          <>
+            <System>sys</System>
+            <McpServers>{() => null}</McpServers>
+          </>,
+          options as never,
+        ),
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("the MCP bridge as a placement source", () => {

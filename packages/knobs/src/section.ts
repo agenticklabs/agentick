@@ -13,7 +13,7 @@ import type {
   KnobsHarnessProtocol,
 } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
-import { defineTool, type ToolSpec } from "@agentick/tool";
+import { defineTool } from "@agentick/tool";
 
 /**
  * Read-only snapshot of a knob for rendering. Combines the bridge's
@@ -190,7 +190,7 @@ export type KnobSetDeps = {
 };
 
 // TODO(knob-set-capability): register through the handler ctx like other capability tools instead of `use`.
-export const knobSetSpec: ToolSpec<KnobsDispatchInput, KnobSetDeps> = {
+export const knobSetTool = defineTool<KnobsDispatchInput, KnobSetDeps>({
   name: "knob_set",
   description:
     "Set a knob value by name, or set every knob in a group at once. " +
@@ -198,6 +198,4 @@ export const knobSetSpec: ToolSpec<KnobsDispatchInput, KnobSetDeps> = {
     "Use this to adjust agent behavior knobs surfaced in the Knobs section.",
   inputSchema: knobSetSchema,
   handler: async (input, { use }) => use.knobs.dispatch(input),
-};
-
-export const knobSetTool = defineTool(knobSetSpec);
+});

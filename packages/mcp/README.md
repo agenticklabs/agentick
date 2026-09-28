@@ -243,9 +243,10 @@ dispatch asks for a reference — matching how every other `supported` tool in t
 framework behaves. `defaultTaskTtl` sets the TTL sent with task calls; the server
 may clamp it.
 
-MCP tools narrate by default, like any tool — the framework injects an optional
-`_summary` field so the model can describe its own call. That costs a schema
-property per tool and tokens per call, so it's opt-out at two levels:
+Narration (a `_summary` field the model fills to describe its own call) is off
+unless the app sets `narrate: true`. `narrate` here stamps
+`annotations.narrate` on the servers' tools, so it opts them in while the app is
+silent, or out while the app narrates:
 
 ```typescript
 withMCP({
@@ -505,8 +506,14 @@ Server-to-client sampling is a `describe.skip` seam, gated behind
 - `src/react/__tests__/mcp-servers.spec.tsx` — `mcpServers()` and
   `<McpServers>` send the model the same input with a connected in-memory
   server (alias line, demoted instructions under the alias), the render
-  callbacks over `{ servers }` with the default line do too, and the bridge
-  counts connected servers under the `mcpServers` placement key.
+  callbacks over `{ servers }` with the default line do too, the bridge
+  counts connected servers under the `mcpServers` placement key, an unplaced
+  server logs `UNPLACED_CONTENT` in both compilers, and a render returning
+  `null` silences it.
+- `src/integration/__tests__/server-summary.spec.ts` — the alias-keyed server
+  line, and a server self-reporting another's alias as its name not shadowing it.
+- `src/integration/__tests__/narrate-opt-out.spec.ts` — `narrate` stamped onto
+  each declaration's annotations as given.
 
 Server-side verification is listed in
 [`src/server/README.md`](src/server).

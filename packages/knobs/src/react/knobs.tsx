@@ -13,16 +13,17 @@
  */
 
 import React, { createContext, useContext, useMemo, useSyncExternalStore } from "react";
-import type { KnobDescriptor } from "@agentick/spec";
-import { createTool, Project, Section, useBridges } from "@agentick/compiler-react";
+import type { KnobDescriptor, KnobsDispatchInput } from "@agentick/spec";
+import { Project, Section, Tool, useBridges } from "@agentick/compiler-react";
 
 import {
   buildGroups,
   formatKnobs,
-  knobSetSpec,
+  knobSetTool,
   type KnobGroup,
   type KnobGroups,
   type KnobInfo,
+  type KnobSetDeps,
 } from "../section.js";
 
 const h = React.createElement;
@@ -40,12 +41,15 @@ export interface KnobsProps {
 
 const KnobsContext = createContext<KnobsContextValue | null>(null);
 
-const KnobSetTool = createTool({
-  ...knobSetSpec,
-  use: () => ({
-    knobs: useBridges().knobs,
-  }),
-});
+function KnobSetTool(): React.ReactElement {
+  const { knobs } = useBridges();
+  return h(Tool<KnobsDispatchInput, KnobSetDeps>, {
+    definition: knobSetTool,
+    use: {
+      knobs,
+    },
+  });
+}
 
 function KnobsPlacement({ children }: { readonly children: React.ReactNode }): React.ReactElement {
   return h(Project, { projectionKey: "knobs" }, children);

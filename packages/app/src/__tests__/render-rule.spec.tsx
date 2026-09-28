@@ -1,11 +1,12 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 
-import { component, messages, section, system } from "@agentick/compiler";
+import { component, section, system } from "@agentick/compiler";
 import { Section, System, useAgentContext } from "@agentick/compiler-react";
 import { scriptedAdapter } from "@agentick/model/testing";
-import type { AgentContext, AgentNodes, ReconcileDiagnostic } from "@agentick/spec";
+import type { AgentContext, ReconcileDiagnostic } from "@agentick/spec";
 import { MissingNodeKey, UnsupportedRoot } from "@agentick/spec";
+import { timeline } from "@agentick/timeline";
 import { Timeline } from "@agentick/timeline/react";
 
 import { createApp } from "../create-app.js";
@@ -40,13 +41,6 @@ async function twoTurns(app: {
   }
 }
 
-function conversation(ctx: AgentContext): AgentNodes {
-  const entries = ctx.bridges.timeline.read().entries;
-  return messages(
-    entries.filter((entry) => entry.kind !== "message" || entry.visibility !== "log"),
-  );
-}
-
 describe("the function compiler at the adopter's entry point", () => {
   it("the same agent in both compilers sends identical provider requests over two turns", async () => {
     const react = recordRequests();
@@ -67,7 +61,7 @@ describe("the function compiler at the adopter's entry point", () => {
 
     const fn = recordRequests();
     const fnApp = await createApp(
-      (ctx) => [
+      () => [
         system("You are terse."),
         section(
           {
@@ -76,7 +70,7 @@ describe("the function compiler at the adopter's entry point", () => {
           },
           "The sky is blue.",
         ),
-        conversation(ctx),
+        timeline(),
       ],
       {
         model: scriptedAdapter("ok"),
@@ -98,7 +92,7 @@ describe("the function compiler at the adopter's entry point", () => {
           session: ctx.session.id,
           model: ctx.model?.modelId,
         });
-        return [system(`Step ${seen.length}.`), conversation(ctx)];
+        return [system(`Step ${seen.length}.`), timeline()];
       },
       {
         model: scriptedAdapter("ok"),
@@ -115,9 +109,9 @@ describe("the function compiler at the adopter's entry point", () => {
   it("an async function root awaits before compiling", async () => {
     const { requests, hooks } = recordRequests();
     const app = await createApp(
-      async (ctx) => {
+      async () => {
         const facts = await Promise.resolve("Fetched facts.");
-        return [system(facts), conversation(ctx)];
+        return [system(facts), timeline()];
       },
       {
         model: scriptedAdapter("ok"),
@@ -142,13 +136,13 @@ describe("the function compiler at the adopter's entry point", () => {
       ),
     );
     const app = await createApp(
-      (ctx) => [
+      () => [
         system("You keep checklists."),
         Checklist({
           title: "Open items",
           items: ["buy milk", "call home"],
         }),
-        conversation(ctx),
+        timeline(),
       ],
       {
         model: scriptedAdapter("ok"),
@@ -167,7 +161,7 @@ describe("the function compiler at the adopter's entry point", () => {
       (_props, _ctx, position) => `count ${position.keep(() => ({ n: 0 })).n}`,
       { name: "Counter" },
     );
-    const app = await createApp((ctx) => [system("x"), Counter(), conversation(ctx)], {
+    const app = await createApp(() => [system("x"), Counter(), timeline()], {
       model: scriptedAdapter("ok"),
     });
     const session = await app.createSession();
@@ -202,7 +196,7 @@ describe("the function compiler at the adopter's entry point", () => {
       return `renders ${cell.n}`;
     });
     const { requests, hooks } = recordRequests();
-    const app = await createApp((ctx) => [system(Counter({ key: "counter" })), conversation(ctx)], {
+    const app = await createApp(() => [system(Counter({ key: "counter" })), timeline()], {
       model: scriptedAdapter("ok"),
       hooks,
     });
@@ -264,7 +258,7 @@ describe("the AgentContext both compilers read", () => {
     const fnApp = await createApp(
       (ctx) => {
         read.push(project(ctx));
-        return [system("x"), conversation(ctx)];
+        return [system("x"), timeline()];
       },
       {
         model: scriptedAdapter("ok"),
@@ -285,7 +279,7 @@ describe("the compiler-diagnostic sink", () => {
   it("delivers a warning once per session to onDiagnostic, not once per step", async () => {
     const delivered: ReconcileDiagnostic[] = [];
     const app = await createApp(
-      (ctx) => [section({ id: "loose" }, "Before any system message."), conversation(ctx)],
+      () => [section({ id: "loose" }, "Before any system message."), timeline()],
       {
         model: scriptedAdapter("ok"),
         onDiagnostic: (diagnostic) => delivered.push(diagnostic),

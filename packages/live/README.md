@@ -30,12 +30,10 @@ The media plane is not a method on the shared client transport. It is a `MediaTr
 ### Server
 
 ```tsx
-import { createApp } from "agentick";
-import { createGateway } from "@agentick/gateway";
+import { createApp, createGateway } from "agentick/react";
 import { withLive, liveWireExtension } from "@agentick/live";
 
 const app = await createApp(<VoiceAgent />, {
-  compiler,
   model,
   extensions: [
     withLive({

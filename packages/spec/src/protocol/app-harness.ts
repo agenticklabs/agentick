@@ -131,10 +131,9 @@ export interface CreateSessionInput<P = unknown> {
    */
   readonly streaming?: boolean;
   /**
-   * Session-level model-narration switch. `false` disables injection of
-   * the reserved `_summary` narration field into this session's
-   * model-facing tool schemas — the token-cost off-switch. Falls through
-   * to the app default (`createApp({ narrate })`), then to `true`.
+   * Session-level model narration (the reserved `_summary` field). Falls
+   * through to the app default (`createApp({ narrate })`); unset, only
+   * tools annotated `narrate: true` narrate.
    */
   readonly narrate?: boolean;
   /**

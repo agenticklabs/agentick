@@ -442,6 +442,10 @@ function projectBlock(block: ContentBlock): LanguageModelMessagePart {
   }
 }
 
+function narrates(app: boolean | undefined, tool: boolean | undefined): boolean {
+  return app === undefined ? tool === true : app && tool !== false;
+}
+
 /**
  * Project `ToolDeclaration[]` to the wire-shape `LanguageModelTool[]`.
  * Filters to model-exposed tools and projects `inputSchema` /
@@ -456,22 +460,16 @@ function projectBlock(block: ContentBlock): LanguageModelMessagePart {
  *
  * ## Model-call narration (`_summary`)
  *
- * When `narrate` is `true` (the default), each model-facing tool schema
- * gets an optional {@link TOOL_NARRATION_FIELD} (`_summary`) string
- * property injected so the model can self-narrate what a call is doing —
- * the sentence that lights the tool-start spinner. The tool executor
- * STRIPS it before validation, so it never reaches the handler. Injection
- * is skipped for a tool when `narrate` is `false` (app-level off-switch),
- * when the tool sets `annotations.narrate === false`, or when the tool's
- * own schema already declares a `_summary` property (implicit opt-out —
- * we never clobber an author field). Injected as REQUIRED — see
- * {@link injectNarration}. Token cost: one extra schema property per tool +
- * one extra model-emitted sentence per call — disable app-wide via
- * `narrate: false`.
+ * Narration is opt-in. A model-facing tool schema gets a required
+ * {@link TOOL_NARRATION_FIELD} (`_summary`) property, which the tool executor
+ * strips before validation, when the app sets `narrate: true` and the tool
+ * doesn't set `annotations.narrate: false`, or when the app leaves `narrate`
+ * unset and the tool sets `annotations.narrate: true`. App `narrate: false`
+ * wins. A schema that already declares `_summary` is never touched.
  */
 export function buildTools(
   tools: readonly ToolDeclaration[],
-  narrate = true,
+  narrate?: boolean,
 ): ReadonlyArray<LanguageModelTool> {
   return tools
     .filter((t) => t.exposure.includes("model"))
@@ -480,7 +478,7 @@ export function buildTools(
       ...omitUndefined({ description: t.description }),
       inputSchema: injectNarration(
         toJsonSchema(t.inputSchema) as Record<string, unknown>,
-        narrate && t.annotations?.narrate !== false,
+        narrates(narrate, t.annotations?.narrate),
       ),
       ...(t.outputSchema !== undefined
         ? { outputSchema: toJsonSchema(t.outputSchema) as Record<string, unknown> }

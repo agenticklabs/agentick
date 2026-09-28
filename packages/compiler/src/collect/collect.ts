@@ -41,13 +41,8 @@ import {
 } from "../host/host-context.js";
 import { isElementInstance, isTextInstance, type HostInstance } from "../host/host-instance.js";
 import type { CollectContext } from "./contributor.js";
-import type { IRFragment } from "./fragments.js";
+import type { EntryFragment, IRFragment } from "./fragments.js";
 import { ContributorRegistry } from "./registry.js";
-import {
-  builtInDefaultProjections,
-  type DefaultProjection,
-  type ProjectionSources,
-} from "./projection.js";
 import { coalesceItems, type CollectItem } from "./coalesce.js";
 import {
   asCustomTagInstance,
@@ -63,16 +58,6 @@ export interface CollectInput {
   readonly registry: ContributorRegistry;
   /** Default formatter when contributors don't pin one. */
   readonly rootScope: HostScope;
-  /**
-   * Surfacing default projections (ADR 63). Each runs LAZILY — only when
-   * the tree did not override its `key`. Defaults to
-   * {@link builtInDefaultProjections} (the compiler-agnostic `tools`
-   * default) so tools surface with zero configuration; the compiler
-   * binding passes an augmented list that also folds the timeline.
-   */
-  readonly defaults?: readonly DefaultProjection[];
-  /** Drop an entry a second placement of the same key repeats (`DUPLICATE_PLACEMENT`). */
-  readonly placementCheck?: boolean;
 }
 
 export interface CollectResult {
@@ -170,7 +155,6 @@ const MID_STREAM_SYSTEM: FormatDiagnostic = {
  */
 export function collect(input: CollectInput): CollectResult {
   const { roots, registry, rootScope } = input;
-  const defaults = input.defaults ?? builtInDefaultProjections;
 
   const allFragments: IRFragment[] = [];
   const ctxFactory = makeContextFactory(registry, rootScope);
@@ -181,7 +165,7 @@ export function collect(input: CollectInput): CollectResult {
     }
   }
 
-  return foldFragments(allFragments, defaults, input.placementCheck ?? false);
+  return foldFragments(allFragments);
 }
 
 // ============================================================================
@@ -410,11 +394,7 @@ function deriveFormatScope(
 // Fragment folder — assembles a RenderedTree from an IRFragment stream.
 // ============================================================================
 
-function foldFragments(
-  fragments: readonly IRFragment[],
-  defaults: readonly DefaultProjection[],
-  placementCheck: boolean,
-): CollectResult {
+function foldFragments(fragments: readonly IRFragment[]): CollectResult {
   // ── Surfacing accumulators (ADR 63) ──
   // `entries` is built with a parallel `entryProvenance` array; the two
   // grow together so indices stay aligned through to the sidecar.
@@ -422,12 +402,7 @@ function foldFragments(
   const entryProvenance: SurfacingProvenance[] = [];
   const tools: ToolDeclaration[] = [];
   const toolProvenance: SurfacingProvenance[] = [];
-  /** Accumulated tool SOURCES (each `<Tool>` registration) — the input a
-   *  default `tools` projection advertises. NOT surfaced until a
-   *  projection reads them. */
-  const toolSources: ToolDeclaration[] = [];
-  /** Keys a component overrode — suppresses that key's lazy default. */
-  const overriddenKeys = new Set<string>();
+  const placed = new Set<string>();
   const placedIds = new Map<string, Set<string>>();
 
   const resources: ResourceDeclaration[] = [];
@@ -448,93 +423,76 @@ function foldFragments(
   let sawNonSystem = false;
   let warnedBareSection = false;
 
+  function appendEntry(frag: EntryFragment, provenance: SurfacingProvenance): void {
+    if (frag.kind === "context-entry") {
+      if (frag.entry.role === "system") {
+        if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
+      } else {
+        sawNonSystem = true;
+      }
+      entries.push(frag.entry);
+      entryProvenance.push(provenance);
+      return;
+    }
+    // The anonymous-box rule (CSS): content appearing where its kind
+    // does not belong is wrapped in an anonymous container of the right
+    // kind. A free-floating `<Section>` becomes a message AT ITS OWN
+    // POSITION — the section below `<Timeline />` is the last message the
+    // model receives (ADR 94).
+    const role = frag.role ?? "grounding";
+    if (role === "system") {
+      // An explicitly system-roled section is a system entry like any
+      // other, and answers to the same never-mid-stream rule.
+      if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
+    } else {
+      // Only the DEFAULT role earns the migration hint. `role` on the
+      // section means the author chose this shape deliberately.
+      if (frag.role === undefined && !sawNonSystem && !entries.some((e) => e.role === "system")) {
+        if (!warnedBareSection) diagnostics.push(BARE_LEADING_SECTION);
+        warnedBareSection = true;
+      }
+      sawNonSystem = true;
+    }
+    entries.push({
+      kind: "message",
+      role,
+      content: frag.blocks,
+      id: frag.id,
+      ...(frag.renderedWith ? { renderedWith: frag.renderedWith } : {}),
+      ...(frag.metadata ? { metadata: frag.metadata } : {}),
+    });
+    entryProvenance.push(provenance);
+  }
+
   for (const frag of fragments) {
     switch (frag.kind) {
-      case "context-entry": {
-        // Raw content append stream — `<Message>` written directly in the
-        // tree (not through a projection override).
-        const entry = frag.entry;
-        if (entry.role === "system") {
-          if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
-        } else {
-          sawNonSystem = true;
-        }
-        entries.push(entry);
-        entryProvenance.push("authored:content");
+      case "context-entry":
+      case "section-content":
+        appendEntry(frag, "authored:content");
         break;
-      }
-      case "section-content": {
-        // The anonymous-box rule (CSS): content appearing where its kind
-        // does not belong is wrapped in an anonymous container of the right
-        // kind. A free-floating `<Section>` becomes a message AT ITS OWN
-        // POSITION — the section below `<Timeline />` is the last message the
-        // model receives (ADR 94).
-        const role = frag.role ?? "grounding";
-        if (role === "system") {
-          // An explicitly system-roled section is a system entry like any
-          // other, and answers to the same never-mid-stream rule.
-          if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
-        } else {
-          // Only the DEFAULT role earns the migration hint. `role` on the
-          // section means the author chose this shape deliberately.
-          if (
-            frag.role === undefined &&
-            !sawNonSystem &&
-            !entries.some((e) => e.role === "system")
-          ) {
-            if (!warnedBareSection) diagnostics.push(BARE_LEADING_SECTION);
-            warnedBareSection = true;
-          }
-          sawNonSystem = true;
-        }
-        entries.push({
-          kind: "message",
-          role,
-          content: frag.blocks,
-          id: frag.id,
-          ...(frag.renderedWith ? { renderedWith: frag.renderedWith } : {}),
-          ...(frag.metadata ? { metadata: frag.metadata } : {}),
-        });
-        entryProvenance.push("authored:content");
-        break;
-      }
-      case "projection-override": {
-        // A component overriding its harness's projection for `key`.
-        // Suppresses that key's lazy default; its entries/tools land at
-        // this tree position, tagged authored:<key>.
-        overriddenKeys.add(frag.key);
-        const prov: SurfacingProvenance = `authored:${frag.key}`;
+      case "placement": {
+        placed.add(frag.key);
         const ids = placedIds.get(frag.key) ?? new Set<string>();
         placedIds.set(frag.key, ids);
-        for (const e of frag.result.entries ?? []) {
-          if (placementCheck && e.id !== undefined) {
-            if (ids.has(e.id)) {
-              diagnostics.push(duplicatePlacement(e.id, frag.key));
+        for (const content of frag.contents) {
+          const id = content.kind === "context-entry" ? content.entry.id : content.id;
+          if (id !== undefined) {
+            if (ids.has(id)) {
+              diagnostics.push(duplicatePlacement(id, frag.key));
               continue;
             }
-            ids.add(e.id);
+            ids.add(id);
           }
-          if (e.role === "system") {
-            if (sawNonSystem) diagnostics.push(MID_STREAM_SYSTEM);
-          } else {
-            sawNonSystem = true;
-          }
-          entries.push(e);
-          entryProvenance.push(prov);
-        }
-        for (const t of frag.result.tools ?? []) {
-          tools.push(t);
-          toolProvenance.push(prov);
+          appendEntry(content, `authored:${frag.key}`);
         }
         break;
       }
       case "tool-declaration":
-        // A tool SOURCE (registration), not a surfacing op. Surfaced by
-        // the `tools` projection (default, or a `<Tools>` override).
-        if (toolSources.some((t) => t.name === frag.tool.name)) {
+        if (tools.some((t) => t.name === frag.tool.name)) {
           diagnostics.push(duplicateToolName(frag.tool.name));
         } else {
-          toolSources.push(frag.tool);
+          tools.push(frag.tool);
+          toolProvenance.push("authored:tools");
         }
         break;
       case "provider-tool-declaration":
@@ -574,28 +532,6 @@ function foldFragments(
         // bare ones at the top level become free-root content.
         freeRootBlocks.push(frag.block);
         break;
-    }
-  }
-
-  // ── Lazy default projections (ADR 63) ──
-  // Each default runs ONLY when its key wasn't overridden by a component
-  // (an overridden timeline is never folded). Default contributions are
-  // appended AFTER the tree-order stream — they have no tree position —
-  // and tagged default:<key>. They are real contributions the compiler
-  // ran, not injection: the IR still contains only what the compiler
-  // produced (ADR 49 preserved).
-  const sources: ProjectionSources = { tools: toolSources };
-  for (const def of defaults) {
-    if (overriddenKeys.has(def.key)) continue;
-    const result = def.project(sources);
-    const prov: SurfacingProvenance = `default:${def.key}`;
-    for (const e of result.entries ?? []) {
-      entries.push(e);
-      entryProvenance.push(prov);
-    }
-    for (const t of result.tools ?? []) {
-      tools.push(t);
-      toolProvenance.push(prov);
     }
   }
 
@@ -647,7 +583,7 @@ function foldFragments(
   return {
     tree,
     diagnostics,
-    placed: overriddenKeys,
+    placed,
   };
 }
 

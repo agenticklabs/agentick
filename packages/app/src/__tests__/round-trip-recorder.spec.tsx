@@ -28,6 +28,8 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 
+import { Timeline } from "@agentick/timeline/react";
+
 import { createApp } from "../react.js";
 import type {
   AdapterDelta,
@@ -47,7 +49,12 @@ import {
 } from "@agentick/session";
 
 const Agent = (): React.ReactElement =>
-  React.createElement("message", { role: "system" }, "you are a test");
+  React.createElement(
+    React.Fragment,
+    null,
+    React.createElement("message", { role: "system" }, "you are a test"),
+    React.createElement(Timeline),
+  );
 
 const TARGET: LanguageModelTarget = {
   kind: "language-model",

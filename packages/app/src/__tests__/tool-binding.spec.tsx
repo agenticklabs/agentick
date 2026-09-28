@@ -340,7 +340,7 @@ describe("tool binding at the adopter's entry point", () => {
     ).result;
 
     const logged = await waitFor(() => logs.find((l) => l.data.code === "DUPLICATE_TOOL_NAME"));
-    expect(logged.level).toBe("warning");
+    expect(logged.level).toBe("error");
     await iter.return?.();
     await app.close();
   });

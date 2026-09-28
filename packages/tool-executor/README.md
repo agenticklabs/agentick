@@ -808,14 +808,15 @@ Re-declaring the same name replaces it within the client slice, so a reconnect t
 
 `_summary` is a **reserved** field the model projector injects — as **required** — into every model-facing tool schema, letting the model say in one sentence what a call is doing: the sentence that lights a spinner. Required in the wire schema is what makes the model actually fill it in; it cannot fail a dispatch, because the executor strips the field before validating against the tool's own schema, which never mentions it. The executor **strips it from the raw input before validation** (shallow copy; the caller's object is never mutated), so it never reaches the author's schema, the handler, or the persisted `tool_result`. Stripping is model-door only. A tool whose own schema declares `_summary` opts out implicitly; `narrate: false` opts out explicitly.
 
-> [!WARNING]
-> Injecting `_summary` into every tool schema and having the model emit a sentence per call is real input **and** output token cost on every tool-using tick. It defaults on; turn it off where the narration isn't worth it:
->
-> ```ts
-> const app = await createApp(Agent, { model, compiler, narrate: false }); // app-wide
-> await app.createSession({ narrate: false }); // per session
-> defineTool({ name, description, narrate: false }); // per tool
-> ```
+Injecting `_summary` and having the model emit a sentence per call costs input **and** output tokens on every tool-using tick, so it is off by default. Opt in:
+
+```ts
+const app = await createApp(root, { model, narrate: true }); // app-wide
+await app.createSession({ narrate: true }); // per session
+defineTool({ name, description, narrate: true }); // one tool, while the app is silent
+```
+
+`narrate: false` on a tool opts it out of an app that narrates; `narrate: false` on the app wins over every tool.
 
 ## Custom executors
 

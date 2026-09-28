@@ -188,11 +188,11 @@ await Effect.runPromise(
 
 Values are backed by a `Store` of `{ scope, id, value }` cells; the synchronous read surface is a cache over it, so reads never await. The store is the `knobs` slot of `createApp`, and it defaults to one in-memory store per app.
 
-```ts
-import { createApp } from "agentick";
+```tsx
+import { createApp } from "agentick/react";
 import { createKnobStore } from "@agentick/knobs";
 
-const app = await createApp(Agent, {
+const app = await createApp(<Agent />, {
   model,
   knobs: { store: createKnobStore() }, // swap for a durable adapter
 });
@@ -259,7 +259,7 @@ knobs.close();
 | Export                                             | Purpose                                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `knobs(options?)`                                  | Place the knobs section and `knob_set` in a function root; `render({ groups })` |
-| `knobSetTool` / `knobSetSpec`                      | The `knob_set` definition (its handler takes `use.knobs`)                       |
+| `knobSetTool`                                      | The `knob_set` definition (its handler takes `use.knobs`)                       |
 | `buildGroups` / `formatKnobs`                      | The grouping and section text `knobs()` and `<Knobs>` share                     |
 | `KnobReader` / `KnobOptions` (types)               | `ctx.knob` and its options                                                      |
 | `withKnobs(options?)`                              | Session extension: `initial` seed values, `store` backing                       |

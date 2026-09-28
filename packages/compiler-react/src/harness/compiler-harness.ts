@@ -24,7 +24,6 @@ import type {
 import { NotMounted, RenderFailed, UnsupportedRoot } from "@agentick/spec";
 import {
   BaseCompilerHarness,
-  builtInToolsProjection,
   CommandInterceptorRegistry,
   createContainer,
   InMemoryDataBridge,
@@ -32,16 +31,10 @@ import {
   type BaseCompilerHarnessOptions,
   type CompilerContainer,
   type CompilerMount,
-  type DefaultProjection,
   type HostRender,
 } from "@agentick/compiler";
 import { isThenable } from "@agentick/utils";
 
-import {
-  mcpServerInfoDefaultProjection,
-  resourcesDefaultProjection,
-  timelineDefaultProjection,
-} from "./default-projections.js";
 import { createCompiler, type FiberRoot, type Compiler } from "../react/compiler.js";
 import { AgentContextContext } from "../react/agent-context-context.js";
 import { BridgeContext } from "../react/bridge-context.js";
@@ -206,16 +199,6 @@ export class CompilerHarness
     state.lifecycle.clear();
     state.commandInterceptors.clear();
     state.container.children.length = 0;
-  }
-
-  // TODO(render-rule-step3): the tree places these; delete with default-projections.ts.
-  protected override defaultProjections(state: ReactMount): readonly DefaultProjection[] {
-    return [
-      builtInToolsProjection,
-      timelineDefaultProjection(state.bridges),
-      resourcesDefaultProjection(state.bridges),
-      mcpServerInfoDefaultProjection(state.bridges),
-    ];
   }
 
   /** `LifecycleProjectionTarget` (ADR 89 §4): route one projected event to this mount's `useOn*` handlers. */

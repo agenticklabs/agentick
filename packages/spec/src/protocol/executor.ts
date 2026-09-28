@@ -141,13 +141,9 @@ export interface ProjectInput {
    */
   readonly providerTools?: readonly import("../data/declarations.js").ProviderToolDeclaration[];
   /**
-   * App-level model-narration switch (default `true` at the projection
-   * site). When `true`, the projector injects the reserved
-   * `TOOL_NARRATION_FIELD` (`_summary`) optional property into each
-   * model-facing tool schema so the model can self-narrate a call. When
-   * `false`, injection is skipped app-wide — the token-cost off-switch.
-   * Per-tool `ToolAnnotations.narrate: false` opts a single tool out even
-   * when this is on.
+   * App-level model narration (`TOOL_NARRATION_FIELD`). `true` narrates every
+   * tool not annotated `narrate: false`; `false` none; unset, only tools
+   * annotated `narrate: true`.
    */
   readonly narrate?: boolean;
 }

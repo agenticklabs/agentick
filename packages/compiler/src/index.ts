@@ -63,13 +63,6 @@ export { NO_FRAGMENTS } from "./collect/fragments.js";
 export { ContributorRegistry } from "./collect/registry.js";
 export { collect } from "./collect/collect.js";
 export type { CollectInput, CollectResult } from "./collect/collect.js";
-// Surfacing projections (ADR 63)
-export { builtInToolsProjection, builtInDefaultProjections } from "./collect/projection.js";
-export type {
-  DefaultProjection,
-  ProjectionResult,
-  ProjectionSources,
-} from "./collect/projection.js";
 export { createBuiltInRegistry } from "./collect/contributors/built-ins.js";
 // Contributor conformance helper (contributors + producing packages derive
 // from spec; this is the compile-time drift gate — see README §Contributor

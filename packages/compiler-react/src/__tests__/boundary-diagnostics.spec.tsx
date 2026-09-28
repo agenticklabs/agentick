@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "../harness/compiler-harness.js";
 import { fakeBridges } from "@agentick/compiler";
-import type { TimelineEntry } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { useData } from "../react/hooks/use-data.js";
 
@@ -141,82 +140,6 @@ describe("error-boundary-active diagnostic", () => {
     });
     const ebDiags = diagnostics.filter((d) => d.code === "error-boundary-active");
     expect(ebDiags).toHaveLength(1);
-  });
-});
-
-function messageEntry(text: string, role = "user"): TimelineEntry {
-  return {
-    kind: "message",
-    message: { id: `m_${Math.random()}`, role, content: [{ type: "text", text }], ts: Date.now() },
-  } as TimelineEntry;
-}
-
-// ADR 63 retired the `timeline-not-rendered` diagnostic. The timeline
-// now surfaces via a DEFAULT projection whenever no `<Timeline>`
-// overrides it, so a conversation can no longer be silently dropped by
-// omitting the component — the "did you forget <Timeline/>?" warning has
-// no premise. These tests (formerly asserting the warning) now assert
-// the default-on behavior that replaces it.
-describe("ADR 63 — default timeline surfacing (no timeline-not-rendered warning)", () => {
-  it("surfaces the timeline by default when no <Timeline> is in the tree", async () => {
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m_dropped",
-      sessionId: "s",
-      // System-only tree: no <Timeline/>. Pre-ADR-63 this dropped the
-      // conversation; now the default projection folds it.
-      element: React.createElement("message", { role: "system", id: "sys" }, "you are helpful"),
-      bridges: fakeBridges({ timeline: [messageEntry("hello"), messageEntry("world")] }),
-    });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m_dropped",
-      sessionId: "s",
-    });
-
-    // The conversation surfaced — no warning, and the messages are in IR.
-    // Counted by PROVENANCE rather than by kind: every entry is a message now
-    // (ADR 94), so a kind filter would also count the authored system one.
-    expect(diagnostics.some((d) => d.code === "timeline-not-rendered")).toBe(false);
-    const tags = tree.provenance?.entries ?? [];
-    expect(tags.filter((t) => t === "default:timeline")).toHaveLength(2);
-  });
-
-  it("keeps authored content AND the default timeline when both are present", async () => {
-    const harness = await makeHarness();
-    // A raw <message> is authored content; the seeded timeline still
-    // surfaces via the default projection (no <Timeline> override).
-    await harness.mount({
-      mountId: "m_rendered",
-      sessionId: "s",
-      element: React.createElement("message", { role: "user" }, "hi there"),
-      bridges: fakeBridges({ timeline: [messageEntry("hello")] }),
-    });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m_rendered",
-      sessionId: "s",
-    });
-    expect(diagnostics.some((d) => d.code === "timeline-not-rendered")).toBe(false);
-    const tags = tree.provenance?.entries ?? [];
-    expect(tags).toContain("authored:content");
-    expect(tags).toContain("default:timeline");
-  });
-
-  it("surfaces nothing (and does not warn) for a system-only agent with an empty timeline", async () => {
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m_empty",
-      sessionId: "s",
-      element: React.createElement("message", { role: "system", id: "sys" }, "you are helpful"),
-      bridges: fakeBridges(),
-    });
-    const { tree, diagnostics } = await harness.renderTree({
-      mountId: "m_empty",
-      sessionId: "s",
-    });
-    expect(diagnostics.some((d) => d.code === "timeline-not-rendered")).toBe(false);
-    expect((tree.provenance?.entries ?? []).filter((t) => t === "default:timeline")).toHaveLength(
-      0,
-    );
   });
 });
 

@@ -10,11 +10,10 @@
  * fine when a `FakeLanguageModelExecutor` ignores the prompt, false green when
  * the assertion is about the request itself.
  *
- * The fold mirrors `timelineDefaultProjection` in `@agentick/compiler-react`:
- * every `message`-kind entry that is not `visibility: "log"`, in order. The
- * timeline harness is read STRUCTURALLY off `bridges.timeline` — the same
- * duck-typed seam the React binding uses, so this file needs no dependency on
- * `@agentick/timeline`.
+ * The fold places what `<Timeline />` with no props places: every
+ * `message`-kind entry that is not `visibility: "log"`, in order. The
+ * timeline harness is read structurally off `bridges.timeline`, so this file
+ * needs no dependency on `@agentick/timeline`.
  *
  * Sections, tools, knobs, and every other surfacing projection are absent. Any
  * test that needs one of those needs the real `reactCompiler()`.

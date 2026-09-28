@@ -144,11 +144,11 @@ Values are backed by a `Store` of `{ scope, key, value }` cells; the synchronous
 
 One store backs every session. Cells carry the scope of the harness that wrote them and reads select on it, so two sessions using the same key never see each other's value.
 
-```ts
-import { createApp } from "agentick";
+```tsx
+import { createApp } from "agentick/react";
 import { createStateStore } from "@agentick/state";
 
-const app = await createApp(Agent, {
+const app = await createApp(<Agent />, {
   model,
   state: { store: createStateStore() }, // swap for a durable adapter
 });

@@ -271,6 +271,9 @@ importers:
       '@agentick/client-react':
         specifier: workspace:*
         version: link:../client-react
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
       '@agentick/compiler-react':
         specifier: workspace:*
         version: link:../compiler-react

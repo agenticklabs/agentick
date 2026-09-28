@@ -217,11 +217,9 @@ export interface ToolAnnotations {
     | string
     | ((input: unknown, ctx: ToolHandlerCtx) => string | Promise<string>);
   /**
-   * Opt this tool OUT of the injected model-narration `_summary` field.
-   * When `false`, the projector skips injecting {@link TOOL_NARRATION_FIELD}
-   * into this tool's model-facing schema. Default (unset / `true`):
-   * narration is injected whenever the app-level narrate switch is ON.
-   * See {@link TOOL_NARRATION_FIELD} for the token-cost tradeoff.
+   * This tool's model narration ({@link TOOL_NARRATION_FIELD}). `true` opts
+   * in while the app leaves `narrate` unset; `false` opts out while the app
+   * sets `narrate: true`. App `narrate: false` wins.
    */
   readonly narrate?: boolean;
   /**
@@ -591,9 +589,9 @@ export interface ClientToolDeclaration {
 /**
  * RESERVED model-input field name for tool-call self-narration.
  *
- * The framework injects an optional `_summary` string property into every
- * model-facing tool schema (gated on the app-level narrate switch + a
- * per-tool {@link ToolAnnotations.narrate} opt-out) so the model can say,
+ * With narration on (app `narrate: true`, or a tool's
+ * {@link ToolAnnotations.narrate}), the framework injects a `_summary` string
+ * property into the model-facing tool schema so the model can say,
  * in one short first-person sentence, what a call is doing. That sentence
  * lights up the tool-start spinner ("Searching the docs for retry config").
  *
@@ -607,9 +605,7 @@ export interface ClientToolDeclaration {
  *
  * Injecting `_summary` adds one property to EVERY model-facing tool
  * schema AND the model emits an extra sentence per call — real input and
- * output tokens on every tool-using tick. The app-level narrate switch
- * (default ON) is the off-switch; disable it app-wide when the cost isn't
- * worth the live narration.
+ * output tokens on every tool-using tick, so narration is off by default.
  *
  * Imported by BOTH the injector (`buildTools`, `@agentick/model`) and
  * the stripper (`dispatchBody`, `@agentick/tool-executor`).

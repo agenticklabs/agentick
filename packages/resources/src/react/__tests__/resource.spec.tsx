@@ -1,5 +1,5 @@
 /**
- * `<Resource>` + the `resources` catalog default projection —
+ * `<Resource>` + the `resources` catalog placement —
  * integration against the REAL `CompilerHarness` + a REAL
  * `ResourcesHarness` bridge (per the modularity rule: cross-harness
  * tests live where their deps live; @agentick/resources/react depends on
@@ -12,10 +12,8 @@
  *     function child) all resolve.
  *   - the template variant resolves the CONCRETE matched uri.
  *   - unmounting unregisters.
- *   - the `resources` default projection folds the catalog into the IR
- *     (a `grounding` message entry per ADR 94, provenance
- *     `default:resources`), and a `<Project projectionKey="resources">`
- *     override suppresses it.
+ *   - the catalog reaches the IR only where `<Resources>` places it; an
+ *     unplaced catalog logs `UNPLACED_CONTENT`.
  */
 
 import React from "react";
@@ -23,11 +21,12 @@ import { describe, expect, it } from "vitest";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { fakeBridges } from "@agentick/compiler";
-import { Project, CompilerHarness } from "@agentick/compiler-react";
-import type { HookBridges } from "@agentick/spec";
+import { CompilerHarness } from "@agentick/compiler-react";
+import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
 
 import { ResourcesHarness } from "../../harness.js";
 import { Resource } from "../resource.js";
+import { Resources } from "../resources.js";
 
 async function makeHarness(): Promise<CompilerHarness> {
   const harness = new CompilerHarness(
@@ -151,10 +150,10 @@ describe("<Resource> — registration + read", () => {
   });
 });
 
-describe("resources default projection (catalog surfacing)", () => {
-  it("folds registered resources into a catalog grounding entry tagged default:resources", async () => {
+describe("the resource catalog placement", () => {
+  async function renderCatalog(scope: string, placement: React.ReactNode) {
     const resources = new ResourcesHarness(
-      "r5",
+      scope,
       new MemoryJournal(),
       new LocalEventBus(),
       new LocalInbox(),
@@ -162,79 +161,61 @@ describe("resources default projection (catalog surfacing)", () => {
     await resources.ready;
     const harness = await makeHarness();
     await harness.mount({
-      mountId: "m5",
-      sessionId: "s5",
-      element: React.createElement(Resource, {
-        uri: "config://app",
-        name: "App config",
-        description: "Runtime configuration",
-      }),
+      mountId: scope,
+      sessionId: scope,
+      element: React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(Resource, {
+          uri: "config://app",
+          name: "App config",
+          description: "Runtime configuration",
+        }),
+        placement,
+      ),
       bridges: bridgesWith(resources),
     });
-    const { tree } = await harness.renderTree({ mountId: "m5", sessionId: "s5" });
+    const rendered = await harness.renderTree({ mountId: scope, sessionId: scope });
+    return {
+      ...rendered,
+      resources,
+    };
+  }
 
-    // ADR 94: the catalog is a `grounding` message whose content is the
-    // lowered section — the title leads its single coalesced text block.
+  const unplacedKeys = (diagnostics: readonly ReconcileDiagnostic[]) =>
+    diagnostics.filter((d) => d.code === "UNPLACED_CONTENT").map((d) => d.metadata?.key);
+
+  it("<Resources> places the catalog as a grounding entry tagged authored:resources", async () => {
+    const { tree, diagnostics } = await renderCatalog("r5", React.createElement(Resources));
+
     const section = tree.context.entries.find(
       (e) => e.role === "grounding" && e.id === "resources-catalog",
     );
-    expect(section).toBeDefined();
     const text = (section!.content[0] as { text?: string }).text ?? "";
     expect(text).toContain("# Available resources");
     expect(text).toContain("config://app");
     expect(text).toContain("Runtime configuration");
-
-    const idx = tree.context.entries.indexOf(section!);
-    expect(tree.provenance?.entries?.[idx]).toBe("default:resources");
-  });
-
-  it("contributes nothing when the registry is empty", async () => {
-    const resources = new ResourcesHarness(
-      "r6",
-      new MemoryJournal(),
-      new LocalEventBus(),
-      new LocalInbox(),
+    expect(tree.provenance?.entries?.[tree.context.entries.indexOf(section!)]).toBe(
+      "authored:resources",
     );
-    await resources.ready;
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m6",
-      sessionId: "s6",
-      element: React.createElement(React.Fragment, null),
-      bridges: bridgesWith(resources),
-    });
-    const { tree } = await harness.renderTree({ mountId: "m6", sessionId: "s6" });
-    expect(
-      tree.context.entries.some((e) => e.role === "grounding" && e.id === "resources-catalog"),
-    ).toBe(false);
+    expect(unplacedKeys(diagnostics)).toEqual([]);
   });
 
-  it('a <Project projectionKey="resources"> override suppresses the default', async () => {
-    const resources = new ResourcesHarness(
+  it("an unplaced catalog reaches the model as nothing and logs UNPLACED_CONTENT", async () => {
+    const { tree, diagnostics } = await renderCatalog("r6", null);
+
+    expect(tree.context.entries).toEqual([]);
+    expect(unplacedKeys(diagnostics)).toEqual(["resources"]);
+  });
+
+  it("<Resources>{() => null}</Resources> places nothing, registers, and stays silent", async () => {
+    const { tree, diagnostics, resources } = await renderCatalog(
       "r7",
-      new MemoryJournal(),
-      new LocalEventBus(),
-      new LocalInbox(),
+      React.createElement(Resources, { children: () => null }),
     );
-    await resources.ready;
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m7",
-      sessionId: "s7",
-      element: React.createElement(
-        React.Fragment,
-        null,
-        React.createElement(Resource, { uri: "config://app", content: "x" }),
-        React.createElement(Project, { projectionKey: "resources" }),
-      ),
-      bridges: bridgesWith(resources),
-    });
-    const { tree } = await harness.renderTree({ mountId: "m7", sessionId: "s7" });
-    // The default is suppressed — no auto catalog section.
-    expect(
-      tree.context.entries.some((e) => e.role === "grounding" && e.id === "resources-catalog"),
-    ).toBe(false);
-    // ...but the binding still registered (registration is a separate axis).
+
+    expect(tree.context.entries).toEqual([]);
+    expect(unplacedKeys(diagnostics)).toEqual([]);
     expect(resources.has("config://app")).toBe(true);
   });
 });

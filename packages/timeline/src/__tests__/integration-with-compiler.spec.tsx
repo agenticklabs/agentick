@@ -99,10 +99,7 @@ describe("<Timeline> — default rendering", () => {
     expect(asMessageEntries(tree.context.entries)).toEqual([]);
   });
 
-  it("OVERRIDES the timeline projection — suppresses the default fold (ADR 63)", async () => {
-    // <Timeline> reshapes the conversation (roles filter). The default
-    // timeline fold must NOT also run — otherwise the filtered-out
-    // `system` entry would reappear via the default (double-fold).
+  it("places what it keeps, tagged authored:timeline", async () => {
     const timeline = fakeTimelineHarness([
       systemEntry("s1", "you are helpful"),
       userEntry("u1", "hi"),
@@ -119,13 +116,11 @@ describe("<Timeline> — default rendering", () => {
     });
     const { tree } = await harness.renderTree({ mountId: "m_override", sessionId: "s" });
 
-    const messages = asMessageEntries(tree.context.entries);
-    // Only the 2 kept roles — the system entry is gone AND was not
-    // re-added by the default fold.
-    expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
-    // Authored override, no default:timeline anywhere.
-    expect(tree.provenance?.entries?.every((t) => t === "authored:timeline")).toBe(true);
-    expect(tree.provenance?.entries ?? []).not.toContain("default:timeline");
+    expect(asMessageEntries(tree.context.entries).map((m) => m.role)).toEqual([
+      "user",
+      "assistant",
+    ]);
+    expect(tree.provenance?.entries).toEqual(["authored:timeline", "authored:timeline"]);
   });
 });
 
@@ -485,25 +480,5 @@ describe("<Timeline> — fine-grained rendering (README reference pattern)", () 
     // Current-turn user message → verbatim.
     const userMsg = messages.find((m) => m.role === "user")!;
     expect(joinText(userMsg.content)).toBe("and now summarize");
-  });
-});
-
-describe("<Transcript> — conversational alias (#205)", () => {
-  it("is the same component as Timeline and renders identically", async () => {
-    const { Transcript } = await import("@agentick/timeline/react");
-    expect(Transcript).toBe(Timeline);
-
-    const seed = [userEntry("e1", "hello"), assistantEntry("e2", "world")];
-    const bridges: HookBridges = { ...fakeBridges(), timeline: fakeTimelineHarness(seed) };
-    const harness = await makeHarness();
-    await harness.mount({
-      mountId: "m_tr",
-      sessionId: "s",
-      element: React.createElement(Transcript),
-      bridges,
-    });
-    const { tree } = await harness.renderTree({ mountId: "m_tr", sessionId: "s" });
-    const messages = asMessageEntries(tree.context.entries);
-    expect(messages.map((m) => joinText(m.content))).toEqual(["hello", "world"]);
   });
 });

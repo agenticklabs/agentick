@@ -103,7 +103,13 @@ export type {
 
 // createTool / <Tool>: React wrappers over @agentick/tool's defineTool + mountTool
 export { createTool, Tool } from "./react/create-tool.js";
-export type { ReactToolSpec, ToolComponent } from "./react/create-tool.js";
+export type {
+  DefinedToolProps,
+  InlineToolProps,
+  ReactToolSpec,
+  ToolComponent,
+  ToolProps,
+} from "./react/create-tool.js";
 
 // Components. Per ADR 27, <Knobs> / <Timeline> / <Gates> moved to their
 // respective /react subpaths in `@agentick/knobs/react`,

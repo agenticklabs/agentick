@@ -438,12 +438,9 @@ export interface SessionHarnessOptions<P = unknown> {
    */
   readonly defaultStreaming?: boolean;
   /**
-   * Model-call narration switch (default `true`). Threaded into every
-   * `loop.runExecution` so the projector gates injection of the reserved
-   * `_summary` narration field into each model-facing tool schema. Set
-   * `false` to disable narration for this session — the token-cost
-   * off-switch (an extra schema property per tool + an extra model-emitted
-   * sentence per call). Cascades from the app-level default.
+   * Model-call narration: `true` adds the reserved `_summary` field to every
+   * model-facing tool schema, `false` to none; unset, only tools annotated
+   * `narrate: true` get it. Cascades from the app-level default.
    */
   readonly narrate?: boolean;
   /**
@@ -858,8 +855,7 @@ export class SessionHarness<P = unknown>
   /** The resolved tick-failure predicate (ADR 99 slice 3) — bundled or supplied. */
   private readonly tickFailurePolicy: TickFailurePredicate;
   private readonly defaultStreaming: boolean | undefined;
-  /** Model-call narration switch (default `true`). See SessionHarnessOptions.narrate. */
-  private readonly narrate: boolean;
+  private readonly narrate: boolean | undefined;
   /**
    * Construction-bound abort signal (PA1 — app-signal cascade). Merged
    * into every send's execution signal, so an abort tears down in-flight
@@ -1225,7 +1221,7 @@ export class SessionHarness<P = unknown>
     this.costResolver = options.costResolver;
     this.defaultStreaming = options.defaultStreaming;
     // Narration defaults ON — the token-cost off-switch is opt-out.
-    this.narrate = options.narrate ?? true;
+    this.narrate = options.narrate;
     this.constructionSignal = options.signal;
     this.mountId = `mount:${options.sessionId}`;
 
@@ -3845,9 +3841,6 @@ export class SessionHarness<P = unknown>
                   // ADR 99 slice 2 — the hard backstop under `tickFailurePolicy`.
                   // Absent, the loop's own default (3) applies.
                   ...omitUndefined({ maxConsecutiveFailedTicks: this.maxConsecutiveFailedTicks }),
-                  // Pass B — the model-narration switch gates `_summary` schema
-                  // injection at the projection site. Session default (from the
-                  // app-level cascade); the projector defaults ON if unset.
                   narrate: this.narrate,
                   stream: streamForCall,
                   // trail-response-format-send — the send-level structured

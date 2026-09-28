@@ -461,7 +461,7 @@ composeTransforms(prefix("api_"), rename({ a: "b" })); // "a" → "api_a" (renam
 | `ToolGroupSpec` / `ToolGroupMember`  | `createToolGroup` input, and what may sit in its `tools`             |
 | `ToolCatalog` / `MutableToolCatalog` | Read surface and mutation surface                                    |
 
-Additional `ToolSpec` fields not covered above: `narrate` (opt this tool out of injected model narration), `providerOptions` (per-provider tool options, e.g. OpenAI `strict`), `metadata` (arbitrary data on the declaration), and `handlerRef` (override the generated id when an external resolver already knows it).
+Additional `ToolSpec` fields not covered above: `narrate` (this tool's model narration: `true` opts in, `false` opts out), `providerOptions` (per-provider tool options, e.g. OpenAI `strict`), `metadata` (arbitrary data on the declaration), and `handlerRef` (override the generated id when an external resolver already knows it).
 
 ## Patterns
 

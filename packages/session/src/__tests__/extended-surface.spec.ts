@@ -7,6 +7,7 @@
  */
 
 import { Effect } from "effect";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
@@ -16,6 +17,7 @@ import { InMemoryHandlerResolver, ToolExecutorHarness } from "@agentick/tool-exe
 import { LoopExecutorHarness } from "@agentick/loop-executor";
 import { CompilerHarness } from "@agentick/compiler-react";
 import { fakeBridges } from "@agentick/compiler";
+import { Timeline } from "@agentick/timeline/react";
 import type {
   ContentBlock,
   ExecutionTarget,
@@ -919,7 +921,7 @@ const boundaryCount = (session: SessionHarnessProtocol): number =>
 
 describe("onBusy: steer vs queue", () => {
   it("steer (default) lands in the NEXT tick's compiled context — same execution", async () => {
-    const { session, tools } = await mkSession();
+    const { session, tools } = await mkSession({ agent: createElement(Timeline) });
     const { exec, release, runCalls, seen } = gatedExec(["first answer", "steered answer"]);
     await exec.ready;
 

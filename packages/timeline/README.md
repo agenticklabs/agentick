@@ -14,15 +14,7 @@ Subpaths: `/react` (components + hooks), `/client` (browser-side view), `/strate
 
 ## Quick start
 
-The conversation reaches the model by default. Write nothing and it still surfaces:
-
-```tsx
-function MinimalAgent() {
-  return <System>You are a helpful assistant.</System>;
-}
-```
-
-`<Timeline/>` is how you **override** that default — to filter, compact, or reshape what folds into context:
+The conversation reaches the model only where you place it. `<Timeline/>` places it, and filters, compacts, or reshapes it on the way:
 
 ```tsx
 import { Timeline } from "@agentick/timeline/react";
@@ -38,9 +30,9 @@ function Agent() {
 ```
 
 > [!IMPORTANT]
-> Rendering `<Timeline/>` suppresses the default fold — the log is never folded twice. Omitting it doesn't drop the conversation; there is no way to silently forget the timeline.
+> An agent without `<Timeline/>` sends no conversation. Its first step logs `UNPLACED_CONTENT` (key `timeline`) naming what to add.
 
-A function root places it with `timeline()`, which takes the same options. The function compiler has no default fold: a function root without `timeline()` sends no conversation.
+A function root places it with `timeline()`, which takes the same options.
 
 ```ts
 import { timeline } from "@agentick/timeline";
@@ -52,8 +44,6 @@ const app = await createApp(
   },
 );
 ```
-
-`<Transcript>` is the same component under a name that reads better in chat-shaped apps.
 
 ### Computing from it — `ctx.history`
 
@@ -134,7 +124,7 @@ export function MyTimeline() {
 That is, near enough, what `<Timeline>` does — it adds the filters, the token budget, and the render prop on top.
 
 > [!IMPORTANT]
-> The `<Project projectionKey="timeline">` wrapper is not decoration. It's what claims the `timeline` surfacing key and suppresses the default fold. Map entries into `<Message>` without it and the conversation lands in context **twice** — once from your component, once from the default projection.
+> The `<Project projectionKey="timeline">` wrapper is not decoration. It's what marks the conversation as placed. Map entries into `<Message>` without it and the model still sees them, but the session logs `UNPLACED_CONTENT` for the timeline.
 
 Both tiers are reachable from render, so a component can also report on the projection rather than render it:
 
@@ -721,7 +711,6 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 | Export                  | Purpose                                                                    |
 | ----------------------- | -------------------------------------------------------------------------- |
 | `<Timeline>`            | Place the conversation; filter, budget, or render-prop it                  |
-| `<Transcript>`          | The same component, chat-shaped name                                       |
 | `<Compaction strategy>` | Declare the fold strategy from the tree; outranks `defineTimeline`         |
 | `useTimeline()`         | Projection snapshot (+ `lastReplyAt`, `coldStart`); re-renders per version |
 | `useHistory()`          | `ctx.history`: read-only records; re-renders when the timeline changes     |
@@ -783,7 +772,7 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 - The genesis lifecycle laws — the app-level `timeline` slot, ordering before first render, `createSession` failing on a throwing hydrator, and no genesis on fork or spawn — are covered in [@agentick/app](../app) (`genesis-lifecycle.spec.tsx`).
 - `src/__tests__/placement.spec.ts` — `placeTimeline` never placing log-only entries and applying roles, filter, then `window`; the harness as a placement source (model-visible entries nothing placed) and `ctx.history` reading the current records.
 - `timeline()` and `<Timeline>` with a filter and a render callback send identical requests in both compilers; `ctx.history` and `useHistory()` derive the same list — [@agentick/app](../app) (`render-rule-context.spec.tsx`).
-- `src/__tests__/integration-with-compiler.spec.tsx` — `<Timeline/>` overriding the default fold, role/window/predicate filtering, the render prop, budget eviction with `onEvict`, `preserveRoles`, the reference collapse pattern above, and `<Transcript>` identity.
+- `src/__tests__/integration-with-compiler.spec.tsx` — `<Timeline/>` placing what it keeps, role/window/predicate filtering, the render prop, budget eviction with `onEvict`, `preserveRoles`, the reference collapse pattern above.
 - `src/__tests__/history-command.spec.ts` — `timeline:history` as a declared read: the `exposure: "wire"` declaration and its enumeration, payload validation + normalization (the lane's `sessionId` never steers the read, and every seq bound is a non-negative integer), the cursor semantics in both directions (`nextFromSeq` forward, `nextToSeq` for a bare-`limit` tail read, each iff the page filled its limit), the inclusive upper bound composing with the lower one, the flush before reading, the loud failure as an operation failure when the store has no cursored read, and the bus-only journal class (on the bus, absent from the journal, while `append` stays journaled) with an adopter policy layering over it.
 - `src/client/__tests__/timeline-view.spec.ts` + `timeline-handle.spec.ts` + `timeline-handle.conformance.spec.ts` + `timeline-fanout.spec.ts` — `initial` seeding, `fromCursor` threading with no double-count, visibility filtering, copy-on-write refs, the window splices, `history()` reading `timeline/history` (upper bound included) and splicing nothing, `loadOlder` opening on the tail and walking backward so page two lands above page one, its head latch, live appends surviving a scroll-back, and one shared subscription across minted views.
 - Steering and provenance stamps are covered in [@agentick/session](../session) (`extended-surface.spec.ts`); the grant tier in [@agentick/gateway](../gateway) (`timeline-history-grant.spec.ts`); and the full client scroll-back — a 25-entry log paged backward from its tail into log order by `loadOlder` alone, seq continuity in both directions, `MethodNotFound` on the unexposed write verb, `Forbidden` without a grant, and the cross-principal denial — in [@agentick/transport-in-process](../transport-in-process) (`timeline-history-e2e.spec.ts`).

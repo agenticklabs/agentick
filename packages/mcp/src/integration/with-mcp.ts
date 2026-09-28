@@ -208,11 +208,9 @@ export interface McpServerConfig {
   readonly resourceAlias?: string;
 
   /**
-   * Model-narration opt-out for THIS server's tools. MCP tools narrate
-   * by default (like any tool); set `false` to stamp
-   * `annotations.narrate: false` on this server's declarations so the
-   * projector skips injecting the `_summary` field (saving the per-tool
-   * schema property + the per-call narration tokens). Overrides the
+   * Model narration for THIS server's tools, stamped as
+   * `annotations.narrate`: `true` opts in while the app leaves `narrate`
+   * unset, `false` opts out while the app sets `narrate: true`. Overrides the
    * `withMCP`-level {@link WithMCPOptions.narrate}; `undefined` inherits it.
    */
   readonly narrate?: boolean;
@@ -254,12 +252,8 @@ export interface WithMCPOptions {
   readonly servers: readonly McpServerConfig[];
 
   /**
-   * Model-narration default for ALL MCP tools these servers register.
-   * MCP tools narrate by default (framework-wide default ON); set
-   * `false` here to opt every MCP tool out of the injected `_summary`
-   * narration field (token cost) in one place. A per-server
-   * {@link McpServerConfig.narrate} overrides this; `undefined` leaves
-   * the framework default (ON) intact.
+   * Model narration for ALL MCP tools these servers register (see
+   * {@link McpServerConfig.narrate}, which overrides it per server).
    */
   readonly narrate?: boolean;
 
@@ -385,15 +379,11 @@ export function mcpDeclaration(
   // server-side, in-process stamp; `executedBy` is absent from
   // `ClientToolAnnotations`, so no wire client can spoof it (see
   // `ToolAnnotations.executedBy`).
-  //
-  // `narrate: false` is stamped only on an explicit opt-out
-  // (`withMCP({ narrate: false })` / per-server override) so the projector
-  // skips injecting `_summary`; `undefined` leaves the default (ON) intact.
   const annotations: ToolAnnotations = {
     ...advertisedAnnotations(tool.annotations),
     ...omitUndefined({
       taskSupport: mappedTaskSupport,
-      narrate: narrate === false ? false : undefined,
+      narrate,
     }),
     executedBy: `mcp:${serverId}`,
   };

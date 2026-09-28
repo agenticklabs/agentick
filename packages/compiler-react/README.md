@@ -20,6 +20,7 @@ Subpaths: `/testing` (render-flush helpers).
 import { createApp } from "@agentick/app/react"; // defaults the compiler for you
 import { Section, System, useOnToolEnd } from "@agentick/compiler-react";
 import { openai } from "@agentick/model-openai";
+import { Timeline } from "@agentick/timeline/react";
 
 function Agent() {
   useOnToolEnd((e) => {
@@ -32,6 +33,7 @@ function Agent() {
       <Section title="Task">
         <p>Answer the question in one paragraph.</p>
       </Section>
+      <Timeline />
     </>
   );
 }
@@ -493,6 +495,8 @@ Props override the definition's defaults for that mount only: `description`, `ex
 
 For a one-off, `<Tool name description inputSchema handler />` takes the same fields minus `use`; its handler closes over render values and re-rendering never re-registers it.
 
+A tool defined in core form mounts with `<Tool definition={Weather} use={deps} />`, the React face of `tool(Weather, { use })` in a function root; the remaining props are per-mount overrides. `<Knobs>` mounts `knob_set` this way, and [agentick](../agentick) (`surface.spec.tsx`) mounts one definition in both forms.
+
 > [!NOTE]
 > Reserve `use()` for genuinely tree-positional values — something an ancestor provider put in React context. Session-scoped capabilities reach the handler through `ctx` instead, resolved fresh at dispatch: `ctx.elicit`, `ctx.tasks`, `ctx.resource`, `ctx.log`, `ctx.progress`. See [@agentick/tool-executor](../tool-executor).
 
@@ -549,39 +553,42 @@ const Extractor = () => (
 
 `schema` accepts any Standard Schema validator. `strategy` is `"auto"` (the default), `"tool"`, or `"responseFormat"`. A send-level output overrides the declaration — the tree form says "always this shape," the send form says "this execution's shape."
 
-## Surfacing: defaults and overrides
+## Placement
 
-The IR is assembled from two kinds of contribution. **Content** — `<Section>` and `<Message>` written directly — appends to the entry stream in tree order. **Projections** — one per surfacing-capable capability — fold in something the tree didn't write out longhand.
+Only what the tree declares reaches the model. `<Section>` and `<Message>` land where they are written. Framework content (the conversation, the resource catalog, the knobs section, the MCP server summary) lands only where its component places it: `<Timeline />`, `<Resources />`, `<Knobs />`, `<McpServers />`. Tools are capabilities, not content: a mounted `<Tool>` is declared wherever it sits.
 
-Projections ship **on and lazy**. Three run by default: `timeline` (the conversation), `tools` (the registered declarations), and `mcpServers` (connected servers). Write nothing and an agent that renders only a `<System>` and a couple of tools still gets its conversation folded in and its tools advertised.
+A session that holds content nothing places logs `UNPLACED_CONTENT` once, naming the component to add. To keep something out on purpose, place it and render nothing: `<Resources>{() => null}</Resources>`.
 
-`<Project>` overrides one:
+`<Project>` is the primitive those components use, and you can place a source yourself with it:
 
 ```tsx
-import { Message, Project, Section } from "@agentick/compiler-react";
-import type { SessionMessage } from "@agentick/spec";
+import { Message, Project, System } from "@agentick/compiler-react";
+import { useHistory } from "@agentick/timeline/react";
 
-const RecentOnly = ({ history }: { history: readonly SessionMessage[] }) => (
-  <Project projectionKey="timeline">
-    {history.slice(-10).map((m) => (
-      <Message key={m.id} {...m} />
-    ))}
-  </Project>
-);
+function RecentOnly() {
+  const { records } = useHistory();
+  return (
+    <Project projectionKey="timeline">
+      {records
+        .slice(-10)
+        .map((record) =>
+          record.kind === "message" ? (
+            <Message key={record.message.id} {...record.message} />
+          ) : null,
+        )}
+    </Project>
+  );
+}
 
-const Agent = ({ history }: { history: readonly SessionMessage[] }) => (
+const Agent = () => (
   <>
-    <Section title="Task">
-      <p>Summarize the conversation.</p>
-    </Section>
-    <RecentOnly history={history} />
+    <System>Summarize the conversation.</System>
+    <RecentOnly />
   </>
 );
 ```
 
-Suppression keys on **presence, not count** — an override that projects zero entries still suppresses the default, so nothing is ever folded twice. `<Timeline>` from [@agentick/timeline](../timeline) is exactly this with filtering and a token budget on top.
-
-Every contribution is provenance-tagged on `RenderedTree.provenance`, index-aligned with the entries, marked `default:<key>` or `authored:<key>`. Defaults are real contributions the compiler ran, never entries injected behind the tree's back — which is what makes "what did the model see, and who put it there?" answerable.
+A placement that renders nothing still counts as placed. Every entry is provenance-tagged on `RenderedTree.provenance`, index-aligned with the entries: `authored:content`, or `authored:<key>` for a placement.
 
 ## One-shot templates
 
@@ -701,8 +708,7 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 ## Verified by
 
 - `src/__tests__/semantic-html.spec.tsx` — the HTML markup surface end to end: coalescing into one text block, headings, lists, links, images, blockquote, and the markdown / XML / plain-text formatter outputs.
-- `src/__tests__/surfacing.spec.tsx` — default `timeline` and `tools` projections, lazy suppression by an override, empty-override suppression, `<Project>` tree position, and provenance staying index-aligned with the entries.
-- `src/__tests__/default-projections.spec.tsx` — the `mcpServers` default and its override, including that a server cannot shadow another's alias.
+- `src/__tests__/placement.spec.tsx` — no conversation without a placement, `<Project>` at its tree position, one `UNPLACED_CONTENT` per unplaced source, an empty placement counting as placed, a keyless `<project>`, tools tagged `authored:tools`, and a scan proving this package's source names no harness slot.
 - `src/__tests__/lifecycle.spec.tsx` — every `useOn*` hook, catch-up on mid-tick mount, and unregister on unmount.
 - `src/__tests__/tree-interceptors.spec.tsx` — guard and transform registration, per-mount isolation, and unmount cleanup. The end-to-end veto, defer-to-elicitation, and transform-reaches-the-model paths are covered in [@agentick/session](../session).
 - `src/__tests__/use-context-info.spec.tsx` — the window / `usedTokens` / `utilization` merge across the two channels.

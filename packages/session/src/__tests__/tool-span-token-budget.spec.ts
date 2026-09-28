@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import type { LanguageModelMessage, TimelineEntry } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { repairToolSpans } from "@agentick/model";
-import { compactEntries } from "@agentick/timeline/react";
+import { compactEntries } from "@agentick/timeline";
 
 type MessageEntry = Extract<TimelineEntry, { kind: "message" }>;
 

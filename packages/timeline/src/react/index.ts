@@ -15,6 +15,3 @@ export { useTimeline } from "./use-timeline.js";
 export { useHistory } from "./use-history.js";
 export { Timeline, type TimelineProps, type TimelineRenderFn } from "./timeline.js";
 export { Compaction, type CompactionProps } from "./compaction.js";
-// TODO(render-rule-meta): the metapackage imports these from here; they move to the root entry.
-export { compactEntries } from "../token-budget.js";
-export { Transcript, type TranscriptProps } from "./transcript.js";

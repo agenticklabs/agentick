@@ -700,10 +700,9 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    */
   readonly streaming?: boolean;
   /**
-   * App-level model-narration switch (default `true`). When `false`, the
-   * reserved `_summary` narration field is NOT injected into any
-   * model-facing tool schema — the token-cost off-switch (an extra schema
-   * property per tool + an extra model-emitted sentence per call).
+   * App-level model narration: `true` adds the reserved `_summary` field to
+   * every model-facing tool schema (an extra property per tool and an extra
+   * sentence per call); unset, only tools annotated `narrate: true` get it.
    * Overridden by `createSession({ narrate })` / `createApp({ session:
    * { narrate } })`. Equivalent convenience for `session.narrate`.
    */
@@ -3158,8 +3157,6 @@ export class AppHarness<P = unknown, R = unknown>
         : this.sessionDefaults.defaultStreaming !== undefined
           ? { defaultStreaming: this.sessionDefaults.defaultStreaming }
           : {}),
-      // Narration cascade (Pass B): per-session input.narrate > app-level
-      // sessionDefaults.narrate > undefined (SessionHarness defaults ON).
       ...(input.narrate !== undefined
         ? { narrate: input.narrate }
         : this.sessionDefaults.narrate !== undefined

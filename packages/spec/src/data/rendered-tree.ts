@@ -194,24 +194,11 @@ export type SpecFeatureName =
 // ============================================================================
 
 /**
- * Which surfacing layer produced a contribution, and under which harness
- * key. ADR 63: every context entry and tool declaration in the IR is
- * traceable to either a **default** projection (framework-supplied,
- * ran because the tree did not override that harness's projection) or an
- * **authored** contribution (a component the adopter wrote).
- *
- * The key is the surfacing-capable harness's key — `"timeline"`,
- * `"tools"`, … — or `"content"` for the raw append stream
- * (`<Message>` / `<Section>` / `<Text>` written directly, not through a
- * projection).
- *
- * @example `"default:timeline"` — the timeline default fold ran (no
- *          `<Timeline>` in the tree).
- * @example `"authored:timeline"` — an adopter's `<Timeline>` overrode the
- *          default projection.
- * @example `"authored:content"` — a bare `<Section>` / `<Message>`.
+ * Which placement produced a context entry or tool declaration:
+ * `"authored:timeline"`, `"authored:tools"`, or `"authored:content"` for a
+ * `<Message>` / `<Section>` written directly.
  */
-export type SurfacingProvenance = `authored:${string}` | `default:${string}`;
+export type SurfacingProvenance = `authored:${string}`;
 
 /**
  * Provenance sidecar for a {@link RenderedTree}. Index-aligned with the
@@ -220,7 +207,7 @@ export type SurfacingProvenance = `authored:${string}` | `default:${string}`;
  * (`ContextEntry` / `ToolDeclaration`) so provenance never leaks to a
  * provider — it is IR-inspection metadata devtools reads to answer "what
  * did the model see, and which layer put it there?" (ADR 49's
- * inspectable-IR invariant under ADR 63 defaults).
+ * inspectable-IR invariant).
  *
  * The alignment survives the harness's post-collect formatter pass
  * (which maps `context.entries` 1:1) and is never reordered.

@@ -124,10 +124,16 @@ _Three cards in a row, stacked on mobile. Each: a short heading, one sentence, a
 > The tree re-renders before every model call. Give the model a knob and it can change its own instructions.
 
 ```tsx
-const [verbose] = useKnob("verbose", false, {
+const [verbose] = useKnob<boolean>("verbose", false, {
   description: "Explain each step",
 });
-return <System>{verbose ? "Explain step by step." : "Be terse."}</System>;
+return (
+  <>
+    <System>{verbose ? "Explain step by step." : "Be terse."}</System>
+    <Timeline />
+    <Knobs />
+  </>
+);
 ```
 
 **Card 3: Hooks see the run.** `[Shipped]`
@@ -147,13 +153,20 @@ useOnToolEnd((call) => {
 > The model, its settings and its capabilities are components, so they change with state like everything else.
 
 ```tsx
-const [hard] = useKnob("hard_problem", false, {
+const [hard] = useKnob<boolean>("hard_problem", false, {
   description: "Set when the task needs deeper reasoning",
 });
-return <Model model={hard ? deep : fast} />;
+return (
+  <>
+    <Model model={hard ? deep : fast} />
+    <System>Answer the question.</System>
+    <Timeline />
+    <Knobs />
+  </>
+);
 ```
 
-_Layout: four cards in a 2×2 grid. Card 4 renders `<Knobs />` and uses `useKnob<boolean>`; its run prints the fast model's answer, then the deep model's after `hard_problem` is set._
+_Layout: four cards in a 2×2 grid. Cards 2 and 4 render `<Knobs />` last, after `<Timeline />` (volatile content last keeps the prompt-cache prefix), and use `useKnob<boolean>`. Card 4's run prints the fast model's answer, then the deep model's after `hard_problem` is set._
 
 _Review note: card 3 shows `stopAfterTick`. If D-14 renames tick to step, this becomes `stopAfterStep`._
 

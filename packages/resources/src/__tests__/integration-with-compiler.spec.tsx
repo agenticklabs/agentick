@@ -128,15 +128,6 @@ describe("resources() and <Resources> with the real ResourcesHarness", () => {
     expect(fn.context).toEqual(react.context);
     expect(texts(fn).some((t) => t.includes("app://notes/"))).toBe(false);
   });
-
-  // TODO(render-rule-step3): delete with the default projections.
-  it("places the same bytes the default projection appends", async () => {
-    const bridges = await bridgesWithCatalog();
-    const byDefault = await compile(reactCompiler(), <System>sys</System>, bridges);
-    const placed = await compile(functionCompiler(), () => [system("sys"), resources()], bridges);
-
-    expect(texts(placed)).toEqual(texts(byDefault));
-  });
 });
 
 describe("ResourcesHarness as a placement source", () => {

@@ -95,13 +95,7 @@ declare module "react" {
       // NOTE: `<section>` is omitted — collides with HTML's `<section>`.
       // Adopters use `<Section>` (the uppercase wrapper).
 
-      /**
-       * Projection override (ADR 63). Declares that its subtree overrides
-       * a surfacing-capable harness's projection for `projectionKey`,
-       * suppressing that harness's lazy default. Adopters use the
-       * uppercase `<Project>` wrapper, or a harness's own surfacing
-       * component (`<Timeline>` renders `<project projectionKey="timeline">`).
-       */
+      /** Places the framework content source `projectionKey` here. Adopters use `<Project>`. */
       project: {
         readonly projectionKey: string;
         readonly children?: ReactChildren;

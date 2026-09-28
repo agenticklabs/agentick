@@ -1,9 +1,6 @@
 /**
- * `withMCP({ narrate })` opt-out (Pass B) — MCP tools narrate by default;
- * an explicit `false` stamps `annotations.narrate: false` on the declaration
- * so the model-narration projector skips injecting `_summary`. This tests the
- * declaration MAPPING; that `buildTools` then skips `_summary` for a
- * `narrate: false` tool is covered by
+ * `withMCP({ narrate })` stamps `annotations.narrate` on each declaration as
+ * given. What `buildTools` does with it is covered by
  * `packages/model/src/__tests__/narration-injection.spec.ts`.
  */
 
@@ -18,19 +15,18 @@ const TOOL: McpToolDescriptor = {
   inputSchema: { type: "object", properties: { q: { type: "string" } } },
 };
 
-describe("mcpDeclaration — narrate opt-out", () => {
+describe("mcpDeclaration — narrate", () => {
   it("stamps annotations.narrate = false when narrate is false", () => {
     const decl = mcpDeclaration("sess", "srv", TOOL, "srv__search", false);
     expect(decl.annotations?.narrate).toBe(false);
   });
 
-  it("leaves narrate unset (default ON) when narrate is undefined or true", () => {
-    const off = mcpDeclaration("sess", "srv", TOOL, "srv__search", undefined);
-    // No other annotations on this tool → the whole bag stays undefined (ON).
-    expect(off.annotations?.narrate).toBeUndefined();
+  it("leaves narrate unset when narrate is undefined, and stamps true when true", () => {
+    const inherit = mcpDeclaration("sess", "srv", TOOL, "srv__search", undefined);
+    expect(inherit.annotations?.narrate).toBeUndefined();
 
     const on = mcpDeclaration("sess", "srv", TOOL, "srv__search", true);
-    expect(on.annotations?.narrate).toBeUndefined();
+    expect(on.annotations?.narrate).toBe(true);
   });
 
   it("merges narrate:false WITHOUT clobbering a mapped taskSupport annotation", () => {

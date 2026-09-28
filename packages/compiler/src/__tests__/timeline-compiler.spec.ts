@@ -63,7 +63,7 @@ describe("timelineCompiler", () => {
     ]);
   });
 
-  it("drops log-visibility entries, as the React default projection does", async () => {
+  it("drops log-visibility entries, as <Timeline /> does", async () => {
     const entries = await render(
       fakeBridges({
         timeline: [

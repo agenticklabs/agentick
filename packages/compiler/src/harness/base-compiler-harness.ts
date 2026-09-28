@@ -60,7 +60,6 @@ import { omitUndefined } from "@agentick/utils";
 import { assembleAgentContext } from "../agent-context.js";
 import { collect } from "../collect/collect.js";
 import type { Contributor } from "../collect/contributor.js";
-import { builtInDefaultProjections, type DefaultProjection } from "../collect/projection.js";
 import { ContributorRegistry } from "../collect/registry.js";
 import { createBuiltInRegistry } from "../collect/contributors/built-ins.js";
 import { createHostScope, type HostScope } from "../host/host-context.js";
@@ -72,10 +71,6 @@ import {
   resolveFormatterFromMap,
   unresolvedFormatterDiagnostic,
 } from "./format-pass.js";
-
-// TODO(render-rule-step3): activate once timeline, resources, knobs and mcp
-// claim placement and the default projections are gone.
-const PLACEMENT_CHECK = false;
 
 /** What the base keeps for every mount; a compiler's mount state extends it. */
 export interface CompilerMount {
@@ -149,11 +144,6 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   ): Promise<HostRender>;
   protected abstract replaceRoot(state: M, root: unknown): void;
   protected abstract release(state: M): void;
-
-  // TODO(render-rule-step3): delete with the default projections.
-  protected defaultProjections(_state: M): readonly DefaultProjection[] {
-    return builtInDefaultProjections;
-  }
 
   registerContributor(contributor: Contributor): void {
     this.registry.register(contributor);
@@ -363,8 +353,6 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
       roots,
       registry: this.registry,
       rootScope: state.rootScope,
-      defaults: this.defaultProjections(state),
-      placementCheck: PLACEMENT_CHECK,
     });
     for (const d of collected.diagnostics) {
       diagnostics.push({
@@ -377,7 +365,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
         }),
       });
     }
-    if (PLACEMENT_CHECK) diagnostics.push(...unplacedContent(state.bridges, collected.placed));
+    diagnostics.push(...unplacedContent(state.bridges, collected.placed));
     const tree = applyFormatters(collected.tree, {
       formatters: this.formatters,
       defaultFormatterId: this.defaultFormatterId,

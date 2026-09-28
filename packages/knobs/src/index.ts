@@ -20,7 +20,6 @@ export { knobRegistration, type KnobOptions, type KnobReader } from "./knob.js";
 export {
   buildGroups,
   formatKnobs,
-  knobSetSpec,
   knobSetTool,
   type KnobGroup,
   type KnobGroups,
