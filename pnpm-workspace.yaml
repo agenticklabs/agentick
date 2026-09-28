@@ -46,6 +46,7 @@ versioning:
       - "@agentick/code-secure-exec"
       - "@agentick/compiler"
       - "@agentick/compiler-react"
+      - "@agentick/completions"
       - "@agentick/connector"
       - "@agentick/credentials"
       - "@agentick/elicitation"
@@ -60,9 +61,11 @@ versioning:
       - "@agentick/model"
       - "@agentick/model-ai-sdk"
       - "@agentick/model-anthropic"
+      - "@agentick/model-chatjimmy"
       - "@agentick/model-executor"
       - "@agentick/model-google"
       - "@agentick/model-openai"
+      - "@agentick/model-typesafe"
       - "@agentick/prompts"
       - "@agentick/prompts-react"
       - "@agentick/pubsub"
@@ -73,8 +76,10 @@ versioning:
       - "@agentick/sandbox-lambda"
       - "@agentick/sandbox-local"
       - "@agentick/session"
+      - "@agentick/session-store-postgres"
       - "@agentick/skills"
       - "@agentick/spec"
+      - "@agentick/spec-conformance"
       - "@agentick/state"
       - "@agentick/store"
       - "@agentick/subscriptions"
@@ -92,6 +97,7 @@ versioning:
       - "@agentick/transport-unix-socket"
       - "@agentick/transport-websocket"
       - "@agentick/utils"
+      - "agentick"
   # Prerelease lane: v2 releases X.Y.Z-next.N on the `next` npm tag.
   # Lanes are per-package (pnpm has no group shorthand).
   lanes:
@@ -110,6 +116,7 @@ versioning:
     "@agentick/code-secure-exec": next
     "@agentick/compiler": next
     "@agentick/compiler-react": next
+    "@agentick/completions": next
     "@agentick/connector": next
     "@agentick/credentials": next
     "@agentick/elicitation": next
@@ -124,9 +131,11 @@ versioning:
     "@agentick/model": next
     "@agentick/model-ai-sdk": next
     "@agentick/model-anthropic": next
+    "@agentick/model-chatjimmy": next
     "@agentick/model-executor": next
     "@agentick/model-google": next
     "@agentick/model-openai": next
+    "@agentick/model-typesafe": next
     "@agentick/prompts": next
     "@agentick/prompts-react": next
     "@agentick/pubsub": next
@@ -137,8 +146,10 @@ versioning:
     "@agentick/sandbox-lambda": next
     "@agentick/sandbox-local": next
     "@agentick/session": next
+    "@agentick/session-store-postgres": next
     "@agentick/skills": next
     "@agentick/spec": next
+    "@agentick/spec-conformance": next
     "@agentick/state": next
     "@agentick/store": next
     "@agentick/subscriptions": next
@@ -156,6 +167,7 @@ versioning:
     "@agentick/transport-unix-socket": next
     "@agentick/transport-websocket": next
     "@agentick/utils": next
+    "agentick": next
   # Skip the example apps. They are private (never published), but pnpm native
   # versioning still bumps private packages unless they are ignored here, so the
   # v2 example apps are listed explicitly.

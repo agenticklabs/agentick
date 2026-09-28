@@ -17,7 +17,8 @@
     "directory": "packages/cluster-net"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

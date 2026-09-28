@@ -260,6 +260,76 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/agentick:
+    dependencies:
+      '@agentick/app':
+        specifier: workspace:*
+        version: link:../app
+      '@agentick/client':
+        specifier: workspace:*
+        version: link:../client
+      '@agentick/client-react':
+        specifier: workspace:*
+        version: link:../client-react
+      '@agentick/compiler-react':
+        specifier: workspace:*
+        version: link:../compiler-react
+      '@agentick/gates':
+        specifier: workspace:*
+        version: link:../gates
+      '@agentick/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      '@agentick/knobs':
+        specifier: workspace:*
+        version: link:../knobs
+      '@agentick/model':
+        specifier: workspace:*
+        version: link:../model
+      '@agentick/resources':
+        specifier: workspace:*
+        version: link:../resources
+      '@agentick/session':
+        specifier: workspace:*
+        version: link:../session
+      '@agentick/spec':
+        specifier: workspace:*
+        version: link:../spec
+      '@agentick/state':
+        specifier: workspace:*
+        version: link:../state
+      '@agentick/store':
+        specifier: workspace:*
+        version: link:../store
+      '@agentick/tasks':
+        specifier: workspace:*
+        version: link:../tasks
+      '@agentick/timeline':
+        specifier: workspace:*
+        version: link:../timeline
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
+      '@agentick/transport-http':
+        specifier: workspace:*
+        version: link:../transport-http
+      '@agentick/transport-in-process':
+        specifier: workspace:*
+        version: link:../transport-in-process
+      '@agentick/transport-websocket':
+        specifier: workspace:*
+        version: link:../transport-websocket
+      vitest:
+        specifier: ^4.0.0
+        version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@25.0.9)(happy-dom@17.6.3)(jiti@2.6.1)(msw@2.14.6(@types/node@25.0.9)(typescript@7.0.2))(tsx@4.21.0)(yaml@2.8.4)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.2.5
+        version: 19.2.13
+      react:
+        specifier: ^19.2.4
+        version: 19.2.4
+
   packages/app:
     dependencies:
       '@agentick/cluster':
@@ -304,6 +374,9 @@ importers:
       '@agentick/timeline':
         specifier: workspace:*
         version: link:../timeline
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
       '@agentick/tool-executor':
         specifier: workspace:*
         version: link:../tool-executor
@@ -322,12 +395,21 @@ importers:
       '@opentelemetry/resources':
         specifier: ^2.0.0
         version: 2.10.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-logs':
+        specifier: '>=0.203.0 <0.300.0'
+        version: 0.221.0(@opentelemetry/api@1.9.0)
       '@opentelemetry/sdk-metrics':
         specifier: ^2.0.0
         version: 2.10.0(@opentelemetry/api@1.9.0)
       '@opentelemetry/sdk-trace-base':
         specifier: ^2.0.0
         version: 2.10.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/sdk-trace-node':
+        specifier: ^2.0.0
+        version: 2.10.0(@opentelemetry/api@1.9.0)
+      '@opentelemetry/semantic-conventions':
+        specifier: ^1.33.0
+        version: 1.43.0
       effect:
         specifier: ^3.22.0
         version: 3.22.0
@@ -688,12 +770,12 @@ importers:
       '@agentick/utils':
         specifier: workspace:*
         version: link:../utils
+      '@types/react-reconciler':
+        specifier: 0.33.0
+        version: 0.33.0(@types/react@19.2.13)
       effect:
         specifier: ^3.22.0
         version: 3.22.0
-      react:
-        specifier: ^19.2.4
-        version: 19.2.4
       react-reconciler:
         specifier: ^0.33.0
         version: 0.33.0(react@19.2.4)
@@ -704,9 +786,9 @@ importers:
       '@types/react':
         specifier: ^19.2.5
         version: 19.2.13
-      '@types/react-reconciler':
-        specifier: 0.33.0
-        version: 0.33.0(@types/react@19.2.13)
+      react:
+        specifier: ^19.2.4
+        version: 19.2.4
 
   packages/completions:
     dependencies:
@@ -927,6 +1009,9 @@ importers:
       '@agentick/model-executor':
         specifier: workspace:*
         version: link:../model-executor
+      '@agentick/session':
+        specifier: workspace:*
+        version: link:../session
       '@agentick/spec-conformance':
         specifier: workspace:*
         version: link:../spec-conformance
@@ -1627,6 +1712,25 @@ importers:
         specifier: ^19.2.4
         version: 19.2.4
 
+  packages/session-store-postgres:
+    dependencies:
+      '@agentick/spec':
+        specifier: workspace:*
+        version: link:../spec
+      pg:
+        specifier: ^8.13.1
+        version: 8.22.0
+    devDependencies:
+      '@agentick/session':
+        specifier: workspace:*
+        version: link:../session
+      '@agentick/store':
+        specifier: workspace:*
+        version: link:../store
+      '@types/pg':
+        specifier: ^8.11.10
+        version: 8.20.0
+
   packages/skills:
     dependencies:
       '@agentick/client-core':
@@ -1691,6 +1795,10 @@ importers:
       vitest:
         specifier: ^4.0.0
         version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@25.0.9)(happy-dom@17.6.3)(jiti@2.6.1)(msw@2.14.6(@types/node@25.0.9)(typescript@7.0.2))(tsx@4.21.0)(yaml@2.8.4)
+    devDependencies:
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
 
   packages/state:
     dependencies:
@@ -1947,9 +2055,6 @@ importers:
         specifier: workspace:*
         version: link:../utils
     devDependencies:
-      '@agentick/spec-conformance':
-        specifier: workspace:*
-        version: link:../spec-conformance
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -2043,18 +2148,33 @@ importers:
       '@agentick/client-core':
         specifier: workspace:*
         version: link:../client-core
+      '@agentick/compiler-react':
+        specifier: workspace:*
+        version: link:../compiler-react
       '@agentick/gateway':
         specifier: workspace:*
         version: link:../gateway
+      '@agentick/model':
+        specifier: workspace:*
+        version: link:../model
       '@agentick/spec-conformance':
         specifier: workspace:*
         version: link:../spec-conformance
+      '@agentick/timeline':
+        specifier: workspace:*
+        version: link:../timeline
       '@agentick/utils':
         specifier: workspace:*
         version: link:../utils
+      '@types/react':
+        specifier: ^19.2.5
+        version: 19.2.13
       effect:
         specifier: ^3.22.0
         version: 3.22.0
+      react:
+        specifier: ^19.0.0
+        version: 19.2.4
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -2104,6 +2224,9 @@ importers:
       '@agentick/runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@agentick/session':
+        specifier: workspace:*
+        version: link:../session
       '@agentick/skills':
         specifier: workspace:*
         version: link:../skills

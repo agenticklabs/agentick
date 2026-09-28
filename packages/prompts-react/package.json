@@ -18,7 +18,8 @@
     "directory": "packages/prompts-react"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

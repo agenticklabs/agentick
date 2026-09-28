@@ -140,6 +140,7 @@ export {
   type NamespaceSlotAppScope,
   type NamespaceSlotToExtension,
 } from "./substrate/namespace-slots.js";
+export { DuplicateRuntimeError, type RuntimeCopy } from "./substrate/runtime-copy.js";
 export {
   matchesQuery,
   nameMatches,

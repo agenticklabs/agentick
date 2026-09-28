@@ -473,7 +473,7 @@ mergeRegistry(SEED_MODELS, {
 });
 ```
 
-A target that declares none falls back to `DEFAULT_MEDIA_TOKENS`, which exists so undescribed media costs _something_ rather than nothing. `runMediaDeclarationCheck` (in `@agentick/model/testing`) enforces the pairing: an adapter that declares which media reach the wire must also declare what they cost.
+A target that declares none falls back to `DEFAULT_MEDIA_TOKENS`, which exists so undescribed media costs _something_ rather than nothing. `runMediaDeclarationCheck` (in `@agentick/model/conformance`) enforces the pairing: an adapter that declares which media reach the wire must also declare what they cost.
 
 `info.tokenEstimator` remains the escape hatch for an adapter that wants a real tokenizer (tiktoken and friends) rather than better constants; it may return a bare number or the full `TokenEstimate`.
 
@@ -578,10 +578,9 @@ Types: `LanguageModelAdapter`, `LanguageModelAdapterDefinition`, `StreamAccumula
 
 ### `@agentick/model/testing`
 
-| Export                              | Purpose                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `scriptedAdapter(text, ?)`          | Scripted adapter double — chunk scripting, failure scripting, `calls()` / `seenParams()` introspection |
-| `runMediaDeclarationCheck(adapter)` | Asserts `capabilities.media` matches the adapter's real wire projection, both directions               |
+| Export                     | Purpose                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `scriptedAdapter(text, ?)` | Scripted adapter double — chunk scripting, failure scripting, `calls()` / `seenParams()` introspection |
 
 ```ts
 import { scriptedAdapter } from "@agentick/model/testing";
@@ -591,6 +590,14 @@ const secondary = scriptedAdapter("done", { provider: "backup", tagOutput: true 
 ```
 
 Spread-override any hook for a behavior-specific variant: `{ ...scriptedAdapter("x"), openStream: () => { throw boom; } }`.
+
+### `@agentick/model/conformance`
+
+Imports vitest; run it from an adapter package's own spec.
+
+| Export                              | Purpose                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| `runMediaDeclarationCheck(adapter)` | Asserts `capabilities.media` matches the adapter's real wire projection, both directions |
 
 ## Patterns
 

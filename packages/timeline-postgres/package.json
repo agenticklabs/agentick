@@ -18,7 +18,8 @@
     "directory": "packages/timeline-postgres"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": false,

@@ -15,4 +15,5 @@ for (const dir of readdirSync("packages")) {
   manifest.version = version;
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 }
+writeFileSync("packages/runtime/src/version.ts", `export const RUNTIME_VERSION = "${version}";\n`);
 console.log(`set ${version} across packages/`);

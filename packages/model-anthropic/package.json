@@ -19,7 +19,8 @@
     "directory": "packages/model-anthropic"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

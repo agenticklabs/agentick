@@ -1,12 +1,12 @@
 {
   "name": "@agentick/tool",
   "version": "1.0.0-next.218",
-  "description": "Generic, compiler-agnostic tool authoring for Agentick v2. createTool() returns a registration bundle (declaration + handler + validator) that drops into any tool-executor. Compiler-specific variants (e.g., React tools with use() hook) extend this in their respective packages.",
+  "description": "Compiler-agnostic tool authoring for Agentick v2. defineTool() returns a definition (declaration + handler + validator) for any tool executor or MCP server; mountTool() is the per-mount binding compilers wrap.",
   "keywords": [
     "agent",
     "agentick",
     "ai",
-    "createTool",
+    "defineTool",
     "tool"
   ],
   "license": "MIT",
@@ -17,7 +17,8 @@
     "directory": "packages/tool"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",
@@ -31,6 +32,11 @@
       "types": "./src/transforms/index.ts",
       "import": "./src/transforms/index.ts",
       "default": "./src/transforms/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "import": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
     }
   },
   "publishConfig": {
@@ -45,6 +51,11 @@
         "types": "./dist/transforms/index.d.ts",
         "import": "./dist/transforms/index.js",
         "default": "./dist/transforms/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "import": "./dist/testing/index.js",
+        "default": "./dist/testing/index.js"
       }
     },
     "main": "./dist/index.js",
@@ -53,6 +64,9 @@
       "*": {
         "transforms": [
           "./dist/transforms/index.d.ts"
+        ],
+        "testing": [
+          "./dist/testing/index.d.ts"
         ]
       }
     }
@@ -70,7 +84,6 @@
     "@agentick/utils": "workspace:*"
   },
   "devDependencies": {
-    "@agentick/spec-conformance": "workspace:*",
     "zod": "^4.3.6"
   },
   "engines": {

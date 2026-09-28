@@ -22,7 +22,8 @@
     "agentick-mcp-server": "./src/server/bin.ts"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": [

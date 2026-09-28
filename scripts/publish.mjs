@@ -15,13 +15,17 @@
  *   node scripts/publish.mjs verdaccio
  *   node scripts/publish.mjs staging
  *   node scripts/publish.mjs verdaccio staging
+ *   node scripts/publish.mjs verdaccio staging npm
  *
  * `RESUME=1` re-attempts a partially-published version.
+ * `--dry-run` packs into a temp dir (never `.artifacts/`), runs the read-only
+ * checks, and passes `--dry-run` to `npm publish`.
  */
 
 import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const DOMAIN = "knowify";
@@ -31,12 +35,14 @@ const REPO = "knowifyinc";
 const CODEARTIFACT_HOST = `${DOMAIN}-${OWNER}.d.codeartifact.${REGION}.amazonaws.com`;
 const CODEARTIFACT_REGISTRY = `https://${CODEARTIFACT_HOST}/npm/${REPO}/`;
 const VERDACCIO_REGISTRY = "http://localhost:4873/";
+const NPM_REGISTRY = "https://registry.npmjs.org/";
 
 const DIST_TAG = "next";
 const ARTIFACT_ROOT = ".artifacts";
 
 // v2 names that also exist on npmjs as v1 0.15.x; both origins must stay open
-// while v1 remains in the staging dependency graph.
+// while v1 remains in the staging dependency graph, and their npm `latest`
+// stays v1 until the cut.
 const COLLISION_NAMES = [
   "mcp",
   "gateway",
@@ -83,6 +89,19 @@ function allowBothOrigins(label) {
       console.log(`origin-config (${label}): @agentick/${name} not in repo yet, skipping`);
     }
   }
+}
+
+async function assertV1KeepsLatest() {
+  for (const name of ["agentick", ...COLLISION_NAMES.map((n) => `@agentick/${n}`)]) {
+    const packument = await (await fetch(`${NPM_REGISTRY}${encodeURIComponent(name)}`)).json();
+    const latest = packument["dist-tags"]?.latest;
+    if (latest?.startsWith("0.15.") !== true) {
+      throw new Error(
+        `${name}: npm latest is ${latest}, not v1 — npm dist-tag add ${name}@0.15.4 latest`,
+      );
+    }
+  }
+  console.log("npm latest: agentick + collision names still on 0.15.x");
 }
 
 function publishablePackages() {
@@ -133,13 +152,22 @@ async function fetchVersion(target, token, name, version) {
 }
 
 function publishTarball(target, token, tarball) {
-  // The scoped registry MUST ride the CLI: a plain `--registry` loses to the
-  // project .npmrc's `@agentick:registry` line for a scoped package, which is
-  // how an earlier run published all 59 packages to the wrong host. The token
-  // stays in the environment — a command line is world-readable in `ps`.
+  // Both registries ride the CLI: `--registry` alone loses to the project
+  // .npmrc's `@agentick:registry` for a scoped package (an earlier run put all
+  // 59 packages on the wrong host), and the scope line alone leaves the unscoped
+  // `agentick` on the .npmrc default, npmjs. The token stays in the environment
+  // — a command line is world-readable in `ps`.
   execFileSync(
     "npm",
-    ["publish", tarball, "--tag", DIST_TAG, `--@agentick:registry=${target.registry}`],
+    [
+      "publish",
+      tarball,
+      "--tag",
+      DIST_TAG,
+      `--registry=${target.registry}`,
+      `--@agentick:registry=${target.registry}`,
+      ...(dryRun ? ["--dry-run"] : []),
+    ],
     {
       stdio: "inherit",
       env: {
@@ -165,6 +193,24 @@ const TARGETS = {
       if (!v1Gateway) throw new Error("@agentick/gateway@0.15.3 unresolvable — v1 upstream broken");
     },
   },
+  npm: {
+    name: "npm",
+    registry: NPM_REGISTRY,
+    tokenHost: "registry.npmjs.org/",
+    authToken: () => {
+      const token = process.env.NPM_TOKEN;
+      if (!token && !dryRun) {
+        throw new Error("NPM_TOKEN unset — granular token with publish on agentick + @agentick/*");
+      }
+      return token;
+    },
+    readOnlyChecks: true,
+    beforePublish: (_token, tarballs) => {
+      execFileSync("node", ["scripts/dist-leak-gate.mjs", ...tarballs], { stdio: "inherit" });
+      return assertV1KeepsLatest();
+    },
+    afterPublish: assertV1KeepsLatest,
+  },
 };
 
 const selected = process.argv.slice(2).filter((a) => !a.startsWith("-"));
@@ -172,13 +218,18 @@ if (selected.length === 0 || selected.some((t) => !TARGETS[t])) {
   console.error(`usage: node scripts/publish.mjs <${Object.keys(TARGETS).join("|")}>...`);
   process.exit(1);
 }
-const verify = selected.includes("staging") || process.argv.includes("--verify");
+const dryRun = process.argv.includes("--dry-run");
+const verify =
+  selected.includes("staging") || selected.includes("npm") || process.argv.includes("--verify");
 
 const version = JSON.parse(readFileSync("packages/spec/package.json", "utf8")).version;
 const packages = publishablePackages();
-const artifactDir = join(ARTIFACT_ROOT, version);
+const artifactDir = dryRun
+  ? mkdtempSync(join(tmpdir(), `agentick-${version}-`))
+  : join(ARTIFACT_ROOT, version);
+const tarballs = packages.map((p) => tarballPath(artifactDir, p.name, version));
 
-const packed = packages.every((p) => existsSync(tarballPath(artifactDir, p.name, version)));
+const packed = tarballs.every((tarball) => existsSync(tarball));
 if (packed) {
   console.log(`reusing ${artifactDir} — a version's bytes are fixed once packed`);
 } else {
@@ -189,7 +240,8 @@ let failures = 0;
 for (const key of selected) {
   const target = TARGETS[key];
   const token = target.authToken?.();
-  await target.beforePublish?.(token);
+  const runHooks = !dryRun || target.readOnlyChecks;
+  if (runHooks) await target.beforePublish?.(token, tarballs);
 
   console.log(`\n=== ${target.name} (${target.registry}) ===`);
   for (const pkg of packages) {
@@ -213,8 +265,10 @@ for (const key of selected) {
     publishTarball(target, token, tarball);
   }
 
-  await target.afterPublish?.(token);
+  if (runHooks && !dryRun) await target.afterPublish?.(token);
 }
 
 if (failures) process.exit(1);
-console.log(`\n${version} published to ${selected.join(" + ")} from ${artifactDir}`);
+console.log(
+  `\n${version} ${dryRun ? "dry-run" : "published"} to ${selected.join(" + ")} from ${artifactDir}`,
+);

@@ -8,7 +8,7 @@
  * base64 only, and video has no Chat Completions part at all.
  */
 
-import { runMediaDeclarationCheck } from "@agentick/model/testing";
+import { runMediaDeclarationCheck } from "@agentick/model/conformance";
 
 import { openai } from "../openai-adapter.js";
 

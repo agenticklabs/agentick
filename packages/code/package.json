@@ -18,7 +18,8 @@
     "directory": "packages/code"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": [

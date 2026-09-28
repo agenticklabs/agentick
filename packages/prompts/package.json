@@ -17,7 +17,8 @@
     "directory": "packages/prompts"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": [

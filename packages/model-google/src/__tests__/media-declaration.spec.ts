@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import type { ExecutionTarget } from "@agentick/spec";
 
-import { runMediaDeclarationCheck } from "@agentick/model/testing";
+import { runMediaDeclarationCheck } from "@agentick/model/conformance";
 
 import { google } from "../google-adapter.js";
 

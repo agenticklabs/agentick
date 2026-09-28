@@ -25,6 +25,7 @@
  */
 
 import { omitUndefined } from "@agentick/utils";
+import "./runtime-copy.js";
 
 /**
  * Turn a slot VALUE into the extension that installs it (ADR 93) — the second

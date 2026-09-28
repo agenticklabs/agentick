@@ -2,11 +2,19 @@
   "name": "@agentick/sandbox-lambda",
   "version": "1.0.0-next.218",
   "description": "AWS Lambda MicroVMs SandboxProvider — one Firecracker microVM per sandbox, an in-VM sandbox-agent serving the contract over HTTP+WS, exec streamed frame-by-frame, atomic editFile via applyEdits, domain-level egress via an in-VM proxy. The prod remote runtime (ADR 60).",
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/sandbox-lambda"
+  },
   "bin": {
     "agentick-sandbox-agent": "./src/agent/bin.ts"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

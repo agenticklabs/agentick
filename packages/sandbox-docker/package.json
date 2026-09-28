@@ -2,8 +2,16 @@
   "name": "@agentick/sandbox-docker",
   "version": "1.0.0-next.218",
   "description": "Docker SandboxProvider — one container per sandbox, exec via docker exec (streamed), fs via docker exec, atomic editFile via applyEdits, coarse egress via NetworkMode. Capability-tier: no runtime mounts (ADR 59).",
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/sandbox-docker"
+  },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

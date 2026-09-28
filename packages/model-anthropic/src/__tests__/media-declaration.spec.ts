@@ -7,7 +7,7 @@
  * the statement is true.
  */
 
-import { runMediaDeclarationCheck } from "@agentick/model/testing";
+import { runMediaDeclarationCheck } from "@agentick/model/conformance";
 
 import { anthropic } from "../anthropic-adapter.js";
 

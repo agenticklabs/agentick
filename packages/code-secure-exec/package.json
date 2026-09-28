@@ -21,7 +21,8 @@
     "directory": "packages/code-secure-exec"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": false,

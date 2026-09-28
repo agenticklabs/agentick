@@ -18,7 +18,8 @@
     "directory": "packages/timeline-fs"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": false,

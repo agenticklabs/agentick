@@ -17,7 +17,8 @@
     "directory": "packages/state"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "sideEffects": [

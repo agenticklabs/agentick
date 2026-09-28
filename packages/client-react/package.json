@@ -19,7 +19,8 @@
     "directory": "packages/client-react"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",
@@ -64,7 +65,7 @@
     "react-dom": "^19.2.4"
   },
   "peerDependencies": {
-    "react": ">=18.0.0"
+    "react": "^19.0.0"
   },
   "engines": {
     "node": ">=20.19"

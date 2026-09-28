@@ -18,7 +18,8 @@
     "directory": "packages/model-openai"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",

@@ -19,7 +19,8 @@
   },
   "files": [
     "dist",
-    "schema"
+    "schema",
+    "!dist/.tsbuildinfo.build"
   ],
   "type": "module",
   "main": "src/index.ts",
