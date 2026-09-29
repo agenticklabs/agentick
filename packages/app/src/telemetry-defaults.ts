@@ -68,6 +68,7 @@ export interface NormalizedTelemetry {
   readonly layer?: TelemetryLayer;
   readonly serviceName?: string;
   readonly attributes?: Readonly<Record<string, unknown>>;
+  readonly resourceAttributes?: Readonly<Record<string, unknown>>;
   /** Standard-OTel span processors collected from the config (de-Effected span export). */
   readonly spanProcessors: readonly SpanProcessor[];
   /** Standard-OTel metric readers collected from the config (metrics export). */
@@ -120,6 +121,9 @@ export function normalizeTelemetry(setting: TelemetrySetting | undefined): Norma
     ...(opts.layer !== undefined ? { layer: opts.layer } : {}),
     ...(opts.serviceName !== undefined ? { serviceName: opts.serviceName } : {}),
     ...(opts.attributes !== undefined ? { attributes: opts.attributes } : {}),
+    ...(opts.resourceAttributes !== undefined
+      ? { resourceAttributes: opts.resourceAttributes }
+      : {}),
   };
 }
 

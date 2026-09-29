@@ -139,7 +139,8 @@ share one transport and collide under concurrent connections.
 
 `streamableHttpTransport(...)` returns a **factory** instead —
 `(deps) => Transport`, invoked once per session at install time. `deps` carries
-that session's elicit binding, its `serverId`, Credentials if one is installed,
+that session's elicit binding, its `serverId`, the `credentials` namespace if an
+extension registered one,
 and the resolved credential key, which is what makes OAuth work
 without per-session boilerplate. Multi-session deployments want the factory
 form; `isTransportFactory` is the discriminator if you're writing your own.
@@ -154,7 +155,8 @@ streamableHttpTransport({
 
 With `oauth` enabled, the factory wires a `DefaultOAuthProvider` bound to the
 session: the authorize step surfaces as a URL-mode elicit, tokens persist
-through the credentials substrate when present (in-memory otherwise), and the
+through the session's `credentials` namespace when an extension registered one
+(in-memory otherwise), and the
 browser prompt is gated to explicit `reauthenticate()` calls rather than firing
 on a background reconnect.
 

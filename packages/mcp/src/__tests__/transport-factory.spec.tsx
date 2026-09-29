@@ -143,7 +143,7 @@ describe("withMCP — transport factory (#154)", () => {
         expect(content).toHaveLength(1);
         expect(content[0]).toEqual(blocks.text("echo: hi"));
       } finally {
-        await session.close();
+        await session.end();
       }
     } finally {
       await app.closeApp();
@@ -173,7 +173,7 @@ describe("withMCP — transport factory (#154)", () => {
         const content = await session.tools.dispatch("delayed__echo", { message: "after-await" });
         expect((content[0] as { text: string }).text).toBe("echo: after-await");
       } finally {
-        await session.close();
+        await session.end();
       }
     } finally {
       await app.closeApp();
@@ -226,7 +226,7 @@ describe("withMCP — transport factory (#154)", () => {
         const content = await session.tools.dispatch("elicit-test__echo", { message: "ok" });
         expect((content[0] as { text: string }).text).toBe("echo: ok");
       } finally {
-        await session.close();
+        await session.end();
       }
     } finally {
       await app.closeApp();

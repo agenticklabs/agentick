@@ -166,7 +166,7 @@ describe("withMCP — notifications/tools/list_changed reactivity", () => {
     // resolve a handler on the ToolExecutor).
     await expect(session.tools.dispatch("srv__before", {})).rejects.toBeDefined();
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -235,7 +235,7 @@ describe("withMCP — notifications/tools/list_changed reactivity", () => {
     expect(new Set(observed)).toEqual(new Set(["tools", "prompts", "resources"]));
 
     unsub();
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });

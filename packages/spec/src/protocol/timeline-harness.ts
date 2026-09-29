@@ -397,7 +397,7 @@ export interface TimelineHarnessProtocol {
   /**
    * Await the durable write-behind barrier. On resolution, every
    * entry appended so far is durable in the harness's persisted-tier store.
-   * The loop executor awaits this at execution end and `session.close()`
+   * The loop executor awaits this at execution end and `session.end()`
    * awaits it; a no-op under `writePolicy: "through"` (appends are already
    * synchronous with the store). Rejects if a buffered store write failed.
    *

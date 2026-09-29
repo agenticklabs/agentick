@@ -43,7 +43,7 @@ describe("createApp namespace slots — extension-installed arms (ADR 93 D3)", (
 
     expect(session.skills).toBeDefined();
     expect(session.skills!.get("review")?.description).toBe("Review a change and decide.");
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -59,7 +59,7 @@ describe("createApp namespace slots — extension-installed arms (ADR 93 D3)", (
 
     expect(session.prompts).toBeDefined();
     expect(session.prompts!.get("greet")).toBeDefined();
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -76,7 +76,7 @@ describe("createApp namespace slots — extension-installed arms (ADR 93 D3)", (
     // collision.
     expect(session.skills!.get("shadow")).toBeDefined();
     expect(session.skills!.get("review")).toBeUndefined();
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -85,7 +85,7 @@ describe("createApp namespace slots — extension-installed arms (ADR 93 D3)", (
     const session = await app.createSession({ sessionId: "s-slot-absent" });
 
     expect(session.skills).toBeUndefined();
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

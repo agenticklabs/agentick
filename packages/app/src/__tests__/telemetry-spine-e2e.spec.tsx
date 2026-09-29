@@ -84,7 +84,7 @@ describe("Spine meter-threading e2e — the app late-binds the provider onto loo
       expect(m.labels.app).toBe("spine-app");
     }
 
-    await session.close();
+    await session.end();
     await app.closeApp();
   });
 });

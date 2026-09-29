@@ -323,7 +323,7 @@ describe("app.destroySession — the durable record", () => {
   it("close() leaves the record behind — destroy is the verb that deletes it", async () => {
     const app = await mkApp();
     const session = await app.createSession({ sessionId: "closed-not-gone", eager: true });
-    await session.close();
+    await session.end();
 
     // The gentle verb: history survives on a terminal status.
     expect((await app.getSessionRecord("closed-not-gone"))?.status).toBe("closed");
@@ -443,7 +443,7 @@ describe("app.destroySession — the durable scopes", () => {
     const app = await mkApp({ sessionStore: new InMemorySessionStore(), stores });
     const session = await app.createSession({ sessionId: "hung-up", eager: true });
     await fillScopes(session, "TERMINAL");
-    await session.close();
+    await session.end();
     expect((await residueFor(stores, "hung-up")).timeline.length).toBe(1);
 
     await app.destroySession("hung-up");
@@ -500,7 +500,7 @@ describe("app.destroySession — detached tasks (ADR 68 contrast)", () => {
     );
 
     // CLOSE: the detached task is deliberately left running (ADR 68).
-    await abandoned.close();
+    await abandoned.end();
     expect(abandoned.tasks.status(abandonedTask.taskId)).toBe("working");
 
     // DESTROY: the same task shape is cancelled.

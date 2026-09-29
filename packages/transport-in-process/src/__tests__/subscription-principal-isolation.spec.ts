@@ -215,8 +215,8 @@ describe("gateway-scope subscriptions are carved by principal", () => {
 
     // `close()` is a status TRANSITION, so each session publishes one frame
     // stamped with its owner's principal.
-    await alicesSession.close();
-    await bobsSession.close();
+    await alicesSession.end();
+    await bobsSession.end();
 
     await waitFor(() => alice.ids().length > 0 && bob.ids().length > 0, {
       description: "each principal's own frame",
@@ -247,8 +247,8 @@ describe("gateway-scope subscriptions are carved by principal", () => {
       },
     );
 
-    await bobsSession.close();
-    await alicesSession.close();
+    await bobsSession.end();
+    await alicesSession.end();
 
     await waitFor(() => alice.ids().length > 0, { description: "alice's own frame" });
     expect(alice.ids()).toEqual(["a-2"]);
@@ -272,8 +272,8 @@ describe("what a node attachment does and does not reach", () => {
       },
     );
 
-    await unowned.close();
-    await owned.close();
+    await unowned.end();
+    await owned.end();
 
     // The owned frame is the barrier: it is published second, so once it has
     // arrived the unowned one has had its chance.
@@ -323,8 +323,8 @@ describe("what a node attachment does and does not reach", () => {
 
     const local = await watchStatus(gateway, {}, { kind: "gateway" });
 
-    await one.close();
-    await two.close();
+    await one.end();
+    await two.end();
 
     await waitFor(() => local.ids().length === 2, { description: "both frames" });
     expect(local.ids().sort()).toEqual(["local-1", "local-2"]);
@@ -542,7 +542,7 @@ describe("a session subscription filters your own subtree instead of naming a se
     const alice = await watchStatus(gateway, ALICE, { kind: "session", id: "bobs-thread" });
     const bob = await watchStatus(gateway, BOB, { kind: "session", id: "bobs-thread" });
 
-    await bobs.close();
+    await bobs.end();
 
     await waitFor(() => bob.ids().length > 1, { description: "bob's snapshot and close" });
     expect(new Set(bob.ids())).toEqual(new Set(["bobs-thread"]));
@@ -602,7 +602,7 @@ describe("a session subscription filters your own subtree instead of naming a se
     const local = await app.createSession({ sessionId: "local-sess" });
 
     const watcher = await watchStatus(gateway, {}, { kind: "session", id: "local-sess" });
-    await local.close();
+    await local.end();
 
     await waitFor(() => watcher.ids().length > 1, { description: "the local frames" });
     expect(new Set(watcher.ids())).toEqual(new Set(["local-sess"]));

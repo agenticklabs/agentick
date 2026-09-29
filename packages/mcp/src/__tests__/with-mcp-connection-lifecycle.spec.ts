@@ -102,7 +102,7 @@ describe("withMCP — in-process connection lifecycle", () => {
     await app.evictSession("s-A");
     expect(harness.connections()).toHaveLength(1);
 
-    await b.close();
+    await b.end();
     expect(harness.connections()).toHaveLength(0);
 
     await app.closeApp();

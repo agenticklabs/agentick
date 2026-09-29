@@ -259,7 +259,7 @@ describe("ADR 100 — the five-case matrix", () => {
     });
     expect(tipWorker?.internal).toBe(true);
 
-    await source.close();
+    await source.end();
   });
 
   it("relation() names each row from the bag alone", async () => {
@@ -281,7 +281,7 @@ describe("ADR 100 — the five-case matrix", () => {
     // row 1 — a root session has no bag at all.
     expect(relation({})).toBe("conversation");
 
-    await source.close();
+    await source.end();
   });
 
   it("a spawn cannot be declared non-internal — there is no option to ask", async () => {
@@ -295,7 +295,7 @@ describe("ADR 100 — the five-case matrix", () => {
     await source.spawn({ internal: false });
     expect(door.seen[0]?.internal).toBe(true);
 
-    await source.close();
+    await source.end();
   });
 
   it("a conversation branch OUTLIVES its source — it is a peer, not a resource", async () => {
@@ -313,11 +313,11 @@ describe("ADR 100 — the five-case matrix", () => {
     expect(door.seen[0]?.parentSessionId).toBeUndefined();
     expect(door.seen[0]?.spawnPath).toBeUndefined();
 
-    await source.close();
+    await source.end();
 
     expect(door.disposed).toEqual([]);
     expect(fork.status).not.toBe("closed");
-    await fork.close();
+    await fork.end();
   });
 
   it("a WORKER stays subordinate — its source disposes it on close", async () => {
@@ -333,10 +333,10 @@ describe("ADR 100 — the five-case matrix", () => {
     expect(door.seen[0]?.parentSessionId).toBe("s-owner");
     expect(door.seen[0]?.spawnPath).toEqual(["s-owner"]);
 
-    await source.close();
+    await source.end();
 
     expect(door.disposed).toEqual(["worker-1"]);
-    await door.children[0]!.close();
+    await door.children[0]!.end();
   });
 
   it("a branch of an INTERNAL session stays subordinate — visibility and ownership agree", async () => {
@@ -354,9 +354,9 @@ describe("ADR 100 — the five-case matrix", () => {
     expect(door.seen[0]?.internal).toBe(true);
     expect(door.seen[0]?.parentSessionId).toBe("s-plumbing-fork");
 
-    await source.close();
+    await source.end();
     expect(door.disposed).toEqual(["inner-fork"]);
-    await door.children[0]!.close();
+    await door.children[0]!.end();
   });
 
   it("an inherited branch off an EMPTY source resolves to the empty prefix, not to everything", async () => {
@@ -384,8 +384,8 @@ describe("ADR 100 — the five-case matrix", () => {
     // sequence, so the empty prefix does not empty them.
     expect(child.knobs.get("tone")).toBe("brisk");
 
-    await source.close();
-    await child.close();
+    await source.end();
+    await child.end();
   });
 
   it("naming an entry the source does not have fails the branch", async () => {
@@ -400,7 +400,7 @@ describe("ADR 100 — the five-case matrix", () => {
     // branch, never a silent fork from the tip.
     expect(door.seen).toHaveLength(0);
 
-    await source.close();
+    await source.end();
   });
 });
 
@@ -421,8 +421,8 @@ describe("ADR 100 law 1 — an inherited branch reads source[..seq] ++ its own",
     expect(messageIds(child.timeline.read().entries)).toEqual(["m1", "m2", "c1"]);
     expect(messageIds(source.timeline.read().entries)).toEqual(["m1", "m2", "m3"]);
 
-    await source.close();
-    await child.close();
+    await source.end();
+    await child.end();
   });
 
   it("inherits KNOB VALUES too — a forked conversation keeps its settings", async () => {
@@ -439,8 +439,8 @@ describe("ADR 100 law 1 — an inherited branch reads source[..seq] ++ its own",
     const child = door.children[0]!;
 
     expect(child.knobs.get("tone")).toBe("brisk");
-    await source.close();
-    await child.close();
+    await source.end();
+    await child.end();
   });
 
   it("a NON-inherited spawn takes nothing — a worker starts clean", async () => {
@@ -458,8 +458,8 @@ describe("ADR 100 law 1 — an inherited branch reads source[..seq] ++ its own",
 
     expect(child.timeline.read().entries).toEqual([]);
     expect(child.knobs.get("tone")).toBeUndefined();
-    await source.close();
-    await child.close();
+    await source.end();
+    await child.end();
   });
 
   it("SNAPSHOT FIRST: the branch sees a write still in the source's write-behind buffer", async () => {
@@ -479,8 +479,8 @@ describe("ADR 100 law 1 — an inherited branch reads source[..seq] ++ its own",
     const child = door.children[0]!;
 
     expect(child.knobs.get("tone")).toBe("urgent");
-    await source.close();
-    await child.close();
+    await source.end();
+    await child.end();
   });
 });
 
@@ -491,7 +491,7 @@ describe("ADR 100 law 3 — persistence", () => {
 
     const record = await db.sessions.get("s-worker", stubStoreCtx());
     expect(record?.internal).toBe(true);
-    await worker.close();
+    await worker.end();
   });
 
   it("a conversation earns its row later — an abandoned one leaves nothing", async () => {
@@ -499,7 +499,7 @@ describe("ADR 100 law 3 — persistence", () => {
     const conversation = await mkSession("s-lazy", db);
 
     expect(await db.sessions.get("s-lazy", stubStoreCtx())).toBeUndefined();
-    await conversation.close();
+    await conversation.end();
     expect(await db.sessions.get("s-lazy", stubStoreCtx())).toBeUndefined();
   });
 
@@ -528,6 +528,6 @@ describe("ADR 100 law 3 — persistence", () => {
       [],
     );
 
-    await worker.close();
+    await worker.end();
   });
 });

@@ -105,7 +105,7 @@ describe("session.channelSnapshot (slice 2 — channel opens with a snapshot)", 
     expect(env!.scope.sessionId).toBe(session.id);
     expect(env!.payload).toEqual(expectedPayload);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -115,7 +115,7 @@ describe("session.channelSnapshot (slice 2 — channel opens with a snapshot)", 
     const env = await session.channelSnapshot("no-such-channel");
     expect(env).toBeUndefined();
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -141,7 +141,7 @@ describe("session.channelSnapshot (slice 2 — channel opens with a snapshot)", 
     expect(frame.requests).toHaveLength(1);
     expect((frame.requests[0]!.payload as { message: string }).message).toBe("pick a fruit");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -159,7 +159,7 @@ describe("session.channelSnapshot (slice 2 — channel opens with a snapshot)", 
       requests: [],
     } satisfies ToolCallSnapshotFrame);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

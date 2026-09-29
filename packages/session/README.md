@@ -345,7 +345,7 @@ const branch = await session.fork();
 await (
   await branch.send({ messages: [{ role: "user", content: "try the risky plan" }] })
 ).result;
-await branch.close(); // the source never saw it
+await branch.end(); // the source never saw it
 ```
 
 **A branch outlives what it branched from; a worker does not.** Subordination is exactly the internal case: a worker carries the live parent edge, joins the spawn lineage and its depth ceiling, and takes the parent's construction signal, so closing or aborting the parent tears it down. A fork or a reply takes none of that — it is a peer, and closing the conversation it came from leaves it running. Because visibility cascades, a branch of an internal session is internal, which makes it a worker in both senses: hidden and owned.

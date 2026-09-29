@@ -193,11 +193,11 @@ describe("session disposal releases every per-session inbox address", () => {
     await expectAllFree(inbox, "d4");
   });
 
-  it("direct session.close()", async () => {
+  it("direct session.end()", async () => {
     const { app, inbox } = await mkApp();
     const s = asSession(await app.createSession({ sessionId: "d6" }));
     parkTask(s);
-    await s.close();
+    await s.end();
     await expectAllFree(inbox, "d6");
   });
 });

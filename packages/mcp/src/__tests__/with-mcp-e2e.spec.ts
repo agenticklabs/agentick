@@ -217,7 +217,7 @@ describe("withMCP — end-to-end", () => {
       blocks.text("ran second_page_tool"),
     ]);
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -246,7 +246,7 @@ describe("withMCP — end-to-end", () => {
     expect(content).toHaveLength(1);
     expect(content[0]).toEqual(blocks.text("echo: hi"));
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -264,7 +264,7 @@ describe("withMCP — end-to-end", () => {
     const session = (await app.createSession()) as unknown as {
       readonly id: string;
       readonly toolExecutor: ToolExecutorProtocol;
-      close(): Promise<void>;
+      end(): Promise<void>;
     };
 
     // Dispatch through the executor door (not `tools.dispatch`, which
@@ -285,7 +285,7 @@ describe("withMCP — end-to-end", () => {
     expect(result.structuredContent).toEqual({ rows: 2 });
     expect(result.isError).toBeUndefined();
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -303,7 +303,7 @@ describe("withMCP — end-to-end", () => {
     const session = (await app.createSession()) as unknown as {
       readonly id: string;
       readonly toolExecutor: ToolExecutorProtocol;
-      close(): Promise<void>;
+      end(): Promise<void>;
     };
 
     const result = await session.toolExecutor.dispatch({
@@ -317,7 +317,7 @@ describe("withMCP — end-to-end", () => {
     expect(result.isError).toBe(true);
     expect(result.content[0]).toMatchObject(blocks.text("the ledger is closed"));
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -346,7 +346,7 @@ describe("withMCP — end-to-end", () => {
     const addResult = await session.tools.dispatch("math__add", { a: 2, b: 3 });
     expect((addResult[0] as { text: string }).text).toBe("5");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -376,7 +376,7 @@ describe("withMCP — end-to-end", () => {
     const content = await session.tools.dispatch("echo", { message: "raw" });
     expect((content[0] as { text: string }).text).toBe("echo: raw");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -396,7 +396,7 @@ describe("withMCP — end-to-end", () => {
     // Every block carries an agentick-canonical `type` discriminator
     // (text in this case). Proves the content-mapper is in the path.
     expect(content[0]).toMatchObject({ type: "text" });
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -513,7 +513,7 @@ describe("withMCP — a server's silence about a tool", () => {
     // Nobody answers a second ask, so this dispatch resolving IS the claim.
     expect(await session.tools.dispatch("quiet__peek", {})).toEqual([blocks.text("ran peek")]);
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });

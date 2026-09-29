@@ -200,7 +200,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     // The guard short-circuited BEFORE the body: the echo handler never ran.
     expect(bundle.echoRuns()).toBe(0);
 
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -222,7 +222,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     });
     await handle.result;
     expect(bundle.echoRuns()).toBe(1);
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -262,7 +262,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     await handle.result;
 
     expect(bundle.echoRuns()).toBe(1);
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -301,7 +301,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
 
     // Declined → the guard vetoes → the handler never runs.
     expect(bundle.echoRuns()).toBe(0);
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -364,7 +364,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     expect(seen.length).toBeGreaterThan(0);
     expect(JSON.stringify(seen)).toContain(SENTINEL);
 
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -407,8 +407,8 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     await ha.result;
     expect(a.echoRuns()).toBe(0);
 
-    await a.session.close();
-    await b.session.close();
+    await a.session.end();
+    await b.session.end();
     await a.tools.close();
     await b.tools.close();
   });
@@ -495,7 +495,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     await h2.result;
     expect(bundle.echoRuns()).toBe(1);
 
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -520,7 +520,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
 
     // Close mid-life — the mount is torn down; a subsequent pull for this mount
     // returns [] (no stale registration), and close does not throw.
-    await bundle.session.close();
+    await bundle.session.end();
     expect(
       stack.compiler.collectTreeInterceptors({
         mountId: `mount:${bundle.session.id}`,
@@ -564,7 +564,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
 
       expect(seen).toEqual(["start:echo", `end:echo:${outcome}`]);
       expect(bundle.echoRuns()).toBe(0);
-      await bundle.session.close();
+      await bundle.session.end();
       await bundle.tools.close();
     },
   );
@@ -609,7 +609,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
       observerLog: "function",
       observerTools: ["echo"],
     });
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 
@@ -638,7 +638,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     expect(toolEnds[0]!.name).toBe("echo");
     expect(toolEnds[0]!.outcome).toBe("succeeded");
 
-    await bundle.session.close();
+    await bundle.session.end();
     await bundle.tools.close();
   });
 });

@@ -113,7 +113,7 @@ describe("session:persist — the earn moment is a command", () => {
     await waitFor(async () => (await store.get("s-earn", stubStoreCtx())) !== undefined);
 
     await send(session);
-    await session.close();
+    await session.end();
     await tools.close();
 
     const terminals = persistEvents.filter((e) => e.phase === "terminal");
@@ -132,7 +132,7 @@ describe("session:persist — the earn moment is a command", () => {
     await waitFor(async () => (await store.get("s-eager", stubStoreCtx())) !== undefined);
     await waitFor(() => persistEvents.some((e) => e.phase === "terminal"));
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -142,13 +142,13 @@ describe("session:persist — the earn moment is a command", () => {
     await first.session.mountReady;
     await send(first.session);
     await waitFor(async () => (await store.get("s-resume", stubStoreCtx())) !== undefined);
-    await first.session.close();
+    await first.session.end();
     await first.tools.close();
 
     const second = await mkSession({ sessionId: "s-resume", store, eager: true });
     await second.session.mountReady;
     await send(second.session);
-    await second.session.close();
+    await second.session.end();
     await second.tools.close();
 
     expect(second.persistEvents.filter((e) => e.phase === "terminal")).toHaveLength(0);
@@ -167,7 +167,7 @@ describe("session:persist — the earn moment is a command", () => {
     const result = await send(session);
     expect(result.response).toBe("ok");
 
-    await session.close();
+    await session.end();
     await tools.close();
     expect(await store.get("s-ephemeral", stubStoreCtx())).toBeUndefined();
   });
@@ -179,7 +179,7 @@ describe("session:persist — the earn moment is a command", () => {
 
     await send(session);
     await waitFor(() => persistEvents.some((e) => e.phase === "terminal"));
-    await session.close();
+    await session.end();
     await tools.close();
 
     const terminal = persistEvents.find((e) => e.phase === "terminal")!;

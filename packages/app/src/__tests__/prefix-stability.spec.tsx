@@ -360,7 +360,7 @@ describe("A2.5 — prefix-cache stability (the prompt-cache invariant)", () => {
       const handle = await session.send({ messages: [{ role: "user", content: text }] });
       await handle.result;
     }
-    await session.close();
+    await session.end();
     await app.closeApp();
 
     // One projection per tick; each execution here is a single tick.

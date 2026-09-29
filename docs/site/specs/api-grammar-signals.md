@@ -151,14 +151,14 @@ Consistent (`on*` for event feeds). No break.
 
 ### Session / app lifecycle and lookup
 
-| Verb              | A                                                                       | S                 | C                                     |
-| ----------------- | ----------------------------------------------------------------------- | ----------------- | ------------------------------------- |
-| look up a session | `app.getSession(id)` (resident only), `app.resumeSession(id)`           | —                 | `client.session(id)` (open-or-create) |
-| list              | `app.listSessions(q)`, `app.pageSessions(q, p)`                         | —                 | via app handle                        |
-| end               | `app.closeSession(id)`, `app.destroySession(id)`                        | `session.close()` | `session.close()`                     |
-| app teardown      | `app.closeApp()` **and** `app.close()` (`app/src/harness.ts:2428,2464`) |                   |                                       |
+| Verb              | A                                                                       | S               | C                                     |
+| ----------------- | ----------------------------------------------------------------------- | --------------- | ------------------------------------- |
+| look up a session | `app.getSession(id)` (resident only), `app.resumeSession(id)`           | —               | `client.session(id)` (open-or-create) |
+| list              | `app.listSessions(q)`, `app.pageSessions(q, p)`                         | —               | via app handle                        |
+| end               | `app.closeSession(id)`, `app.destroySession(id)`                        | `session.end()` | `session.end()`                       |
+| app teardown      | `app.closeApp()` **and** `app.close()` (`app/src/harness.ts:2428,2464`) |                 |                                       |
 
-`session.close()` → `session.end()` was decided 2026-09-28 (DECISIONS, use-chat Q8) and has not landed.
+`session.close()` → `session.end()` was decided 2026-09-28 (DECISIONS, use-chat Q8) and landed 2026-09-29, with the wire verb `session/close` → `session/end`.
 
 ### UI bindings
 
@@ -192,7 +192,7 @@ Rank weighs frequency of the call in docs, examples and Knowify (counts from `rg
 | B-12 | **Always-present slots typed optional.** `ctx.elicit?`, `ctx.tasks?`, `ctx.tools?`, `ctx.state?`, `session.prompts?` (F-10). README quick starts fail strict tsc or grow `!`.                                                                                                                                                                                      | tsc noise; `!` hides real absence (MCP server)                                     | medium                                   |
 | B-13 | **Singular reference accessors exist for some items and not others.** `session.knob(n)`, `session.gate(n)`, `session.channel(n)`; no `session.task(id)`, `session.tool(n)`, state has no singular noun. `session.knob` is hardcoded on the spec's `SessionHarnessProtocol` (`session-harness.ts:1289`), not contributed by `@agentick/knobs` (ADR 27).             | inconsistent; also an architecture violation                                       | low                                      |
 | B-14 | **Angular lags React by name and shape.** `useHandle(handle)` vs `fromHandle(read, subscribe)`; no `injectSession`, `injectView`; no `useConnection`. `useValue` accepts `snapshot()` sources, `injectValue` doesn't.                                                                                                                                              | Angular adopters hand-roll (Knowify: `conversation.service.ts:1418`)               | low (one consumer, but it's Knowify)     |
-| B-15 | **Lifecycle names.** `app.close()` ≡ `app.closeApp()`; `session.close()` pending rename to `end()`; `app.getSession`/`listSessions`/`closeSession` verb-noun methods vs `client.session(id)` accessor. N-08.                                                                                                                                                       | duplicates                                                                         | low                                      |
+| B-15 | **Lifecycle names.** `app.close()` ≡ `app.closeApp()`; `session.close()` renamed to `end()` (landed); `app.getSession`/`listSessions`/`closeSession` verb-noun methods vs `client.session(id)` accessor. N-08.                                                                                                                                                     | duplicates                                                                         | low                                      |
 | B-16 | **Verb vocabulary.** `delete` (state) vs `remove` (prompts, skills) vs `clear` (gates, a state transition, fine) vs `unregister` (credentials, sandbox); `setModel` vs `set`; `read()` = sync snapshot (timeline) vs async fetch (resources); `status(id)` duplicates `get(id).status` (tasks).                                                                    | lookup                                                                             | low                                      |
 | B-17 | **Five spellings of "the current value".** `get()` (`KnobHandle`, `ChannelView`), `snapshot()` (`Chat`), `read()` (`session.timeline`), `getSync(key)` (store `View`), `.current` (`session.model`); three listener shapes (zero-arg, `fn(state)`, `fn(frame)`). `useValue` accepts two of them, `injectValue` one.                                                | adapter code per source                                                            | medium                                   |
 

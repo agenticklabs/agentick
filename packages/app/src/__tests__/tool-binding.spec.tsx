@@ -154,7 +154,7 @@ describe("tool binding at the adopter's entry point", () => {
       await b.send(say("hi"))
     ).result;
 
-    await a.close();
+    await a.end();
     await (
       await b.send(say("call it"))
     ).result;
@@ -282,7 +282,7 @@ describe("tool binding at the adopter's entry point", () => {
     scoped.release();
     expect(resolverSize()).toBe(before + 1);
 
-    await b.close();
+    await b.end();
     expect(resolverSize()).toBe(before);
     await app.close();
   });

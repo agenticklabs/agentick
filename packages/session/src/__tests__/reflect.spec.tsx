@@ -134,7 +134,7 @@ async function makeSession(
     bus,
     executor,
     close: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

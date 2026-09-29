@@ -372,7 +372,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       expect(Array.isArray(result.output)).toBe(true);
       expect(result.executionId).toBe(handle.executionId);
       expect(result.ticks).toBeGreaterThanOrEqual(1);
-      await session.close();
+      await session.end();
     });
 
     it("populates response from assistant text blocks", async () => {
@@ -387,7 +387,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       });
       const result = await handle.result;
       expect(result.response).toContain("42");
-      await session.close();
+      await session.end();
     });
   });
 
@@ -401,7 +401,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       // flushed to its OWN store, and no value crosses the seam
       // (checkpointing §3.2).
       await expect(session.snapshot()).resolves.toBeUndefined();
-      await session.close();
+      await session.end();
     });
 
     it("genesis fans hydrate out over every CheckpointCapable bridge", async () => {
@@ -415,7 +415,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       });
       expect(probe.hydrated).toBe(1);
       expect(probe.persisted).toBe(0);
-      await session.close();
+      await session.end();
     });
 
     it("snapshot() fans persist out, carrying the session scope", async () => {
@@ -427,7 +427,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       await session.snapshot();
       expect(probe.persisted).toBe(1);
       expect(probe.lastCtx?.sessionId).toBe("session-conf-snap-2");
-      await session.close();
+      await session.end();
     });
 
     it("restore() fans hydrate out again, once per call", async () => {
@@ -441,7 +441,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       // One at genesis, one per restore — the hydrate fan-out is the ONLY thing
       // that can move this counter.
       expect(probe.hydrated).toBe(3);
-      await session.close();
+      await session.end();
     });
 
     it("a rejected persist propagates out of snapshot()", async () => {
@@ -452,7 +452,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       });
       probe.persistError = new Error("flush failed");
       await expect(session.snapshot()).rejects.toThrow(/flush failed/);
-      await session.close();
+      await session.end();
     });
   });
 
@@ -471,7 +471,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
         entry: { role: "user", content },
       });
       expect(res.appendedEntryIds.length).toBe(1);
-      await session.close();
+      await session.end();
     });
 
     it("applyExecutorResult reports one appended id", async () => {
@@ -490,7 +490,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
         },
       });
       expect(res.appendedEntryIds.length).toBe(1);
-      await session.close();
+      await session.end();
     });
 
     it("applyToolResults reports one appended id per result", async () => {
@@ -520,26 +520,26 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
         ],
       });
       expect(res.appendedEntryIds.length).toBe(2);
-      await session.close();
+      await session.end();
     });
   });
 
-  describe("SessionHarnessProtocol — close", () => {
-    it("close is idempotent", async () => {
+  describe("SessionHarnessProtocol — end", () => {
+    it("end is idempotent", async () => {
       const session = await factory({
         harnessId: "session-conf-close-1",
         deps: defaultSessionConformanceDeps(),
       });
-      await session.close();
-      await expect(session.close()).resolves.toBeUndefined();
+      await session.end();
+      await expect(session.end()).resolves.toBeUndefined();
     });
 
-    it("send after close rejects with SessionClosedError", async () => {
+    it("send after end rejects with SessionClosedError", async () => {
       const session = await factory({
         harnessId: "session-conf-close-2",
         deps: defaultSessionConformanceDeps(),
       });
-      await session.close();
+      await session.end();
       await expect(
         session.send({ messages: [{ role: "user", content: "x" }] }),
       ).rejects.toBeInstanceOf(SessionClosedError);
@@ -562,7 +562,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       if (decision !== undefined) {
         expect(["continue", "stop"]).toContain(decision.kind);
       }
-      await session.close();
+      await session.end();
     });
   });
 
@@ -582,7 +582,7 @@ export function runSessionConformance(factory: SessionConformanceFactory): void 
       expect(typeof handle.result.then).toBe("function");
       const result = await handle.result;
       expect(result.executionId).toBe(handle.executionId);
-      await session.close();
+      await session.end();
     });
   });
 }

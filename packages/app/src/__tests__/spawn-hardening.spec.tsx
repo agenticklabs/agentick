@@ -299,7 +299,7 @@ describe("SP6 — parent teardown cascades to children", () => {
 
     expect(app.getSession("child")).toBeDefined();
 
-    await parent.close();
+    await parent.end();
 
     // Child is gone from the LIVE registry (disposeSession removed it).
     expect(app.getSession("child")).toBeUndefined();

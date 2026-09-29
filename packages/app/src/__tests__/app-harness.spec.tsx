@@ -164,7 +164,7 @@ describe("AppHarness — createSession + send", () => {
     expect((await app.getSessionRecord("acct"))?.description).toBe("arithmetic");
 
     // close() lands the record on a terminal status.
-    await session.close();
+    await session.end();
     expect((await app.getSessionRecord("acct"))?.status).toBe("closed");
 
     await app.closeApp();

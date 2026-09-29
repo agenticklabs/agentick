@@ -95,7 +95,7 @@ describe("prompts.invoke → session elicitation", () => {
     expect(appended).toHaveLength(1);
     expect(textOf(appended[0]!)).toBe("Quoting report for 2026-01.");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -113,7 +113,7 @@ describe("prompts.invoke → session elicitation", () => {
     expect(JSON.stringify(result.messages)).toContain("Quoting report for 2025-12.");
     expect((session.elicitation as ElicitationHarness).pendingCount()).toBe(0);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

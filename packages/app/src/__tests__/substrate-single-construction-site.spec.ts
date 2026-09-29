@@ -84,7 +84,7 @@ describe("#159 substrate primitives — single construction site", () => {
     expect(typeof session.tasks.submit).toBe("function");
     expect(typeof session.elicitation.elicit).toBe("function");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -122,7 +122,7 @@ describe("#159 substrate primitives — single construction site", () => {
     expect(session.tasks).toBe(captured!.tasks);
     expect(session.elicitation).toBe(captured!.elicitation);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -164,7 +164,7 @@ describe("#159 substrate primitives — single construction site", () => {
     // Clean up the in-flight task before closing the session.
     await session.tasks.cancel(handle.taskId, "test cleanup");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });
@@ -189,7 +189,7 @@ describe("#159 resources — single construction site + ctx.resource", () => {
     // Single-construction-site: installer slot, session accessor all one ref.
     expect(session.resources).toBe(captured);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -215,7 +215,7 @@ describe("#159 resources — single construction site + ctx.resource", () => {
       resource: { uri: "mem://greeting", text: "hello from ctx.resource" },
     });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

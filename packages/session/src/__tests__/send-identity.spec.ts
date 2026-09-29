@@ -197,7 +197,7 @@ describe("SendInput.identity — the execution acts as the initiator, the owner 
     expect(principalsOf(seen)).toEqual(new Set(["tenant-1:owner"]));
     expect(seen.every((s) => !s.hasActorKey)).toBe(true);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -207,7 +207,7 @@ describe("SendInput.identity — the execution acts as the initiator, the owner 
     await turn(session, {} as { principal: string });
     expect(principalsOf(seen)).toEqual(new Set(["tenant-1:owner"]));
     expect(seen.every((s) => !s.hasActorKey)).toBe(true);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -224,7 +224,7 @@ describe("SendInput.identity — the execution acts as the initiator, the owner 
     });
     await turn(session, { principal: "tenant-1:staff" }, ["probe"]);
     expect(ctxs).toEqual([{ principal: "tenant-1:owner", actor: "tenant-1:staff" }]);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -257,7 +257,7 @@ describe("dispatch admission — a non-owner turn speaks and does not dispatch (
     await turn(session, undefined, ["probe"]);
     expect(ran.count).toBe(1);
     expect(results).toEqual([{ name: "probe", text: "probed" }]);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -270,7 +270,7 @@ describe("dispatch admission — a non-owner turn speaks and does not dispatch (
     expect(results[0]?.text).toMatch(
       /not permitted: this turn was started by someone other than the conversation's owner/,
     );
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -299,7 +299,7 @@ describe("spawn — the child's first turn acts as the parent turn's initiator",
     await turn(session, { principal: "tenant-1:staff" }, ["spawner"]);
     expect(sends).toHaveLength(1);
     expect(sends[0]?.identity).toEqual({ principal: "tenant-1:staff" });
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -316,7 +316,7 @@ describe("spawn — the child's first turn acts as the parent turn's initiator",
     current = session;
     await turn(session, undefined, ["spawner"]);
     expect(sends[0]?.identity).toEqual({ principal: "tenant-1:named" });
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -348,7 +348,7 @@ describe("resumeExecution — a crashed turn re-drives as the person who started
     expect(seen.length).toBeGreaterThan(0);
     expect(principalsOf(seen)).toEqual(new Set(["tenant-1:owner"]));
     expect(actorsOf(seen)).toEqual(new Set(["tenant-1:staff"]));
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -363,7 +363,7 @@ describe("resumeExecution — a crashed turn re-drives as the person who started
     await handle.result;
     expect(principalsOf(seen)).toEqual(new Set(["tenant-1:owner"]));
     expect(seen.every((s) => !s.hasActorKey)).toBe(true);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -379,7 +379,7 @@ describe("resumeExecution — a crashed turn re-drives as the person who started
     await turn(session);
     await session.flushRecordWrites();
     expect((await store.get("s-slot", ctx))?.currentExecutionActor).toBeUndefined();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

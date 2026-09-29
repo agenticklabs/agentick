@@ -122,7 +122,7 @@ describe("SessionExecutionHandle — typed streaming events", () => {
     if (resultEv?.type !== "result") throw new Error("expected result event");
     expect(resultEv.result).toBe(result);
 
-    await session.close();
+    await session.end();
   });
 
   it("assigns monotonic, dense sequence numbers starting at 1", async () => {
@@ -139,7 +139,7 @@ describe("SessionExecutionHandle — typed streaming events", () => {
     for (let i = 1; i < seqs.length; i++) {
       expect(seqs[i]).toBe(seqs[i - 1]! + 1);
     }
-    await session.close();
+    await session.end();
   });
 
   it("stamps sessionId + executionId on every event", async () => {
@@ -149,7 +149,7 @@ describe("SessionExecutionHandle — typed streaming events", () => {
       expect(ev.sessionId).toBe("s");
       expect(ev.executionId).toBe(handle.executionId);
     }
-    await session.close();
+    await session.end();
   });
 
   it("streaming path: forwards adapter AdapterDeltas through onEvent when stream=true", async () => {
@@ -170,7 +170,7 @@ describe("SessionExecutionHandle — typed streaming events", () => {
     expect(types).toContain("content-start");
     expect(types).toContain("content-end");
     expect(types).toContain("message");
-    await session.close();
+    await session.end();
   });
 
   it("events() yields the stream; .result resolves independently", async () => {
@@ -183,7 +183,7 @@ describe("SessionExecutionHandle — typed streaming events", () => {
     // `.result` still resolves after fully iterating via events().
     const result = await handle.result;
     expect(result).toBeDefined();
-    await session.close();
+    await session.end();
   });
 
   it("non-streaming path: synthesizes summary events; no delta events", async () => {
@@ -197,6 +197,6 @@ describe("SessionExecutionHandle — typed streaming events", () => {
     expect(types).not.toContain("content-delta");
     expect(types).toContain("content");
     expect(types).toContain("message-end");
-    await session.close();
+    await session.end();
   });
 });

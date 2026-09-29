@@ -94,7 +94,7 @@ describe("execution lifecycle — loop:run-execution hook (ADR 83)", () => {
     expect(seenInput).toHaveProperty("executionId");
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

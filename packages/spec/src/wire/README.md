@@ -73,7 +73,7 @@ validator).
   `appWireExtension` (`app/create_session`, `app/get_session`,
   `app/list_sessions`), `sessionWireExtension`
   (`session/send`, `session/dispatch`, `session/abort`,
-  `session/close`, `session/respond_to_elicitation`), and
+  `session/end`, `session/respond_to_elicitation`), and
   `subscriptionsWireExtension` (`sub/subscribe`,
   `sub/unsubscribe`) ship in `@agentick/gateway` and register
   as defaults on every `GatewayHarness`.

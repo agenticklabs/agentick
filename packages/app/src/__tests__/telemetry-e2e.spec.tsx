@@ -130,7 +130,7 @@ describe("Telemetry end-to-end — ctx.trace / ctx.metrics reach the sink", () =
     expect(search).toBeDefined();
     expect(search!.labels).toMatchObject({ tool: "search", op: "ToolDispatch" });
 
-    await session.close();
+    await session.end();
     await app.closeApp();
   });
 });

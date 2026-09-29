@@ -103,7 +103,7 @@ async function makeRig(agent: React.ReactElement, sessionExecutor: FakeLanguageM
     session,
     tools,
     close: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

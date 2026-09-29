@@ -426,6 +426,12 @@ export interface TelemetryOptions {
    */
   readonly attributes?: Readonly<Record<string, unknown>>;
   /**
+   * Attributes on the OTel Resource of the exporters the framework builds,
+   * alongside `service.name`: once per export batch, never per span. A raw
+   * `layer` brings its own Resource.
+   */
+  readonly resourceAttributes?: Readonly<Record<string, unknown>>;
+  /**
    * The tracer runtime Layer (exporter wiring) — the same value the bare
    * {@link TelemetryLayer} form accepts. Supply it to actually EXPORT spans
    * (e.g. `@effect/opentelemetry`'s `NodeSdk` layer); omit to enrich spans on
@@ -478,7 +484,7 @@ export interface TelemetryOptions {
  *
  * `createTelemetry(options, ...sinks)` merges sinks into one
  * {@link TelemetryOptions} (span processors concat, metric readers concat,
- * attributes merge under the options'). The framework wraps NOTHING around the
+ * attributes merge under the options' `resourceAttributes`). The framework wraps NOTHING around the
  * OTel objects — sampling / filtering / batching are the adopter's standard
  * OTel objects, passed straight through.
  */
@@ -487,9 +493,8 @@ export interface TelemetrySink {
   readonly metricReader?: MetricReader | MetricReader[];
   /**
    * Resource-level attributes contributed by this destination (e.g. an
-   * exporter's `service.name` / deployment tags). Merged under the
-   * `createTelemetry` options' `attributes` (explicit options win on key
-   * collision).
+   * exporter's deployment tags). Merged under the `createTelemetry` options'
+   * `resourceAttributes` (explicit options win on key collision).
    */
   readonly attributes?: Readonly<Record<string, unknown>>;
 }
@@ -867,7 +872,7 @@ export interface AppHarnessProtocol<P = unknown> {
 
   /**
    * End a session and drop it from the live registry — the app-door twin of
-   * `session.close()`, and the one every remote / non-owner caller should use.
+   * `session.end()`, and the one every remote / non-owner caller should use.
    *
    * Closing the harness directly ends the session but leaves the app holding a
    * dead entry: `getSession` keeps handing it back, the LRU cap keeps counting

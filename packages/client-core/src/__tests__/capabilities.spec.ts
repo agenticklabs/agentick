@@ -103,7 +103,7 @@ function buildExtensionsList(): ExtensionsListResult {
         name: "@agentick/gateway#session",
         namespace: "session",
         version: "1.0.0",
-        methods: ["session/send", "session/dispatch", "session/close"],
+        methods: ["session/send", "session/dispatch", "session/end"],
         notifications: [],
       },
       {

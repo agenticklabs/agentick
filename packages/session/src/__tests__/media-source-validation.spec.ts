@@ -93,7 +93,7 @@ describe("base64 media sources at the send door", () => {
 
     expect(session.timeline.read().entries).toHaveLength(0);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -113,7 +113,7 @@ describe("base64 media sources at the send door", () => {
 
     expect(session.timeline.read().entries.length).toBeGreaterThan(0);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

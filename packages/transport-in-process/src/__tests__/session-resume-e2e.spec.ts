@@ -196,14 +196,14 @@ describe("observation does NOT remount", () => {
   });
 });
 
-describe("session/close goes through the owning app", () => {
+describe("session/end goes through the owning app", () => {
   it("leaves no registry entry, so reopening the id yields a LIVE session", async () => {
     const { app, client, cleanup } = await makeStack();
     const dead = await app.createSession({ sessionId: "alpha" });
 
-    await client.request("session/close", { sessionId: "alpha" });
+    await client.request("session/end", { sessionId: "alpha" });
 
-    // POSITIVE CONTROL: the wire used to call `sess.close()` directly, which
+    // POSITIVE CONTROL: the wire used to call `sess.end()` directly, which
     // left the app holding the closed harness — `createSession` with the same
     // id handed that corpse back and every verb on it threw.
     expect(app.getSession("alpha")).toBeUndefined();

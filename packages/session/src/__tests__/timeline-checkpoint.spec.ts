@@ -97,7 +97,7 @@ async function mkSession(sessionId: string, store: TimelineStore): Promise<Rig> 
   return {
     session,
     close: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

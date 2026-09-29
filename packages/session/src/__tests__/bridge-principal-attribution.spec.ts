@@ -120,7 +120,7 @@ describe("bridge principal attribution (ADR 48)", () => {
       });
     }
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -154,7 +154,7 @@ describe("bridge principal attribution (ADR 48)", () => {
     expect(ctxs.length).toBeGreaterThan(0);
     for (const { ctx } of ctxs) expect(ctx.principal).toBeUndefined();
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

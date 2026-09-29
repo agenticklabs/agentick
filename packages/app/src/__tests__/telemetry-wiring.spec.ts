@@ -61,12 +61,16 @@ describe("createTelemetry — merge + validation + env auto-fill", () => {
     expect(out.metricReader).toEqual([r1]);
   });
 
-  it("merges attributes with options winning over sinks", () => {
+  it("merges sink attributes into resourceAttributes, options winning; span attributes pass through", () => {
     const out = createTelemetry(
-      { attributes: { tenant: "acme", env: "prod" } },
-      { attributes: { tenant: "OVERRIDDEN", region: "us" } },
+      {
+        attributes: { tenant: "acme" },
+        resourceAttributes: { env: "prod", region: "eu" },
+      },
+      { attributes: { region: "OVERRIDDEN", zone: "z1" } },
     ) as TelemetryOptions;
-    expect(out.attributes).toEqual({ tenant: "acme", env: "prod", region: "us" });
+    expect(out.attributes).toEqual({ tenant: "acme" });
+    expect(out.resourceAttributes).toEqual({ env: "prod", region: "eu", zone: "z1" });
   });
 
   it("falls back serviceName ← OTEL_SERVICE_NAME (explicit wins)", () => {
@@ -77,10 +81,11 @@ describe("createTelemetry — merge + validation + env auto-fill", () => {
     );
   });
 
-  it("merges OTEL_RESOURCE_ATTRIBUTES under explicit attributes (per-key)", () => {
+  it("merges OTEL_RESOURCE_ATTRIBUTES under explicit resourceAttributes (per-key)", () => {
     process.env.OTEL_RESOURCE_ATTRIBUTES = "tenant=env-tenant,zone=z1";
-    const out = createTelemetry({ attributes: { tenant: "explicit" } }) as TelemetryOptions;
-    expect(out.attributes).toEqual({ tenant: "explicit", zone: "z1" });
+    const out = createTelemetry({ resourceAttributes: { tenant: "explicit" } }) as TelemetryOptions;
+    expect(out.resourceAttributes).toEqual({ tenant: "explicit", zone: "z1" });
+    expect(out.attributes).toBeUndefined();
   });
 
   it("throws eagerly on an invalid processor / reader", () => {

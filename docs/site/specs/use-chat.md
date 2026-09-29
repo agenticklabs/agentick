@@ -549,7 +549,7 @@ export interface Snapshottable<T> {
 ### 5.4 L9 / L18 / C9: session handles for UI lifetimes
 
 - `client.app(appId).session(id)` records `appId` on the handle, and `send` includes it in `SessionSendParams.appId`, so the first send creates the session. `client.session(id)` without an app stays as it is (it addresses an existing session).
-- `session.retain(): () => void` counts references, and the release at zero closes the handle's subscriptions without `session/close`. `session.close()` keeps its meaning (end the conversation). `useChat` and `createChat` use `retain`, never `close`. Without this, switching threads in an SPA leaks every visited session's subscriptions for the client's lifetime.
+- `session.retain(): () => void` counts references, and the release at zero closes the handle's subscriptions without `session/end`. `session.end()` ends the conversation. `useChat` and `createChat` use `retain`, never `end`. Without this, switching threads in an SPA leaks every visited session's subscriptions for the client's lifetime.
 
 ### 5.5 F-06 / L2: the timeline handle hydrates itself
 
@@ -716,7 +716,7 @@ Edges: `client-react → client` is a new dependency edge (specific → bundle);
 - T-C3 `ClientSendInput rejects output, tools and timeoutMs` (a type test with `@ts-expect-error`).
 - T-C4 `session.abort with a stale executionId is a no-op` (`session`, harness level).
 - T-C5 `app-scoped session handle sends appId, and the first send creates the session` (in-process e2e).
-- T-C6 `retain/release closes subscriptions at zero without session/close`.
+- T-C6 `retain/release closes subscriptions at zero without session/end`.
 - T-C7 `SubscriptionStream.opened resolves on acknowledgement and rejects on refusal` (transport conformance, so every transport inherits it).
 - T-C8 `ChannelView satisfies ClientHandle & Snapshottable` (a type test).
 
@@ -741,7 +741,7 @@ Real `createGateway` + app + `FakeLanguageModelExecutor` with scripted `deltas` 
 - T-R2 `useChat re-renders once per coalesced notification`: a render counter with 50 deltas in one tick.
 - T-R3 `useChat with sessionId resumes history` (in-process e2e through the provider, `@testing-library/react`).
 - T-R4 `useValue(session.status)` renders the snapshot frame.
-- T-R5 `unmounting useChat releases without session/close`.
+- T-R5 `unmounting useChat releases without session/end`.
 
 ---
 

@@ -75,8 +75,9 @@ function parseResourceAttributes(raw: string | undefined): Record<string, string
 /**
  * Merge {@link TelemetrySink} destinations into one {@link TelemetryOptions}
  * (which IS a valid {@link TelemetrySetting} — the `createApp` slot union does
- * not grow). Span processors concat, metric readers concat, attributes merge
- * UNDER the options' (explicit `options.attributes` win on key collision).
+ * not grow). Span processors concat, metric readers concat. Resource
+ * attributes merge `OTEL_RESOURCE_ATTRIBUTES` < sinks' `attributes` <
+ * `options.resourceAttributes`, per key; `options.attributes` stay span attributes.
  * Validates eagerly (a bad processor/reader throws here, not at first span).
  *
  * ```ts
@@ -102,12 +103,11 @@ export function createTelemetry(
     ...toArray(options.metricReader),
     ...sinks.flatMap((s) => toArray(s.metricReader)),
   ];
-  // Resource attributes: env (ambient) < sinks < explicit options (per-key,
-  // explicit wins). `OTEL_RESOURCE_ATTRIBUTES` is a comma-separated `k=v` list.
-  const attributes: Record<string, unknown> = {};
-  Object.assign(attributes, parseResourceAttributes(process.env.OTEL_RESOURCE_ATTRIBUTES));
-  for (const sink of sinks) Object.assign(attributes, sink.attributes ?? {});
-  Object.assign(attributes, options.attributes ?? {}); // explicit options win
+  const resourceAttributes: Record<string, unknown> = {
+    ...parseResourceAttributes(process.env.OTEL_RESOURCE_ATTRIBUTES),
+    ...Object.assign({}, ...sinks.map((sink) => sink.attributes ?? {})),
+    ...options.resourceAttributes,
+  };
 
   // Service name: explicit option beats ambient `OTEL_SERVICE_NAME`.
   const serviceName = options.serviceName ?? envOrUndefined(process.env.OTEL_SERVICE_NAME);
@@ -127,14 +127,16 @@ export function createTelemetry(
 
   const result: {
     serviceName?: string;
-    attributes?: Record<string, unknown>;
+    attributes?: Readonly<Record<string, unknown>>;
+    resourceAttributes?: Record<string, unknown>;
     autoDiscover?: boolean;
     layer?: TelemetryLayer;
     spanProcessor?: SpanProcessor[];
     metricReader?: MetricReader[];
   } = {};
   if (serviceName !== undefined) result.serviceName = serviceName;
-  if (Object.keys(attributes).length > 0) result.attributes = attributes;
+  if (options.attributes !== undefined) result.attributes = options.attributes;
+  if (Object.keys(resourceAttributes).length > 0) result.resourceAttributes = resourceAttributes;
   if (options.autoDiscover !== undefined) result.autoDiscover = options.autoDiscover;
   if (options.layer !== undefined) result.layer = options.layer;
   if (spanProcessors.length > 0) result.spanProcessor = spanProcessors;
@@ -199,12 +201,13 @@ const sharedMeters = new Map<MetricReader, SharedMeter>();
 function acquireMeter(
   readers: readonly MetricReader[],
   serviceName: string | undefined,
+  resourceAttributes: Readonly<Record<string, unknown>> | undefined,
 ): { meter: MetricSink; release: () => Promise<void> } {
   const existing = sharedMeters.get(readers[0]);
   const shared =
     existing !== undefined && readers.every((r) => sharedMeters.get(r) === existing)
       ? existing
-      : materializeSharedMeter(readers, serviceName);
+      : materializeSharedMeter(readers, serviceName, resourceAttributes);
   shared.refs += existing === shared ? 1 : 0; // fresh materialization starts at refs=1
   return { meter: shared.meter, release: () => releaseSharedMeter(shared) };
 }
@@ -212,8 +215,9 @@ function acquireMeter(
 function materializeSharedMeter(
   readers: readonly MetricReader[],
   serviceName: string | undefined,
+  resourceAttributes: Readonly<Record<string, unknown>> | undefined,
 ): SharedMeter {
-  const built = meterFromReaders(readers, serviceName);
+  const built = meterFromReaders(readers, serviceName, resourceAttributes);
   const shared: SharedMeter = { ...built, readers, refs: 1 };
   for (const r of readers) sharedMeters.set(r, shared);
   return shared;
@@ -266,7 +270,7 @@ export async function buildTelemetryExport(n: NormalizedTelemetry): Promise<Buil
   const layers: TelemetryLayer[] = [];
   if (n.layer !== undefined) layers.push(n.layer);
   if (spanProcessors.length > 0)
-    layers.push(tracerLayerFromProcessors(spanProcessors, n.serviceName));
+    layers.push(tracerLayerFromProcessors(spanProcessors, n.serviceName, n.resourceAttributes));
 
   let runtime: ManagedRuntime.ManagedRuntime<never, never> | undefined;
   if (layers.length === 1) runtime = ManagedRuntime.make(layers[0]);
@@ -279,7 +283,7 @@ export async function buildTelemetryExport(n: NormalizedTelemetry): Promise<Buil
   let meter: MetricSink | undefined;
   let releaseMeter: (() => Promise<void>) | undefined;
   if (metricReaders.length > 0) {
-    const acquired = acquireMeter(metricReaders, n.serviceName);
+    const acquired = acquireMeter(metricReaders, n.serviceName, n.resourceAttributes);
     meter = acquired.meter;
     releaseMeter = acquired.release;
   }
@@ -326,9 +330,13 @@ async function tryAutodiscoverOtlp(): Promise<TelemetrySink | undefined> {
 function tracerLayerFromProcessors(
   processors: readonly SpanProcessor[],
   serviceName: string | undefined,
+  resourceAttributes: Readonly<Record<string, unknown>> | undefined,
 ): TelemetryLayer {
   const layer = NodeSdk.layer(() => ({
-    resource: { serviceName: serviceName ?? DEFAULT_SERVICE_NAME },
+    resource: {
+      serviceName: serviceName ?? DEFAULT_SERVICE_NAME,
+      ...(resourceAttributes !== undefined ? { attributes: resourceAttributes as Attributes } : {}),
+    },
     spanProcessor: [...processors],
   }));
   // Erase the incidental `Resource.Resource` ROut — see the caller's note.
@@ -339,9 +347,13 @@ function tracerLayerFromProcessors(
 function meterFromReaders(
   readers: readonly MetricReader[],
   serviceName: string | undefined,
+  resourceAttributes: Readonly<Record<string, unknown>> | undefined,
 ): { meter: MetricSink; meterProvider: MeterProvider } {
   const meterProvider = new MeterProvider({
-    resource: resourceFromAttributes({ "service.name": serviceName ?? DEFAULT_SERVICE_NAME }),
+    resource: resourceFromAttributes({
+      ...(resourceAttributes as Attributes | undefined),
+      "service.name": serviceName ?? DEFAULT_SERVICE_NAME,
+    }),
     readers: [...readers],
   });
   const otelMeter = meterProvider.getMeter(DEFAULT_SERVICE_NAME);

@@ -23,6 +23,7 @@ import type {
   ExecutorFactory,
   ExecutorFactoryDeps,
   ProtocolEvent,
+  SessionExtension,
 } from "@agentick/spec";
 
 import { createApp } from "../react.js";
@@ -147,7 +148,7 @@ describe("scope nodes — configured topology", () => {
     });
     const first = await app.createSession({ principal: "ryan" });
     const firstBus = busOf(first);
-    await first.close();
+    await first.end();
 
     const second = await app.createSession({ principal: "ryan" });
     expect(busOf(second)).not.toBe(firstBus);
@@ -208,6 +209,50 @@ describe("scope nodes — per-execution emission", () => {
 
     for (const u of unsubs) u();
     bobNode.release();
+    await app.closeApp();
+  });
+});
+
+describe("scope nodes — session extensions", () => {
+  it("an extension publishes on and subscribes to its session's node, not the app's bus", async () => {
+    const substrateBuses = new Map<string, EventBus>();
+    const heardBy = new Map<string, string[]>();
+    const ext: SessionExtension = {
+      name: "node-probe",
+      target: "session",
+      install: (installer) => {
+        const heard: string[] = [];
+        heardBy.set(installer.sessionId, heard);
+        substrateBuses.set(installer.sessionId, installer.substrate.bus);
+        installer.subscribeBus({ name: { exact: "topology:probe" } }, (e) => void heard.push(e.id));
+      },
+    };
+    const app = await createApp(React.createElement(MinimalAgent), {
+      modelExecutor: mkExecutor(),
+      target: mkTarget(),
+      sessionNode: (ctx) => (ctx.principal !== undefined ? [ctx.principal] : []),
+      extensions: [ext],
+    });
+    const alice = await app.createSession({ sessionId: "alice-1", principal: "alice" });
+    await app.createSession({ sessionId: "bob-1", principal: "bob" });
+
+    const atAlice: string[] = [];
+    const unsub = forkBusSubscription(
+      busOf(alice),
+      { name: { exact: "topology:probe" } },
+      (e) => void atAlice.push(e.id),
+    );
+    await settle();
+
+    await Effect.runPromise(substrateBuses.get("alice-1")!.append(probe("from-alice-ext")));
+    await Effect.runPromise(substrateBuses.get("bob-1")!.append(probe("from-bob-ext")));
+    await settle();
+
+    expect(atAlice).toEqual(["from-alice-ext"]);
+    expect(heardBy.get("alice-1")).toEqual(["from-alice-ext"]);
+    expect(heardBy.get("bob-1")).toEqual(["from-bob-ext"]);
+
+    unsub();
     await app.closeApp();
   });
 });

@@ -13,7 +13,7 @@
  *
  * Required callbacks: `send` and the state applicator triple
  * (`applyExecutorResult`/`applyToolResults`/`appendEntry`).
- * Other methods (including the optional `close`) default to throwing
+ * Other methods (including the optional `end`) default to throwing
  * "method not configured" — adopters override what they need.
  *
  * Top-level handles (`timeline`/`knobs`/`state`, contributed by augmentation)
@@ -23,7 +23,7 @@
  * ```ts
  * const mySession = defineSession<MyProps>({
  *   async send(input) { ... },
- *   async close() { ... },
+ *   async end() { ... },
  *   async applyExecutorResult(input) { ... },
  *   async applyToolResults(input) { ... },
  *   async appendEntry(input) { ... },
@@ -123,7 +123,7 @@ export interface DefineSessionInput<P = unknown> {
    * work but exposes no way to stop it).
    */
   readonly abort?: (reason?: string) => Promise<void>;
-  readonly close?: () => Promise<void>;
+  readonly end?: () => Promise<void>;
 
   // ── Required: state applicator (the loop calls these) ────────────────
   readonly applyExecutorResult: (input: ApplyExecutorResultInput) => Promise<ApplyResult>;
@@ -366,13 +366,17 @@ class CallbackSessionHarness<P = unknown>
     );
   }
 
+  end(): Promise<void> {
+    return this.close();
+  }
+
   /**
-   * The adopter's `close` runs as {@link teardown}, so a spec whose close
+   * The adopter's `end` runs as {@link teardown}, so a spec whose end
    * rejects still gets the substrate unwind (inbox detach, `onClose` LIFO)
    * that `BaseHarness.close` guarantees — and still surfaces its error.
    */
   protected override async teardown(): Promise<void> {
-    if (this.spec.close) await this.spec.close();
+    if (this.spec.end) await this.spec.end();
   }
 
   // ──────── StateApplicator ────────

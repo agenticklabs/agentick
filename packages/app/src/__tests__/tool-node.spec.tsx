@@ -212,7 +212,7 @@ describe("tool() in a function root", () => {
     enabled = true;
     await toolNames();
     expect(handlerCount(app)).toBe(before + 1);
-    await session.close();
+    await session.end();
     expect(handlerCount(app)).toBe(before);
     await app.close();
   });

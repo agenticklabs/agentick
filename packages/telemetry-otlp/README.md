@@ -112,7 +112,7 @@ const tuned: TelemetrySink = {
 };
 ```
 
-`createTelemetry(options, ...sinks)` merges any number of them: span processors concatenate, metric readers concatenate, and attributes merge with the explicit options winning per key over each sink's, which in turn win over `OTEL_RESOURCE_ATTRIBUTES`. So fanning out to two destinations is two arguments:
+`createTelemetry(options, ...sinks)` merges any number of them: span processors concatenate, metric readers concatenate, and a sink's `attributes` go on the OTel Resource, the options' `resourceAttributes` winning per key over each sink's, which in turn win over `OTEL_RESOURCE_ATTRIBUTES`. So fanning out to two destinations is two arguments:
 
 ```ts
 createTelemetry({ serviceName: "orders-agent" }, otlpSink(), tuned);

@@ -106,7 +106,7 @@ async function mkSession(opts: { parentSessionId?: string } = {}) {
   });
   await session.ready;
   await session.mountReady;
-  return { session, bus, close: () => session.close() };
+  return { session, bus, close: () => session.end() };
 }
 
 /** Resolves with the next elicitation request envelope on the bus. */
@@ -285,8 +285,8 @@ async function mkChain() {
     child,
     bus: shared.bus,
     close: async () => {
-      await child.close();
-      await parent.close();
+      await child.end();
+      await parent.end();
     },
   };
 }
@@ -498,8 +498,8 @@ describe("SessionHarness — forked-child elicit bridge composes the chain (ADR 
         }),
     });
     close = async () => {
-      await child.close();
-      await parent.close();
+      await child.end();
+      await parent.end();
     };
 
     // Spy the parent's terminal client elicit — it must not be reached.

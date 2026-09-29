@@ -230,7 +230,7 @@ describe("lifecycle bridge — real loop drives the WHOLE hook family (#206 / AD
     // The tree declares one tool, so the schema half is real and separable.
     expect(last.estimated!.tools).toBeGreaterThan(0);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -341,7 +341,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
 
     // Unsubscribe cascades on close: after A closes, B's run doesn't
     // trip A's (now-unhooked) forwarders.
-    await a.session.close();
+    await a.session.end();
     const hb = await b.session.send({
       messages: [{ role: "user", content: "hi" }],
       tools: [echoTool],
@@ -350,7 +350,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(bTicks.length).toBeGreaterThan(0);
     expect(aTicks.length).toBeLessThanOrEqual(2); // unchanged by B's run
 
-    await b.session.close();
+    await b.session.end();
     await a.tools.close();
     await b.tools.close();
   });
@@ -408,7 +408,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(knobAtDecide.length).toBeGreaterThan(0);
     for (const seen of knobAtDecide) expect(seen).toBe("settled");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -463,7 +463,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(typeof starts[0]!.tickId).toBe("string");
     expect(typeof starts[0]!.executionId).toBe("string");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -518,7 +518,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(failed.executorTerminal.outcome).toBe("failed");
     expect(failed.consecutiveFailures).toBe(1);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -583,7 +583,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(boundary.boundary.stopCause.error._tag).toBe("ProviderRejected");
     expect(boundary.boundary.stopCause.error.message).toBe(result.stopCause.error.message);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -640,7 +640,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     }
     expect(boundary.boundary.stopCause.error.message).toContain("projection exploded");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -711,7 +711,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(toolErrors).toHaveLength(1);
     expect(toolErrors[0]!.error.message).toContain("handler exploded");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

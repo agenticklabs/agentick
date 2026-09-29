@@ -138,7 +138,7 @@ async function mkSession(sends = 1): Promise<Built> {
     treeSaw,
     handlerSaw,
     dispose: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

@@ -218,7 +218,7 @@ It emits up to three fragments, all of which exist today:
 - **Render facts.** `resolveRenderContext` (`:3730-3762`) projects `activeModel`/`contextInfo` from `effectiveModel(sendModel)` instead of `targetForCall`. Mount renders and flushes effects before the first send (`compiler-react/src/harness/compiler-harness.ts:567-573`), so a tree-only app sees its model from the first render. A swap shows one render late: the render that declares the new model still sees the old one. Making that exact stays ADR 56 slice 2.
 - **Streaming default.** `:3593-3596` derives the capability default from the send/session executor, so on a model-less app `streamForCall` is `false` and a tree-declared model never streams. Pass `input.stream ?? this.defaultStreaming` through. The loop already gates per tick on `tickModelExecutor`/`tickTarget` (`loop-executor/src/harness.ts:1300-1303`). This deletes `capabilityStreamDefault`.
 - **Shadow warning.** If the tick's IR model resolves while `input.model` was set, log `MODEL_SHADOWED` once per session through `ctx.log`.
-- Execution settle and `session.close()` call `bridges.models.releaseRetired()`, then `close()`.
+- Execution settle and `session.end()` call `bridges.models.releaseRetired()`, then `close()`.
 
 ### 2.5 loop-executor (`loop-executor/src/harness.ts:1122-1154`)
 

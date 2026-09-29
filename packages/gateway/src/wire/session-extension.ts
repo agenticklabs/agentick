@@ -360,12 +360,12 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
       await sess.abort(reason, Object.keys(options).length > 0 ? options : undefined);
       return null;
     },
-    // Through the OWNING APP, not `sess.close()`: closing the harness directly
+    // Through the OWNING APP, not `sess.end()`: ending the harness directly
     // ends the session but leaves the app's live registry holding it, so the
     // next `create_session` with that id hands back the dead one. One door for
     // teardown — `ctx.session` is deliberately not used, since the app is the
     // half of the pair this verb needs.
-    "session/close": async ({ sessionId }, ctx) => {
+    "session/end": async ({ sessionId }, ctx) => {
       await findSessionOwner(ctx, sessionId).app.closeSession(sessionId);
       return null;
     },

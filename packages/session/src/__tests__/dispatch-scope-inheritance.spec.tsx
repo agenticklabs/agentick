@@ -206,7 +206,7 @@ async function runWithElicitingTool(): Promise<Run> {
   const handle = await session.send({ messages: [{ role: "user", content: "hi" }], maxTicks: 3 });
   await handle.result;
 
-  await session.close();
+  await session.end();
   await tools.close();
   await tasks.close();
   return { seen: bus.seen, handlerRan };

@@ -148,7 +148,7 @@ registerAgentickError("SessionSubHandleNotRegistered", SessionSubHandleNotRegist
 /**
  * Tear down every sub-handle that was actually BUILT, in build order. Returns
  * the errors thrown (empty when clean) rather than throwing, so the caller can
- * finish its own teardown — `session.close()` still has a `session/close` RPC to
+ * finish its own teardown — `session.end()` still has a `session/end` RPC to
  * send. Idempotent: a second call is a no-op.
  */
 export type SessionSubHandleTeardown = () => readonly unknown[];

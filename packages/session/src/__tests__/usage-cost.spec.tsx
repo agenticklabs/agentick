@@ -247,7 +247,7 @@ describe("usage-cost §7 — per-model rollup on the SessionRecord", () => {
       rateRefs: ["opus@1", "haiku@1"],
     });
 
-    await session.close();
+    await session.end();
   });
 
   it("keys an unidentified model as `unknown` rather than dropping its usage", async () => {
@@ -256,7 +256,7 @@ describe("usage-cost §7 — per-model rollup on the SessionRecord", () => {
     );
     await send(session);
     expect(Object.keys((await record())!.byModel!)).toEqual(["unknown"]);
-    await session.close();
+    await session.end();
   });
 });
 
@@ -281,7 +281,7 @@ describe("usage-cost §6 — the honesty rule", () => {
     // different from "it cost nothing".
     expect(cost).not.toMatchObject({ kind: "complete" });
 
-    await session.close();
+    await session.end();
   });
 
   it("mixed priced/unpriced ticks yield `partial` whose amount is the priced subset only", async () => {
@@ -303,7 +303,7 @@ describe("usage-cost §6 — the honesty rule", () => {
       rateRefs: ["opus@1"],
     });
 
-    await session.close();
+    await session.end();
   });
 
   it("a tick in a foreign currency is unpriced IN THE TOTAL, yet fully priced in its own bucket", async () => {
@@ -331,7 +331,7 @@ describe("usage-cost §6 — the honesty rule", () => {
       amountMicros: 400,
     });
 
-    await session.close();
+    await session.end();
   });
 
   it("a session that recorded no usage carries NO cost key at all", async () => {
@@ -340,7 +340,7 @@ describe("usage-cost §6 — the honesty rule", () => {
     const rec = await record();
     expect("cost" in rec!).toBe(false);
     expect("byModel" in rec!).toBe(false);
-    await session.close();
+    await session.end();
   });
 });
 
@@ -364,7 +364,7 @@ describe("usage-cost §5 — the assistant entry carries cost + model", () => {
     expect(meta.model).toEqual(OPUS);
     expect(meta.cost).toEqual(cost);
 
-    await session.close();
+    await session.end();
   });
 
   it("an unpriced tick's entry has NO cost key — absent means unpriced, not zero", async () => {
@@ -378,7 +378,7 @@ describe("usage-cost §5 — the assistant entry carries cost + model", () => {
     expect("cost" in meta).toBe(false);
     expect(meta.model).toEqual(OPUS);
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -404,7 +404,7 @@ describe("usage-cost §7 — execution and turn levels", () => {
     const result = await send(session);
     expect(result.cost).toEqual(runCost);
     expect(Object.keys(result.byModel!)).toEqual(["anthropic/claude-opus"]);
-    await session.close();
+    await session.end();
   });
 
   it("a run reporting no cost leaves SendResult.cost absent, not zero", async () => {
@@ -412,7 +412,7 @@ describe("usage-cost §7 — execution and turn levels", () => {
     const result = await send(session);
     expect("cost" in result).toBe(false);
     expect("byModel" in result).toBe(false);
-    await session.close();
+    await session.end();
   });
 
   it("the turn-boundary record carries the turn's byModel + cost, folded session-side", async () => {
@@ -434,7 +434,7 @@ describe("usage-cost §7 — execution and turn levels", () => {
     ]);
     expect(b.cost).toMatchObject({ kind: "partial", amountMicros: 900, unpricedTicks: 1 });
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -469,7 +469,7 @@ describe("usage-cost — the accounting survives evict → resume", () => {
       "anthropic/claude-opus",
     ]);
     expect(before.cost).toMatchObject({ kind: "complete", amountMicros: 925 });
-    await first.session.close();
+    await first.session.end();
 
     // ── Resume: same id, same store, a fresh harness. ──
     const second = await mkSession(
@@ -486,7 +486,7 @@ describe("usage-cost — the accounting survives evict → resume", () => {
     expect(after.byModel!["anthropic/claude-haiku"]!.usage).toMatchObject(usage(20, 2));
     expect(after.cost).toMatchObject({ kind: "complete", amountMicros: 1000 });
 
-    await second.session.close();
+    await second.session.end();
   });
 });
 
@@ -565,7 +565,7 @@ describe("usage-cost §8 — cost rides the wire where usage already rides", () 
       rateRef: "mock:mock-v1@2026-07-31",
     });
 
-    await session.close();
+    await session.end();
   });
 
   it("an UNPRICED tick's wire event has no `cost` key at all", async () => {
@@ -579,7 +579,7 @@ describe("usage-cost §8 — cost rides the wire where usage already rides", () 
     // over the wire would be the claim "this cost nothing".
     expect("cost" in tick).toBe(false);
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -639,7 +639,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
     expect((await record())!.cost).toMatchObject({ kind: "complete", amountMicros: 1_234 });
     expect(named(spy, UNPRICED)).toHaveLength(0);
 
-    await session.close();
+    await session.end();
   });
 
   it("fans out per tick and per model — one observation each, never a pre-aggregate", async () => {
@@ -660,7 +660,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
       [25, "claude-haiku"],
     ]);
 
-    await session.close();
+    await session.end();
   });
 
   it("an UNPRICED tick counts as unpriced and records NO cost observation", async () => {
@@ -683,7 +683,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
     expect(unpriced[0]!.labels).toMatchObject({ provider: "anthropic", modelId: "claude-opus" });
     expect(unpriced[0]!.labels).not.toHaveProperty("currency");
 
-    await session.close();
+    await session.end();
   });
 
   it("a mixed run emits both — the priced subset AND the count of what it could not see", async () => {
@@ -701,7 +701,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
     expect(named(spy, COST).map((m) => m.value)).toEqual([900]);
     expect(named(spy, UNPRICED)).toHaveLength(1);
 
-    await session.close();
+    await session.end();
   });
 
   it("records token histograms for the kinds actually reported — an absent kind emits NOTHING", async () => {
@@ -732,7 +732,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
     expect(byKind.has("cacheWrite")).toBe(false);
     expect(named(spy, TOKENS).every((m) => m.kind === "record")).toBe(true);
 
-    await session.close();
+    await session.end();
   });
 
   it("a tick that reported no usage at all emits nothing — not even an unpriced count", async () => {
@@ -745,7 +745,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
     expect(named(spy, UNPRICED)).toHaveLength(0);
     expect(named(spy, TOKENS)).toHaveLength(0);
 
-    await session.close();
+    await session.end();
   });
 
   it("labels stay LOW-CARDINALITY — no rateRef, no session/execution/tick id", async () => {
@@ -779,7 +779,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
       expect(Object.values(m.labels)).not.toContain(session.id);
     }
 
-    await session.close();
+    await session.end();
   });
 
   it("with NO meter wired nothing throws and nothing is emitted — the truth plane is unaffected", async () => {
@@ -802,7 +802,7 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
       unpricedTicks: 1,
     });
 
-    await session.close();
+    await session.end();
   });
 
   it("mirrors on the REAL loop path too — the `.fx` twin, not just the public facade", async () => {
@@ -836,6 +836,6 @@ describe("usage-cost — the metrics plane mirrors the stamp", () => {
       ["output", 1_000_000],
     ]);
 
-    await session.close();
+    await session.end();
   });
 });

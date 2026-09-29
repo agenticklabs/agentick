@@ -1266,6 +1266,8 @@ export class AppHarness<P = unknown, R = unknown>
   }
   /** Pending install promise resolved once all app-targeted extensions complete `install()`. */
   private readonly extensionsReady: Promise<void>;
+  private readonly credentialsReady: Promise<void>;
+  private readonly openEventIterators = new Set<AsyncIterator<ProtocolEvent<unknown>>>();
 
   constructor(options: AppHarnessOptions<P, R>) {
     const appId = options.appId ?? `app:${generateId()}`;
@@ -1400,9 +1402,7 @@ export class AppHarness<P = unknown, R = unknown>
         providers: [inMemoryCredentialProvider()],
         interceptorParent: this,
       });
-    for (const provider of options.credentials ?? []) {
-      void this.credentials.register(provider);
-    }
+    this.credentialsReady = registerAll(this.credentials, options.credentials ?? []);
     this.target = options.target ?? this.modelExecutor?.target;
     // The modality slots resolve like `model:` — a bare adapter becomes an
     // executor on this app's substrate with the interceptor cascade live.
@@ -1818,6 +1818,7 @@ export class AppHarness<P = unknown, R = unknown>
    */
   private makeSessionInstaller(
     sessionId: string,
+    sessionBus: EventBus,
     elicitation: ElicitationHarness,
     tasks: TasksHarness,
     resources: ResourcesHarness,
@@ -1916,7 +1917,7 @@ export class AppHarness<P = unknown, R = unknown>
         // forkBusSubscription = shared fork/interrupt semantics; the
         // busUnregs tracking (session-close teardown for subscriptions
         // the extension never unsubscribed) stays a session concern.
-        const unreg = forkBusSubscription(self.bus, filter, listener);
+        const unreg = forkBusSubscription(sessionBus, filter, listener);
         busUnregs.push(unreg);
         return () => {
           const idx = busUnregs.indexOf(unreg);
@@ -1926,7 +1927,7 @@ export class AppHarness<P = unknown, R = unknown>
       },
       substrate: {
         journal: self.journal,
-        bus: self.bus,
+        bus: sessionBus,
         inbox: self.inbox,
       },
       app: installerHost,
@@ -1951,6 +1952,7 @@ export class AppHarness<P = unknown, R = unknown>
       loopReady,
       this.extensionsReady,
       this.telemetryReady,
+      this.credentialsReady,
     ]).then(() => {});
   }
 
@@ -2419,10 +2421,28 @@ export class AppHarness<P = unknown, R = unknown>
     filter: EventQuery<T> = {},
     options: SubscribeOptions = {},
   ): AsyncIterable<ProtocolEvent<T>> {
-    const bus = this.bus;
     return {
-      [Symbol.asyncIterator]: () => busAsyncIterator(bus, filter, options),
+      [Symbol.asyncIterator]: () => {
+        const iterator = busAsyncIterator(this.bus, filter, options);
+        if (this._closed) {
+          void iterator.return?.();
+          return iterator;
+        }
+        this.openEventIterators.add(iterator);
+        return {
+          next: () => iterator.next(),
+          return: () => {
+            this.openEventIterators.delete(iterator);
+            return iterator.return!();
+          },
+        };
+      },
     };
+  }
+
+  private endEventIterators(): void {
+    for (const iterator of this.openEventIterators) void iterator.return?.();
+    this.openEventIterators.clear();
   }
 
   async closeApp(): Promise<void> {
@@ -2441,6 +2461,7 @@ export class AppHarness<P = unknown, R = unknown>
         }),
       ),
     );
+    this.endEventIterators();
     // Dispose the telemetry runtime AFTER the close operation ran on it, so its
     // own spans are captured and the exporter flushes pending spans (ADR 78).
     if (this.telemetryRuntime !== undefined) await this.telemetryRuntime.dispose();
@@ -2458,8 +2479,7 @@ export class AppHarness<P = unknown, R = unknown>
 
   /**
    * Alias for {@link closeApp}. Ergonomic — reads naturally as
-   * `await app.close()` alongside `await session.close()` /
-   * `await harness.close()`.
+   * `await app.close()` alongside `await harness.close()`.
    */
   close(): Promise<void> {
     return this.closeApp();
@@ -2739,7 +2759,7 @@ export class AppHarness<P = unknown, R = unknown>
       this.touchActivity(sessionId);
       return existing.session as SessionHarnessProtocol<P>;
     }
-    // A registered but CLOSED entry is a corpse: someone called `session.close()`
+    // A registered but CLOSED entry is a corpse: someone called `session.end()`
     // on the harness directly, which ends the session without telling the app.
     // Reopening the id must not hand that back, so the entry is disposed (a
     // second close is a no-op; the registry drop is the point) and construction
@@ -2897,9 +2917,27 @@ export class AppHarness<P = unknown, R = unknown>
     const sessionCloseHandlers: Array<() => void | Promise<void>> = [];
     const sessionToolHandlerUnregs: Array<() => void> = [];
     const sessionBusUnregs: Array<() => void> = [];
+    let extensionsReleased = false;
+    const releaseExtensions = async (): Promise<void> => {
+      if (extensionsReleased) return;
+      extensionsReleased = true;
+      const teardown = [
+        ...[...sessionCloseHandlers].reverse(),
+        ...[...sessionToolHandlerUnregs].reverse(),
+        ...[...sessionBusUnregs].reverse(),
+      ];
+      for (const release of teardown) {
+        try {
+          await release();
+        } catch {
+          // best effort, like BaseHarness.onClose
+        }
+      }
+    };
     if (this.sessionExtensions.length > 0) {
       const installer = this.makeSessionInstaller(
         sessionId,
+        sessionBus,
         elicitation,
         tasks,
         resources,
@@ -2917,6 +2955,7 @@ export class AppHarness<P = unknown, R = unknown>
         input.principal,
         input.metadata,
       );
+      claimed.push({ close: releaseExtensions });
       for (const ext of this.sessionExtensions) {
         // Type guarantee: `sessionExtensions` was filtered to
         // `target !== "app"` at app construction (line ~606). The
@@ -3275,7 +3314,7 @@ export class AppHarness<P = unknown, R = unknown>
       // fork, which would put a visible conversation in the user's list for the
       // length of a skill run. The composed send runs there, so nothing from it
       // touches THIS session's timeline or state. The child is disposed after
-      // the handle settles (registry removal + `session.close()` via
+      // the handle settles (registry removal + `session.end()` via
       // `disposeChildSession`, which awaits the child's own quiescence).
       // Disposal rides OFF the critical path: its errors are swallowed and
       // never mask the run result.
@@ -3302,26 +3341,10 @@ export class AppHarness<P = unknown, R = unknown>
       }
     }
 
-    // Wire session-extension teardown: handlers registered via the
-    // SessionInstaller's `onClose` AND any tool-handler / bus
-    // unsubscribers the installer accumulated. Fired LIFO at
-    // session.close (BaseHarness's `onClose` semantics — registration
-    // order reversed; errors swallowed per handler).
-    if (
-      sessionCloseHandlers.length > 0 ||
-      sessionToolHandlerUnregs.length > 0 ||
-      sessionBusUnregs.length > 0
-    ) {
-      const sessionAsHarness = session as unknown as {
-        onClose: (h: () => void | Promise<void>) => void;
-      };
-      // Bus subs first to unregister (innermost), then tool-handler
-      // unregs, then user-supplied onClose handlers reversed. Stacked
-      // pushes give LIFO firing at close time.
-      for (const unreg of sessionBusUnregs) sessionAsHarness.onClose(unreg);
-      for (const unreg of sessionToolHandlerUnregs) sessionAsHarness.onClose(unreg);
-      for (const h of sessionCloseHandlers) sessionAsHarness.onClose(h);
-    }
+    // Installer `onClose` handlers, then tool-handler and bus unsubscribers, each LIFO.
+    (session as unknown as { onClose: (h: () => Promise<void>) => void }).onClose(
+      releaseExtensions,
+    );
 
     const entry: InternalSessionEntry<P> = {
       id: sessionId,
@@ -3924,7 +3947,7 @@ export class AppHarness<P = unknown, R = unknown>
    * app-level `onSessionClose` handlers do NOT fire — the session is not
    * ending, only leaving memory until its next open rebuilds it. The session's
    * OWN close handlers (bridge / extension teardown) run either way, since
-   * `session.close()` is called both times.
+   * `session.end()` is called both times.
    *
    * `reason: "shutdown"` is `closeApp` draining the registry, and it is the
    * SAME checkpoint: leaving memory is not a lifecycle end, so the record
@@ -3968,7 +3991,7 @@ export class AppHarness<P = unknown, R = unknown>
     this.registry.delete(sessionId);
     this.diagnosticSink.forget(sessionId);
 
-    // The teardown that actually RELEASES the inbox addresses (session.close →
+    // The teardown that actually RELEASES the inbox addresses (session.end →
     // BaseHarness unregister). Published on `disposing` — with no await between
     // the registry delete and the publish, so it is atomic in single-threaded
     // JS — so `buildSession`'s barrier can wait it out before a same-id resume
@@ -3978,7 +4001,7 @@ export class AppHarness<P = unknown, R = unknown>
         // ADR 92 Family 2 §5 — eviction routes THROUGH `session:command:close`,
         // not around it. Page-out and hangup are the same teardown; the audit
         // record tells them apart by provenance, not by code path.
-        await entry.session.close({ reason: CLOSE_REASON_OF[mode] });
+        await entry.session.end({ reason: CLOSE_REASON_OF[mode] });
       } catch {
         // best effort — already-closed sessions throw; ignore
       }
@@ -4321,6 +4344,23 @@ function readyOf(v: unknown): Promise<void> {
     return (v as { ready: Promise<void> }).ready.then(() => {});
   }
   return Promise.resolve();
+}
+
+/** In order, so a duplicate namespace fails; a failure unregisters what this call registered. */
+async function registerAll(
+  credentials: CredentialsHarnessProtocol,
+  providers: readonly CredentialProvider[],
+): Promise<void> {
+  const registered: string[] = [];
+  try {
+    for (const provider of providers) {
+      await credentials.register(provider);
+      registered.push(provider.namespace);
+    }
+  } catch (err) {
+    for (const namespace of registered.reverse()) await credentials.unregister(namespace);
+    throw err;
+  }
 }
 
 /** Probe an optional `close()` method on duck-typed harnesses. */

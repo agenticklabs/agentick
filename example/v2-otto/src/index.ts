@@ -238,7 +238,7 @@ async function main(): Promise<void> {
         "tick 3 — Pattern B across the MCP wire (demo__lint_repo)",
       );
     } finally {
-      await session.close();
+      await session.end();
     }
   } finally {
     await app.closeApp();

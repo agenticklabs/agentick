@@ -26,6 +26,7 @@
  */
 
 import React from "react";
+import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../react.js";
@@ -81,9 +82,9 @@ describe("SessionExtension — install lifecycle", () => {
 
     expect(installed).toEqual(["s-1", "s-2", "s-3"]);
 
-    await s1.close();
-    await s2.close();
-    await s3.close();
+    await s1.end();
+    await s2.end();
+    await s3.end();
     await app.closeApp();
   });
 
@@ -129,7 +130,7 @@ describe("SessionExtension — install lifecycle", () => {
     expect(handlerCalls).toBe(1);
     expect((result[0] as { text: string }).text).toBe("from session s-dispatch");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
   });
 
@@ -164,8 +165,8 @@ describe("SessionExtension — install lifecycle", () => {
     expect(b1.greeter.greet()).toBe("hi from isolated-1");
     expect(b2.greeter.greet()).toBe("hi from isolated-2");
 
-    await s1.close();
-    await s2.close();
+    await s1.end();
+    await s2.end();
     await app.closeApp();
   });
 
@@ -191,7 +192,7 @@ describe("SessionExtension — install lifecycle", () => {
     const session = await app.createSession({ sessionId: "lifo-1" });
 
     expect(order).toEqual([]);
-    await session.close();
+    await session.end();
     // LIFO: second-registered fires before first-registered.
     expect(order).toEqual(["second-registered:lifo-1", "first-registered:lifo-1"]);
 
@@ -240,7 +241,7 @@ describe("SessionExtension — install lifecycle", () => {
     // First dispatch succeeds — handler is live.
     const result = await s1.tools.dispatch(`ephemeral-${s1.id}`, {});
     expect((result[0] as { text: string }).text).toBe("still-alive");
-    await s1.close();
+    await s1.end();
 
     // After close, the handlerRef is unregistered. A new session
     // re-running install() re-registers it. The point being tested:
@@ -252,7 +253,7 @@ describe("SessionExtension — install lifecycle", () => {
     const result2 = await s2.tools.dispatch(`ephemeral-${s2.id}`, {});
     expect((result2[0] as { text: string }).text).toBe("still-alive");
 
-    await s2.close();
+    await s2.end();
     await app.closeApp();
   });
 
@@ -287,8 +288,46 @@ describe("SessionExtension — install lifecycle", () => {
     const s2 = await app.createSession({ sessionId: "phase-2" });
     expect(order).toEqual(["app-install", "session-install:phase-1", "session-install:phase-2"]);
 
-    await s1.close();
-    await s2.close();
+    await s1.end();
+    await s2.end();
+    await app.closeApp();
+  });
+
+  it("a create that fails after an extension installed releases it, so a retry with the same id succeeds", async () => {
+    let failNextInstall = true;
+    const claimsAddress: SessionExtension = {
+      name: "claims-address",
+      target: "session",
+      install: async (installer) => {
+        const release = await Effect.runPromise(
+          installer.substrate.inbox.register(`${installer.sessionId}:claims-address`, () =>
+            Effect.succeed(undefined),
+          ),
+        );
+        installer.onClose(release);
+      },
+    };
+    const failsOnce: SessionExtension = {
+      name: "fails-once",
+      target: "session",
+      install: () => {
+        if (failNextInstall) {
+          failNextInstall = false;
+          throw new Error("install failed");
+        }
+      },
+    };
+
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      extensions: [claimsAddress, failsOnce],
+    });
+
+    await expect(app.createSession({ sessionId: "retry-1" })).rejects.toThrow("install failed");
+    const session = await app.createSession({ sessionId: "retry-1" });
+    expect(session.id).toBe("retry-1");
+
+    await session.end();
     await app.closeApp();
   });
 });

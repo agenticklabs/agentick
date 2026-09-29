@@ -123,7 +123,7 @@ describe("TASK-WAKE integration — unobserved completion wakes via the real sen
 
   it("an unobserved Pattern B completion synthesizes a real journaled execution with task-wake provenance", async () => {
     const { session } = await mkSession();
-    close = () => session.close();
+    close = () => session.end();
 
     // Idle session, backgrounded task with wake. `handle.result` is the
     // ORIGINATOR await — it does NOT consume the wake.
@@ -159,7 +159,7 @@ describe("TASK-WAKE integration — unobserved completion wakes via the real sen
 
   it("an in-band result() read consumes the wake — NO synthesized execution", async () => {
     const { session } = await mkSession();
-    close = () => session.close();
+    close = () => session.end();
 
     const handle = session.tasks.submit(async () => [blocks.text("x")], { wake: true });
     // Observe in-band (the task_await path) — consumes the wake.
@@ -210,7 +210,7 @@ describe("TASK-WAKE integration — unobserved completion wakes via the real sen
           return [blocks.text("tool-done")];
         }),
     });
-    close = () => session.close();
+    close = () => session.end();
 
     const handle = await session.send({ messages: [{ role: "user", content: "hi" }] });
     // Execution is in-flight, blocked in the tool handler.

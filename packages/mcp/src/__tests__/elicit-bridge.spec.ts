@@ -196,7 +196,7 @@ describe("ElicitationBridge — server-to-client elicit routing", () => {
     expect(content).toHaveLength(1);
     expect((content[0] as { text: string }).text).toBe("Hello, Alice");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -232,7 +232,7 @@ describe("ElicitationBridge — server-to-client elicit routing", () => {
     const content = await dispatchP;
     expect((content[0] as { text: string }).text).toBe("no answer (decline)");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -267,7 +267,7 @@ describe("ElicitationBridge — server-to-client elicit routing", () => {
     const content = await dispatchP;
     expect((content[0] as { text: string }).text).toBe("no answer (cancel)");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -343,7 +343,7 @@ describe("ElicitationBridge — capability + concurrency", () => {
     const caps = server.getClientCapabilities();
     expect(caps?.elicitation).toEqual({ form: {}, url: {} });
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -443,7 +443,7 @@ describe("ElicitationBridge — capability + concurrency", () => {
     expect((a[0] as { text: string }).text).toBe("color=>blue");
     expect((b[0] as { text: string }).text).toBe("fruit=>apple");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -533,7 +533,7 @@ describe("ElicitationBridge — related-task routing", () => {
     });
     await dispatchP;
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -580,7 +580,7 @@ describe("ElicitationBridge — related-task routing", () => {
     });
     await dispatchP;
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -619,7 +619,7 @@ describe("ElicitationBridge — URL mode", () => {
     const content = await dispatchP;
     expect((content[0] as { text: string }).text).toBe("oauth: accept");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -654,7 +654,7 @@ describe("ElicitationBridge — URL mode", () => {
     const content = await dispatchP;
     expect((content[0] as { text: string }).text).toBe("oauth: decline");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -710,7 +710,7 @@ describe("ElicitationBridge — URL mode", () => {
     });
     await dispatchP;
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });

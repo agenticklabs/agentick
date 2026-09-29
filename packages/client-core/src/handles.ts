@@ -242,7 +242,7 @@ async function branchFrom(
  * same session opens a second copy of each, and whichever half of the app holds
  * the other instance never sees the frames.
  *
- * Every way a session ENDS evicts: `close()` here, and `destroySession` from the
+ * Every way a session ENDS evicts: `end()` here, and `destroySession` from the
  * app or gateway door via {@link releaseSessionHandle}. A handle left in this map
  * after its session is gone would be handed to the next caller asking for that
  * id, holding subscriptions to a session the server has already forgotten.
@@ -278,8 +278,8 @@ registerAgentickError("SessionAppMismatch", SessionAppMismatch);
 
 /**
  * Release the client-side handle for a session that ended from a door other than
- * `session.close()` — `app.destroySession` / `gateway.destroySession`. Closes
- * what the handle opened WITHOUT sending `session/close`: the session is already
+ * `session.end()` — `app.destroySession` / `gateway.destroySession`. Closes
+ * what the handle opened WITHOUT sending `session/end`: the session is already
  * being destroyed, and a second verb chasing it is a race, not a cleanup.
  */
 function releaseSessionHandle(client: InternalClient, sessionId: string): void {
@@ -392,9 +392,9 @@ export function makeSessionHandle(
       await client.request("session/rebind", { sessionId, auth });
     },
     /**
-     * Close the session AND release what this handle opened. Every BUILT
+     * End the session AND release what this handle opened. Every BUILT
      * sub-handle (`session.knobs`, `session.timeline`, … — each one holding a
-     * live wire subscription) is closed first, then the `session/close` RPC
+     * live wire subscription) is closed first, then the `session/end` RPC
      * goes out. Without the first half the server-side session ends while the
      * client keeps every channel subscription and live stream running.
      *
@@ -405,12 +405,12 @@ export function makeSessionHandle(
      * the subscriptions it is about to abandon. Idempotent, because the teardown
      * runs once and every sub-handle `close()` is itself idempotent.
      */
-    async close() {
+    async end() {
       open.delete(sessionId);
       const failures = release();
-      await client.request("session/close", { sessionId });
+      await client.request("session/end", { sessionId });
       if (failures.length > 0) {
-        throw new AggregateError(failures, "session.close(): sub-handle teardown failed");
+        throw new AggregateError(failures, "session.end(): sub-handle teardown failed");
       }
     },
     events(query?: EventQuery, fromCursor?: Cursor): SubscriptionStream {

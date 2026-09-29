@@ -142,14 +142,14 @@ describe("session:channel:status publishes every transition", () => {
     expect(frames[1]!.outcome).toBe("succeeded");
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
   it("publishes closed on teardown", async () => {
     const { session, tools, frames, unsubscribe } = await mkSession();
 
-    await session.close();
+    await session.end();
     await waitFor(() => frames.length >= 1, { description: "the closed frame" });
     expect(frames.at(-1)!.status).toBe("closed");
 
@@ -187,7 +187,7 @@ describe("session:channel:status publishes every transition", () => {
     );
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -212,7 +212,7 @@ describe("the ending rides the transition, never the status", () => {
     expect(end.outcome).toBe("aborted");
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -229,7 +229,7 @@ describe("the ending rides the transition, never the status", () => {
     expect(end.outcome).toBe("failed");
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -266,7 +266,7 @@ describe("a session blocked on a human is input_required", () => {
     expect(frames.map((f) => f.status)).toEqual(["running", "input_required", "running", "idle"]);
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -288,7 +288,7 @@ describe("a session blocked on a human is input_required", () => {
     expect(session.status).toBe("idle");
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -321,7 +321,7 @@ describe("a session blocked on a human is input_required", () => {
     expect(frames.map((f) => f.status)).toEqual(["running", "input_required", "idle"]);
 
     unsubscribe();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

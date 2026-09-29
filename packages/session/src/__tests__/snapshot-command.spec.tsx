@@ -104,7 +104,7 @@ describe("SessionHarness — snapshot/restore commands (recovery pass #1)", () =
     await expect(session.snapshot()).resolves.toBeUndefined();
     expect(seen).toEqual(["before", "after"]);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -114,7 +114,7 @@ describe("SessionHarness — snapshot/restore commands (recovery pass #1)", () =
       throw new Error("no snapshots allowed");
     });
     await expect(session.snapshot()).rejects.toThrow(/no snapshots allowed/);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -130,7 +130,7 @@ describe("SessionHarness — snapshot/restore commands (recovery pass #1)", () =
     await expect(session.restore()).resolves.toBeUndefined();
     expect(before).toBe(1);
     expect(after).toBe(1);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

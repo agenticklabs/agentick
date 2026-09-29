@@ -107,7 +107,7 @@ describe("SessionHarness — verb hooks (ADR 83)", () => {
     expect(seenInput).toMatchObject({ messages: [{ role: "user", content: "hi" }] });
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -126,7 +126,7 @@ describe("SessionHarness — verb hooks (ADR 83)", () => {
     expect(fired).toBe(1);
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -146,7 +146,7 @@ describe("SessionHarness — verb hooks (ADR 83)", () => {
     expect(seenOutput).toHaveProperty("executionId");
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

@@ -1,5 +1,5 @@
 /**
- * #246 — `session.close()` used to fire the `session/close` RPC and nothing else.
+ * #246 — `session.end()` used to fire the `session/end` RPC and nothing else.
  * Every sub-handle built along the way (`session.knobs`, `session.timeline`, …)
  * kept its wire subscription open and its listeners live, for the lifetime of the
  * page. Closing the session now closes what it built, first, then sends the RPC.
@@ -44,7 +44,7 @@ function slot(session: object, name: string): unknown {
   return (session as unknown as Record<string, unknown>)[name];
 }
 
-describe("session.close() tears down every BUILT sub-handle", () => {
+describe("session.end() tears down every BUILT sub-handle", () => {
   it("releases the subscriptions of the handles that were built", async () => {
     const knobs = foldHandle();
     const tasks = foldHandle();
@@ -60,13 +60,13 @@ describe("session.close() tears down every BUILT sub-handle", () => {
     expect(knobs.state.subscribed).toBe(true);
     expect(tasks.state.subscribed).toBe(true);
 
-    await session.close();
+    await session.end();
 
     expect(knobs.state.subscribed).toBe(false);
     expect(tasks.state.subscribed).toBe(false);
     expect(knobs.state.closes).toBe(1);
     expect(tasks.state.closes).toBe(1);
-    expect(request).toHaveBeenCalledWith("session/close", { sessionId: "s1" });
+    expect(request).toHaveBeenCalledWith("session/end", { sessionId: "s1" });
   });
 
   it("does NOT materialize a getter that was never touched", async () => {
@@ -74,7 +74,7 @@ describe("session.close() tears down every BUILT sub-handle", () => {
     registerSessionHandleExtension("untouched", untouched.factory);
 
     const session = makeSessionHandle(fakeClient().client, "s1");
-    await session.close();
+    await session.end();
 
     expect(untouched.state.built).toBe(0);
     expect(untouched.state.closes).toBe(0);
@@ -88,8 +88,8 @@ describe("session.close() tears down every BUILT sub-handle", () => {
     const session = makeSessionHandle(client, "s1");
     void slot(session, "idem");
 
-    await session.close();
-    await session.close();
+    await session.end();
+    await session.end();
 
     expect(fold.state.closes).toBe(1);
     expect(request).toHaveBeenCalledTimes(2);
@@ -109,9 +109,9 @@ describe("session.close() tears down every BUILT sub-handle", () => {
     void slot(session, "thrower");
     void slot(session, "survivor");
 
-    await expect(session.close()).rejects.toBeInstanceOf(AggregateError);
+    await expect(session.end()).rejects.toBeInstanceOf(AggregateError);
     expect(survivor.state.closes).toBe(1);
-    expect(request).toHaveBeenCalledWith("session/close", { sessionId: "s1" });
+    expect(request).toHaveBeenCalledWith("session/end", { sessionId: "s1" });
   });
 
   it("skips a sub-handle that has no close() at all", async () => {
@@ -119,7 +119,7 @@ describe("session.close() tears down every BUILT sub-handle", () => {
     const { client } = fakeClient();
     const session = makeSessionHandle(client, "s1");
     void slot(session, "closeless");
-    await expect(session.close()).resolves.toBeUndefined();
+    await expect(session.end()).resolves.toBeUndefined();
   });
 });
 
@@ -134,7 +134,7 @@ describe("destroying a session releases its handle from the other doors too", ()
 
     await makeAppHandle(client, "app1").destroySession("s1");
 
-    // No `session/close` chasing a session that is already being destroyed —
+    // No `session/end` chasing a session that is already being destroyed —
     // and the subscription the handle opened is not left running.
     expect(fold.state.closes).toBe(1);
     expect(request).toHaveBeenCalledWith("app/destroy_session", {

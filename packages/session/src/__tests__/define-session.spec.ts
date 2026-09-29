@@ -110,7 +110,7 @@ describe("defineSession — defaults", () => {
     expect(session.timeline.inputEntryCount()).toBe(0);
     await session.timeline.append();
     await session.timeline.endTurn({ executionId: "e", outcome: "succeeded" });
-    await session.close();
+    await session.end();
   });
 });
 

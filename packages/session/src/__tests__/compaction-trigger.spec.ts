@@ -167,7 +167,7 @@ describe("the trigger runs at tick end, not in the tree", () => {
 
     expect(runs()).toBe(1);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -189,7 +189,7 @@ describe("the trigger runs at tick end, not in the tree", () => {
     ).result;
     expect(run).not.toHaveBeenCalled();
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -219,7 +219,7 @@ describe("a fold that cannot help is not retried", () => {
     ).result;
     expect(runs()).toBe(2);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -239,7 +239,7 @@ describe("a fold that cannot help is not retried", () => {
     ).result;
     expect(res.stopReason).not.toBe("executor_failed");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

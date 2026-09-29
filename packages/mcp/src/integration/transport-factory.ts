@@ -101,11 +101,9 @@ export interface TransportFactoryDeps {
   readonly principal?: string;
 
   /**
-   * Credentials harness bound to this session, when
-   * `withCredentials({ store })` is installed at the app/gateway
-   * level. `undefined` if no credentials substrate is present —
-   * adopters wiring OAuth-backed servers must install one or accept
-   * the in-memory fallback in `DefaultOAuthProvider`.
+   * The session's `credentials` namespace, when an extension registered one
+   * (`installer.registerNamespace("credentials", harness)`). `undefined`
+   * otherwise, and `DefaultOAuthProvider` falls back to in-memory storage.
    */
   readonly credentials?: CredentialsHarnessProtocol;
 

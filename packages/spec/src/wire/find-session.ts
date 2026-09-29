@@ -42,7 +42,7 @@ export interface SessionOwner {
 /**
  * The live walk, answering WHICH app owns the id as well — what a verb needs
  * when it must reach the session through its owning app's door rather than
- * calling the harness directly (`session/close`).
+ * calling the harness directly (`session/end`).
  *
  * @throws {SessionNotFoundError} when no app holds the id LIVE.
  */

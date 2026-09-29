@@ -141,7 +141,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
 
     expect(await sendText(session)).toBe("from-B");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -173,7 +173,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(await sendText(session)).toBe("from-B");
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -200,7 +200,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(calls).toBe(2); // STILL fires on executor B's model call — the payoff
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -240,7 +240,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(await sendText(session, { stream: false })).toBe("from-B");
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -263,7 +263,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     await session.model.setModel(scriptedAdapter("second"));
     expect(released.map((m) => m.modelExecutor)).toEqual([first!.modelExecutor]);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -281,7 +281,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(session.model.current!.modelExecutor).toBe(a);
     expect(await sendText(session)).toBe("from-A");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -306,7 +306,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     expect(await sendText(session)).toBe("from-A");
 
     off();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -324,7 +324,7 @@ describe("session.model — selection / swap facade (ADR 89 §2)", () => {
     // ...and the swapped default still governs a plain send.
     expect(await sendText(session)).toBe("from-B");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

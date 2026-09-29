@@ -38,5 +38,5 @@ declare module "@agentick/spec" {
 // callbacks are the change feeds, at the granularity that has one. `useHandle`
 // therefore cannot bind `session.live`; bind a stream handle's callbacks
 // instead. It does carry `close()` (the optional half of the contract) so
-// `session.close()` can release every open stream.
+// `session.end()` can release every open stream.
 registerSessionHandleExtension("live", (client, sessionId) => sessionLive(client, sessionId));

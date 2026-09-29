@@ -141,7 +141,7 @@ describe("session.skills!.run — e2e through createApp (C-core injection + §B2
     expect(r.response).toBe("here is your result");
     expect(r.stopReason).toBe("output_delivered");
     expect(r.executionId).toBe(handle.executionId);
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -157,7 +157,7 @@ describe("session.skills!.run — e2e through createApp (C-core injection + §B2
 
     expect(r.response).toBe("a plain answer");
     expect("data" in r).toBe(false);
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -172,7 +172,7 @@ describe("session.skills!.run — e2e through createApp (C-core injection + §B2
     await expect(session.skills!.run("nonexistent")).rejects.toMatchObject({
       _tag: "SkillNotFound",
     });
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -221,7 +221,7 @@ describe("session.skills!.run — e2e through createApp (C-core injection + §B2
     const r = await (await runPromise).result;
     expect(r.data).toEqual({ answer: "queued-verdict" });
     expect(r.stopReason).toBe("output_delivered");
-    await session.close();
+    await session.end();
     await app.close();
   });
 });
@@ -263,7 +263,7 @@ describe("session.skills!.run — isolation (routes through spawn at the tip)", 
       description: "isolated worker disposed after settle",
     });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -285,7 +285,7 @@ describe("session.skills!.run — isolation (routes through spawn at the tip)", 
     const isolated = await (await session.skills!.run("review", { isolate: true })).result;
     expect(isolated.response).toBe("isolated");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

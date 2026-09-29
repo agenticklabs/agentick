@@ -182,7 +182,7 @@ describe("Session telemetry (ADR 77 Stage 4) — the composed execution nests", 
       expect(child.parent).toBeDefined();
     }
 
-    await session.close();
+    await session.end();
     await tools.close();
     await runtime.dispose();
   });
@@ -243,7 +243,7 @@ describe("Session telemetry (ADR 77 Stage 4) — the composed execution nests", 
       expect(child.parent).toBeDefined(); // Effect's real span parent — nesting held
     }
 
-    await session.close();
+    await session.end();
     await tools.close();
     await runtime.dispose();
   });
@@ -291,7 +291,7 @@ describe("Session telemetry (ADR 77 Stage 4) — the composed execution nests", 
     const result = await handle.result;
     expect(result.response).toContain("ok");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -323,7 +323,7 @@ describe("Session telemetry rung 2 — per-call SendInput.telemetry", () => {
       expect(s.attributes.get("acme.metadata.requestId")).toBe("r-1");
     }
 
-    await session.close();
+    await session.end();
     await tools.close();
     await runtime.dispose();
   });
@@ -344,7 +344,7 @@ describe("Session telemetry rung 2 — per-call SendInput.telemetry", () => {
       expect(s.attributes.get("acme.function.id")).toBeUndefined();
     }
 
-    await session.close();
+    await session.end();
     await tools.close();
     await runtime.dispose();
   });

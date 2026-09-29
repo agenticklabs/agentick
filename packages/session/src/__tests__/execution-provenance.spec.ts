@@ -86,7 +86,7 @@ describe("execution provenance on a user turn", () => {
     // the assistant's stamp needs no second rule for the input that opened it.
     expect(assistant?.metadata?.executionId).toBe(handle.executionId);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -102,7 +102,7 @@ describe("execution provenance on a user turn", () => {
     const user = messages(session.timeline.read().entries).find((m) => m.role === "user");
     expect(user?.metadata).toMatchObject({ source: "cli", executionId: handle.executionId });
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -118,7 +118,7 @@ describe("execution provenance on a user turn", () => {
     const user = messages(session.timeline.read().entries).find((m) => m.role === "user");
     expect(user?.metadata?.executionId).toBeUndefined();
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

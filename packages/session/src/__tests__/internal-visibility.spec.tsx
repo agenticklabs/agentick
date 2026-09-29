@@ -169,7 +169,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     expect(visOf(es, "user")).toEqual([undefined]);
     expect(visOf(es, "assistant")).toEqual([undefined]);
     expect(boundaryOf(es)?.internal).toBeUndefined();
-    await session.close();
+    await session.end();
   });
 
   it("a message-level visibility hides ONE input while the response stays visible", async () => {
@@ -186,7 +186,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     expect(visOf(es, "user")).toEqual(["internal", undefined]);
     expect(visOf(es, "assistant")).toEqual([undefined]);
     expect(boundaryOf(es)?.internal).toBeUndefined();
-    await session.close();
+    await session.end();
   });
 
   it("a message never WIDENS out of an internal execution ('log' stays log)", async () => {
@@ -203,7 +203,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     const es = entriesOf(session);
     expect(visOf(es, "user")).toEqual(["internal", "log"]);
     expect(visOf(es, "assistant")).toEqual(["internal"]);
-    await session.close();
+    await session.end();
   });
 
   it("send({ internal }) stamps the whole execution — input + assistant + boundary", async () => {
@@ -215,7 +215,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     expect(visOf(es, "user")).toEqual(["internal"]); // input stamped (rail set before input append)
     expect(visOf(es, "assistant")).toEqual(["internal"]);
     expect(boundaryOf(es)?.internal).toBe(true);
-    await session.close();
+    await session.end();
   });
 
   it("createSession({ internal }) stamps every turn — send need NOT repeat it", async () => {
@@ -227,7 +227,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     expect(visOf(es, "user")).toEqual(["internal"]);
     expect(visOf(es, "assistant")).toEqual(["internal"]);
     expect(boundaryOf(es)?.internal).toBe(true);
-    await session.close();
+    await session.end();
   });
 
   it("an internal tool's result is stamped even in a NON-internal execution", async () => {
@@ -239,7 +239,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     // Execution is not internal → assistant stays visible; the internal tool's result is hidden.
     expect(visOf(es, "assistant")).toEqual([undefined]);
     expect(visOf(es, "tool")).toEqual(["internal"]);
-    await session.close();
+    await session.end();
   });
 
   it("an internal execution stamps tool results too (execution ORs in)", async () => {
@@ -248,7 +248,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
       await session.send({ messages: [{ role: "user", content: "go" }], internal: true })
     ).result;
     expect(visOf(entriesOf(session), "tool")).toEqual(["internal"]);
-    await session.close();
+    await session.end();
   });
 
   it("stamping does NOT drop — internal entries stay in the durable timeline (bus/journal whole)", async () => {
@@ -260,7 +260,7 @@ describe("internal visibility — the stamp spine (session side)", () => {
     // The model reads them from the persisted tier; they are present, just stamped.
     expect(es.filter((e) => e.kind === "message")).not.toHaveLength(0);
     expect(es.some((e) => e.kind === "message" && e.message.role === "assistant")).toBe(true);
-    await session.close();
+    await session.end();
   });
 
   // The branch verbs feed the SAME session rung as createSession({ internal }):

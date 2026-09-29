@@ -549,11 +549,11 @@ export interface SessionRebindParams extends WireRequestParams {
 
 export type SessionRebindResult = null;
 
-export interface SessionCloseParams extends WireRequestParams {
+export interface SessionEndParams extends WireRequestParams {
   readonly sessionId: string;
 }
 
-export type SessionCloseResult = null;
+export type SessionEndResult = null;
 
 // ============================================================================
 // session/respond_to_elicitation — client → server elicitation reply
@@ -955,7 +955,7 @@ declare global {
       "session/abort": { params: SessionAbortParams; result: SessionAbortResult };
       "session/model_info": { params: SessionModelInfoParams; result: SessionModelInfoResult };
       "session/rebind": { params: SessionRebindParams; result: SessionRebindResult };
-      "session/close": { params: SessionCloseParams; result: SessionCloseResult };
+      "session/end": { params: SessionEndParams; result: SessionEndResult };
       "session/respond_to_elicitation": {
         params: SessionRespondToElicitationParams;
         result: SessionRespondToElicitationResult;

@@ -500,9 +500,8 @@ function mapMcpTaskSupport(
  * The harness's elicit address is fixed at construction to the
  * session's elicit harness — no slot, no resolver callback, no race.
  *
- * `credentials` is the substrate credentials harness if installed
- * (via app-/gateway-level `withCredentials({ store })`); `undefined`
- * means OAuth providers fall back to in-memory. `keyOfField` is the
+ * `credentials` is the session's `credentials` namespace if an extension
+ * registered one; `undefined` means OAuth providers fall back to in-memory. `keyOfField` is the
  * resolved key strategy for this server — defaulted from
  * `defaultCredentialKey` or composed from the adopter's
  * `WithMCPOptions.credentialKey`.
@@ -775,11 +774,8 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
       const clientsById = new Map<string, McpClientHarness>();
       const harnesses: McpClientHarness[] = [];
 
-      // Pull the substrate credentials harness if one is installed at
-      // app or gateway level via `withCredentials({ store })`. Optional
-      // — OAuth providers fall back to in-memory persistence when
-      // absent (matches the bootstrap shape for adopters who haven't
-      // yet wired credentials).
+      // Absent unless an extension registered a `credentials` namespace;
+      // OAuth providers then fall back to in-memory persistence.
       const credentials = installer.getNamespace<CredentialsHarnessProtocol>("credentials");
 
       for (const config of options.servers) {

@@ -78,7 +78,7 @@ describe("createApp → task ctx.elicit", () => {
     // The live sugar, not the stub — the stub's probe reports `false`.
     expect(canDoForm).toBe(true);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -102,7 +102,7 @@ describe("createApp → task ctx.elicit", () => {
     // No orphaned ask was left in flight.
     expect((session.elicitation as ElicitationHarness).pendingCount()).toBe(0);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

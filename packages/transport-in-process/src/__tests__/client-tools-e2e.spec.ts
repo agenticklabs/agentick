@@ -369,7 +369,7 @@ describe("several sessions open on one client", () => {
       // Closing releases the handle, so a session reopened under the same id is
       // not served the closed one.
       const first = client.session("thread-a");
-      await first.close();
+      await first.end();
       expect(client.session("thread-a") === first).toBe(false);
     } finally {
       await cleanup();

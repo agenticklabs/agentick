@@ -121,7 +121,7 @@ describe("SessionHarness — CheckpointCapable fold", () => {
     await session.snapshot();
 
     expect(log).toEqual(["persist:first", "persist:second"]);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -138,7 +138,7 @@ describe("SessionHarness — CheckpointCapable fold", () => {
 
     bridge.persistError = undefined;
     await expect(session.snapshot()).resolves.toBeUndefined();
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -152,7 +152,7 @@ describe("SessionHarness — CheckpointCapable fold", () => {
     bridge.hydrateError = new Error("load failed");
 
     await expect(session.restore()).rejects.toThrow(/load failed/);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -176,7 +176,7 @@ describe("SessionHarness — CheckpointCapable fold", () => {
     ).result;
     await expect(session.restore()).resolves.toBeUndefined();
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -194,7 +194,7 @@ describe("SessionHarness — CheckpointCapable fold", () => {
 
     expect(bridge.persisted[0]?.sessionId).toBe("cp-ctx");
     expect(bridge.persisted[0]?.tick).toBeGreaterThan(0);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

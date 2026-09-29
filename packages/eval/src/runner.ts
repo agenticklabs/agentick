@@ -124,7 +124,7 @@ export async function runEval<O, P>(
         }
         return result.response;
       } finally {
-        await session.close();
+        await session.end();
       }
     },
     completed() {

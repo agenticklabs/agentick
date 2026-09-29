@@ -36,7 +36,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await session.code!.execute({ source: `return 6 * 7;` });
     expect(result).toMatchObject({ outcome: "returned", value: 42 });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -54,7 +54,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await session.code!.execute({ source: `return "after caps";` });
     expect(result).toMatchObject({ outcome: "returned", value: "after caps" });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -66,7 +66,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await session.code!.execute({ source: `return "zero config";` });
     expect(result).toMatchObject({ outcome: "returned", value: "zero config" });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -82,7 +82,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await session.code!.execute({ source: `return await tools.whoami({});` });
     expect(result).toMatchObject({ outcome: "returned", value: "acme" });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -105,7 +105,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     expect(result.outcome).toBe("returned");
     if (result.outcome === "returned") expect(result.value).toEqual({ echoed: { q: "hi" } });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -132,7 +132,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await session.code!.execute({ source: fakeCodeSource.returns("bound late") });
     expect(result).toMatchObject({ outcome: "returned", value: "bound late" });
 
-    await session.close();
+    await session.end();
     await app.close();
     await closeHarness();
   });
@@ -147,7 +147,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
 
     const app = await createApp(React.createElement(Agent), { code: harness });
     const first = await app.createSession({ sessionId: "s-adopted-1" });
-    await first.close();
+    await first.end();
 
     expect(disposed).not.toHaveBeenCalled();
     // Still usable by the next session, which is the whole point of sharing it.
@@ -155,7 +155,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     const result = await second.code!.execute({ source: fakeCodeSource.returns("still alive") });
     expect(result).toMatchObject({ outcome: "returned", value: "still alive" });
 
-    await second.close();
+    await second.end();
     await app.close();
     expect(disposed).not.toHaveBeenCalled();
 
@@ -170,7 +170,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
 
     expect(session.code).toBeUndefined();
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -212,7 +212,7 @@ describe("createApp({ code }) — the adopter entry point", () => {
     await session.tools.dispatch("probe_code", {});
     expect(seen).toMatchObject({ outcome: "returned", value: "from ctx" });
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });

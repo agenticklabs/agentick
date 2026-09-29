@@ -120,7 +120,7 @@ async function mkSession(scripts: readonly LanguageModelExecutionResult[]): Prom
     executor,
     ran,
     dispose: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

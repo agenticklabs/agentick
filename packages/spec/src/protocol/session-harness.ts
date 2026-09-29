@@ -915,7 +915,7 @@ export type TickFailurePolicy =
  * | --- | --- | --- | --- | --- |
  * | `abort()` | this session's current execution | no | keep running | untouched |
  * | `abort({ cascade: true })` | ⤷ plus every live descendant's | no | keep running | untouched |
- * | `close()` | this session's current execution | this session + its spawned children | ABANDONED | survives as history |
+ * | `end()` | this session's current execution | this session + its spawned children | ABANDONED | survives as history |
  * | `destroySession()` | the whole live subtree's | the whole live subtree | CANCELLED | DELETED |
  *
  * The two abort rungs are the only reversible ones: the session stays open,
@@ -1010,7 +1010,7 @@ export interface SessionHarnessProtocol<P = unknown> {
    * Idempotent and quiet: aborting an idle session is a no-op, and an
    * execution that finishes naturally while the abort is in flight is a
    * success. It cancels ONE execution — it does not refuse future sends (that
-   * is `close()`, or the construction-bound signal).
+   * is `end()`, or the construction-bound signal).
    *
    * `{ cascade: true }` widens the SCOPE to the live spawn subtree — see
    * {@link SessionAbortOptions.cascade} and the cancellation ladder there.
@@ -1087,7 +1087,7 @@ export interface SessionHarnessProtocol<P = unknown> {
   restore(): Promise<void>;
 
   /**
-   * Shut down. Future commands fail with `SessionClosedError`. Idempotent.
+   * End the session. Future commands fail with `SessionClosedError`. Idempotent.
    *
    * Runs as the `session:close` command, symmetric with
    * `app:close-app` and `gateway:close` — so `onBeforeSessionClose` can hold
@@ -1102,7 +1102,7 @@ export interface SessionHarnessProtocol<P = unknown> {
    * durable record survives). It is provenance for the audit record only;
    * teardown is identical either way.
    */
-  close(opts?: SessionCloseInput): Promise<void>;
+  end(opts?: SessionCloseInput): Promise<void>;
 
   /**
    * `StateApplicator` surface — consumed by the loop executor's
@@ -1554,7 +1554,7 @@ export interface SpawnContext<P = unknown> {
    * Tear down a spawned child (SP6). Invoked by the parent when the parent
    * itself closes or its construction signal aborts — the child is a
    * parent-owned resource with no independent lifecycle, so it is disposed
-   * (removed from the live registry + `session.close()`) rather than left
+   * (removed from the live registry + `session.end()`) rather than left
    * to leak. Idempotent; unknown / already-disposed ids are a no-op.
    */
   disposeChildSession(sessionId: string): Promise<void>;

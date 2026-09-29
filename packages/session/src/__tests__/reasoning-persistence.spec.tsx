@@ -178,7 +178,7 @@ describe("reasoning content survives the fold onto the timeline", () => {
     // alongside whose it is.
     expect(reasoning.providerMetadata).toEqual({ anthropic: { signature: "sig-abc" } });
 
-    await session.close();
+    await session.end();
   });
 
   it("preserves block ORDER across an interleaved reasoning / tool_use / text turn", async () => {
@@ -202,7 +202,7 @@ describe("reasoning content survives the fold onto the timeline", () => {
       "text",
     ]);
 
-    await session.close();
+    await session.end();
   });
 
   it("keeps a REDACTED reasoning block whole, opaque provider payload included", async () => {
@@ -227,7 +227,7 @@ describe("reasoning content survives the fold onto the timeline", () => {
     // that is exactly why a fold could drop it without any test noticing.
     expect(reasoning.providerMetadata).toEqual({ anthropic: { redactedData: "opaque-blob" } });
 
-    await session.close();
+    await session.end();
   });
 
   it("survives checkpoint → resume — reasoning that vanishes on reload is not persisted", async () => {
@@ -252,7 +252,7 @@ describe("reasoning content survives the fold onto the timeline", () => {
     );
     await send(session);
     await session.snapshot();
-    await session.close();
+    await session.end();
 
     const { session: restored } = await mkSession(scriptedLoop([]), new InMemorySessionStore(), {
       store: timelineStore,
@@ -266,6 +266,6 @@ describe("reasoning content survives the fold onto the timeline", () => {
     expect(reasoning.text).toBe("thinking out loud");
     expect(reasoning.providerMetadata).toEqual({ anthropic: { signature: "sig-xyz" } });
 
-    await restored.close();
+    await restored.end();
   });
 });

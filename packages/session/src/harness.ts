@@ -2230,7 +2230,7 @@ export class SessionHarness<P = unknown>
    * around it — page-out and hangup are the same teardown, told apart in the
    * record by their provenance, not by taking different code paths.
    */
-  async close(opts?: SessionCloseInput): Promise<void> {
+  async end(opts?: SessionCloseInput): Promise<void> {
     const reason = opts?.reason ?? "closed";
     await runHarnessProtocol(
       this.sessionOp("close", { reason }, () => Effect.promise(() => this.closeBody(reason))),
@@ -2842,7 +2842,7 @@ export class SessionHarness<P = unknown>
   /**
    * Dispose every child this session spawned, routing through the
    * app's `SpawnContext.disposeChildSession` (registry removal +
-   * `session.close()`) so nothing leaks. Best-effort and idempotent: the set
+   * `session.end()`) so nothing leaks. Best-effort and idempotent: the set
    * is drained first (so a re-entrant close is a no-op), unknown ids are a
    * no-op on the app side, and a failure disposing one child does not block
    * the rest. Children dispose their OWN children transitively, so the whole

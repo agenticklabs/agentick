@@ -112,7 +112,7 @@ describe("withMCP — resource surfacing e2e", () => {
     const tContents = await session.resources.read("mcp://docs/file://readme.md");
     expect(tContents[0]).toMatchObject({ text: "remote:file://readme.md" });
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -139,7 +139,7 @@ describe("withMCP — resource surfacing e2e", () => {
       resource: { uri: "config://app", text: "remote:config://app" },
     });
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -172,7 +172,7 @@ describe("withMCP — resource surfacing e2e", () => {
     // The old surfaced binding was torn down on re-surface.
     expect(session.resources.has("mcp://docs/config://app")).toBe(false);
 
-    await session.close();
+    await session.end();
     await app.closeApp();
     await server.close();
   });
@@ -194,7 +194,7 @@ describe("withMCP — resource surfacing e2e", () => {
     await waitFor(async () => resources.has(aliased), { timeoutMs: 1000, pollMs: 20 });
     expect(resources.has(aliased)).toBe(true);
 
-    await session.close();
+    await session.end();
     // withMCP's onClose cascade unregistered the surfaced binding.
     expect(resources.has(aliased)).toBe(false);
 

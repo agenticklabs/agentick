@@ -129,7 +129,7 @@ describe("sessionStatusView — the fold", () => {
 });
 
 describe("session.status on the handle", () => {
-  it("opens nothing until read, memoizes, and is closed by session.close()", async () => {
+  it("opens nothing until read, memoizes, and is closed by session.end()", async () => {
     const stream = pushStream();
     const { client, opened } = fakeClient(stream);
     const session = makeSessionHandle(client, "s1");
@@ -144,7 +144,7 @@ describe("session.status on the handle", () => {
     stream.emit({ sessionId: "s1", status: "running", executionId: "exec:1" });
     await waitFor(() => session.status.get() === "running");
 
-    await session.close();
+    await session.end();
     expect(stream.isClosed).toBe(true);
   });
 
@@ -153,7 +153,7 @@ describe("session.status on the handle", () => {
     const { client, opened } = fakeClient(stream);
     const session = makeSessionHandle(client, "s1");
 
-    await session.close();
+    await session.end();
     expect(opened.count).toBe(0);
   });
 });

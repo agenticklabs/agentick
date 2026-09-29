@@ -315,7 +315,7 @@ describe("session teardown runs as session:command:close", () => {
     const { app, events } = await rig();
     const s = await app.createSession({ sessionId: "s-close" });
 
-    await s.close();
+    await s.end();
     await settle();
 
     const ops = opsNamed(events, CLOSE_OP).filter((e) => e.scope.sessionId === "s-close");
@@ -331,7 +331,7 @@ describe("session teardown runs as session:command:close", () => {
     const { app, journal } = await rig();
     const s = await app.createSession({ sessionId: "s-busonly" });
 
-    await s.close();
+    await s.end();
     await settle();
 
     // The policy override the SessionHarness constructor has always declared
@@ -350,7 +350,7 @@ describe("session teardown runs as session:command:close", () => {
       ctx.op === "SessionClose" ? { kind: "veto", reason: "draining" } : undefined,
     );
 
-    await expect(s.close()).rejects.toBeTruthy();
+    await expect(s.end()).rejects.toBeTruthy();
     await settle();
 
     expect(terminalOf(events, CLOSE_OP)?.outcome).toBe("vetoed");

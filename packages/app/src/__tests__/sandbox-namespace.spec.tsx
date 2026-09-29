@@ -66,7 +66,7 @@ describe("createApp({ sandbox }) — the adopter entry point", () => {
     const result = await primary!.exec({ command: "echo composed" });
     expect(result.stdout.trim()).toBe("composed");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -109,7 +109,7 @@ describe("createApp({ sandbox }) — the adopter entry point", () => {
     await session.tools.dispatch("probe_sandbox", {});
     expect(seenWorkspace).toBe(bridgeOf(session)!.get("primary")!.workspacePath);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -119,7 +119,7 @@ describe("createApp({ sandbox }) — the adopter entry point", () => {
 
     expect(bridgeOf(session)?.list()).toEqual([]);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 });
@@ -305,7 +305,7 @@ describe("sandbox ids across config and tree", () => {
         .map((s) => s.id)
         .sort(),
     ).toEqual(["primary", "scratch"]);
-    await session.close();
+    await session.end();
     expect(bridgeOf(session)!.list()).toEqual([]);
     await app.close();
   });

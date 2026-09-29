@@ -12,7 +12,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { waitFor } from "@agentick/utils/testing";
 import { defineCredentialProvider, EPHEMERAL_NAMESPACE } from "@agentick/credentials";
-import { UnknownCredentialNamespace } from "@agentick/credentials";
+import { DuplicateCredentialNamespace, UnknownCredentialNamespace } from "@agentick/credentials";
 import { reactCompiler } from "@agentick/compiler-react";
 import { createGateway } from "../index.js";
 
@@ -96,5 +96,32 @@ describe("the credentials slot", () => {
     } finally {
       await app.close();
     }
+  });
+
+  it("a hosted app claiming a gateway namespace fails construction with the typed error", async () => {
+    const gateway = await createGateway({ credentials: [provider("acme", "gw-token")] });
+    await gateway.listen();
+    try {
+      await expect(
+        gateway.createApp(React.createElement(Agent), {
+          appId: "a1",
+          compiler: reactCompiler(),
+          credentials: [provider("app-ns", "app-token"), provider("acme", "app-token")],
+        }),
+      ).rejects.toBeInstanceOf(DuplicateCredentialNamespace);
+      expect(gateway.credentials.namespaces).not.toContain("app-ns");
+      expect(await gateway.credentials.get("acme", "k")).toBe("gw-token");
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("a standalone app listing one namespace twice fails construction with the typed error", async () => {
+    const { createApp } = await import("@agentick/app/react");
+    await expect(
+      createApp(React.createElement(Agent), {
+        credentials: [provider("local", "a"), provider("local", "b")],
+      }),
+    ).rejects.toBeInstanceOf(DuplicateCredentialNamespace);
   });
 });

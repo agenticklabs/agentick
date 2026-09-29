@@ -59,7 +59,7 @@ export interface RuntimeLiveSessionHandle extends LiveSessionHandle {
    * Release this handle's CLIENT resources — media uplink/downlink, the
    * transcript/state channel views, every listener — without telling the server
    * anything. The local half of `stop()`, for when the far side is going away on
-   * its own: `session.close()` calls it on every open stream, where issuing
+   * its own: `session.end()` calls it on every open stream, where issuing
    * `live/stop` into a session that is closing would be noise. Reach for `stop()`
    * (graceful) or `abort()` (hard) to end a stream the server still owns.
    * Idempotent.

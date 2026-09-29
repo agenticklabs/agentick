@@ -119,7 +119,7 @@ describe("SessionHarness — open-or-rehydrate (ADR 49 A2.2)", () => {
     await session.mountReady;
 
     expect(persistedOf(session).map(idOf)).toEqual(["m1", "m2"]);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -127,7 +127,7 @@ describe("SessionHarness — open-or-rehydrate (ADR 49 A2.2)", () => {
     const { session, tools } = await mkSession({ sessionId: "s-fresh" });
     await session.mountReady;
     expect(persistedOf(session)).toEqual([]);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -151,7 +151,7 @@ describe("SessionHarness — flush barrier at execution end (ADR 49 A2.2)", () =
     // by the adopter, no settle window.
     const persisted = await store.read("s-flush:timeline", stubStoreCtx());
     expect(persisted.length).toBeGreaterThanOrEqual(2);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 

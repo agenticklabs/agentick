@@ -322,7 +322,7 @@ describe("withMCP — taskSupport:'required' end-to-end", () => {
     teardown.push(() => app.closeApp());
 
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     const blocks = (await session.tools.dispatch("tasksvr__slow_task", { label: "x" })) as Array<{
       type: string;
@@ -356,7 +356,7 @@ describe("withMCP — taskSupport:'required' end-to-end", () => {
     teardown.push(() => app.closeApp());
 
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     const refBlocks = await session.tools.dispatch(
       "tasksvr__slow_task",
@@ -400,7 +400,7 @@ describe("withMCP — taskSupport:'required' end-to-end", () => {
     teardown.push(() => app.closeApp());
 
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     // Kick off the dispatch — it'll block since autoComplete=false.
     // Pre-drain the rejection so vitest doesn't flag it.
@@ -457,7 +457,7 @@ describe("withMCP — taskSupport:'required' end-to-end", () => {
     teardown.push(() => app.closeApp());
 
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     // Track local progress events on the TasksHarness's bus.
     const localProgress: Array<{ progress: number; total?: number; message?: string }> = [];
@@ -527,7 +527,7 @@ describe("withMCP — taskSupport:'optional' / 'supported' per-call opt-in", () 
     });
     teardown.push(() => app.closeApp());
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     // No `task` override — host-side default is "auto", which for a
     // `supported` tool means the handler stays inline (#174 default).
@@ -568,7 +568,7 @@ describe("withMCP — taskSupport:'optional' / 'supported' per-call opt-in", () 
     });
     teardown.push(() => app.closeApp());
     const session = await app.createSession();
-    teardown.push(() => session.close());
+    teardown.push(() => session.end());
 
     const refBlocks = await session.tools.dispatch(
       "opt2__slow_task",

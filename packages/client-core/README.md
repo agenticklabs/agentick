@@ -290,7 +290,7 @@ no-await door per side.
 
 The subscription **opens with the current status**, so there is no window between
 reading a seed and starting to listen in which a transition could be missed. It is
-built on first access and closed by `session.close()`.
+built on first access and closed by `session.end()`.
 
 For a thread LIST, don't open one per row. Every `listSessions` row already carries
 `status`; subscribe once at gateway (or app) scope and fold the frames, which arrive
@@ -1203,7 +1203,7 @@ transport changes the `createClient` call and nothing else.
   existing caller's request body is unchanged. What it MEANS is pinned end-to-end
   in [@agentick/transport-in-process](../transport-in-process)'s
   `progress-fan-in-e2e.spec.ts`.
-- `src/__tests__/session-close-teardown.spec.ts` — `session.close()` releasing every
+- `src/__tests__/session-close-teardown.spec.ts` — `session.end()` releasing every
   sub-handle it BUILT (and never materializing one it did not) before the RPC, a
   throwing `close()` neither stopping its siblings nor suppressing the RPC, and the
   one-handle-per-session rule: `close()` and `app`/`gateway` `destroySession` each

@@ -216,3 +216,33 @@ describe("host-door operations export spans on the app's tracer", () => {
     await app.closeApp();
   });
 });
+
+describe("resource attributes", () => {
+  it("OTEL_RESOURCE_ATTRIBUTES and sink attributes land on the Resource, not on spans", async () => {
+    const saved = process.env.OTEL_RESOURCE_ATTRIBUTES;
+    process.env.OTEL_RESOURCE_ATTRIBUTES = "deployment.environment=staging";
+    try {
+      const spy = spyTelemetrySink();
+      const app = await createApp(React.createElement(Timeline), {
+        model: scriptedAdapter(["done"]),
+        telemetry: createTelemetry(
+          { attributes: { "deploy.region": "us-east" } },
+          { ...spy, attributes: { "sink.name": "spy" } },
+        ),
+      });
+      const session = await app.createSession({ sessionId: "resource" });
+      await session.state.set("k", 1);
+
+      const span = spy.spans.find((s) => s.name === "state:command:set");
+      expect(span?.resource?.get("deployment.environment")).toBe("staging");
+      expect(span?.resource?.get("sink.name")).toBe("spy");
+      expect(span?.attributes.has("deployment.environment")).toBe(false);
+      expect(span?.attributes.has("sink.name")).toBe(false);
+      expect(span?.attributes.get("deploy.region")).toBe("us-east");
+      await app.closeApp();
+    } finally {
+      if (saved === undefined) delete process.env.OTEL_RESOURCE_ATTRIBUTES;
+      else process.env.OTEL_RESOURCE_ATTRIBUTES = saved;
+    }
+  });
+});

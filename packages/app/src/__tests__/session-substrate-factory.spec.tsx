@@ -252,7 +252,7 @@ describe("createSession substrate slots — factory at session level", () => {
     await app.closeApp();
   });
 
-  it("factory-registered onClose fires when session.close() runs", async () => {
+  it("factory-registered onClose fires when session.end() runs", async () => {
     const app = await createApp(React.createElement(MinimalAgent), {
       modelExecutor: mkExecutor(),
       target: mkTarget(),
@@ -269,14 +269,14 @@ describe("createSession substrate slots — factory at session level", () => {
       },
     });
     expect(tenantBusClosed).toBe(false);
-    await session.close();
+    await session.end();
     expect(tenantBusClosed).toBe(true);
     await app.closeApp();
   });
 });
 
 describe("createSession close-op semantics (ADR 31 Option G)", () => {
-  it("session.close() runs cleanly even when a factory closes the per-session journal", async () => {
+  it("session.end() runs cleanly even when a factory closes the per-session journal", async () => {
     const app = await createApp(React.createElement(MinimalAgent), {
       modelExecutor: mkExecutor(),
       target: mkTarget(),
@@ -291,7 +291,7 @@ describe("createSession close-op semantics (ADR 31 Option G)", () => {
     });
 
     // No throw — close runs cleanly.
-    await session.close();
+    await session.end();
 
     // The per-session journal is shut down.
     const sessionJournal = (session as unknown as { journal: { closed: boolean } }).journal;

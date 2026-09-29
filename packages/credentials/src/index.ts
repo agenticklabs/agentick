@@ -30,8 +30,9 @@
  * - **Server-resident always.** Credentials never cross the wire. A client
  *   surface exposes verbs (`reauthenticate()`, `disconnect()`) and status, never
  *   tokens.
- * - **Never on a tool handler's `ctx`.** The slot lives on `HookBridges`, so
- *   host and tree code reach it and tools do not. The actor choosing which tool
+ * - **Never on a tool handler's `ctx`.** It lives on the app and gateway
+ *   (`app.credentials`, `gateway.credentials`), so host code reaches it and
+ *   tools do not. The actor choosing which tool
  *   to call is a model following untrusted input; a `ctx.credentials` would be a
  *   credential-exfiltration verb. Host code binds ports that hold authority, and
  *   tools call those ports.
@@ -43,8 +44,7 @@
  *   the journal.
  */
 
-// Side-effect import — registers the `credentials` slot on `HookBridges` via
-// module augmentation. Per ADR 27, every harness package owns its own slot.
+// Side-effect import: the credential dimensions on `EventScopeExtensions`.
 import "./augment.js";
 
 export type { CredentialProvider, CredentialProviderSpec } from "./provider.js";

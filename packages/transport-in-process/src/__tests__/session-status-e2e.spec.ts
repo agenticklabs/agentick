@@ -115,7 +115,7 @@ describe("a client attaching MID-EXECUTION learns the session is running", () =>
     await waitFor(() => handle.status.get() === "idle", { description: "the turn to end" });
     expect(seen.map((f) => f.status)).toEqual(["running", "idle"]);
 
-    await handle.close();
+    await handle.end();
     await cleanup();
   });
 

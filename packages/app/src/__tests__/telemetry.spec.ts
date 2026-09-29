@@ -243,7 +243,7 @@ describe("App telemetry rung 1 — the enrichment switch", () => {
     expect(tick).toBeDefined();
     expect(tick!.attributes.get("agentick.tick.index")).toBe(1);
 
-    await session.close();
+    await session.end();
     await app.closeApp();
   });
 
@@ -271,7 +271,7 @@ describe("App telemetry rung 1 — the enrichment switch", () => {
     expect(gen!.attributes.get("agentick.function.id")).toBe("custom-fn");
     expect(gen!.attributes.get("agentick.metadata.requestId")).toBe("r-9");
 
-    await session.close();
+    await session.end();
     await app.closeApp();
   });
 

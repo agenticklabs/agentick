@@ -77,7 +77,7 @@ Your own code, no JSX: the imperative side of an app. Every page runs its code a
 
 | Page                       | Content                                                                                                                                                                                 | Status  |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Apps and sessions          | `createApp`, `app.createSession({ sessionId })`, reopening by id, `session.close()`.                                                                                                    | Shipped |
+| Apps and sessions          | `createApp`, `app.createSession({ sessionId })`, reopening by id, `session.end()`.                                                                                                      | Shipped |
 | Sending and streaming      | `session.send`, `handle.result`, `handle.events()` for `content-delta`, `handle.abort()`.                                                                                               | Shipped |
 | Writing to the timeline    | `session.timeline.append(...)`; the appended entry reaches the model on the next send.                                                                                                  | Shipped |
 | The session's layers       | `session.knobs`, `session.tools.dispatch` (needs `"dispatch"` exposure; tree tools mount on first send), `resources`, `skills.run`, `prompts.invoke`, `model.setModel`, `tasks.submit`. | Shipped |

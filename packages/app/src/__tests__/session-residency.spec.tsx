@@ -299,7 +299,7 @@ describe("resumeSession brings an evicted session back", () => {
     const { app } = await mkApp("residency-corpse");
 
     const dead = await app.createSession({ sessionId: "gone" });
-    await dead.close();
+    await dead.end();
     await app.createSession({ sessionId: "live" }); // the sweep collects `gone`
 
     expect(app.getSession("gone")).toBeUndefined();
@@ -342,14 +342,14 @@ describe("closeSession leaves nothing behind", () => {
   });
 
   it("recovers from a session closed BEHIND the app's back", async () => {
-    // POSITIVE CONTROL for the registry leak: `session.close()` ends the
+    // POSITIVE CONTROL for the registry leak: `session.end()` ends the
     // session without telling the app, which used to leave the entry in place —
     // `createSession` with that id then handed back the closed harness, whose
     // every verb throws. The reopen must produce a live replacement instead.
     const { app } = await mkApp("residency-direct-close");
 
     const dead = await app.createSession({ sessionId: "direct" });
-    await dead.close();
+    await dead.end();
     expect(dead.status).toBe("closed");
 
     const fresh = await app.createSession({ sessionId: "direct" });

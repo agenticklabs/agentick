@@ -134,7 +134,7 @@ describe("SessionHarness — dispatch (host-side tool invocation)", () => {
     const { session, tools } = await mkSession({ tools: [calcTool] });
     const content = await session.tools.dispatch("calc", { a: 1, b: 2 });
     expect(content[0]).toMatchObject(blocks.text("42"));
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -149,7 +149,7 @@ describe("SessionHarness — dispatch (host-side tool invocation)", () => {
     expect(handle?.name).toBe("calc");
     const viaHandle = await handle!.dispatch({ a: 1, b: 2 });
     expect(viaHandle[0]).toMatchObject(blocks.text("42"));
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -168,7 +168,7 @@ describe("SessionHarness — dispatch (host-side tool invocation)", () => {
     await expect(session.tools.dispatch("model-only", {})).rejects.toMatchObject({
       _tag: "ToolPermissionError",
     });
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -195,7 +195,7 @@ describe("SessionHarness — timeline handle (top-level)", () => {
     if (boundaries[0]!.kind === "boundary") {
       expect(boundaries[0]!.boundary.outcome).toBe("succeeded");
     }
-    await session.close();
+    await session.end();
   });
 
   it("append writes an entry directly to log + projection", async () => {
@@ -213,7 +213,7 @@ describe("SessionHarness — timeline handle (top-level)", () => {
           e.message.content.some((b) => b.type === "text" && b.text === "manual entry"),
       );
     expect(found).toBeDefined();
-    await session.close();
+    await session.end();
   });
 
   it("subscribe fires on append", async () => {
@@ -228,7 +228,7 @@ describe("SessionHarness — timeline handle (top-level)", () => {
     });
     expect(notifications).toBeGreaterThanOrEqual(1);
     unsub();
-    await session.close();
+    await session.end();
   });
 });
 
@@ -245,7 +245,7 @@ describe("SessionHarness — channel.request / onRequest (RPC)", () => {
     const result = await ch.request<{ q: string }, { a: string }>({ q: "hi" });
     expect(result).toEqual({ a: "pong:hi" });
     unsub();
-    await session.close();
+    await session.end();
   });
 
   it("subscribe does NOT see request envelopes (clean split)", async () => {
@@ -268,7 +268,7 @@ describe("SessionHarness — channel.request / onRequest (RPC)", () => {
     expect(subscribed).toEqual([{ msg: "hello" }]); // only the publish
     unsubA();
     unsubB();
-    await session.close();
+    await session.end();
   });
 
   it("times out when no responder is attached", async () => {
@@ -277,7 +277,7 @@ describe("SessionHarness — channel.request / onRequest (RPC)", () => {
     await expect(
       ch.request<{ x: number }, unknown>({ x: 1 }, { timeoutMs: 50 }),
     ).rejects.toMatchObject({ _tag: "RequestTimeoutError" });
-    await session.close();
+    await session.end();
   });
 });
 
@@ -297,7 +297,7 @@ describe("SessionHarness — channel handle", () => {
 
     expect(received).toEqual([{ pct: 25 }, { pct: 75 }]);
     unsub();
-    await session.close();
+    await session.end();
   });
 
   it("two handles to the same channel name see each other's publishes", async () => {
@@ -314,7 +314,7 @@ describe("SessionHarness — channel handle", () => {
 
     expect(onA).toEqual(["from-b"]);
     unsub();
-    await session.close();
+    await session.end();
   });
 });
 
@@ -333,7 +333,7 @@ describe("SessionHarness — knob handle", () => {
     expect(k.get()).toBe(0.7);
     expect(pings).toBeGreaterThan(0);
     unsub();
-    await session.close();
+    await session.end();
   });
 
   it("set rejects the caller when the write is vetoed", async () => {
@@ -344,7 +344,7 @@ describe("SessionHarness — knob handle", () => {
 
     await expect(session.knob<number>("temperature").set(0.7)).rejects.toThrow(/vetoed/);
     expect(session.knob("temperature").get()).toBe(undefined);
-    await session.close();
+    await session.end();
   });
 });
 
@@ -352,7 +352,7 @@ describe("SessionHarness — spawn", () => {
   it("throws when no spawnContext is wired", async () => {
     const { session } = await mkSession();
     await expect(session.spawn({ agent: null })).rejects.toBeInstanceOf(ExecutionFailed);
-    await session.close();
+    await session.end();
   });
 
   it("returns the child session when no send is supplied", async () => {
@@ -404,7 +404,7 @@ describe("SessionHarness — spawn", () => {
     expect(receivedInput?.metadata).toEqual({ tag: "spawned" });
     // The returned value is the child session (no auto-send).
     expect(child).toBeDefined();
-    await session.close();
+    await session.end();
   });
 
   it("defaults the child agent to the parent's OWN root when SpawnInput.agent is omitted (C2)", async () => {
@@ -427,7 +427,7 @@ describe("SessionHarness — spawn", () => {
     await session.spawn({ sessionId: "child-default" });
 
     expect(receivedInput?.agent).toBe(parentRoot);
-    await session.close();
+    await session.end();
   });
 });
 
@@ -509,7 +509,7 @@ describe("SessionHarness — tool-dispatch StreamEvent projection", () => {
       summary: "Building the Q3 report",
     });
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -657,7 +657,7 @@ describe("SessionHarness — spawn boundary events (parent stream)", () => {
     expect(end).toBeDefined();
     expect(end).toMatchObject({ spawnSessionId: "child-1", isError: false });
 
-    await session.close();
+    await session.end();
   });
 
   it("emits nothing for the UNBOUND spawn form — no child execution to bound", async () => {
@@ -687,7 +687,7 @@ describe("SessionHarness — spawn boundary events (parent stream)", () => {
     expect(events.some((e) => e.type === "spawn-start")).toBe(false);
     expect(events.some((e) => e.type === "spawn-end")).toBe(false);
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -785,7 +785,7 @@ describe("steering — send() during a running execution (ADR 53)", () => {
     // Exactly one turn: one boundary record, outcome succeeded.
     const boundaries = session.timeline.read().entries.filter((e) => e.kind === "boundary");
     expect(boundaries).toHaveLength(1);
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });
@@ -802,7 +802,7 @@ describe("send concurrency guards (review findings on ADR 53 join)", () => {
     // Exactly one turn ran: one boundary record.
     const boundaries = session.timeline.read().entries.filter((e) => e.kind === "boundary");
     expect(boundaries).toHaveLength(1);
-    await session.close();
+    await session.end();
   });
 
   it("a send after the loop settles runs FRESH — never joins a dead handle", async () => {
@@ -816,7 +816,7 @@ describe("send concurrency guards (review findings on ADR 53 join)", () => {
     expect(boundaries).toHaveLength(2);
     // Nothing trails — both inputs were processed by a live execution.
     expect(session.timeline.trailingInput()).toEqual([]);
-    await session.close();
+    await session.end();
   });
 
   it("provenance + generation usage are stamped on execution-produced entries", async () => {
@@ -836,7 +836,7 @@ describe("send concurrency guards (review findings on ADR 53 join)", () => {
     expect(meta.executionId).toMatch(/^exec:/);
     expect(meta.tickId).toBeTruthy();
     expect(meta.usage?.totalTokens).toBe(2);
-    await session.close();
+    await session.end();
   });
 });
 
@@ -978,7 +978,7 @@ describe("onBusy: steer vs queue", () => {
     expect(firstAnswerIdx).toBeGreaterThanOrEqual(0);
     expect(steerIdx).toBeGreaterThan(firstAnswerIdx);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -992,7 +992,7 @@ describe("onBusy: steer vs queue", () => {
     expect(result.response).toBe("ok"); // the session-default replyExec("ok")
     expect(boundaryCount(session)).toBe(1);
     expect(userTextsOf(session)).toContain("hello there");
-    await session.close();
+    await session.end();
   });
 
   it("queue waits for full settlement, then runs a FRESH execution (never joins)", async () => {
@@ -1034,7 +1034,7 @@ describe("onBusy: steer vs queue", () => {
     expect(boundaryCount(session)).toBe(2);
     expect(userTextsOf(session)).toEqual(expect.arrayContaining(["A-ASK", "B-QUEUE"]));
 
-    await session.close();
+    await session.end();
   });
 
   it("aborting an execution with an UNDRAINED steer DROPS the steer (no resurrection)", async () => {
@@ -1072,7 +1072,7 @@ describe("onBusy: steer vs queue", () => {
     // Only the one (canceled) turn — no fresh execution spawned.
     expect(boundaryCount(session)).toBe(1);
 
-    await session.close();
+    await session.end();
   });
 });
 
@@ -1109,7 +1109,7 @@ describe("SessionHarness — cancellation parity", () => {
     expect(result.stopReason).toBe("aborted");
     expect(result.response).toBe("");
 
-    await session.close();
+    await session.end();
   });
 
   it("a pre-aborted send `signal` RESOLVES with stopReason 'aborted' and 0 ticks", async () => {
@@ -1126,7 +1126,7 @@ describe("SessionHarness — cancellation parity", () => {
     expect(result.ticks).toBe(0); // no model call happened
     expect(result.response).toBe("");
 
-    await session.close();
+    await session.end();
   });
 });
 

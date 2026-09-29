@@ -51,7 +51,7 @@ describe("GatewayHarness — framework wire extensions", () => {
     expect(registry.resolve("session/send")?.extension).toBe(sessionWireExtension);
     expect(registry.resolve("session/dispatch")?.extension).toBe(sessionWireExtension);
     expect(registry.resolve("session/abort")?.extension).toBe(sessionWireExtension);
-    expect(registry.resolve("session/close")?.extension).toBe(sessionWireExtension);
+    expect(registry.resolve("session/end")?.extension).toBe(sessionWireExtension);
     expect(registry.resolve("session/respond_to_elicitation")?.extension).toBe(
       sessionWireExtension,
     );

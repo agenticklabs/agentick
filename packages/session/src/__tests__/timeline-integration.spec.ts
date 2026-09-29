@@ -59,7 +59,7 @@ describe("SessionHarness + timeline — send", () => {
       (e) => e.kind === "message" && e.message.role === "user",
     );
     expect(userMessages.length).toBeGreaterThanOrEqual(2);
-    await session.close();
+    await session.end();
   });
 
   it("appends an assistant message after the loop's applyExecutorResult", async () => {
@@ -71,7 +71,7 @@ describe("SessionHarness + timeline — send", () => {
       (e) => e.kind === "message" && e.message.role === "assistant",
     );
     expect(assistant).toBeDefined();
-    await session.close();
+    await session.end();
   });
 });
 
@@ -90,7 +90,7 @@ describe("SessionHarness + timeline — state applicators", () => {
         e.message.content.some((b) => b.type === "text" && b.text === "marker"),
     );
     expect(marker).toBeDefined();
-    await session.close();
+    await session.end();
   });
 
   it("applyExecutorResult appends an assistant message carrying the output", async () => {
@@ -112,7 +112,7 @@ describe("SessionHarness + timeline — state applicators", () => {
         e.message.content.some((b) => b.type === "text" && b.text === "from-applicator"),
     );
     expect(found).toBeDefined();
-    await session.close();
+    await session.end();
   });
 
   it("applyToolResults appends one tool message per result", async () => {
@@ -142,6 +142,6 @@ describe("SessionHarness + timeline — state applicators", () => {
       (e) => e.kind === "message" && e.message.role === "tool",
     );
     expect(toolMessages.length).toBeGreaterThanOrEqual(2);
-    await session.close();
+    await session.end();
   });
 });

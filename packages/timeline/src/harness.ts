@@ -793,7 +793,7 @@ export class TimelineHarness
   /**
    * Await the write-behind pump — every appended entry is durable in the
    * store on resolution (the flush barrier). The loop executor awaits
-   * this at execution end, and `session.close()` awaits it via `onClose`.
+   * this at execution end, and `session.end()` awaits it via `onClose`.
    * A no-op in `"through"` mode (nothing is ever buffered). Rejects if a
    * buffered store write failed.
    *

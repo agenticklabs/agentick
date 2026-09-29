@@ -167,7 +167,7 @@ describe("gates ↔ session — one controller, two front-ends", () => {
     expect(result.ticks).toBe(3);
     expect(result.stopReason).toBe("max_ticks");
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -234,7 +234,7 @@ describe("gates ↔ session — one controller, two front-ends", () => {
     // Stop wins: one tick, not the gate's maxTicks: 3.
     expect(result.ticks).toBe(1);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 
@@ -320,7 +320,7 @@ describe("gates ↔ session — one controller, two front-ends", () => {
     const tickless = knobSets.filter((e) => e.scope?.tickId === undefined).map((e) => e.phase);
     expect(tickless).toEqual([]);
 
-    await session.close();
+    await session.end();
     await tools.close();
   });
 });

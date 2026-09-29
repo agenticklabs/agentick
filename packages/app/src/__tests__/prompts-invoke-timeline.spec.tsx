@@ -87,7 +87,7 @@ describe("prompts.invoke → session timeline (#257)", () => {
     expect(source?.version).toBe("2026-07-30");
     expect(typeof source?.opId).toBe("string");
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -104,7 +104,7 @@ describe("prompts.invoke → session timeline (#257)", () => {
     const appended = session.timeline.read().entries.slice(before);
     expect(appended.map(textOf)).toEqual(["Hello, Ada.", "Hello, Grace."]);
 
-    await session.close();
+    await session.end();
     await app.close();
   });
 
@@ -136,7 +136,7 @@ describe("prompts.invoke → session timeline (#257)", () => {
     expect(textOf(appended[0]!)).toBe("Hello, Ada.");
     expect(promptSourceOf(appended[0]!)?.name).toBe("greet");
 
-    await session.close();
+    await session.end();
     await app.close();
     await adopterTimeline.close();
   });

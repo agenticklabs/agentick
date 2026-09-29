@@ -157,7 +157,7 @@ export interface AppHandle extends ResourceHandle, HandleSubscriptions {
   listSessions(filter?: SessionFilter, page?: SessionPageRequest): Promise<AppListSessionsResult>;
   /**
    * The remote twin of `AppHarnessProtocol.destroySession` — strongest-form,
-   * transitive removal. `session(id).close()` is the gentle verb (the thread
+   * transitive removal. `session(id).end()` is the gentle verb (the thread
    * ends, its record survives, detached tasks keep running); this one tears down
    * the live spawn subtree, cancels its detached tasks, and deletes the durable
    * record. Idempotent: an id that is already gone resolves with
@@ -247,7 +247,7 @@ export interface ChannelsClientHandle {
    * authorizer's (scope `session:publish`); a reserved channel rejects.
    */
   publish<N extends string>(name: N, payload: ChannelPayload<N>): Promise<void>;
-  /** One wire subscription per call; the session handle's `close()` ends them all. */
+  /** One wire subscription per call; the session handle's `end()` ends them all. */
   subscribe<N extends string>(
     name: N,
     listener: (payload: ChannelPayload<N>, meta: ChannelEventMeta) => void,
@@ -301,7 +301,7 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
    * `gateway.events(sessionStatusEventQuery())`, which delivers transitions for
    * every session the caller owns — including ones no handle is open for.
    *
-   * Built on first access and closed by {@link SessionHandleBase.close}; a
+   * Built on first access and closed by {@link SessionHandleBase.end}; a
    * handle that never reads it never opens a subscription.
    */
   readonly status: ChannelView<SessionStatus | undefined, SessionStatusFrame>;
@@ -383,7 +383,7 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
    * session.
    */
   rebind(auth: unknown): Promise<void>;
-  close(): Promise<void>;
+  end(): Promise<void>;
   /**
    * Events from this session AND its live spawn subtree — the
    * `{ kind: "session-tree" }` twin of {@link ResourceHandle.events}, which sees

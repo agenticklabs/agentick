@@ -46,7 +46,7 @@ export interface SessionLive {
   readonly active: readonly RuntimeLiveSessionHandle[];
   /**
    * Release every open stream's CLIENT resources (each handle's `close()` — no
-   * `live/stop` traffic) and empty `active`. Called by `session.close()`, which
+   * `live/stop` traffic) and empty `active`. Called by `session.end()`, which
    * is tearing the whole session down; end a single stream with its own
    * `stop()`/`abort()` instead. Idempotent.
    */

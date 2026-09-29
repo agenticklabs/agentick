@@ -302,7 +302,7 @@ async function buildRig(opts: {
   return {
     session,
     close: async () => {
-      await session.close();
+      await session.end();
       await tools.close();
     },
   };

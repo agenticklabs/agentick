@@ -117,7 +117,7 @@ describe("SessionHarness — layered tools (#139)", () => {
     await h.result;
     expect(executor.seenRuns).toHaveLength(1);
     expect(seenTools(executor, 0).map((t) => t.name)).toEqual(["exec_only"]);
-    await session.close();
+    await session.end();
   });
 
   it("execution-scoped tools are removed when the execution finishes", async () => {
@@ -137,7 +137,7 @@ describe("SessionHarness — layered tools (#139)", () => {
     const h2 = await session.send({ messages: [{ role: "user", content: "go again" }] });
     await h2.result;
     expect(seenTools(executor, 1)).toEqual([]);
-    await session.close();
+    await session.end();
   });
 
   it("execution-scoped tool overrides session-scoped tool of the same name", async () => {
@@ -171,7 +171,7 @@ describe("SessionHarness — layered tools (#139)", () => {
     expect(seenTools(executor, 0)).toHaveLength(1);
     // Execution binding wins by precedence — model sees the exec one.
     expect(seenTools(executor, 0)[0]!.description).toBe("exec calc");
-    await session.close();
+    await session.end();
   });
 
   it("session-scoped tool persists across sends", async () => {
@@ -194,6 +194,6 @@ describe("SessionHarness — layered tools (#139)", () => {
     await h2.result;
     expect(seenTools(executor, 0).map((t) => t.name)).toEqual(["search"]);
     expect(seenTools(executor, 1).map((t) => t.name)).toEqual(["search"]);
-    await session.close();
+    await session.end();
   });
 });

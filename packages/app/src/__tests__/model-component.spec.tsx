@@ -540,7 +540,7 @@ describe("<Model> — the realized executors are released", () => {
     for (let i = 0; i < 3; i++) {
       expect((await (await session.send({ messages: hi })).result).response).toBe("inline");
     }
-    await session.close();
+    await session.end();
     await vi.waitFor(() => expect(close.mock.calls.length).toBe(realized.mock.calls.length));
     await app.closeApp();
   });
