@@ -100,16 +100,8 @@ describe("Gateway telemetry (ADR 78) — two apps share one MeterProvider withou
 
     // Two apps inherit the gateway's telemetry setting (same reader instances).
     // The SECOND createApp would crash on a re-bind without the shared-meter fix.
-    const a = await gateway.createApp({
-      appId: "a",
-      root: NULL_ROOT,
-      options: mkAppOptions("acme"),
-    });
-    const b = await gateway.createApp({
-      appId: "b",
-      root: NULL_ROOT,
-      options: mkAppOptions("ask"),
-    });
+    const a = await gateway.createApp(NULL_ROOT, { appId: "a", ...mkAppOptions("acme") });
+    const b = await gateway.createApp(NULL_ROOT, { appId: "b", ...mkAppOptions("ask") });
 
     const sA = await a.createSession();
     const sB = await b.createSession();

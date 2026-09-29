@@ -64,19 +64,20 @@ export { POST as GET, POST as DELETE };
 
 ## Hosting apps
 
-`createApp` takes the same two-door shape as the top-level factory — element-plus-options, or one input object. Apps inherit the gateway's journal, bus, and inbox unless they pass their own:
+`gateway.createApp(root, options)` is the top-level `createApp` with an `appId`: the gateway's compiler decides the root type (a function root from `@agentick/gateway`, an element from `@agentick/gateway/react`), and a per-app `compiler` overrides it. Apps inherit the gateway's journal, bus, and inbox unless they pass their own:
 
 ```ts
 const gateway = await createGateway();
 
 // Inherits the gateway substrate.
-const tenantA = await gateway.createApp({ appId: "tenant-a", root: <AgentA />, options });
+const tenantA = await gateway.createApp(<AgentA />, { ...options, appId: "tenant-a" });
 
 // Own bus + journal, still reachable through the same gateway.
-const tenantB = await gateway.createApp({
+const tenantB = await gateway.createApp(<AgentB />, {
+  ...options,
   appId: "tenant-b",
-  root: <AgentB />,
-  options: { ...options, bus: new LocalEventBus(), journal: new MemoryJournal() },
+  bus: new LocalEventBus(),
+  journal: new MemoryJournal(),
 });
 
 gateway.apps(); // readonly AppHarnessProtocol[]
@@ -97,10 +98,11 @@ const { apps } = await client.gateway.listApps();
 `id` is what a client routes on; `title` is what it renders — and what it joins a session's owning app to in order to say who answered. Set them on the app:
 
 ```ts
-await gateway.createApp({
+await gateway.createApp(<Root />, {
+  ...options,
   appId: "tenant-a",
-  root: <Root />,
-  options: { ...options, title: "Acme", description: "Acme's assistant" },
+  title: "Acme",
+  description: "Acme's assistant",
 });
 ```
 
@@ -753,11 +755,12 @@ The wire-extension handler context carries the matching surface: `ctx.trace(...)
 
 ```ts
 // Inherits — app/session/tool spans export too.
-const app = await gateway.createApp(<Agent />, { options });
+const app = await gateway.createApp(<Agent />, options);
 
 // Overrides — this app's spans go to ITS provider.
 const isolated = await gateway.createApp(<Agent />, {
-  options: { ...options, telemetry: createTelemetry({}, myOwnSink()) },
+  ...options,
+  telemetry: createTelemetry({}, myOwnSink()),
 });
 ```
 

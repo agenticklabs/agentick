@@ -65,10 +65,9 @@ function lenientObject(): StandardSchemaV1<unknown, Record<string, unknown>> {
 async function makeStack(sessionId: string, initialKnobs?: Readonly<Record<string, unknown>>) {
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: `first-frame-app-${sessionId}`,
-    root: null,
-    options: { compiler: fakeCompiler() },
+    compiler: fakeCompiler(),
   });
   const session = await app.createSession({
     sessionId,

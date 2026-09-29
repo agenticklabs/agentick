@@ -134,7 +134,7 @@ describe("GatewayExtension — install + bridges (ADR 50)", () => {
     // created afterward.
     expect(host!.apps()).toHaveLength(0);
     await gateway.listen();
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
     expect(host!.apps()).toHaveLength(1);
     await gateway.close();
   });
@@ -313,7 +313,7 @@ describe("ExtensionBundle — field distribution + cascade", () => {
     expect(events).toEqual([]);
 
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     expect(events).toContain("app-install");
     expect(events).not.toContain("session-install");
 
@@ -341,10 +341,7 @@ describe("ExtensionBundle — field distribution + cascade", () => {
       extensions: [{ name: "b", app: gwCascadeApp }],
     });
     await gateway.listen();
-    await gateway.createApp({
-      root: NULL_ROOT,
-      options: { ...mkAppOptions(), extensions: [perCallApp] },
-    });
+    await gateway.createApp(NULL_ROOT, { ...mkAppOptions(), extensions: [perCallApp] });
 
     // Outer scope composes first — gateway cascade installs before per-call.
     expect(order).toEqual(["gateway-cascade", "per-call"]);
@@ -363,7 +360,7 @@ describe("ExtensionBundle — field distribution + cascade", () => {
     const gateway = await createGateway({ extensions: [bare] });
     await gateway.listen();
     expect(installed).toBe(false); // nothing to install onto yet
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
     expect(installed).toBe(true);
     await gateway.close();
   });
@@ -377,7 +374,7 @@ describe("ExtensionBundle — field distribution + cascade", () => {
     };
     const gateway = await createGateway({ extensions: [bare] });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     expect(installed).toBe(false); // no session yet
     await app.createSession();
     expect(installed).toBe(true);
@@ -393,8 +390,8 @@ describe("ExtensionBundle — field distribution + cascade", () => {
     };
     const gateway = await createGateway({ extensions: [{ name: "b", app: shared }] });
     await gateway.listen();
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
     expect(installs).toBe(2);
     await gateway.close();
   });
@@ -429,7 +426,7 @@ describe("GatewayExtension — lifecycle", () => {
     };
     const gateway = await createGateway({ extensions: [ext] });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const origClose = app.closeApp.bind(app);
     vi.spyOn(app, "closeApp").mockImplementation(async () => {
       order.push("app-close");

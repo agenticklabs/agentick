@@ -86,13 +86,10 @@ async function gatewayTransport(scripted: readonly MockScriptedRun[]): Promise<C
   await executor.ready;
   const gateway = await createGateway();
   await gateway.listen();
-  await gateway.createApp({
+  await gateway.createApp(null, {
     appId: "travel",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   teardowns.push(() => gateway.close());
   return droppableInProcessTransport({ gateway });

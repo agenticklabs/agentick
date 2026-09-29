@@ -119,7 +119,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
   it("(1) app/create_session stamps the caller's principal onto the harness + record", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     const resp = await dispatchRequest(
       gateway,
@@ -146,7 +146,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
   it("(2) a principal smuggled in the request body is IGNORED (edge asserts ownership)", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     const resp = await dispatchRequest(
       gateway,
@@ -176,7 +176,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
   it("(3) an unauthenticated dispatch leaves the session unstamped", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     // No 4th arg → the local / unauthenticated pole.
     const resp = await dispatchRequest(
@@ -199,7 +199,7 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     // A session OWNED BY userB (host-door stamp — also proves the host door).
     const session = await app.createSession({ principal: "userB" });
@@ -240,15 +240,12 @@ describe("session-principal — stamped at creation, read by the gate (ADR 48)",
     await gateway.listen();
     const base = mkAppOptions();
     await base.executor.ready;
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: {
-        compiler: base.compiler,
-        // A real model, because the owner's control call must actually RUN the
-        // turn the remount exists to serve.
-        modelExecutor: base.executor,
-        sessions: { maxActive: 1 },
-      },
+    const app = await gateway.createApp(NULL_ROOT, {
+      compiler: base.compiler,
+      // A real model, because the owner's control call must actually RUN the
+      // turn the remount exists to serve.
+      modelExecutor: base.executor,
+      sessions: { maxActive: 1 },
     });
 
     const session = await app.createSession({ principal: "userB", eager: true });

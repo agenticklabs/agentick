@@ -81,14 +81,11 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "typed-error-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      extensions: [withPrompts({ hydrate: hydrateFrom([COST_REPORT]) })],
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    extensions: [withPrompts({ hydrate: hydrateFrom([COST_REPORT]) })],
   });
   const session = await app.createSession({ sessionId: "typed-error-session" });
   const client = await createClient({ transport: inProcessTransport({ gateway }) });

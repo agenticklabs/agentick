@@ -52,35 +52,32 @@ describe("residency hooks through the gateway door + wire send", () => {
     const seen: string[] = [];
     const gateway = new GatewayHarness({ journal, bus, inbox });
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(NULL_ROOT, {
       appId: "residency-repro",
-      root: NULL_ROOT,
-      options: {
-        compiler: new CompilerHarness("r-residency", journal, bus, inbox),
-        modelExecutor: executor,
-        target,
-        journal,
-        bus,
-        inbox,
-        // Default node-local session store — in-process evict/resume works over it.
-        // A MIXED bag like a production adopter's: a session-command hook beside the
-        // around-form residency keys — rules out one-bad-entry-drops-the-rest.
-        hooks: {
-          onAfterToolDispatch: () => {},
-          onAppEvictSession: async (
-            input: { sessionId: string },
-            next: (i: { sessionId: string }) => Promise<void>,
-          ) => {
-            seen.push(`evict:${input.sessionId}`);
-            await next(input);
-          },
-          onAppResumeSession: async (
-            input: { sessionId: string },
-            next: (i: { sessionId: string }) => Promise<SessionHarnessProtocol | undefined>,
-          ) => {
-            seen.push(`resume:${input.sessionId}`);
-            return next(input);
-          },
+      compiler: new CompilerHarness("r-residency", journal, bus, inbox),
+      modelExecutor: executor,
+      target,
+      journal,
+      bus,
+      inbox,
+      // Default node-local session store — in-process evict/resume works over it.
+      // A MIXED bag like a production adopter's: a session-command hook beside the
+      // around-form residency keys — rules out one-bad-entry-drops-the-rest.
+      hooks: {
+        onAfterToolDispatch: () => {},
+        onAppEvictSession: async (
+          input: { sessionId: string },
+          next: (i: { sessionId: string }) => Promise<void>,
+        ) => {
+          seen.push(`evict:${input.sessionId}`);
+          await next(input);
+        },
+        onAppResumeSession: async (
+          input: { sessionId: string },
+          next: (i: { sessionId: string }) => Promise<SessionHarnessProtocol | undefined>,
+        ) => {
+          seen.push(`resume:${input.sessionId}`);
+          return next(input);
         },
       },
     });
@@ -128,22 +125,19 @@ describe("residency hooks through the gateway door + wire send", () => {
     const evicted: string[] = [];
     const gateway = new GatewayHarness({ journal, bus, inbox });
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(NULL_ROOT, {
       appId: "sweep-live",
-      root: NULL_ROOT,
-      options: {
-        compiler: new CompilerHarness("r-sweep-live", journal, bus, inbox),
-        modelExecutor: executor,
-        target,
-        journal,
-        bus,
-        inbox,
-        telemetry: createTelemetry({ serviceName: "sweep-live" }),
-        sessions: { idleTimeout: 40 },
-        hooks: {
-          onBeforeAppEvictSession: (input: { sessionId: string }) => {
-            evicted.push(input.sessionId);
-          },
+      compiler: new CompilerHarness("r-sweep-live", journal, bus, inbox),
+      modelExecutor: executor,
+      target,
+      journal,
+      bus,
+      inbox,
+      telemetry: createTelemetry({ serviceName: "sweep-live" }),
+      sessions: { idleTimeout: 40 },
+      hooks: {
+        onBeforeAppEvictSession: (input: { sessionId: string }) => {
+          evicted.push(input.sessionId);
         },
       },
     });
@@ -174,17 +168,14 @@ describe("residency hooks through the gateway door + wire send", () => {
 
     const gateway = new GatewayHarness({ journal, bus, inbox });
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(NULL_ROOT, {
       appId: "shutdown-cascade",
-      root: NULL_ROOT,
-      options: {
-        compiler: new CompilerHarness("r-shutdown", journal, bus, inbox),
-        modelExecutor: executor,
-        target,
-        journal,
-        bus,
-        inbox,
-      },
+      compiler: new CompilerHarness("r-shutdown", journal, bus, inbox),
+      modelExecutor: executor,
+      target,
+      journal,
+      bus,
+      inbox,
     });
 
     await app.createSession({ sessionId: "mounted", eager: true });

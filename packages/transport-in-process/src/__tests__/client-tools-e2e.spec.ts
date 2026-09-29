@@ -98,10 +98,11 @@ async function makeStack(sessionTools?: readonly ToolDeclaration[]) {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "ct-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler(), target },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    target,
   });
   // The concrete session exposes `toolExecutor` at runtime (session/harness.ts);
   // `SessionHarnessProtocol` under-declares it, so narrow via `unknown` exactly
@@ -334,10 +335,11 @@ describe("several sessions open on one client", () => {
 
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(null, {
       appId: "ct-multi-app",
-      root: null,
-      options: { modelExecutor: executor, compiler: fakeCompiler(), target },
+      modelExecutor: executor,
+      compiler: fakeCompiler(),
+      target,
     });
     await app.createSession({ sessionId: "thread-a" });
     await app.createSession({ sessionId: "thread-b" });

@@ -5,6 +5,7 @@
 export {
   GatewayHarness,
   type CreateGatewayAppInput,
+  type GatewayAppOptions,
   type GatewayHarnessOptions,
 } from "./harness.js";
 export { createGateway } from "./create-gateway.js";

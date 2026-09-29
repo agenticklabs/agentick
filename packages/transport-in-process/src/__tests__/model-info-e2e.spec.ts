@@ -35,15 +35,12 @@ async function makeStack(models?: Record<string, unknown>) {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "mi-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      target: { kind: "language-model", provider: "google", modelId: "gemini-3.5-flash" } as never,
-      ...(models !== undefined ? { models: models as never } : {}),
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    target: { kind: "language-model", provider: "google", modelId: "gemini-3.5-flash" } as never,
+    ...(models !== undefined ? { models: models as never } : {}),
   });
   const session = await app.createSession({ sessionId: "mi-session" });
 

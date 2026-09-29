@@ -53,10 +53,9 @@ describe("the credentials slot", () => {
     const gateway = await createGateway({ credentials: [provider("acme", "gw-token")] });
     await gateway.listen();
     try {
-      const app = await gateway.createApp({
+      const app = await gateway.createApp(React.createElement(Agent), {
         appId: "a1",
-        root: React.createElement(Agent),
-        options: { compiler: reactCompiler() },
+        compiler: reactCompiler(),
       });
 
       // Same instance, so the gateway's providers are reachable from the app —

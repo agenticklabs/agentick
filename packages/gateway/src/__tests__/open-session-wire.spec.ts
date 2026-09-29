@@ -85,30 +85,27 @@ async function gatewayRig(appIds: readonly string[] = ["solo"]) {
   const gateway = new GatewayHarness({ journal, bus, inbox });
   await gateway.listen();
   for (const appId of appIds) {
-    await gateway.createApp({
+    await gateway.createApp(NULL_ROOT, {
       appId,
-      root: NULL_ROOT,
-      options: {
-        compiler: new CompilerHarness(`r-${appId}`, journal, bus, inbox),
-        modelExecutor: executor,
-        target,
-        journal,
-        bus,
-        inbox,
-        hooks: {
-          onBeforeAppCreateSession: (input: CreateSessionInput) => {
-            ops.push(`create:${input.sessionId}`);
-          },
-          // Around-form: the resume OP runs on every app the walk asks, so only
-          // the one that hands a session back actually resumed.
-          onAppResumeSession: async (
-            input: { sessionId: string },
-            next: (i: { sessionId: string }) => Promise<SessionHarnessProtocol | undefined>,
-          ) => {
-            const session = await next(input);
-            if (session) ops.push(`resume:${input.sessionId}`);
-            return session;
-          },
+      compiler: new CompilerHarness(`r-${appId}`, journal, bus, inbox),
+      modelExecutor: executor,
+      target,
+      journal,
+      bus,
+      inbox,
+      hooks: {
+        onBeforeAppCreateSession: (input: CreateSessionInput) => {
+          ops.push(`create:${input.sessionId}`);
+        },
+        // Around-form: the resume OP runs on every app the walk asks, so only
+        // the one that hands a session back actually resumed.
+        onAppResumeSession: async (
+          input: { sessionId: string },
+          next: (i: { sessionId: string }) => Promise<SessionHarnessProtocol | undefined>,
+        ) => {
+          const session = await next(input);
+          if (session) ops.push(`resume:${input.sessionId}`);
+          return session;
         },
       },
     });

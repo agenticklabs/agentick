@@ -48,10 +48,10 @@ async function makeStack(holdUntil: Promise<void>) {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "status-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   // `eager` so the durable record — and its `status` — is enumerable before the
   // first send: the thread list's SEED comes from `list_sessions`.

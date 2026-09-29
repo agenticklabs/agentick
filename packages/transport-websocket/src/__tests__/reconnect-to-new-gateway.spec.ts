@@ -109,11 +109,10 @@ const APP_ID = "chat";
 async function standServer(port = 0, options: { authorizer?: Authorizer } = {}): Promise<Standing> {
   const gateway = await createGateway(options.authorizer ? { authorizer: options.authorizer } : {});
   await gateway.listen();
-  const app = await gateway.createApp({
-    appId: APP_ID,
-    root: {} as unknown,
-    options: makeAppOptions() as never,
-  });
+  const app = await gateway.createApp(
+    {} as unknown,
+    { appId: APP_ID, ...makeAppOptions() } as never,
+  );
   const httpServer: HttpServer = createServer();
   let accepted = 0;
   httpServer.on("upgrade", () => {

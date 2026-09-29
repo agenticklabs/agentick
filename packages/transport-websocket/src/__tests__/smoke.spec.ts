@@ -96,11 +96,7 @@ describe("WebSocket transport — end-to-end with real GatewayHarness", () => {
   });
 
   it("gateway.listApps reflects server-side createApp", async () => {
-    await gateway.createApp({
-      appId: "app-x",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "app-x", ...makeAppOptions() } as never);
 
     const client = await createClient({
       transport: websocket({ url: `ws://127.0.0.1:${port}` }),
@@ -127,16 +123,8 @@ describe("WebSocket transport — end-to-end with real GatewayHarness", () => {
   });
 
   it("multiple in-flight RPCs multiplex on one connection", async () => {
-    await gateway.createApp({
-      appId: "app-a",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
-    await gateway.createApp({
-      appId: "app-b",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "app-a", ...makeAppOptions() } as never);
+    await gateway.createApp({} as unknown, { appId: "app-b", ...makeAppOptions() } as never);
 
     const client = await createClient({
       transport: websocket({ url: `ws://127.0.0.1:${port}` }),

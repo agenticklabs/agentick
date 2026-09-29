@@ -62,20 +62,17 @@ async function makeStack() {
   let stream: LiveStream | undefined;
   const gateway = await createGateway({ wireExtensions: [liveWireExtension] });
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "live-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      extensions: [
-        withLive({
-          onStream: (s) => {
-            stream = s;
-          },
-        }),
-      ],
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    extensions: [
+      withLive({
+        onStream: (s) => {
+          stream = s;
+        },
+      }),
+    ],
   });
   const session = await app.createSession({ sessionId: "live-session" });
 

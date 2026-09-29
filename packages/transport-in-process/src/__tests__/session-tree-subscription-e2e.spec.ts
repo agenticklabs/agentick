@@ -57,16 +57,8 @@ function channelQuery(channel: string): EventQuery {
 async function makeStack() {
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
-    appId: "tree-app",
-    root: null,
-    options: { compiler: fakeCompiler() },
-  });
-  const otherApp = await gateway.createApp({
-    appId: "other-app",
-    root: null,
-    options: { compiler: fakeCompiler() },
-  });
+  const app = await gateway.createApp(null, { appId: "tree-app", compiler: fakeCompiler() });
+  const otherApp = await gateway.createApp(null, { appId: "other-app", compiler: fakeCompiler() });
   const root = await app.createSession({ sessionId: "root" });
   const transport = inProcessTransport({ gateway });
   await transport.connect();

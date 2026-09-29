@@ -278,16 +278,13 @@ async function makeStack(specs: readonly AppSpec[]) {
   await gateway.listen();
 
   for (const spec of specs) {
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(null, {
       appId: spec.appId,
-      root: null,
-      options: {
-        modelExecutor: await mkExec(spec.appId, spec.script),
-        compiler: fakeCompiler(),
-        target,
-        inheritedTools: registrations,
-        toolHandlers: handlers,
-      },
+      modelExecutor: await mkExec(spec.appId, spec.script),
+      compiler: fakeCompiler(),
+      target,
+      inheritedTools: registrations,
+      toolHandlers: handlers,
     });
     apps.set(spec.appId, app as never);
     await (app as unknown as { createSession(i: unknown): Promise<unknown> }).createSession({

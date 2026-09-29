@@ -62,11 +62,7 @@ const IDENTITY: IngressIdentity = {
 async function mkGateway() {
   const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
   await gateway.listen();
-  const app = await gateway.createApp({
-    appId: "classifier",
-    root: NULL_ROOT,
-    options: mkAppOptions(),
-  });
+  const app = await gateway.createApp(NULL_ROOT, { appId: "classifier", ...mkAppOptions() });
   return { gateway, app };
 }
 
@@ -128,11 +124,7 @@ describe("gateway.as(identity) — the wire mechanism without the framing", () =
 
   it("an authorizer's denial refuses the crossing — same as the wire", async () => {
     const gateway = await createGateway({ authorizer: staticGrants({ grants: {} }) });
-    await gateway.createApp({
-      appId: "classifier",
-      root: NULL_ROOT,
-      options: mkAppOptions(),
-    });
+    await gateway.createApp(NULL_ROOT, { appId: "classifier", ...mkAppOptions() });
 
     const refused = await gateway
       .as(IDENTITY)
@@ -148,11 +140,7 @@ describe("gateway.as(identity) — the wire mechanism without the framing", () =
 
   it("without an authorizer there is no policy: the principal is admitted and stamped", async () => {
     const gateway = await createGateway();
-    await gateway.createApp({
-      appId: "classifier",
-      root: NULL_ROOT,
-      options: mkAppOptions(),
-    });
+    await gateway.createApp(NULL_ROOT, { appId: "classifier", ...mkAppOptions() });
     const session = await gateway.as(IDENTITY).app("classifier")!.createSession();
     expect(session.principal).toBe("tenant-1:user-9");
     await gateway.close();

@@ -62,11 +62,7 @@ describe("gateway node resolution — the app inherits the tree", () => {
   it("a session created under a gateway-mounted app lands on the node the gateway names", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
-      appId: "inherit",
-      root: null,
-      options: stubCompiler(),
-    });
+    const app = await gateway.createApp(null, { appId: "inherit", ...stubCompiler() });
     const session = await app.createSession({ principal: "alice" });
 
     const node = gateway.attachScopeNode(gateway.sessionNodeFor({ principal: "alice" }));
@@ -79,10 +75,10 @@ describe("gateway node resolution — the app inherits the tree", () => {
   it("an app that names its own sessionNode keeps it", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(null, {
       appId: "own-resolver",
-      root: null,
-      options: { ...stubCompiler(), sessionNode: () => ["app-decides"] },
+      ...stubCompiler(),
+      sessionNode: () => ["app-decides"],
     });
     const session = await app.createSession({ principal: "alice" });
 
@@ -102,11 +98,10 @@ describe("gateway node resolution — the app inherits the tree", () => {
   it("an app on its own bus is left topology-free", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
+    const app = await gateway.createApp(null, {
       appId: "own-bus",
-      root: null,
       bus: new LocalEventBus(),
-      options: stubCompiler(),
+      ...stubCompiler(),
     });
     const session = await app.createSession({ principal: "alice" });
     expect(busOf(session)).toBe(busOf(app));

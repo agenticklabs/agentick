@@ -66,8 +66,8 @@ function mkAppOptions() {
 async function rig(principal?: string) {
   const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
   await gateway.listen();
-  const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
-  const elsewhere = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+  const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
+  const elsewhere = await gateway.createApp(NULL_ROOT, mkAppOptions());
   await app.createSession({
     sessionId: "source",
     eager: true,

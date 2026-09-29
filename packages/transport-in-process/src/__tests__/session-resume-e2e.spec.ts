@@ -53,15 +53,12 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: APP_ID,
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      // One live session at a time: opening a second pages the first out.
-      sessions: { maxActive: 1 },
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    // One live session at a time: opening a second pages the first out.
+    sessions: { maxActive: 1 },
   });
 
   const client = await createClient({ transport: inProcessTransport({ gateway }) });

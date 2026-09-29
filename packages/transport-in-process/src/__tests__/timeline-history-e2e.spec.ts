@@ -80,10 +80,10 @@ async function mkGateway(authorizer?: ReturnType<typeof staticGrants>) {
 
   const gateway = await createGateway(authorizer !== undefined ? { authorizer } : {});
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: `history-app-${Math.random().toString(36).slice(2)}`,
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   return { gateway, app };
 }

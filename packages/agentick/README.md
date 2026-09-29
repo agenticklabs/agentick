@@ -98,7 +98,7 @@ const gateway = await createGateway({ transports: [webSocketServerTransport({ po
 await gateway.listen();
 await gateway.createApp(<Support />, {
   appId: "support",
-  options: { model: openai("gpt-4o-mini") },
+  model: openai("gpt-4o-mini"),
 });
 ```
 

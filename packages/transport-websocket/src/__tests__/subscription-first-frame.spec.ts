@@ -77,11 +77,10 @@ describe("WebSocket — a late subscriber receives the channel snapshot FIRST", 
   it("the knobs-state snapshot is the first frame, not a frame lost to the response race", async () => {
     // The state exists before anyone connects — a UI attaching to a live
     // session, which is the case the snapshot was built for.
-    const app = await gateway.createApp({
-      appId: "ws-first-frame",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    const app = await gateway.createApp(
+      {} as unknown,
+      { appId: "ws-first-frame", ...makeAppOptions() } as never,
+    );
     const session = await app.createSession({
       sessionId: "ws-first-frame-session",
       initialKnobs: { temperature: 0.7, verbose: true },

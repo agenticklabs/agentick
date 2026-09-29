@@ -37,7 +37,10 @@ import type {
   CompilerFactory,
   CompilerProtocol,
   ConnectionInfo,
-  CreateAppInput,
+  EventBusFactory,
+  GatewaySubstrateParent,
+  MessageInboxFactory,
+  OperationJournalFactory,
   DestroySessionInput,
   GatewayDestroySessionResult,
   CreateSessionInput,
@@ -143,7 +146,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal, ScopeNodeRegistry } from "@ag
 //
 // ADR 84 §4/§5 — two more gateway ops route through `runOperation`:
 //   - `gateway:create-app` (see `createApp`) mints `onBeforeGatewayCreateApp`
-//     / `onAfterGatewayCreateApp`. Before-hook input is the normalized
+//     / `onAfterGatewayCreateApp`. Before-hook input is the
 //     `CreateGatewayAppInput` (veto by throwing, or transform for multi-tenant
 //     app-mount gating); after-hook output is the mounted `AppHarnessProtocol`.
 //   - `authorizer:authorize` (see `authorize`) mints
@@ -175,29 +178,23 @@ declare module "@agentick/runtime" {
 // ============================================================================
 
 /**
- * Concrete `CreateAppInput` typed against `@agentick/app`'s
- * `AppHarnessOptions<P>`. The spec's `CreateAppInput<P>` keeps
- * `options` opaque (no App-package dep in spec); this alias narrows
- * to the real shape at the gateway impl boundary.
+ * `gateway.createApp(root, options)` options: the top-level `createApp`
+ * options, with the substrate slots defaulting to the gateway's.
  */
-export interface CreateGatewayAppInput<P = unknown, R = unknown> extends Omit<
-  CreateAppInput<P>,
-  "options" | "root"
+export interface GatewayAppOptions<P = unknown, R = unknown> extends Omit<
+  AppHarnessOptions<P, R>,
+  "root" | "compiler" | "bus" | "inbox" | "journal"
 > {
-  /** The app's root, the kind the gateway's compiler mounts. */
-  readonly root: R;
-  /**
-   * App construction options sans `root` (supplied separately on this
-   * input) and sans `appId` (supplied at the gateway level). `compiler`
-   * defaults to the gateway's.
-   */
-  readonly options?: Omit<AppHarnessOptions<P, R>, "root" | "appId" | "compiler"> &
-    Partial<Pick<AppHarnessOptions<P, R>, "compiler">>;
+  /** Defaults to the gateway's compiler, whose root type governs the app's root. */
+  readonly compiler?: CompilerProtocol | CompilerFactory<R>;
+  readonly bus?: EventBus | EventBusFactory<GatewaySubstrateParent>;
+  readonly inbox?: MessageInbox | MessageInboxFactory<GatewaySubstrateParent>;
+  readonly journal?: OperationJournal | OperationJournalFactory<GatewaySubstrateParent>;
 }
 
-/** An app that names its own compiler, whose root type then governs the app's root. */
-interface AppCompiler<A> {
-  readonly options: { readonly compiler: CompilerProtocol | CompilerFactory<A> };
+/** The `gateway:create-app` op input: the call's options with its root folded in. */
+export interface CreateGatewayAppInput<P = unknown, R = unknown> extends GatewayAppOptions<P, R> {
+  readonly root: R;
 }
 
 export interface GatewayHarnessOptions<R = unknown> extends BaseHarnessOptions<unknown, "gateway"> {
@@ -1379,36 +1376,18 @@ export class GatewayHarness<R = unknown>
     return sessionKeysetPage(sortSessionRecords(union), page);
   }
 
-  // Positional overloads last: TypeScript reports the last overload's error,
-  // and a mistyped `createApp(<X />, input)` should name its own problem.
-  async createApp<P>(input: CreateGatewayAppInput<P, R>): Promise<AppHarnessProtocol<P>>;
-  async createApp<P, A>(
-    input: CreateGatewayAppInput<P, A> & AppCompiler<A>,
-  ): Promise<AppHarnessProtocol<P>>;
+  // The gateway-root overload last: TypeScript reports the last overload's
+  // error, so a wrong root names the gateway compiler's root type.
   async createApp<P, A>(
     root: A,
-    input: Omit<CreateGatewayAppInput<P, A>, "root"> & AppCompiler<A>,
+    options: GatewayAppOptions<P, A> & { readonly compiler: CompilerProtocol | CompilerFactory<A> },
   ): Promise<AppHarnessProtocol<P>>;
+  async createApp<P>(root: R, options?: GatewayAppOptions<P, R>): Promise<AppHarnessProtocol<P>>;
   async createApp<P>(
-    root: R,
-    input: Omit<CreateGatewayAppInput<P, R>, "root">,
-  ): Promise<AppHarnessProtocol<P>>;
-  async createApp<P>(
-    rootOrInput: unknown,
-    maybeInput?: Omit<CreateGatewayAppInput<P, unknown>, "root">,
+    root: unknown,
+    options: GatewayAppOptions<P, unknown> = {},
   ): Promise<AppHarnessProtocol<P>> {
-    // Two-door signature, mirroring `createApp(root, options)`: the
-    // positional form is discriminated by the presence of the second arg
-    // (arity), so no structural sniffing of the first is needed. Normalize
-    // FIRST so the op — and its `onBeforeGatewayCreateApp` hook — always sees
-    // one canonical `CreateGatewayAppInput` shape regardless of the door used.
-    const input: CreateGatewayAppInput<P, R> =
-      maybeInput === undefined
-        ? (rootOrInput as CreateGatewayAppInput<P, R>)
-        : ({
-            ...maybeInput,
-            root: rootOrInput,
-          } as CreateGatewayAppInput<P, R>);
+    const input = { ...options, root } as CreateGatewayAppInput<P, R>;
 
     // Checked BEFORE the `gateway:create-app` op fires, so
     // `onBeforeGatewayCreateApp` never runs on a closed gateway.
@@ -1419,7 +1398,7 @@ export class GatewayHarness<R = unknown>
     // ADR 84 §4 — wrap the mount in the hookable `gateway:create-app` op via
     // `runOperation` (the same pattern `listen` / `close` mirror). The
     // before-hook (`onBeforeGatewayCreateApp`) can veto (throw) or transform
-    // the normalized input (multi-tenant gating); the body receives the
+    // the input (multi-tenant gating); the body receives the
     // possibly-transformed input; the after-hook (`onAfterGatewayCreateApp`)
     // observes the mounted `AppHarnessProtocol`.
     const op: Operation<CreateGatewayAppInput<P, R>, AppHarnessProtocol<P>, GatewayError> = {
@@ -1446,7 +1425,7 @@ export class GatewayHarness<R = unknown>
 
   /**
    * Mount body for the {@link createApp} op. Receives the
-   * normalized — and possibly `onBeforeGatewayCreateApp`-transformed — input.
+   * possibly `onBeforeGatewayCreateApp`-transformed input.
    * The `appId` default, duplicate-id check, substrate inheritance,
    * tool/extension cascade, and app registration all live here so the
    * before-hook operates on the raw input and the after-hook observes the
@@ -1456,8 +1435,8 @@ export class GatewayHarness<R = unknown>
     input: CreateGatewayAppInput<P, R>,
   ): Promise<AppHarnessProtocol<P>> {
     await this.gatewayReady;
-    const options = input.options ?? {};
-    const appId = input.appId ?? `app:${generateId()}`;
+    const { root, bus: appBus, inbox: appInbox, journal: appJournal, ...options } = input;
+    const appId = options.appId ?? `app:${generateId()}`;
     if (this._apps.has(appId)) {
       throw new AppAlreadyExistsError({ appId });
     }
@@ -1468,11 +1447,11 @@ export class GatewayHarness<R = unknown>
 
     // Default substrate slots to Gateway's substrate (instance form —
     // no per-app wrapping unless adopter explicitly passes factories).
-    // Factory overrides at input.bus/inbox/journal flow through
+    // Factory overrides at the app's bus/inbox/journal flow through
     // unchanged.
-    const bus = input.bus ?? this.bus;
-    const inbox = input.inbox ?? this.inbox;
-    const journal = input.journal ?? this.journal;
+    const bus = appBus ?? this.bus;
+    const inbox = appInbox ?? this.inbox;
+    const journal = appJournal ?? this.journal;
 
     // Merge gateway-propagated tools with any inheritedTools the
     // adopter explicitly passed (adopter-supplied takes second
@@ -1502,7 +1481,7 @@ export class GatewayHarness<R = unknown>
     const appOptions: AppHarnessOptions<P, R> = {
       ...options,
       appId,
-      root: input.root,
+      root,
       compiler,
       // Telemetry inheritance (ADR 78). The app-supplied `telemetry` (spread
       // above via `...options`) always wins; only when the app omits it
@@ -1576,7 +1555,7 @@ export class GatewayHarness<R = unknown>
         outcome: "succeeded",
         timestamp: Date.now(),
         scope: { gatewayId: this.scopeId, appId },
-        payload: { metadata: input.metadata ?? {} },
+        payload: { metadata: options.metadata ?? {} },
       } as ProtocolEvent),
       "app-created emit",
     );
@@ -2025,9 +2004,7 @@ function wireJournalOverrides(
  * The app-option slots whose `store` survives a restart, when the app's session
  * records do not. Reads each slot's `store.backend` without naming a namespace.
  */
-function partialDurability(
-  options: NonNullable<CreateGatewayAppInput["options"]>,
-): readonly string[] {
+function partialDurability(options: GatewayAppOptions): readonly string[] {
   if ((options.sessions?.store?.backend ?? "memory") !== "memory") return [];
   return Object.entries(options).flatMap(([slot, value]) => {
     const backend = (value as { store?: { backend?: unknown } } | undefined)?.store?.backend;

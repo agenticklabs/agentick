@@ -72,11 +72,7 @@ describe("Streamable HTTP transport — end-to-end with real GatewayHarness", ()
   });
 
   it("gateway.listApps reflects createApp", async () => {
-    await gateway.createApp({
-      appId: "app-h",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "app-h", ...makeAppOptions() } as never);
     const client = await createClient({
       transport: http({ url: `http://127.0.0.1:${port}` }),
     });
@@ -102,16 +98,8 @@ describe("Streamable HTTP transport — end-to-end with real GatewayHarness", ()
   });
 
   it("multiplexes concurrent RPCs on the same client", async () => {
-    await gateway.createApp({
-      appId: "a-h-1",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
-    await gateway.createApp({
-      appId: "a-h-2",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "a-h-1", ...makeAppOptions() } as never);
+    await gateway.createApp({} as unknown, { appId: "a-h-2", ...makeAppOptions() } as never);
     const client = await createClient({
       transport: http({ url: `http://127.0.0.1:${port}` }),
     });

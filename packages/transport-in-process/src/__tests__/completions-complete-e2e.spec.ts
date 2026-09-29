@@ -69,46 +69,43 @@ async function makeStack() {
   // claim below is measured on the journal the wire dispatch would write to.
   const gateway = await createGateway({ journal, authorizer: allow({ sessions: "any" }) });
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "completions-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      extensions: [
-        withPrompts({
-          hydrate: hydratePromptsFrom([
-            {
-              declaration: {
-                name: PROMPT,
-                description: "Log an actual cost against a change order.",
-                arguments: [
-                  // INLINE — rides the prompts sidecar, resolved in hop 1.
-                  {
-                    name: "markup_pct",
-                    complete: completeFromList(["10", "15", "20", "25", "30"]),
-                  },
-                  // NAMED — addresses the registry below, resolved in hop 2.
-                  { name: "phase", required: true, complete: "acme.phases" },
-                  // Nothing to ask.
-                  { name: "memo" },
-                ],
-                template: "…",
-              },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    extensions: [
+      withPrompts({
+        hydrate: hydratePromptsFrom([
+          {
+            declaration: {
+              name: PROMPT,
+              description: "Log an actual cost against a change order.",
+              arguments: [
+                // INLINE — rides the prompts sidecar, resolved in hop 1.
+                {
+                  name: "markup_pct",
+                  complete: completeFromList(["10", "15", "20", "25", "30"]),
+                },
+                // NAMED — addresses the registry below, resolved in hop 2.
+                { name: "phase", required: true, complete: "acme.phases" },
+                // Nothing to ask.
+                { name: "memo" },
+              ],
+              template: "…",
             },
-          ]),
+          },
+        ]),
+      }),
+      withCompletions(
+        defineCompletions({
+          sources: {
+            "acme.phases": completeDependent({ requires: ["job"] }, (value, { job }) =>
+              [`${job} — Framing`, `${job} — Framing CO #2`].filter((p) => p.includes(value)),
+            ),
+          },
         }),
-        withCompletions(
-          defineCompletions({
-            sources: {
-              "acme.phases": completeDependent({ requires: ["job"] }, (value, { job }) =>
-                [`${job} — Framing`, `${job} — Framing CO #2`].filter((p) => p.includes(value)),
-              ),
-            },
-          }),
-        ),
-      ],
-    },
+      ),
+    ],
   });
   const session = await app.createSession({ sessionId: "completions-session" });
 

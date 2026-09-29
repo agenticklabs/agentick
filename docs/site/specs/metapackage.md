@@ -86,11 +86,12 @@ const gateway = await createGateway({ transports: [webSocketServerTransport({ po
 await gateway.listen();
 await gateway.createApp(<Support />, {
   appId: "support",
-  options: { compiler: reactCompiler(), model: openai("gpt-4o-mini") },
+  compiler: reactCompiler(),
+  model: openai("gpt-4o-mini"),
 });
 ```
 
-`gateway.createApp` calls the base `createApp` and doesn't default the compiler, so the root barrel has to export `reactCompiler`. Making the gateway default it is a gateway-spec question, not a metapackage one.
+Superseded by N-29: `createGateway` from `agentick/react` defaults every app to the React compiler, so the `compiler:` line and the `reactCompiler` import drop.
 
 ### 1.4 A browser client
 

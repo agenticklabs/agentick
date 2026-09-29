@@ -53,25 +53,22 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "handles-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      extensions: [
-        withSkills({
-          hydrate: hydrateSkillsFrom([
-            { name: "review", description: "Review changes", content: "# Review" },
-          ]),
-        }),
-        withPrompts({
-          hydrate: hydratePromptsFrom([
-            { declaration: { name: "greet", description: "Greet the user", template: "Hi {who}" } },
-          ]),
-        }),
-      ],
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    extensions: [
+      withSkills({
+        hydrate: hydrateSkillsFrom([
+          { name: "review", description: "Review changes", content: "# Review" },
+        ]),
+      }),
+      withPrompts({
+        hydrate: hydratePromptsFrom([
+          { declaration: { name: "greet", description: "Greet the user", template: "Hi {who}" } },
+        ]),
+      }),
+    ],
   });
   const session = await app.createSession({ sessionId: "handles-session" });
 

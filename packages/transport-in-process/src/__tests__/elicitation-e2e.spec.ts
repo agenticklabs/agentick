@@ -81,10 +81,10 @@ async function makeStack(replyText = "ok") {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "elic-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   // AppHarness.createSession returns a real SessionHarnessProtocol<P>
   // — its `elicitation` slot is added by the @agentick/elicitation module

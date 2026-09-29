@@ -148,7 +148,7 @@ describe("wire hook seam — per-request ingress identity", () => {
   it("(1) onBeforeWire hook reads ctx.identity and OVERRIDES a client-smuggled principal", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     // The adopter override recipe: stamp the AUTHENTICATED caller's principal,
     // clobbering whatever the client put in the body. Blind without ctx.identity.
@@ -179,7 +179,7 @@ describe("wire hook seam — per-request ingress identity", () => {
   it("(2) unauthenticated dispatch → ctx.identity undefined; params pass through untouched", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     let sawIdentity: IngressIdentity | undefined = IDENTITY; // sentinel — must be overwritten
     gateway.hook({
@@ -251,7 +251,7 @@ describe("wire hook seam — per-request ingress identity", () => {
   it("(4) a hook on a NON-wire op sees no identity (no leak into ordinary command ctx)", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     let wireHadIdentity: boolean | undefined;
     let innerHadIdentity: boolean | undefined;

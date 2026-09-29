@@ -42,10 +42,10 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "res-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   const session = await app.createSession({ sessionId: "res-session" });
 

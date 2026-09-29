@@ -60,10 +60,10 @@ async function stack(scripted: readonly MockScriptedRun[]) {
   await executor.ready;
   const gateway = await createGateway();
   await gateway.listen();
-  await gateway.createApp({
+  await gateway.createApp(null, {
     appId: "travel",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   const transport = droppableInProcessTransport({ gateway });
   const client = await createClient({ transport });

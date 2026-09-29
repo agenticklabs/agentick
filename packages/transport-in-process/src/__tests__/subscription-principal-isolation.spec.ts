@@ -126,10 +126,10 @@ async function makeGateway(
   });
   await gateway.listen();
   const modelExecutor = withModel ? await scriptedExecutor(bus) : undefined;
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "iso-app",
-    root: null,
-    options: { compiler: fakeCompiler(), ...omitUndefined({ modelExecutor, sessions }) },
+    compiler: fakeCompiler(),
+    ...omitUndefined({ modelExecutor, sessions }),
   });
   return { gateway, app };
 }

@@ -124,10 +124,7 @@ describe("authorizeDispatch — the fine contextual auth layer (ADR 84 §5)", ()
   it("the structural requiredScopes ceiling denies regardless of ANY authorize hook — the hook never fires (un-waivable)", async () => {
     const gw = await createGateway({ authorizer: claims(), wireExtensions: [probeExt] });
     await gw.listen();
-    const app = await gw.createApp({
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    const app = await gw.createApp({} as unknown, makeAppOptions() as never);
     // A session with a structural ceiling: callers MUST hold `kyc:verified`.
     await app.createSession({ sessionId: "s1", requiredScopes: ["kyc:verified"] });
 

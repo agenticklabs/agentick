@@ -321,7 +321,7 @@ export {
 2. `fetchServerTransport({ identity: resolveIdentity, allowedHosts, allowedOrigins, csrf, heartbeatIntervalMs })`.
 3. `createGateway({ transports: [transport], authorizer: delegating, compiler: options.compiler ?? reactCompiler(), model: options.model })`. `delegating.authorize` reads `instance.current.authorizer ?? ownerAuthorizer()` per call, so an edited authorizer applies without a rebuild. Passing it counts as configured: the `listen()` warning does not fire under `route()`.
 4. `await gateway.listen()`.
-5. For each app: `gateway.createApp(createElement(HotRoot, { cell }), { appId, options: { ...appDefaults, ...entryOverrides } })`.
+5. For each app: `gateway.createApp(createElement(HotRoot, { cell }), { ...appDefaults, ...entryOverrides, appId })`.
 6. Rejection → clear `instance.boot` (the next request retries), respond 500 with the error message in dev and a generic body in production.
 
 **Per request.** `resolveIdentity(req)`: call `current.identity` (or the cookie default). `Response` → returned verbatim. `null`, or an identity with `principal === undefined` → 401 with the `IngressAuthRequired` body. `route()` never admits the local pole.

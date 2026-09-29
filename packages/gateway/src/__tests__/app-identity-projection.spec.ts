@@ -64,10 +64,10 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
   it("carries title and description through gateway/list_apps", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: mkAppOptions({ title: "Acme", description: "Acme's assistant" }),
-    });
+    const app = await gateway.createApp(
+      NULL_ROOT,
+      mkAppOptions({ title: "Acme", description: "Acme's assistant" }),
+    );
 
     const result = await fakeWireCaller({ apps: [app] }).call<{ apps: readonly AppInfo[] }>(
       "gateway/list_apps",
@@ -81,10 +81,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
   it("carries them through gateway/get_app too", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: mkAppOptions({ title: "Acme" }),
-    });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions({ title: "Acme" }));
 
     const info = await fakeWireCaller({ apps: [app] }).call<AppInfo>("gateway/get_app", {
       appId: app.id,
@@ -101,7 +98,7 @@ describe("AppInfo projection — a client can name the app it is talking to", ()
     // sentinel, and an app that never faces a person needs no title at all.
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     const info = await fakeWireCaller({ apps: [app] }).call<AppInfo>("gateway/get_app", {
       appId: app.id,
@@ -117,10 +114,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
   it("carries the thread's title and description through both session methods", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: mkAppOptions({ title: "Acme" }),
-    });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions({ title: "Acme" }));
     const session = await app.createSession({
       title: "Kitchen reno costs",
       description: "Job 4471 overrun",
@@ -155,10 +149,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
     // working sessions it was meant to hide.
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: mkAppOptions({ title: "Acme" }),
-    });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions({ title: "Acme" }));
     const source = await app.createSession({ title: "a real conversation", eager: true });
     // No `entryId` on any of these: at the door that means the source's tip, and
     // this source has not spoken yet. The dispositions are the subject here.
@@ -220,7 +211,7 @@ describe("SessionEntry projection — a thread list can label its rows", () => {
   it("omits them for a thread that has none", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const session = await app.createSession({ eager: true });
 
     const entry = await fakeWireCaller({ apps: [app] }).call<SessionEntry>("app/get_session", {

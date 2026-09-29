@@ -31,10 +31,10 @@ async function gatewayWithScriptedReply(reply: string) {
   await executor.ready;
   const gateway = await createGateway();
   await gateway.listen();
-  await gateway.createApp({
+  await gateway.createApp(null, {
     appId: "preconnect-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   return gateway;
 }

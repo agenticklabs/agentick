@@ -66,33 +66,30 @@ async function makeStack(bulk = 0) {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "reads-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      // skills + prompts are OPTIONAL harnesses — install them so their command
-      // surfaces mount at the dynamic-lane inbox address. state is built-in.
-      extensions: [
-        withSkills({
-          hydrate: hydrateSkillsFrom([
-            { name: "review", description: "Review changes", content: "# Review\nCheck it." },
-            ...fillerSkills(bulk),
-          ]),
-        }),
-        withPrompts({
-          hydrate: hydratePromptsFrom([
-            {
-              declaration: { name: "greet", description: "Greet the user", template: "Hi {name}" },
-            },
-            ...fillerSkills(bulk).map((f) => ({
-              declaration: { name: f.name, description: f.description, template: "x" },
-            })),
-          ]),
-        }),
-      ],
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    // skills + prompts are OPTIONAL harnesses — install them so their command
+    // surfaces mount at the dynamic-lane inbox address. state is built-in.
+    extensions: [
+      withSkills({
+        hydrate: hydrateSkillsFrom([
+          { name: "review", description: "Review changes", content: "# Review\nCheck it." },
+          ...fillerSkills(bulk),
+        ]),
+      }),
+      withPrompts({
+        hydrate: hydratePromptsFrom([
+          {
+            declaration: { name: "greet", description: "Greet the user", template: "Hi {name}" },
+          },
+          ...fillerSkills(bulk).map((f) => ({
+            declaration: { name: f.name, description: f.description, template: "x" },
+          })),
+        ]),
+      }),
+    ],
   });
   const session = await app.createSession({ sessionId: "reads-session" });
 

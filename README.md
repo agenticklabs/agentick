@@ -248,8 +248,7 @@ serves clients over a wire — the gateway owns transports, auth, and the cluste
 apps and sessions beneath it inherit its extensions.
 
 ```tsx
-import { reactCompiler } from "@agentick/compiler-react";
-import { createGateway } from "@agentick/gateway";
+import { createGateway } from "@agentick/gateway/react";
 import { httpServerTransport } from "@agentick/transport-http";
 import { anthropic } from "@agentick/model-anthropic";
 
@@ -259,11 +258,8 @@ const gateway = await createGateway({
 
 await gateway.createApp(<CodingAgent />, {
   appId: "coder",
-  options: {
-    compiler: reactCompiler(),
-    model: anthropic("claude-sonnet-4-5"),
-    timeline: { store },
-  },
+  model: anthropic("claude-sonnet-4-5"),
+  timeline: { store },
 });
 
 await gateway.listen();

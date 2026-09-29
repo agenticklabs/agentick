@@ -38,15 +38,12 @@ async function boot(timeline: MemoryTimelineStore, sessions?: SessionStore) {
   });
   await executor.ready;
   const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "chat",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      timeline: defineTimeline({ store: timeline }),
-      ...(sessions !== undefined ? { sessions: { store: sessions } } : {}),
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    timeline: defineTimeline({ store: timeline }),
+    ...(sessions !== undefined ? { sessions: { store: sessions } } : {}),
   });
   await gateway.listen();
   return { gateway, app };

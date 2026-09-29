@@ -74,7 +74,7 @@ type Gateway = Awaited<ReturnType<typeof createGateway>>;
 
 /** Any harness op publishes on the gateway surface — enough to advance a drain loop. */
 async function generateEvents(gateway: Gateway, appId: string): Promise<void> {
-  await gateway.createApp({ appId, root: null, options: { compiler: fakeCompiler() } });
+  await gateway.createApp(null, { appId, compiler: fakeCompiler() });
 }
 
 describe("in-process transport — connection teardown", () => {

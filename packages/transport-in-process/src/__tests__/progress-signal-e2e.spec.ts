@@ -111,18 +111,15 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "prog-app",
-    root: null,
-    options: {
-      modelExecutor: executor,
-      compiler: fakeCompiler(),
-      target,
-      // Runtime-bound tool + its handler wired without JSX — the loop
-      // dispatches the scripted tool_use against the executor registry.
-      inheritedTools: [progressToolRegistration()],
-      toolHandlers: new Map<string, ToolHandler>([["handlers/do_work", doWorkHandler]]),
-    },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    target,
+    // Runtime-bound tool + its handler wired without JSX — the loop
+    // dispatches the scripted tool_use against the executor registry.
+    inheritedTools: [progressToolRegistration()],
+    toolHandlers: new Map<string, ToolHandler>([["handlers/do_work", doWorkHandler]]),
   });
   const session = await app.createSession({ sessionId: "prog-session" });
 

@@ -27,7 +27,7 @@ describe("droppableInProcessTransport", () => {
         names.push(frame.envelope.name);
     })().catch(() => undefined);
 
-    await gateway.createApp({ appId: "before", root: null, options: { compiler: fakeCompiler() } });
+    await gateway.createApp(null, { appId: "before", compiler: fakeCompiler() });
     await waitFor(() => names.length > 0, { description: "a frame before the drop" });
 
     await transport.drop();
@@ -42,7 +42,7 @@ describe("droppableInProcessTransport", () => {
     expect(states.indexOf("reconnecting")).toBeLessThan(states.lastIndexOf("open"));
 
     const before = names.length;
-    await gateway.createApp({ appId: "after", root: null, options: { compiler: fakeCompiler() } });
+    await gateway.createApp(null, { appId: "after", compiler: fakeCompiler() });
     await waitFor(() => names.length > before, {
       description: "a frame after the resubscribe",
       timeoutMs: 2_000,

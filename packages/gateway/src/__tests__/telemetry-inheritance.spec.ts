@@ -77,7 +77,7 @@ describe("Gateway telemetry (ADR 78) — gateway ops export + substrate inherita
 
     // App created beneath the gateway with NO telemetry of its own → inherits
     // the gateway's setting and builds a real telemetry runtime from it.
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     // The app's OWN close op runs on the app's (inherited) telemetry runtime.
     // Its `app:command:close-app` span reaching the SHARED sink proves the
@@ -98,9 +98,9 @@ describe("Gateway telemetry (ADR 78) — gateway ops export + substrate inherita
     // App created WITH its own telemetry → the gateway's inheritance must NOT
     // overwrite it (the `...input.options` spread carries the app's setting;
     // the default-chain only fires when the app omitted one).
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: { ...mkAppOptions(), telemetry: createTelemetry({}, appSpy) },
+    const app = await gateway.createApp(NULL_ROOT, {
+      ...mkAppOptions(),
+      telemetry: createTelemetry({}, appSpy),
     });
 
     await app.closeApp();

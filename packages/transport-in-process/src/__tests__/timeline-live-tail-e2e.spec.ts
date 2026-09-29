@@ -60,10 +60,10 @@ async function mkSession(sessionId: string) {
   await executor.ready;
   const gateway = await createGateway({});
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: `live-tail-app-${Math.random().toString(36).slice(2)}`,
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   const session = await app.createSession({ sessionId });
   return { gateway, session };

@@ -76,15 +76,13 @@ describe("wire lane e2e — real gateway + session, ingress identity, Authorizer
       }),
     })) as GatewayHarness;
     await gateway.listen();
-    const app = await gateway.createApp({
+    const { root, ...appOptions } = makeAppOptions();
+    const app = await gateway.createApp(root, {
+      ...appOptions,
       appId: "a1",
-      ...(makeAppOptions() as object),
-      options: {
-        ...makeAppOptions(),
-        // Construction-bound default compaction — the bare
-        // `timeline:compact` signal form resolves to this. Top-level slot.
-        timeline: { compact: fromHandler({ handler: async ({ entries }) => entries }) },
-      } as never,
+      // Construction-bound default compaction — the bare
+      // `timeline:compact` signal form resolves to this. Top-level slot.
+      timeline: { compact: fromHandler({ handler: async ({ entries }) => entries }) },
     } as never);
     await app.createSession({ sessionId: "s1" });
   });

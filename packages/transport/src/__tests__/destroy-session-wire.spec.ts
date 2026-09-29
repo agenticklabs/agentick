@@ -102,7 +102,7 @@ describe("app/destroy_session — wire round-trip", () => {
   it("creates then destroys a session over the wire, deleting the durable record", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     const created = await dispatchRequest(
       gateway,
@@ -171,7 +171,7 @@ describe("app/destroy_session — ownership", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const session = await app.createSession({ principal: "userB", eager: true });
 
     const denied = await dispatchRequest(
@@ -218,7 +218,7 @@ describe("app/destroy_session — ownership", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions(1) });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions(1));
 
     const owned = await app.createSession({
       sessionId: "paged-out",
@@ -272,8 +272,8 @@ describe("gateway/destroy_session — app-less addressing", () => {
     await gateway.listen();
     // TWO mounted apps, and the target lives on the SECOND — so a handler that
     // guessed the first app, or only ever looked at one, fails here.
-    const first = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
-    const second = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const first = await gateway.createApp(NULL_ROOT, mkAppOptions());
+    const second = await gateway.createApp(NULL_ROOT, mkAppOptions());
     await first.createSession({ sessionId: "decoy" });
     await second.createSession({ sessionId: "target", eager: true });
 
@@ -312,8 +312,8 @@ describe("gateway/destroy_session — app-less addressing", () => {
       authorizer: staticGrants({ grants: { userA: ["*"], userB: ["*"] } }),
     });
     await gateway.listen();
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
-    const owner = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions(1) });
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
+    const owner = await gateway.createApp(NULL_ROOT, mkAppOptions(1));
 
     await owner.createSession({ sessionId: "paged-out", principal: "userB", eager: true });
     await owner.createSession({ sessionId: "keeper" });
@@ -357,7 +357,7 @@ describe("gateway/destroy_session — app-less addressing", () => {
   it("is idempotent for a session no mounted app claims — no appId, no fault", async () => {
     const gateway = await createGateway({ authorizer: allow({ sessions: "own" }) });
     await gateway.listen();
-    await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    await gateway.createApp(NULL_ROOT, mkAppOptions());
 
     const resp = await dispatchRequest(
       gateway,

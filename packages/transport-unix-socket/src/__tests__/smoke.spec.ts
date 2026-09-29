@@ -77,11 +77,7 @@ describe("Unix socket transport — end-to-end with real GatewayHarness", () => 
   });
 
   it("gateway.listApps reflects createApp", async () => {
-    await gateway.createApp({
-      appId: "app-u",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "app-u", ...makeAppOptions() } as never);
     const client = await createClient({
       transport: unixSocket({ path: socketPath }),
     });
@@ -107,16 +103,8 @@ describe("Unix socket transport — end-to-end with real GatewayHarness", () => 
   });
 
   it("multiplexes concurrent RPCs on one socket", async () => {
-    await gateway.createApp({
-      appId: "u-1",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
-    await gateway.createApp({
-      appId: "u-2",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "u-1", ...makeAppOptions() } as never);
+    await gateway.createApp({} as unknown, { appId: "u-2", ...makeAppOptions() } as never);
     const client = await createClient({
       transport: unixSocket({ path: socketPath }),
     });

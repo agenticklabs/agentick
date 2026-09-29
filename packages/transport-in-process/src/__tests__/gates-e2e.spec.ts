@@ -50,10 +50,10 @@ async function makeStack() {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "gates-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   // `session.gates` is a built-in bridge constructed unconditionally per session
   // (ADR 26/27); the GatesHarness owns the controller behind it.

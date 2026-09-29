@@ -55,9 +55,9 @@ async function buildStack(
   });
   gateways.push(gateway);
   await gateway.listen();
-  const app = await gateway.createApp({
-    root: React.createElement(Agent),
-    options: { modelExecutor: makeExec(output), compiler: reactCompiler() },
+  const app = await gateway.createApp(React.createElement(Agent), {
+    modelExecutor: makeExec(output),
+    compiler: reactCompiler(),
   });
   return { gateway, app };
 }

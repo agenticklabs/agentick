@@ -63,10 +63,7 @@ describe("GatewayHarness — layered tools (#141)", () => {
   it("propagates gateway-level tools to every session of every app it hosts", async () => {
     const gateway = await createGateway({ tools: [tool("health_check")] });
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: mkAppOptions(),
-    });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const session = await app.createSession();
     const internals = session as unknown as { toolExecutor: ToolExecutorProtocol };
     const compiled = await internals.toolExecutor.compileForTick({ exposure: "model" });
@@ -77,16 +74,8 @@ describe("GatewayHarness — layered tools (#141)", () => {
   it("gateway tools reach multiple apps under the same gateway", async () => {
     const gateway = await createGateway({ tools: [tool("ping")] });
     await gateway.listen();
-    const a = await gateway.createApp({
-      appId: "a",
-      root: NULL_ROOT,
-      options: mkAppOptions(),
-    });
-    const b = await gateway.createApp({
-      appId: "b",
-      root: NULL_ROOT,
-      options: mkAppOptions(),
-    });
+    const a = await gateway.createApp(NULL_ROOT, { appId: "a", ...mkAppOptions() });
+    const b = await gateway.createApp(NULL_ROOT, { appId: "b", ...mkAppOptions() });
     const sA = await a.createSession();
     const sB = await b.createSession();
     const intA = sA as unknown as { toolExecutor: ToolExecutorProtocol };
@@ -105,9 +94,9 @@ describe("GatewayHarness — layered tools (#141)", () => {
       tools: [tool("calc", "gateway calc")],
     });
     await gateway.listen();
-    const app = await gateway.createApp({
-      root: NULL_ROOT,
-      options: { ...mkAppOptions(), tools: [tool("calc", "app calc")] },
+    const app = await gateway.createApp(NULL_ROOT, {
+      ...mkAppOptions(),
+      tools: [tool("calc", "app calc")],
     });
     const session = await app.createSession();
     const internals = session as unknown as { toolExecutor: ToolExecutorProtocol };
@@ -122,7 +111,7 @@ describe("GatewayHarness — layered tools (#141)", () => {
       tools: [tool("calc", "gateway calc")],
     });
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const session = await app.createSession({
       tools: [tool("calc", "session calc")],
     });
@@ -136,7 +125,7 @@ describe("GatewayHarness — layered tools (#141)", () => {
   it("omitting gateway.tools yields apps with no gateway-bound tools", async () => {
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions() });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions());
     const session = await app.createSession();
     const internals = session as unknown as { toolExecutor: ToolExecutorProtocol };
     expect(await internals.toolExecutor.compileForTick({ exposure: "model" })).toEqual([]);

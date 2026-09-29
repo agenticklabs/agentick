@@ -70,10 +70,10 @@ async function makeStack(replyText: string) {
 
   const gateway = await createGateway();
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "test-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler() },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
   });
   // `eager` so the durable record is enumerable immediately (the "exposes the
   // right session" test lists it without a prior send; lazy genesis otherwise

@@ -118,11 +118,7 @@ describe("shared Node http.Server — HTTP + WS transports coexist with foreign 
   });
 
   it("(a) gateway RPC round-trips over HTTP on /agentick", async () => {
-    await gateway.createApp({
-      appId: "app-shared",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp({} as unknown, { appId: "app-shared", ...makeAppOptions() } as never);
 
     const client = await createClient({
       transport: http({ url: `http://127.0.0.1:${port}/agentick` }),
@@ -164,11 +160,10 @@ describe("shared Node http.Server — HTTP + WS transports coexist with foreign 
   });
 
   it("all four consumers work on the SAME server concurrently", async () => {
-    await gateway.createApp({
-      appId: "app-concurrent",
-      root: {} as unknown,
-      options: makeAppOptions() as never,
-    });
+    await gateway.createApp(
+      {} as unknown,
+      { appId: "app-concurrent", ...makeAppOptions() } as never,
+    );
 
     const httpClient = await createClient({
       transport: http({ url: `http://127.0.0.1:${port}/agentick` }),

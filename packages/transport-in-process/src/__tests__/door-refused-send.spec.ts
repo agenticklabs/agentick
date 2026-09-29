@@ -51,10 +51,13 @@ async function makeStack() {
 
   const gateway = await createGateway({ journal, bus, inbox });
   await gateway.listen();
-  const app = await gateway.createApp({
+  const app = await gateway.createApp(null, {
     appId: "refused-app",
-    root: null,
-    options: { modelExecutor: executor, compiler: fakeCompiler(), journal, bus, inbox },
+    modelExecutor: executor,
+    compiler: fakeCompiler(),
+    journal,
+    bus,
+    inbox,
   });
 
   const client = await createClient({ transport: inProcessTransport({ gateway }) });

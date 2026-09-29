@@ -18,9 +18,9 @@
  */
 
 import type { EventQuery, ProtocolEvent } from "../data/events.js";
-import type { EventBus, EventBusFactory, ScopeNodeLease, SubscribeOptions } from "./bus.js";
-import type { OperationJournal, OperationJournalFactory } from "./journal.js";
-import type { MessageInbox, MessageInboxFactory } from "./inbox.js";
+import type { EventBus, ScopeNodeLease, SubscribeOptions } from "./bus.js";
+import type { OperationJournal } from "./journal.js";
+import type { MessageInbox } from "./inbox.js";
 import type {
   AppHarnessProtocol,
   DestroySessionInput,
@@ -66,56 +66,6 @@ export interface GatewaySubstrateParent {
   readonly journal: OperationJournal;
   onClose(handler: () => void | Promise<void>): void;
 }
-
-// ============================================================================
-// CreateAppInput — input to gateway.createApp(input)
-// ============================================================================
-
-/**
- * Input shape for `gateway.createApp(input)`. Mirrors the App-level
- * construction options, with the addition that the App's substrate
- * slots default to Gateway's substrate (fan-in writes, isolated
- * reads — the canonical composition).
- *
- * `root` is required and matches the App-level field of the
- * same name. `options` is opaque to spec — concrete shape lives in
- * `@agentick/app`'s `AppHarnessOptions<P>`. Spec defines the gateway-
- * level fields (id, metadata, substrate) and routes the rest opaquely.
- */
-export interface CreateAppInput<P = unknown> {
-  /** Stable app id within this Gateway. Defaults to `app:${generateId()}`. */
-  readonly appId?: string;
-  /** Per-app metadata bag. Surfaces to App-level substrate factories. */
-  readonly metadata?: Readonly<Record<string, unknown>>;
-  /**
-   * Agent root passed to every session's compiler mount. Opaque to spec;
-   * the app's compiler owns the type contract.
-   */
-  readonly root: unknown;
-  /**
-   * Opaque App-level construction options sans `root` /
-   * `appId` (supplied at the gateway level). Concrete shape is
-   * `Omit<AppHarnessOptions<P>, "root" | "appId">` from
-   * `@agentick/app`; spec accepts it as opaque to avoid pulling the
-   * App package into spec's dep graph.
-   */
-  readonly options: AppOptionsOpaque<P>;
-  /**
-   * Per-app substrate overrides. When omitted, the App inherits the
-   * Gateway's substrate by default (BaseHarness slot pattern handles
-   * factory resolution).
-   */
-  readonly bus?: EventBus | EventBusFactory<GatewaySubstrateParent>;
-  readonly inbox?: MessageInbox | MessageInboxFactory<GatewaySubstrateParent>;
-  readonly journal?: OperationJournal | OperationJournalFactory<GatewaySubstrateParent>;
-}
-
-/**
- * Opaque marker for the App-level options. Concrete shape lives in
- * `@agentick/app`'s `AppHarnessOptions<P>`. Cast at the
- * `GatewayHarness` implementation boundary.
- */
-export type AppOptionsOpaque<P = unknown> = unknown & { readonly __appOptionsBrand?: P };
 
 // ============================================================================
 // GatewayHarnessProtocol

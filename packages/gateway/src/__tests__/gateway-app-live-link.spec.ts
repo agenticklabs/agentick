@@ -91,7 +91,7 @@ describe("ADR 84 §3 — gateway → app live interceptor link (CAPSTONE)", () =
 
     // App + session constructed with NOTHING registered on the gateway yet —
     // a frozen construction-fold would have snapshotted an empty layer here.
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions(seen) });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions(seen));
     const session = await app.createSession();
 
     // LATE registration on the GATEWAY, after the whole subtree exists.
@@ -117,7 +117,7 @@ describe("ADR 84 §3 — gateway → app live interceptor link (CAPSTONE)", () =
     const seen: { value?: unknown } = {};
     const gateway = await createGateway();
     await gateway.listen();
-    const app = await gateway.createApp({ root: NULL_ROOT, options: mkAppOptions(seen) });
+    const app = await gateway.createApp(NULL_ROOT, mkAppOptions(seen));
     const session = await app.createSession();
 
     const off = gateway.hook({

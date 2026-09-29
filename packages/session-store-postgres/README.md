@@ -24,10 +24,8 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 await gateway.createApp(<Agent />, {
   appId: "chat",
-  options: {
-    timeline: defineTimeline({ store: postgresTimelineStore({ executor: pool }) }),
-    sessions: { store: postgresSessionStore({ executor: pool }) },
-  },
+  timeline: defineTimeline({ store: postgresTimelineStore({ executor: pool }) }),
+  sessions: { store: postgresSessionStore({ executor: pool }) },
 });
 ```
 

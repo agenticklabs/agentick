@@ -80,12 +80,9 @@ describe("connector — streaming", () => {
     });
     gateways.push(gateway);
     await gateway.listen();
-    await gateway.createApp({
-      root: React.createElement(Agent),
-      options: {
-        modelExecutor: makeExec([blocks.text("the answer is 42")]),
-        compiler: reactCompiler(),
-      },
+    await gateway.createApp(React.createElement(Agent), {
+      modelExecutor: makeExec([blocks.text("the answer is 42")]),
+      compiler: reactCompiler(),
     });
 
     ctx.inbound({
@@ -127,12 +124,9 @@ describe("connector — streaming", () => {
     });
     gateways.push(gateway);
     await gateway.listen();
-    await gateway.createApp({
-      root: React.createElement(Agent),
-      options: {
-        modelExecutor: makeExec([blocks.text("ack")]),
-        compiler: reactCompiler(),
-      },
+    await gateway.createApp(React.createElement(Agent), {
+      modelExecutor: makeExec([blocks.text("ack")]),
+      compiler: reactCompiler(),
     });
 
     // Distinct sessions per chunk: same-session chunks would STEER into the
