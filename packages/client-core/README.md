@@ -496,6 +496,21 @@ until you use it.
 Per-namespace scoping is sugar on the same seam — `session.knobs.use(mw)` wraps
 your middleware to fire only for `knobs/*`, then registers it here.
 
+`forMethod` scopes a middleware to one method and types it from that method's
+`WireMethods` row, augmented rows included. Every other method passes through.
+
+```ts
+import { forMethod } from "@agentick/client-core";
+
+client.use(
+  forMethod("session/send", async (params, next) => {
+    const result = await next({ ...params, maxTicks: params.maxTicks ?? 8 });
+    metrics.record(result.executionId);
+    return result;
+  }),
+);
+```
+
 ### Hooks are the before/after shape of it
 
 When you want to reshape params or a result for one method, `client.hook` is less
@@ -1079,6 +1094,7 @@ auto-connect; call `connect()` when you want the wire open.
 | `polledView`                                                           | Poll-backed read core (eager seed + by-id index + `refresh`)   |
 | `composeRequest` / `composeSubscribe`                                  | The middleware composers                                       |
 | `effectMiddleware`                                                     | Effect ↔ Promise middleware adapter                            |
+| `forMethod`                                                            | Method-scoped middleware typed from its `WireMethods` row      |
 | `ClientHandlerRegistry`                                                | Lifecycle-handler merge rules                                  |
 | `commandForMethod`                                                     | Wire method → hook command name                                |
 

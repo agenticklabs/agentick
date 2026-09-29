@@ -14,7 +14,7 @@ import type {
   TimelineEntry,
   Unsubscribe,
 } from "@agentick/spec";
-import { deferred, element } from "@agentick/spec";
+import { deferred, element, InvalidElement } from "@agentick/spec";
 import { generateId } from "@agentick/utils";
 
 import type { MessageProps } from "./collect/contributors/message.js";
@@ -43,6 +43,22 @@ export function grounding(...children: AgentNodes[]): AgentElement {
 
 export function section(options: SectionProps, ...children: AgentNodes[]): AgentElement {
   return element("section", { ...options }, ...children);
+}
+
+export type ApplicationTagName = `${string}-${string}`;
+
+/** An application-defined tag, the function form of `<relevant-context source="rag">…</relevant-context>`. */
+export function tag(
+  name: ApplicationTagName,
+  props: Readonly<Record<string, string | number | boolean>>,
+  ...children: AgentNodes[]
+): AgentElement {
+  if (!name.includes("-")) {
+    throw new InvalidElement({
+      reason: `tag("${name}"): an application tag's name contains a hyphen, like "relevant-context"`,
+    });
+  }
+  return element(name, { ...props }, ...children);
 }
 
 /** One `message` per message-kind timeline entry or session message; other entry kinds are skipped. */

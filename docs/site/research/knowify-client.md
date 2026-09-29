@@ -238,7 +238,7 @@ The Knowify-specific remainder:
 
 - `useSession` was renamed `useSessionInfo` (`99bf52bf9`). Four files break: `agent/components/{user-context,timeline,rag-context,thread-context}.tsx`.
 - Core `createTool` was replaced by `defineTool` (`7e0009f78`): **34** imports `from '@agentick/tool'` across `libs/mcp-v2` and `libs/ernesto-v2`.
-- The browser `createTool` from `@agentick/tool-executor/client` is now `createClientTool`: `libs/ernesto-client/src/tools/navigate_to.tool.ts:1`, `get_node_map.tool.ts:1`, `client-tool-routing.spec.ts:17`, and the `libs/dom-map/README.md:199` example.
+- The browser `createTool` now imports from `agentick/client` (was `@agentick/tool-executor/client`): `libs/ernesto-client/src/tools/navigate_to.tool.ts:1`, `get_node_map.tool.ts:1`, `client-tool-routing.spec.ts:17`, and the `libs/dom-map/README.md:199` example.
 - `compiler-react`'s `createTool` still exists (24 imports, unaffected).
 
 ## 7. Pain points in their code

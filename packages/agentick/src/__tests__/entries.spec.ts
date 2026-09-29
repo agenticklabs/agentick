@@ -64,6 +64,7 @@ const VALUES_BY_ENTRY = [
       "timelineEventQuery",
       "channelEventQuery",
       "sessionStatusEventQuery",
+      "tag",
       ...BLOCK_GUARDS,
     ],
   ],
@@ -84,6 +85,8 @@ const VALUES_BY_ENTRY = [
     "agentick/client",
     client,
     [
+      "createTool",
+      "forMethod",
       "blocks",
       "jsonSchema",
       "extractText",
@@ -124,6 +127,11 @@ type RootTypes = [
   root.CommandGuards,
   root.InterceptorCtx,
   root.ProtocolEvent,
+  root.Observability,
+  root.OperationCtx,
+  root.PromptDeclaration,
+  root.PromptRenderCtx,
+  root.Skill,
 ];
 
 type ServerTypes = [
@@ -145,6 +153,9 @@ type ClientTypes = [
   client.SendResult,
   client.WireMethods,
   client.ClientMiddleware,
+  client.MethodMiddleware<"session/send">,
+  client.Tool,
+  client.ToolCtx,
   client.SessionSendParams,
   client.TurnBoundaryEntry,
   client.ToolPresentation,
@@ -179,6 +190,12 @@ describe("metapackage entries", () => {
     expectTypeOf<ServerTypes>().not.toBeAny();
     expectTypeOf<ClientTypes>().not.toBeAny();
     expectTypeOf<StoreTypes>().not.toBeAny();
+  });
+
+  it("puts log, trace and metrics on every handler ctx through one Observability type", () => {
+    expectTypeOf<root.ToolHandlerCtx>().toExtend<root.Observability>();
+    expectTypeOf<root.TreeHandlerCtx>().toExtend<root.Observability>();
+    expectTypeOf<root.InterceptorCtx>().toExtend<root.Observability>();
   });
 
   it("exports block constructors as the blocks namespace, not flat", () => {

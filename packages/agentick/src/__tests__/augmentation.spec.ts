@@ -4,7 +4,7 @@ import type {
   WireMethods as SpecWireMethods,
 } from "@agentick/spec";
 import type { MessageSource } from "agentick";
-import type { WireMethods as ClientWireMethods } from "agentick/client";
+import { forMethod, type WireMethods as ClientWireMethods } from "agentick/client";
 import { defineWireExtension, type WireMethods } from "agentick/server";
 
 declare module "agentick/server" {
@@ -43,6 +43,26 @@ describe('declare module "agentick/server" augments WireMethods', () => {
     >();
   });
 
+  it("types a client forMethod middleware from the augmented row", async () => {
+    const seen: unknown[] = [];
+    const normalized = forMethod("orders/status", async (params, next) => {
+      expectTypeOf(params).toEqualTypeOf<{ id: string }>();
+      const result = await next({ id: params.id.trim() });
+      expectTypeOf(result).toEqualTypeOf<{ status: "pending" | "shipped" }>();
+      return result;
+    });
+
+    await normalized(
+      { id: " o1 " },
+      async (params) => {
+        seen.push(params);
+        return { status: "pending" };
+      },
+      { method: "orders/status" },
+    );
+    expect(seen).toEqual([{ id: "o1" }]);
+  });
+
   it("types a wire extension's handler from the augmented row", () => {
     const orders = defineWireExtension({
       name: "@acme/orders",
@@ -60,6 +80,8 @@ describe('declare module "agentick/server" augments WireMethods', () => {
   it("negative control: a row nobody declared is not a method", () => {
     // @ts-expect-error: "orders/cancel" was never declared
     type Cancel = WireMethods["orders/cancel"];
+    // @ts-expect-error: "orders/cancel" was never declared
+    forMethod("orders/cancel", async (params, next) => next(params));
     expectTypeOf<Cancel>().toBeAny();
     defineWireExtension({
       name: "@acme/orders",

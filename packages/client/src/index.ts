@@ -56,6 +56,8 @@ export * from "@agentick/client-core";
 
 export * from "./chat/index.js";
 
+export { createTool, type Tool, type ToolCtx } from "@agentick/tool-executor/client";
+
 // ── Built-in extensions with config get a TOP-LEVEL namespace ────────────────
 //
 // The sub-handles above self-assemble and need no configuration. An extension

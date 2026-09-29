@@ -12,7 +12,7 @@ import { createClient } from "@agentick/client-core";
 import { waitFor } from "@agentick/utils/testing";
 
 import "../index.js";
-import { createClientTool } from "../create-tool.js";
+import { createTool } from "../create-tool.js";
 
 function reconnectableTransport() {
   let state: ClientState = "idle";
@@ -78,7 +78,7 @@ function reconnectableTransport() {
   return { transport, bounce, declared };
 }
 
-const probe = createClientTool({
+const probe = createTool({
   name: "probe",
   description: "d",
   inputSchema: jsonSchema({ type: "object" }),

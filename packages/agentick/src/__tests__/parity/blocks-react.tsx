@@ -46,6 +46,18 @@ export const blocksReact = (
   </>
 );
 
+export const customTagReact = (
+  <>
+    <System>
+      Rules.
+      <relevant-context source="rag" rank={2}>
+        Note.
+      </relevant-context>
+    </System>
+    <Timeline />
+  </>
+);
+
 export const nestedBlockReact = (
   <>
     <System>

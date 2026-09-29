@@ -1,5 +1,14 @@
-import { blocks, message, messages, section, system, timeline, user, type AgentFn } from "agentick";
-import { element } from "@agentick/spec";
+import {
+  blocks,
+  message,
+  messages,
+  section,
+  system,
+  tag,
+  timeline,
+  user,
+  type AgentFn,
+} from "agentick";
 
 export const photo = blocks.source.url("https://example.com/photo.png");
 export const spec = blocks.source.url("https://example.com/spec.pdf");
@@ -28,8 +37,23 @@ export const blocksAgent: AgentFn = () => [
   user("What's in this photo?", blocks.image(photo), blocks.video(clip)),
 ];
 
+export const customTagAgent: AgentFn = () => [
+  system(
+    "Rules.",
+    tag(
+      "relevant-context",
+      {
+        source: "rag",
+        rank: 2,
+      },
+      "Note.",
+    ),
+  ),
+  timeline(),
+];
+
 export const nestedBlockAgent: AgentFn = () => [
-  system("Rules.", element("relevant-context", { source: "rag" }, "Note.", blocks.image(photo))),
+  system("Rules.", tag("relevant-context", { source: "rag" }, "Note.", blocks.image(photo))),
   timeline(),
 ];
 

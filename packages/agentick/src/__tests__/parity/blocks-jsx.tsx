@@ -43,6 +43,18 @@ export const blocksJsx = () => (
   </>
 );
 
+export const customTagJsx = () => (
+  <>
+    <System>
+      Rules.
+      <relevant-context source="rag" rank={2}>
+        Note.
+      </relevant-context>
+    </System>
+    <Timeline />
+  </>
+);
+
 export const nestedBlockJsx = () => (
   <>
     <System>

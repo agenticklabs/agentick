@@ -234,7 +234,9 @@ export {
   model,
   section,
   system,
+  tag,
   user,
+  type ApplicationTagName,
   type ModelOptions,
 } from "./nodes.js";
 export {

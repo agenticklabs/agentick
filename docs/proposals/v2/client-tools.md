@@ -8,18 +8,18 @@ is its to answer — and that was cut before release. A rule evaluated
 independently by N clients is only sound when it compares against a value the
 server chose, which is not something to ask every tool author to rediscover. It
 was replaced by server-stamped addressing: the server marks each call with the
-`clientId` that asked for the turn, and the client compares. `createClientTool`
-also shipped as `createTool`, from `@agentick/tool-executor/client`.
+`clientId` that asked for the turn, and the client compares. `createTool`
+ships from `agentick/client`.
 
 Read this for the reasoning that produced the design. Read the README for the
 design.
 
-Four layers, discovered top-down and built bottom-up. `createClientTool` is the
+Four layers, discovered top-down and built bottom-up. `createTool` is the
 visible defect; fixing it fixes a handler signature, which is the one thing that
 is expensive to change after adopters write handlers. So it lands last.
 
 ```
-4. createClientTool + app.tools.set + notFound + accepts       ← the visible defect
+4. createTool + app.tools.set + notFound + accepts       ← the visible defect
 3. ClientToolCtx / ClientToolAcceptCtx                        ← what a handler receives
 2. ClientRuntimeContext                                       ← the trunk
 1. Observability on the client (log · trace · metrics)        ← build first
@@ -141,7 +141,7 @@ client:  Promise-native core. Effect is an opt-in ADAPTER (`effectMiddleware`).
 > wrappers); Effect-flavored authors get an opt-in via this adapter."_
 > — `client-core/src/effect-middleware.ts`, ADR 33 §"Why the client is Promise-native"
 
-So **no `.fx` twins on client surfaces**, and `createClientTool`'s handler stays
+So **no `.fx` twins on client surfaces**, and `createTool`'s handler stays
 `async (input, ctx) => ContentBlock[]`. The asymmetry is deliberate: server
 extension authors write inside the substrate where Effect is the medium; client
 extension authors are Angular and React developers. If Effect-flavored client
@@ -261,7 +261,7 @@ legitimately depend on arguments.
 
 ---
 
-## Layer 4 — `createClientTool` — BUILT at session scope
+## Layer 4 — `createTool` — BUILT at session scope
 
 ### The defect
 
@@ -290,7 +290,7 @@ lines whose only job is to carry two halves of one thing.
 ### The shape
 
 ```ts
-const readSelection = createClientTool({
+const readSelection = createTool({
   name: "read_selection",
   description: "What the user currently has highlighted",
   inputSchema: z.object({ includeHtml: z.boolean().optional() }),
@@ -328,8 +328,8 @@ capability to every one of them is a default that is fine until one of those app
 belongs to a different team.
 
 ```ts
-const readSelection = createClientTool({ … });   // authored once, here
-const navigateTo    = createClientTool({ … });
+const readSelection = createTool({ … });   // authored once, here
+const navigateTo    = createTool({ … });
 
 client.app('ernesto').tools.set([readSelection, navigateTo]);
 client.app('other').tools.set([readSelection]);   // no driving my UI
@@ -418,12 +418,12 @@ Three layers, each able to correct the one above:
    tool:
 
 ```ts
-createClientTool({
+createTool({
   name: "navigate_to",
   accepts: ({ target, self }) => target === undefined || target === self,
 });
-createClientTool({ name: "read_selection", accepts: () => document.hasFocus() }); // NOT the target
-createClientTool({ name: "show_toast", accepts: () => true }); // every tab, deliberately
+createTool({ name: "read_selection", accepts: () => document.hasFocus() }); // NOT the target
+createTool({ name: "show_toast", accepts: () => true }); // every tab, deliberately
 ```
 
 `read_selection` proves the point: the correct handler is not the addressed
@@ -466,7 +466,7 @@ answer — resolve as unhandled after a beat, with a reason the model can relay.
 - CLIENT_TOOL_HANDLERS       + provideClientToolHandlers
 - ClientToolHandler          (local re-declaration)
 - the "declare and handle the same names" warning
-+ provideClientTools([...createClientTool(…)])
++ provideClientTools([...createTool(…)])
 ```
 
 `conversation.service.ts` drops one of its two injections and the wiring that

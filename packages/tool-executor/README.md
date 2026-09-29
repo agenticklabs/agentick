@@ -614,9 +614,9 @@ A tool has two halves — the declaration the model reads, and the handler that 
 A client tool is one object: what the model is told, and what runs when it calls it.
 
 ```ts
-import { createClientTool } from "@agentick/tool-executor/client";
+import { createTool } from "agentick/client";
 
-const readSelection = createClientTool({
+const readSelection = createTool({
   name: "read_selection",
   description: "What the user currently has highlighted on the page",
   inputSchema: z.object({ includeHtml: z.boolean().optional() }),
@@ -633,7 +633,7 @@ await calls.use([readSelection, navigateTo]);
 
 That is the whole setup. `use` sends the declarations — each projected from the tool object, with the handler stripped — and starts answering calls with them.
 
-**What the handler returns is what the model reads.** `createClientTool` asks the server to wait for it (`requiresResponse` defaults on), because the handler is typed to return a result and cannot return nothing. Opt out with `requiresResponse: false` and the relay becomes one-way: the handler still runs, its value is discarded, and the model is told the call succeeded before the handler has finished. That is right for a toast and wrong for anything the model needs to read.
+**What the handler returns is what the model reads.** `createTool` asks the server to wait for it (`requiresResponse` defaults on), because the handler is typed to return a result and cannot return nothing. Opt out with `requiresResponse: false` and the relay becomes one-way: the handler still runs, its value is discarded, and the model is told the call succeeded before the handler has finished. That is right for a toast and wrong for anything the model needs to read.
 
 **You do not need to tear anything down.** Closing the session closes its tool feed, which stops routing and aborts every handler's `signal`. `use` does return a stop function, but it is for swapping one tool set for another mid-session:
 
@@ -655,7 +655,7 @@ calls.confirm((req) => !req.toolName?.startsWith("delete_"));
 
 ```ts
 // server — no handler is what makes it client-executed
-import { createTool } from "@agentick/tool";
+import { createTool } from "agentick";
 
 createTool({
   name: "read_dom",
@@ -668,9 +668,9 @@ createTool({
 session.clientToolCalls.route({ read_dom: (input, ctx) => readDom(input) });
 ```
 
-The server declares with `createTool` from `@agentick/tool`; the browser implements with `createClientTool` from `@agentick/tool-executor/client`. Same idea from two sides; the names say which side you're on.
+Both sides call `createTool`; the import decides which side you are on. From `agentick` it declares a server tool; from `agentick/client` it builds a tool the browser runs.
 
-The model sees the tool whether or not a client is attached, and the declaration lives with the rest of your server-side tools. `route` handlers get the same `ctx` a `createClientTool` handler does.
+The model sees the tool whether or not a client is attached, and the declaration lives with the rest of your server-side tools. `route` handlers get the same `ctx` a `createTool` handler does.
 
 **Say `requiresResponse` here, and mean it.** The client-side factory can default it on — its tool has a handler, typed to return a result, so an answer exists by construction. A handler-less server declaration has nothing to infer from and two plausible readings: a tool a client executes (wants the answer) or a rendering instruction the timeline carries (wants an instant ack and no client at all). Asking for a response the second way blocks the turn on a reply nobody sends, until it times out.
 
@@ -962,7 +962,7 @@ Types: `ClientToolCall`, `ClientToolCallHandle`, `ClientToolCallsHandle`, `Clien
 - `@agentick/transport-in-process`'s `client-tools-e2e.spec.ts` — declaring over a real gateway: an upsert leaving an earlier client's tools standing ([A,B] then [B,C] ⇒ {A,B,C}), a re-declared name replacing in place with no collision, the empty set changing nothing, and an app tool of the same name surviving in its own binding slot. Plus two clients declaring in turn with neither erased. And the several-threads-open shape: one handle per session id (so the fold is a singleton, and `close()` releases it), a call raised by the thread that is NOT in view dispatched with its own `sessionId`, and the session reporting `input_required` for exactly as long as that call is outstanding — `idle → running → input_required → running → idle` on the status channel.
 - `@agentick/client-core`'s `handshake-retry.spec.ts` — the identity round trip: a reconnect re-presenting the SAME claimed client id and being handed a NEW connection id, and the client reporting the id the server BOUND rather than the one it claimed.
 - `src/__tests__/client-tools.spec.ts` — a `createTool` declared with NO handler surviving `toRegistration` with its `handlerRef` still absent, relaying to the tool-call channel rather than failing `ToolHandlerMissing`, doing so as a correlated request (not the one-way notify that answers before any client has run), and the client's reply reaching the model as `executedBy: "client"`.
-- `src/__tests__/create-tool.spec.ts` — the declaration projected off a `createClientTool` (the handler never reaching the wire), alias resolution, the ctx a handler receives, a handler throw answered rather than hung, and the addressing rule: a call for this client runs, one for another client is SILENT, an unaddressed one runs everywhere, four clients with one addressed produce exactly one answer and three silences, and `self` read at dispatch so a server-rebound id is never stale. Plus the two answers kept apart — an addressed-elsewhere call sends nothing and does not reach `notFound`, while an undeclared tool is answered because nobody has it.
+- `src/__tests__/create-tool.spec.ts` — the declaration projected off a `createTool` (the handler never reaching the wire), alias resolution, the ctx a handler receives, a handler throw answered rather than hung, and the addressing rule: a call for this client runs, one for another client is SILENT, an unaddressed one runs everywhere, four clients with one addressed produce exactly one answer and three silences, and `self` read at dispatch so a server-rebound id is never stale. Plus the two answers kept apart — an addressed-elsewhere call sends nothing and does not reach `notFound`, while an undeclared tool is answered because nobody has it.
 - `src/__tests__/client-tool-router.spec.ts` + `client-tool-confirm.spec.ts` + `client-tool-calls.conformance.spec.ts` + `src/client/__tests__/tools-handle.spec.ts` + `session-tools.spec.ts` — the router (correlated relay → respond, unknown → error, throw → error, custom `onUnknown`, fire-and-forget → no respond), confirm policies, `toolConfirmation` narrowing (non-confirmation → `undefined`, `preview` surviving the mapping, absent fields omitted), a broadcast-annotated tool relayed with NO target while a sibling call from the same execution keeps one, `route` ignoring a call addressed elsewhere and running one addressed to it, `list()` omitting another client's calls so its `.respond` cannot steal them, a call outstanding across a reconnect listed rather than re-dispatched and answerable by hand, `use` publishing the projected declarations then answering with the same object's handler (with a declined call proven unanswered by ordering it before an accepted one), closing the handle stopping routing and aborting the handlers' signal so the returned stop is genuinely optional, `stop()` freeing the handle for a second `use`, the client handle contract, and the registry projection (eager poll, the seed notifying subscribers so no boot-time `refresh()` is needed and settling empty on a failed poll, `refresh({ exposure })`, `dispatch` wire shape, zero-arg `subscribe`, no slot collision).
 - `src/__tests__/dispatch-task-mode-matrix.spec.ts` + `task-handle.spec.ts` — every cell of the task-mode matrix, `ctx.tasks` wiring, Pattern B continuing after the ref returns, and abort propagation into the in-flight task.
 - `src/__tests__/ctx-extensions.spec.ts` + `ctx-run.spec.ts` + `ctx-trunk-derivation.spec.ts` + `signals.spec.ts` + `signal-fire-and-forget.spec.ts` — opaque extension slots (freshness, absence, universal-field collision safety); `ctx.run` minting a journaled op parented under the dispatch, hook-observable and guard-vetoable, plus `ctx.runner` as a run-only view; the dispatch ctx carrying the crossing's real work-path ids; and `ctx.log` / `ctx.progress` emit shape, scope, and survival of a dying bus — including `ctx.progress.begin()` reporting on the dispatch's own tool call id, every determinate frame carrying `total`, and an indeterminate one never carrying it.

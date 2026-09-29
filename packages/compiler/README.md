@@ -148,7 +148,7 @@ Every entry and tool is provenance-tagged on `tree.provenance`: `authored:conten
 
 ## The function compiler and `BaseCompilerHarness`
 
-`functionCompiler()` mounts a root `(ctx, props) => nodes` and re-runs it on every render with that render's `AgentContext`. Nodes come from builders: `system`, `user`, `assistant`, `grounding`, `section`, `message`, `messages`, and `component`.
+`functionCompiler()` mounts a root `(ctx, props) => nodes` and re-runs it on every render with that render's `AgentContext`. Nodes come from builders: `system`, `user`, `assistant`, `grounding`, `section`, `message`, `messages`, `tag`, and `component`.
 
 ```ts
 import { component, functionCompiler, section, system } from "@agentick/compiler";
@@ -173,7 +173,13 @@ const root = () => [
 ];
 ```
 
-Content blocks are parents, never children: one inside an application tag (`<relevant-context>`) drops with `BLOCK_NOT_NESTABLE`.
+`tag(name, props, ...children)` is an application tag, the function form of `<relevant-context source="rag">…</relevant-context>`. It lowers to the same custom block. The name must contain a hyphen: `tag("single", {})` fails to typecheck and throws `InvalidElement`.
+
+```ts
+system("Rules.", tag("relevant-context", { source: "rag" }, retrieved));
+```
+
+Content blocks are parents, never children: one inside an application tag drops with `BLOCK_NOT_NESTABLE`.
 
 A component that keeps state with its `position` argument needs a `key`. Without one the render fails with `MissingNodeKey`. A root that isn't a function fails at mount with `UnsupportedRoot`.
 
@@ -451,7 +457,7 @@ The doubles are typed against the protocol interfaces, so a protocol change brea
 
 - `src/__tests__/define-compiler.spec.ts` — the factory marker and shape, command delegation across mount → renderTree → unmount, the reject-versus-no-op defaults for every optional callback, `compiler:command:*` envelope emission on the supplied bus, and dep-less construction: `defineCompiler(handlers)` with no substrate mounts on its own local journal/bus/inbox, and two dep-less calls get distinct scopes. Its minimum-required input fixtures run through strict `tsc`, so a protocol change that adds a required field fails to compile here.
 - `src/__tests__/contributors.spec.ts` — the full `collect` path (walker → contributors → fold) asserting that props reach the spec value: `<tool>` forwarding `aliases`, `providerOptions`, and `annotations.executedBy`; id, description, and exposure defaulting with child text folded into the description; `provider-tool` folding onto `declarations.providerTools`; the model generation knobs; `mcp`, `resource`, and `output` field forwarding; and the drifted-prop regressions on `csv`, `custom`, and the media blocks.
-- `packages/agentick/src/__tests__/blocks-parity.spec.ts` — every block type placed in a section, a message and a timeline render sends one request from React, agentick JSX and a function root; `BLOCK_NOT_NESTABLE` reads the same in all three; `message()` sends what `<Message>` sends; a non-block object is not a node.
+- `packages/agentick/src/__tests__/blocks-parity.spec.ts` — every block type placed in a section, a message and a timeline render sends one request from React, agentick JSX and a function root; `BLOCK_NOT_NESTABLE` reads the same in all three; `message()` sends what `<Message>` sends; `tag()` sends what a hyphenated JSX tag sends; a non-block object is not a node.
 - `src/__tests__/jsx-runtime.spec.tsx` — intrinsics to elements, components resolved at render with `(props, ctx, position)`, keys as node keys (`MissingNodeKey` without one), `component()` factories and builders inside JSX, `<Model>` settings, and the type rejections (unknown tags, components returning non-nodes).
 - `src/__tests__/fx-render-tree.spec.ts` — `fx.renderTree` returning a composable Effect rather than a Promise, the plain `renderTree()` as its facade, and both nesting into a single fiber tree.
 - `src/__tests__/telemetry-parity.spec.ts` — an interceptor on `compiler:mount` reaching the meter with its operation labels.

@@ -41,7 +41,8 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 
 ## 4. Client (`libs/ernesto-client`, `k-assistant-v3`)
 
-- Browser tool `createTool` from `@agentick/tool-executor/client` → `createClientTool`: `libs/ernesto-client/src/tools/navigate_to.tool.ts:1`, `get_node_map.tool.ts:1`, `client-tool-routing.spec.ts:17`, `libs/dom-map/README.md:199`.
+- Browser tools import `createTool` from `agentick/client` (was `@agentick/tool-executor/client`; same name): `libs/ernesto-client/src/tools/navigate_to.tool.ts:1`, `get_node_map.tool.ts:1`, `client-tool-routing.spec.ts:17`, `libs/dom-map/README.md:199`.
+- `stampCreationApp` (`connection.ts:47-68`) can drop its `params` cast: `forMethod("session/send", (params, next) => next({ ...params, appId }))` from `agentick/client` types `params` as `SessionSendParams`.
 - `executionId` workaround (`streaming-turn.ts:183-197`, `conversation.service.ts:218-233`) is redundant since next.218 learns the id from events; delete it.
 - Stale docs: `libs/ernesto-client/README.md` "no tail-first history" gap; `k-assistant-v3/README.md` LOC and `onBusy: "queue"` claims (the code uses `steer`).
 - When the chat store lands (`specs/client-store.md`), most of `ErnestoConversation` and the generic parts of `ernesto-client` move into `@agentick/client` + `@agentick/client-angular`. Migrate then, not now.

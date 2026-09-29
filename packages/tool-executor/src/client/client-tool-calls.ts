@@ -131,7 +131,7 @@ export interface ClientToolCallHandle extends ClientToolCall {
 /**
  * A client-side handler for one client tool.
  *
- * Takes the SAME ctx a `createClientTool` handler does — the call, an
+ * Takes the SAME ctx a `createTool` handler does — the call, an
  * `AbortSignal`, and the client's `log`/`trace`/`metrics`/identity.
  */
 export type ClientToolHandler = (

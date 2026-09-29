@@ -1,12 +1,17 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { blocks, createApp, user, type AgentFn } from "agentick";
+import { blocks, createApp, tag, user, type AgentFn } from "agentick";
 import { createApp as createReactApp } from "agentick/react";
 import { scriptedAdapter } from "agentick/testing";
 import type { AgentNodes, ReconcileDiagnostic } from "@agentick/spec";
 
-import { blocksAgent, messageAgent, nestedBlockAgent } from "./parity/blocks.js";
-import { blocksJsx, messageJsx, nestedBlockJsx } from "./parity/blocks-jsx.js";
-import { blocksReact, messageReact, nestedBlockReact } from "./parity/blocks-react.js";
+import { blocksAgent, customTagAgent, messageAgent, nestedBlockAgent } from "./parity/blocks.js";
+import { blocksJsx, customTagJsx, messageJsx, nestedBlockJsx } from "./parity/blocks-jsx.js";
+import {
+  blocksReact,
+  customTagReact,
+  messageReact,
+  nestedBlockReact,
+} from "./parity/blocks-react.js";
 
 interface Observed {
   readonly request: string;
@@ -66,6 +71,22 @@ describe("content blocks as nodes", () => {
     ]) {
       expect(fn.request).toContain(needle);
     }
+  });
+
+  it("tag() sends what an application tag sends in JSX", async () => {
+    const [fn, jsx, react] = await inThreeForms(customTagAgent, customTagJsx, customTagReact);
+
+    expect(jsx.request).toEqual(fn.request);
+    expect(react.request).toEqual(fn.request);
+    expect(fn.diagnostics).toEqual([]);
+    expect(fn.request).toContain("relevant-context");
+    expect(fn.request).toContain("rank");
+    expect(fn.request).toContain("Note.");
+  });
+
+  it("tag() takes only a hyphenated name, as JSX does", () => {
+    // @ts-expect-error — an application tag's name contains a hyphen
+    expect(() => tag("single", {})).toThrow(/contains a hyphen/);
   });
 
   it("a block inside an application tag drops with BLOCK_NOT_NESTABLE in all three forms", async () => {

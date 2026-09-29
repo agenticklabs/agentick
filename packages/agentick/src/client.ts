@@ -1,6 +1,8 @@
 export {
   createClient,
+  createTool,
   extractText,
+  forMethod,
   type Client,
   type CreateClientOptions,
   type SessionHandle,
@@ -11,6 +13,9 @@ export {
   type MessageTimelineEntry,
   type StreamEvent,
   type SendResult,
+  type Tool,
+  type ToolCtx,
+  type MethodMiddleware,
 } from "@agentick/client";
 export { websocket } from "@agentick/transport-websocket/client";
 export { http } from "@agentick/transport-http/client";

@@ -4,7 +4,7 @@ import { FakeLanguageModelExecutor, type MockScriptedRun } from "@agentick/model
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { jsonSchema, type AdapterDelta, type ContentBlock } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createClientTool } from "@agentick/tool-executor/client";
+import { createTool } from "@agentick/tool-executor/client";
 import { droppableInProcessTransport } from "@agentick/transport-in-process/testing";
 import { waitFor } from "@agentick/utils/testing";
 import { afterEach, describe, expect, it } from "vitest";
@@ -305,7 +305,7 @@ describe("chat store, end to end over the in-process transport", () => {
       streamed(["opened"]),
     ]);
     const opened: string[] = [];
-    const openTab = createClientTool<{ url: string }>({
+    const openTab = createTool<{ url: string }>({
       name: "open_tab",
       description: "Open a URL",
       inputSchema: jsonSchema<{ url: string }>({

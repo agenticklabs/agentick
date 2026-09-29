@@ -18,7 +18,7 @@
  * proxies all conform to the same observable behavior.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { DataBridge } from "@agentick/spec";
 import { drainRejection } from "@agentick/utils/testing";
 
@@ -117,11 +117,16 @@ export function runDataBridgeConformance(factory: () => DataBridge): void {
     });
 
     it("ttl: has() returns false after expiry", async () => {
-      const bridge = factory();
-      await bridge.fetch("k", async () => "v", { ttl: 1 });
-      expect(bridge.has("k")).toBe(true);
-      await new Promise((r) => setTimeout(r, 5));
-      expect(bridge.has("k")).toBe(false);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const bridge = factory();
+        await bridge.fetch("k", async () => "v", { ttl: 60_000 });
+        expect(bridge.has("k")).toBe(true);
+        vi.setSystemTime(Date.now() + 60_001);
+        expect(bridge.has("k")).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 }
