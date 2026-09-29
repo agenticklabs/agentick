@@ -66,7 +66,7 @@ describe("useSessionState — initial registration", () => {
   it("does NOT overwrite an existing value when re-mounting", async () => {
     const harness = await makeHarness();
     const bridges = bridgesWithState();
-    await bridges.state.set({ key: "count", value: 99 });
+    await bridges.state.set("count", 99);
 
     function Counter() {
       const [count] = useSessionState("count", 5);
@@ -111,7 +111,7 @@ describe("useSessionState — persistence across mounts", () => {
     await harness.renderTree({ mountId: "m_a", sessionId: "s" });
 
     // Simulate the agent updating state mid-session
-    await bridges.state.set({ key: "count", value: 42 });
+    await bridges.state.set("count", 42);
     await harness.unmount({ mountId: "m_a" });
 
     // Remount with the SAME bridges bundle — session-owns-bridge contract.
@@ -155,7 +155,7 @@ describe("useSessionState — reactivity", () => {
     if (firstEntry.kind !== "message") throw new Error("expected message");
     expect(textOf(firstEntry.content)).toBe("count=0");
 
-    await bridges.state.set({ key: "count", value: 7 });
+    await bridges.state.set("count", 7);
     const second = await harness.renderTree({ mountId: "m_r", sessionId: "s" });
     const secondEntry = second.tree.context.entries[0]!;
     if (secondEntry.kind !== "message") throw new Error("expected message");

@@ -147,13 +147,15 @@ session.knobs.list(); // readonly KnobDescriptor[] — descriptor + current valu
 session.knobs.get("verbosity"); // KnobPrimitive | undefined
 session.knobs.has("verbosity"); // boolean
 
-await session.knobs.set({ id: "verbosity", value: 3 }); // journaled write
+await session.knobs.set("verbosity", 3); // journaled write
 await session.knobs.dispatch({ name: "verbosity", value: 3 }); // + validation
 
 const off = session.knobs.subscribe("verbosity", () => rerender());
 session.knobs.subscribeAll(() => refreshDashboard());
 off();
 ```
+
+`set` also takes its command input whole, `set({ id, value })`; the positional form builds that same object. The client handle takes both shapes too.
 
 `session.knob(name)` is the same cell by reference, with a synchronous setter that fires the write and moves on:
 
@@ -359,5 +361,6 @@ Types: `KnobsState`, `KnobsClient`, `KnobsCommandClient`, `KnobsHandle`, `WireKn
 - `src/__tests__/store-backing.spec.ts` — every write path reaching the store, scope partitioning across two harnesses on one store, `hydrate()` repopulating and pinging subscribers, `persist()` awaiting in-flight writes, the values lost when the default per-harness store is used, the construction seed writing through and upserting over a hydrated knob, and `hydrate`/`persist` driving a seam-only store.
 - `src/__tests__/fx-surface.spec.ts` — `fx.set` returns an un-run Effect, the plain method is the Promise facade, both drive the same command, twins nest in one `Effect.gen`, and `fx.dispatch` yields the `knob_set` blocks.
 - `src/__tests__/wire.spec.ts` — `knobs/set` resolves the session and calls `set({ id, value })`; an unresolved session id throws.
-- `src/client/__tests__/knobs-handle.spec.ts` + `knobs-handle.conformance.spec.ts` + `knobs-state-view.spec.ts` + `session-knobs.spec.ts` — the write request shape, `list()`/`get()` over descriptors, the snapshot-then-delta CQRS round-trip, the zero-arg `subscribe` contract, the values-only fold, and `session.knobs` self-assembling on the client session handle.
+- `src/conformance.ts` positional section + `src/__tests__/harness.spec.ts` — `set(id, value)` behaving like `set({ id, value })` and journaling the identical command input; a positional call missing the value rejects with a `TypeError`.
+- `src/client/__tests__/knobs-handle.spec.ts` + `knobs-handle.conformance.spec.ts` + `knobs-state-view.spec.ts` + `session-knobs.spec.ts` — the write request shape (identical for both call forms), `list()`/`get()` over descriptors, the snapshot-then-delta CQRS round-trip, the zero-arg `subscribe` contract, the values-only fold, and `session.knobs` self-assembling on the client session handle.
 - `src/conformance.ts` — `runKnobsHarnessConformance`: the sync and async surface, stable `list()` references, per-id vs wildcard subscription, `register` preserving an existing value, and `dispatch` validation producing content blocks.

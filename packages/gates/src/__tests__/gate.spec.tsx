@@ -244,7 +244,7 @@ describe("useGate — element rendering", () => {
     }
 
     // Manually flip the knob to active (simulating the model calling knob_set).
-    await knobs.set({ id: "verification", value: "active" });
+    await knobs.set("verification", "active");
     await flush();
 
     const { tree } = await harness.renderTree({ mountId, sessionId: "s" });

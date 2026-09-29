@@ -116,7 +116,7 @@ describe("useKnob — descriptor registration", () => {
 
   it("preserves an existing value on re-registration", async () => {
     const knobs = stubKnobsHarness();
-    await knobs.set({ id: "mood", value: "playful" }); // Set BEFORE useKnob renders.
+    await knobs.set("mood", "playful"); // Set BEFORE useKnob renders.
     const bridges: HookBridges = { ...fakeBridges(), knobs };
     const harness = await makeHarness();
 
@@ -200,7 +200,7 @@ describe("useKnob — types, setter, registration", () => {
       bridges,
     });
     await harness.renderTree({ mountId: "m_once", sessionId: "s" });
-    await knobs.set({ id: "verbose", value: true });
+    await knobs.set("verbose", true);
     const { tree } = await harness.renderTree({ mountId: "m_once", sessionId: "s" });
 
     expect(textOf((tree.context.entries[0] as MessageEntry).content)).toBe("verbose=true");
@@ -228,7 +228,7 @@ describe("useKnob — momentary semantics", () => {
     await harness.renderTree({ mountId: "m_mom", sessionId: "s" });
 
     // Model fires the trigger.
-    await knobs.set({ id: "trigger", value: true });
+    await knobs.set("trigger", true);
     expect(knobs.get("trigger")).toBe(true);
 
     // Execution ends → momentary resets via useOnExecutionEnd handler.
@@ -263,7 +263,7 @@ describe("useKnob — momentary semantics", () => {
     });
     await harness.renderTree({ mountId: "m_per", sessionId: "s" });
 
-    await knobs.set({ id: "mood", value: "decisive" });
+    await knobs.set("mood", "decisive");
     await harness.dispatchLifecycle({
       mountId: "m_per",
       event: { kind: "execution-end", executionId: "e1", outcome: "ok" },
@@ -417,7 +417,7 @@ describe("<Knobs /> — reactivity", () => {
     expect(textOf(sectionOf(r1.tree, "knobs")!.content)).toContain('mood [select]: "curious"');
 
     // Simulate external mutation (knob_set tool firing).
-    await knobs.set({ id: "mood", value: "decisive" });
+    await knobs.set("mood", "decisive");
     await flush();
 
     const r2 = await harness.renderTree({ mountId: "m_dispatch", sessionId: "s" });

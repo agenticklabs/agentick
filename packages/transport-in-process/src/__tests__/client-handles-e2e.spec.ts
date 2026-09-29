@@ -73,7 +73,7 @@ async function makeStack() {
   const session = await app.createSession({ sessionId: "handles-session" });
 
   // Seed server-side state + a resource.
-  await session.state.set({ key: "theme", value: "dark" });
+  await session.state.set("theme", "dark");
   session.resources.register("test://doc", (uri) => [
     { uri, text: "hello world", mimeType: "text/plain" },
   ]);

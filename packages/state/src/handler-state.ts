@@ -1,4 +1,10 @@
-import type { SessionExtension } from "@agentick/spec";
+import type {
+  SessionExtension,
+  StateDeleteInput,
+  StateSetInput,
+  StateUpdateInput,
+} from "@agentick/spec";
+import { positionalInput } from "@agentick/utils";
 import type { StateHandle } from "./handle.js";
 
 /**
@@ -9,9 +15,12 @@ import type { StateHandle } from "./handle.js";
 export interface HandlerState {
   get<T>(key: string): T | undefined;
   set<T>(key: string, value: T): Promise<void>;
+  set(input: StateSetInput): Promise<void>;
   /** Parallel tool calls updating one key all land. */
   update<T>(key: string, fn: (current: T | undefined) => T): Promise<void>;
+  update(input: StateUpdateInput): Promise<void>;
   delete(key: string): Promise<void>;
+  delete(input: StateDeleteInput): Promise<void>;
 }
 
 /** `resolve` runs on every call, so the handle can be bound before the session's state exists. */
@@ -23,20 +32,12 @@ export function createHandlerState(resolveHandle: () => StateHandle | undefined)
   };
   return {
     get: <T>(key: string) => resolve().get(key) as T | undefined,
-    set: (key, value) =>
-      resolve().set({
-        key,
-        value,
-      }),
-    update: <T>(key: string, fn: (current: T | undefined) => T) =>
-      resolve().update({
-        key,
-        fn: (current) => fn(current as T | undefined),
-      }),
-    delete: (key) =>
-      resolve().delete({
-        key,
-      }),
+    set: async (...args: unknown[]) =>
+      resolve().set(positionalInput<StateSetInput>("ctx.state.set", ["key", "value"], args)),
+    update: async (...args: unknown[]) =>
+      resolve().update(positionalInput<StateUpdateInput>("ctx.state.update", ["key", "fn"], args)),
+    delete: async (...args: unknown[]) =>
+      resolve().delete(positionalInput<StateDeleteInput>("ctx.state.delete", ["key"], args)),
   };
 }
 

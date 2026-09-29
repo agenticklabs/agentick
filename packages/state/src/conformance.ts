@@ -4,7 +4,8 @@
  * Validates the contract every StateHarness implementation must satisfy:
  *
  *   - Sync surface: get / has / list / subscribe / subscribeAll
- *   - Async surface: set / delete
+ *   - Async surface: set / delete / update, in both the input-object and
+ *     positional call shapes
  *   - subscribe fires per-key; subscribeAll fires on any mutation
  *   - snapshot round-trip preserves entries + fires subscribers on
  *     changed keys
@@ -192,6 +193,38 @@ export function runStateHarnessConformance(deps: StateHarnessFactoryDeps): void 
         ),
       );
       expect(h.get("n")).toBe(10);
+      await h.close();
+    });
+  });
+
+  describe("StateHarness — positional call shape", () => {
+    it("set(key, value) writes like set({ key, value })", async () => {
+      const h = await deps.make();
+      await h.set("plan", "Pro");
+      expect(h.get("plan")).toBe("Pro");
+      await h.close();
+    });
+
+    it("update(key, fn) writes fn(current) like update({ key, fn })", async () => {
+      const h = await deps.make();
+      await h.set("n", 1);
+      await h.update<number>("n", (current) => (current ?? 0) + 1);
+      expect(h.get("n")).toBe(2);
+      await h.close();
+    });
+
+    it("delete(key) removes like delete({ key })", async () => {
+      const h = await deps.make();
+      await h.set("gone", true);
+      await h.delete("gone");
+      expect(h.has("gone")).toBe(false);
+      await h.close();
+    });
+
+    it("a positional call missing a field rejects with a TypeError", async () => {
+      const h = await deps.make();
+      const set = h.set as (...args: unknown[]) => Promise<void>;
+      await expect(set("plan")).rejects.toThrow(TypeError);
       await h.close();
     });
   });

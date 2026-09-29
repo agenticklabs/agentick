@@ -11,6 +11,7 @@ export * from "./merge-layered.js";
 export * from "./omit-undefined.js";
 export * from "./pick.js";
 export * from "./paginate.js";
+export * from "./positional-input.js";
 export * from "./predicates.js";
 export * from "./resolvable.js";
 export * from "./split-message.js";

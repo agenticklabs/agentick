@@ -64,7 +64,7 @@ Each surface below is contributed by its own package and points at the same inst
 
 ```ts
 session.timeline.read().entries; // what the model will see next tick
-await session.knobs.set({ id: "verbosity", value: "terse" });
+await session.knobs.set("verbosity", "terse");
 await session.tools.dispatch("rename_file", { from: "a", to: "b" }); // no model involved
 await session.tools.dispatch("lookup_job", { id: 113 }, { record: true }); // …and the model reads it next turn
 ```

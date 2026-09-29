@@ -352,7 +352,7 @@ describe("checkpointing §4 — evict and resume are one code path", () => {
     await (
       await a.send({ messages: [{ role: "user", content: "REMEMBER-7" }] })
     ).result;
-    await a.knobs.set({ id: "verbose", value: true });
+    await a.knobs.set("verbose", true);
 
     await appA.evictSession("S");
     expect(appA.getSession("S")).toBeUndefined();

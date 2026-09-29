@@ -415,7 +415,7 @@ describe("app shutdown hibernates its live sessions", () => {
     await (
       await s.send(say("REMEMBER-4"))
     ).result;
-    await s.knobs.set({ id: "verbose", value: true });
+    await s.knobs.set("verbose", true);
 
     await app.closeApp();
     expect((await stores.sessionStore.get("mounted", {}))?.status).toBe("hibernated");

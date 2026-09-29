@@ -89,7 +89,7 @@ describe("KnobsHarness — session integration", () => {
     expect(mood?.value).toBe("curious");
 
     // Host-side mutation goes through the harness's async Operation.
-    await knobs.set({ id: "mood", value: "decisive" });
+    await knobs.set("mood", "decisive");
     expect(knobs.get("mood")).toBe("decisive");
 
     await app.closeApp();

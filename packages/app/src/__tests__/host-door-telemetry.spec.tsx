@@ -144,7 +144,7 @@ describe("host-door operations export spans on the app's tracer", () => {
         content: [blocks.text("hi")],
       },
     });
-    await session.state.set({ key: "k", value: 1 });
+    await session.state.set("k", 1);
 
     expect(spy.spans.map((s) => s.name)).toEqual(["timeline:command:append", "state:command:set"]);
     await app.closeApp();
@@ -157,7 +157,7 @@ describe("host-door operations export spans on the app's tracer", () => {
     spy.reset();
 
     await session.tools.dispatch("search", { q: "spans" });
-    await session.state.set({ key: "k", value: 1 });
+    await session.state.set("k", 1);
 
     const dispatch = spy.spans.find((s) => s.name === "tool:command:dispatch");
     const set = spy.spans.find((s) => s.name === "state:command:set");

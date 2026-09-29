@@ -65,6 +65,27 @@ describe("KnobsHarness — Operation envelopes", () => {
     await harness.close();
   });
 
+  it("set(id, value) journals the same command input as set({ id, value })", async () => {
+    const { harness, bus } = await makeHarness();
+    const { events, stop } = await subscribeEnvelopes(bus, {
+      surface: "knobs",
+      name: { exact: "knobs:command:set" },
+    });
+    await harness.set("tone", "friendly");
+    await harness.set({
+      id: "tone",
+      value: "friendly",
+    });
+    await settle();
+    await stop();
+    const requested = events.filter((e) => e.phase === "requested").map((e) => e.payload);
+    expect(requested).toEqual([
+      { id: "tone", value: "friendly" },
+      { id: "tone", value: "friendly" },
+    ]);
+    await harness.close();
+  });
+
   it("register() emits envelopes under the command:register name", async () => {
     const { harness, bus } = await makeHarness();
     const { events, stop } = await subscribeEnvelopes(bus, {

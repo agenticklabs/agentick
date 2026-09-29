@@ -20,7 +20,7 @@ import type {
   KnobDescriptor,
   KnobPrimitive,
   KnobsDispatchInput,
-  KnobsSetInput,
+  KnobsHarnessProtocol,
 } from "@agentick/spec";
 
 export interface KnobsHandle {
@@ -30,8 +30,8 @@ export interface KnobsHandle {
   get(id: string): KnobPrimitive | undefined;
   /** True iff a value exists for `id`. */
   has(id: string): boolean;
-  /** Set a knob's value through the harness's Operation envelope. */
-  set(input: KnobsSetInput): Promise<void>;
+  /** Set a knob's value through the harness's Operation envelope: `set({ id, value })` or `set(id, value)`. */
+  set: KnobsHarnessProtocol["set"];
   /**
    * Run the full knob_set validation pipeline against an input. Returns
    * the content blocks the `knob_set` tool would return.

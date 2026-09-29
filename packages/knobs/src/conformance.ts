@@ -152,6 +152,22 @@ export function runKnobsHarnessConformance(deps: KnobsHarnessFactoryDeps): void 
     });
   });
 
+  describe("KnobsHarness — positional call shape", () => {
+    it("set(id, value) writes like set({ id, value })", async () => {
+      const h = await deps.make();
+      await h.set("tone", "friendly");
+      expect(h.get("tone")).toBe("friendly");
+      await h.close();
+    });
+
+    it("a positional call missing a field rejects with a TypeError", async () => {
+      const h = await deps.make();
+      const set = h.set as (...args: unknown[]) => Promise<void>;
+      await expect(set("tone")).rejects.toThrow(TypeError);
+      await h.close();
+    });
+  });
+
   describe("KnobsHarness — register", () => {
     it("attaches descriptor metadata visible via list()", async () => {
       const h = await deps.make();

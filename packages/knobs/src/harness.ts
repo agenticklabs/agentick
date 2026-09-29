@@ -84,7 +84,7 @@ import type {
 } from "@agentick/spec";
 import { HandlerError } from "@agentick/spec";
 import { changeKind, type ChangeEvent } from "@agentick/pubsub";
-import { generateId, type JsonPatchOp } from "@agentick/utils";
+import { generateId, positionalInput, type JsonPatchOp } from "@agentick/utils";
 import { View } from "@agentick/store";
 import type { ChannelSnapshotProvider } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
@@ -226,7 +226,7 @@ export class KnobsHarness
    * either way; the result blocks distinguish validation failure from
    * successful mutation.
    */
-  readonly set: (input: KnobsSetInput) => Promise<void>;
+  readonly set: KnobsHarnessProtocol["set"];
   readonly register: (input: KnobsRegisterInput) => Promise<void>;
   readonly dispatch: (input: KnobsDispatchInput) => Promise<readonly ContentBlock[]>;
 
@@ -250,7 +250,7 @@ export class KnobsHarness
     // adds no dims of its own declares nothing. Every command here previously carried
     // `() => ({ sessionId: this.scopeId })` — the COMPOSED key `<sessionId>:knobs`,
     // which no session-scoped subscription can match.
-    this.set = this.command({
+    const set = this.command({
       name: "knobs:set",
       // VERB-MATRIX ratified wire row (#140/#141) — grantable, deny-by-default.
       exposure: "wire",
@@ -262,6 +262,8 @@ export class KnobsHarness
           this.applySet(i, yield* this.storeCtxEffect());
         }),
     });
+    this.set = async (...args: unknown[]) =>
+      set(positionalInput<KnobsSetInput>("knobs.set", ["id", "value"], args));
     this.register = this.command({
       name: "knobs:register",
       handler: (i: KnobsRegisterInput) =>

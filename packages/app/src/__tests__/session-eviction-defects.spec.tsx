@@ -298,7 +298,7 @@ describe("LEG 2 — knob + session-state survive evict→reopen", () => {
     ).result;
 
     // Write a knob value and a session-state value onto the LIVE bridges.
-    await a.knobs.set({ id: "verbose", value: true });
+    await a.knobs.set("verbose", true);
     await stateOf(a).set({ key: "count", value: 99 });
     expect(a.knobs.get("verbose")).toBe(true);
     expect(stateOf(a).get("count")).toBe(99);

@@ -369,7 +369,7 @@ describe("ADR 100 — the five-case matrix", () => {
     let source!: SessionHarness;
     const door = appDoor(db, () => source);
     source = await mkSession("s-empty", db, { spawnContext: door.ctx });
-    await source.knobs.set({ id: "tone", value: "brisk" });
+    await source.knobs.set("tone", "brisk");
 
     await source.fork();
     const child = door.children[0]!;
@@ -473,7 +473,7 @@ describe("ADR 100 law 1 — an inherited branch reads source[..seq] ++ its own",
     const door = appDoor(db, () => source);
     source = await mkSession("s-barrier", db, { spawnContext: door.ctx });
     await source.timeline.append(entry("m1"));
-    await source.knobs.set({ id: "tone", value: "urgent" });
+    await source.knobs.set("tone", "urgent");
 
     await source.fork();
     const child = door.children[0]!;

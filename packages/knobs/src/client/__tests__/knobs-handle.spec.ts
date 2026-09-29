@@ -94,6 +94,18 @@ describe("knobsHandle", () => {
     expect(captured.params).toEqual({ sessionId: "s1", id: "temperature", value: 0.9 });
   });
 
+  it("set({ id, value }) sends the same knobs/set params as set(id, value)", async () => {
+    const captured: { method?: WireMethod; params?: unknown } = {};
+    const handle = knobsHandle(fakeCommandClient(pushStream(), captured), "s1");
+
+    await handle.set({
+      id: "temperature",
+      value: 0.9,
+    });
+
+    expect(captured.params).toEqual({ sessionId: "s1", id: "temperature", value: 0.9 });
+  });
+
   it("list() returns DESCRIPTORS+values from the snapshot; get(id) looks one up", async () => {
     const stream = pushStream();
     const handle = knobsHandle(fakeCommandClient(stream), "s1");

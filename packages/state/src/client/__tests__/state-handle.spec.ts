@@ -88,6 +88,41 @@ describe("stateHandle", () => {
     expect(captured.some((c) => c.method === "state/list")).toBe(true);
   });
 
+  it("the input-object forms send the same params as the positional forms", async () => {
+    const captured: Captured[] = [];
+    const handle = stateHandle(
+      fakeCommandClient(captured, () => ENTRIES),
+      "s1",
+    );
+    await waitFor(() => handle.list().length > 0);
+    captured.length = 0;
+
+    await handle.set({
+      key: "cursor",
+      value: 4,
+    });
+    await handle.delete({ key: "draft" });
+
+    expect(captured.filter((c) => c.method !== "state/list")).toEqual([
+      { method: "state/set", params: { sessionId: "s1", key: "cursor", value: 4 } },
+      { method: "state/delete", params: { sessionId: "s1", key: "draft" } },
+    ]);
+  });
+
+  it("a positional set without a value rejects before any request", async () => {
+    const captured: Captured[] = [];
+    const handle = stateHandle(
+      fakeCommandClient(captured, () => ENTRIES),
+      "s1",
+    );
+    await waitFor(() => handle.list().length > 0);
+    captured.length = 0;
+
+    const set = handle.set as (...args: unknown[]) => Promise<void>;
+    await expect(set("cursor")).rejects.toThrow(TypeError);
+    expect(captured).toEqual([]);
+  });
+
   it("refresh() forces a state/list re-poll and resolves the fresh snapshot", async () => {
     const captured: Captured[] = [];
     const handle = stateHandle(

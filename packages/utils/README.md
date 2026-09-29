@@ -22,6 +22,7 @@ That is the package's job, and it is the rule that matters more than any single 
 | a semaphore loop to cap in-flight work                               | `mapConcurrent(items, n, fn)`          |
 | `all.slice(offset, offset + size)` + a hand-rolled cursor string     | `paginate(all, cursor, pageSize?)`     |
 | an `AbortController` wired to listen to two other signals            | `mergeAbortSignals(a, b)`              |
+| `typeof a === "string" ? { key: a, value: b } : a` verb overloads    | `positionalInput(verb, fields, args)`  |
 | `v instanceof Promise`                                               | `isThenable(v)`                        |
 | `.catch(() => undefined)` to silence an expected rejection in a test | `drainRejection(p)` (`/testing`)       |
 

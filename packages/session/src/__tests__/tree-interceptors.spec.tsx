@@ -487,7 +487,7 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     // Flip the knob. Send 2 re-renders the tree (the knob subscription marks
     // Agent dirty), so its render captures blocked=false into the guard's ref
     // → the SAME guard now admits the (fresh-id) call.
-    await bundle.session.knobs.set({ id: "blocked", value: false });
+    await bundle.session.knobs.set("blocked", false);
     const h2 = await bundle.session.send({
       messages: [{ role: "user", content: "two" }],
       tools: [echoTool],

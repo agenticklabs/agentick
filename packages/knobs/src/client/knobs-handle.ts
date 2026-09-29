@@ -33,10 +33,12 @@ import { channelView, type ClientHandle, type Enumerable } from "@agentick/clien
 import type {
   ClientMiddleware,
   KnobPrimitive,
+  KnobsHarnessProtocol,
+  KnobsSetInput,
   SubscriptionScope,
   Unsubscribe,
 } from "@agentick/spec";
-import { applyJsonPatch } from "@agentick/utils";
+import { applyJsonPatch, positionalInput } from "@agentick/utils";
 
 import { KNOBS_STATE_CHANNEL, type KnobsStateFrame, type WireKnobDescriptor } from "../channel.js";
 import type { KnobsCommandClient } from "./knobs-state-view.js";
@@ -52,11 +54,11 @@ export interface KnobsHandle extends ClientHandle, Enumerable<WireKnobDescriptor
   /** Look one knob up by id; `undefined` when absent. */
   get(id: string): WireKnobDescriptor | undefined;
   /**
-   * Set a knob's value. Issues `knobs/set` ({ sessionId, id, value }) and
+   * Set a knob's value: `set(id, value)` or `set({ id, value })`. Issues `knobs/set` ({ sessionId, id, value }) and
    * resolves once the gateway accepts it; the resulting value lands on the view
    * as a `knobs-state` delta (CQRS — no local hand-patch).
    */
-  set(id: string, value: KnobPrimitive): Promise<void>;
+  set: KnobsHarnessProtocol["set"];
   /**
    * Register a {@link ClientMiddleware} scoped to THIS handle's wire namespace
    * (`knobs/*`) — sugar over `client.use(...)` that fires only for the knobs
@@ -121,12 +123,13 @@ export function knobsHandle(client: KnobsCommandClient, sessionId: string): Knob
     // caller re-reads via list()/get(). The fold's state value is dropped here.
     subscribe: (cb: () => void): Unsubscribe => view.subscribe(() => cb()),
     close: () => view.close(),
-    set: async (id, value) => {
+    set: async (...args: unknown[]) => {
+      const input = positionalInput<KnobsSetInput>("knobs.set", ["id", "value"], args);
       // Fire-and-observe: the effect returns as a channel delta and re-folds the
       // view (CQRS). Do not patch `view` here. Routes through `transport.request`,
       // which — on a real client — funnels the write through the middleware chain
       // (B2 slice 4), so `client.use(...)` observes `knobs/set`.
-      await client.transport.request("knobs/set", { sessionId, id, value });
+      await client.transport.request("knobs/set", { sessionId, ...input });
     },
     // Per-handle middleware: scope a client middleware to the `knobs/*` namespace.
     // Sugar over `client.use` (§7) — inert if the double has no `use`.

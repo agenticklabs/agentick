@@ -46,7 +46,7 @@ import { createKeyedNotifier, createNotifier } from "@agentick/pubsub";
 import { InMemoryDataBridge } from "../bridges/in-memory-data-bridge.js";
 import { InMemoryModelBridge } from "../bridges/in-memory-model-bridge.js";
 import { deriveTestContext } from "@agentick/runtime/testing";
-import { omitUndefined } from "@agentick/utils";
+import { omitUndefined, positionalInput } from "@agentick/utils";
 
 /**
  * Mock timeline harness — Map + Promise resolvers; satisfies
@@ -222,7 +222,8 @@ export function fakeKnobsHarness(
       register: (input) => Effect.sync(() => registerKnob(input)),
       dispatch: (input) => Effect.sync(() => dispatchKnob(input)),
     },
-    set: async (input: KnobsSetInput) => setValue(input),
+    set: async (...args: unknown[]) =>
+      setValue(positionalInput<KnobsSetInput>("knobs.set", ["id", "value"], args)),
     register: async (input: KnobsRegisterInput) => registerKnob(input),
     dispatch: async (input: KnobsDispatchInput) => dispatchKnob(input),
     seed: (snap: Readonly<Record<string, KnobPrimitive>>) => {
@@ -287,9 +288,12 @@ export function mockStateHarness(
       delete: (input) => Effect.sync(() => deleteKey(input)),
       update: (input) => Effect.sync(() => updateValue(input)),
     },
-    set: async (input: StateSetInput) => setValue(input),
-    delete: async (input: StateDeleteInput) => deleteKey(input),
-    update: async (input: StateUpdateInput) => updateValue(input),
+    set: async (...args: unknown[]) =>
+      setValue(positionalInput<StateSetInput>("state.set", ["key", "value"], args)),
+    delete: async (...args: unknown[]) =>
+      deleteKey(positionalInput<StateDeleteInput>("state.delete", ["key"], args)),
+    update: async (...args: unknown[]) =>
+      updateValue(positionalInput<StateUpdateInput>("state.update", ["key", "fn"], args)),
     seed: (snap: Readonly<Record<string, unknown>>) => {
       for (const [k, v] of Object.entries(snap)) values.set(k, v);
       for (const k of Object.keys(snap)) fire(k);

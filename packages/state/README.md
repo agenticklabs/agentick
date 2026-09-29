@@ -48,7 +48,7 @@ Everything else is shared: both are cells behind an audited write path, both are
 `session.state` is the same cell set without React. Reads are synchronous; writes are operations with `requested → terminal` envelopes on the bus.
 
 ```ts
-await session.state.set({ key: "draft.revisions", value: 3 });
+await session.state.set("draft.revisions", 3);
 
 session.state.get("draft.revisions"); // 3 (typed unknown — narrow at the call site)
 session.state.has("draft.revisions"); // true
@@ -57,10 +57,12 @@ session.state.list(); // readonly StateListEntry[] — [{ key, value }, …]
 const off = session.state.subscribe("draft.revisions", () => rerender());
 session.state.subscribeAll(() => refreshDashboard());
 
-await session.state.update({ key: "draft.revisions", fn: (n) => (n as number) + 1 });
-await session.state.delete({ key: "draft.revisions" }); // fires the subscriber too
+await session.state.update("draft.revisions", (n) => (n as number) + 1);
+await session.state.delete("draft.revisions"); // fires the subscriber too
 off();
 ```
+
+Each write verb also takes its command input whole: `set({ key, value })`, `update({ key, fn })`, `delete({ key })`. The positional form builds that same object, so journals, interceptors and the wire see `{ key, value }` either way. `ctx.state` and the client handle take both shapes too.
 
 `set` and `delete` are inbox-addressable at `state:{scopeId}` — `state:set` and `state:delete` — so a message from outside the process runs the identical operation an in-process call would. `state:update` carries a function, so it is in-process only.
 
@@ -80,7 +82,7 @@ import type { SessionHarnessProtocol } from "@agentick/spec";
 
 // An HTTP route, a queue worker, a tool handler — anywhere the session is in hand.
 async function recordSearch(session: SessionHarnessProtocol, hits: number) {
-  await session.state.set({ key: "search.lastHits", value: hits });
+  await session.state.set("search.lastHits", hits);
 }
 
 function SearchStatus() {
@@ -256,9 +258,11 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 - `src/__tests__/store-backing.spec.ts` — every `set` / `delete` / `seed` reaching the store, upsert on re-set, `hydrate()` replacing the read cache and pinging subscribers without emitting deltas, a sibling scope's cells staying invisible, cells set on one harness reading back on a second sharing the store, `persist()` surfacing a failed store write, the construction seed upserting over a hydrated cell rather than wiping it, and the `undefined`-value round-trip staying a present key.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update on `set`, remove on `delete`, nothing for a no-op delete, the presence-based discriminator (`set(undefined)` then `set(value)` reads as add then update), unsubscribe, and multiple projections on one stream.
 - `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` seeding on first render, not overwriting an existing value on remount, surviving unmount → remount, re-rendering on an external `set`, and two updater calls in a row both landing.
+- The conformance suite's positional section + `src/__tests__/harness.spec.ts` — `set(key, value)` / `update(key, fn)` / `delete(key)` behaving like the object form and journaling the identical command input, and a positional call missing a field rejecting with a `TypeError`.
+- `src/__tests__/handler-state.spec.ts` — `ctx.state` taking both call shapes for `set` / `update` / `delete`.
 - The conformance suite's update section — `update` writing `fn(current)`, receiving `undefined` for an absent key, and ten concurrent updates on one key all landing.
 - `packages/app/src/__tests__/render-rule-context.spec.tsx` — a handler's `ctx.state.update` read by a function root's `ctx.state` and by `useSessionState`, with identical requests in both compilers.
 - `packages/app/src/__tests__/handler-state.spec.tsx` — at `createApp`: a handler's `ctx.state.update` visible to the next step's `useSessionState`, two parallel tool calls updating one key both landing, and `session.state` reading what a handler wrote.
-- `src/client/__tests__/state-handle.spec.ts` + `session-state.spec.ts` — the eager `state/list` poll seeding `list()`/`get()`, each verb's request shape, fire-and-refetch after a mutation, `refresh()` resolving the fresh snapshot, the zero-arg `subscribe` contract, and `session.state` self-assembling on the client session handle.
+- `src/client/__tests__/state-handle.spec.ts` + `session-state.spec.ts` — the eager `state/list` poll seeding `list()`/`get()`, each verb's request shape (identical for the positional and input-object forms), fire-and-refetch after a mutation, `refresh()` resolving the fresh snapshot, the zero-arg `subscribe` contract, and `session.state` self-assembling on the client session handle.
 - `src/conformance.ts` — `runStateHarnessConformance`: the protocol battery, including `list()` returning `{ key, value }` entries.
 - [@agentick/transport-in-process](../transport-in-process) `src/__tests__/wire-reads-e2e.spec.ts` — `state/get`, `state/list`, and `state/set` round-tripping the real gateway and dynamic lane, enumerating via `commands/list`, with deny-by-default preserved.

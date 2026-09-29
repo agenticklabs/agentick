@@ -20,7 +20,7 @@ describe("KnobsHarness as a placement source and a context contributor", () => {
     const knobs = stubKnobsHarness();
     const { knob } = knobs.agentContext();
     expect(knob("mode", "fast", { options: ["fast", "careful"] })).toBe("fast");
-    await knobs.set({ id: "mode", value: "careful" });
+    await knobs.set("mode", "careful");
     expect(knob("mode", "fast")).toBe("careful");
     expect(knobs.list().find((k) => k.id === "mode")?.options).toEqual(["fast", "careful"]);
   });

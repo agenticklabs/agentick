@@ -94,7 +94,7 @@ async function makeStack(bulk = 0) {
   const session = await app.createSession({ sessionId: "reads-session" });
 
   // Seed a state key on the built-in state harness.
-  await session.state.set({ key: "theme", value: "dark" });
+  await session.state.set("theme", "dark");
 
   const client = await createClient({ transport: inProcessTransport({ gateway }) });
   await client.connect();

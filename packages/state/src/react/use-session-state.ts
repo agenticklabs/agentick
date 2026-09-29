@@ -31,17 +31,13 @@ export function useSessionState<T>(key: string, initial: T): readonly [T, Sessio
   const set = useCallback<SessionStateSetter<T>>(
     (next) => {
       if (typeof next !== "function") {
-        void state.set({
-          key,
-          value: next,
-        });
+        void state.set(key, next);
         return;
       }
       const updater = next as (previous: T) => T;
-      void state.update({
-        key,
-        fn: (current) => updater(state.has(key) ? (current as T) : initialRef.current),
-      });
+      void state.update<T>(key, (current) =>
+        updater(state.has(key) ? (current as T) : initialRef.current),
+      );
     },
     [state, key],
   );

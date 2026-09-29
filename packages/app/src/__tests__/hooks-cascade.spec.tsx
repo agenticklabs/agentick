@@ -367,7 +367,7 @@ describe("ADR 83 §4 — late app registration reaches already-constructed per-s
     // wrapped the `knobs:set` op on the session's own knobs harness — proving
     // the cascade reaches a grandchild, not just the app's direct children.
     const knobs = (session as unknown as { bridges: { knobs: KnobsHarness } }).bridges.knobs;
-    await knobs.set({ id: "flag", value: "on" });
+    await knobs.set("flag", "on");
     expect(knobs.get("flag")).toBe("on");
     expect(seenOpIds.some((id) => id.startsWith("knobs:set"))).toBe(true);
 

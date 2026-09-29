@@ -198,8 +198,8 @@ async function fillScopes(session: SessionHarnessProtocol, marker: string): Prom
     kind: "message",
     message: { id: `${marker}-m`, role: "user", content: [blocks.text(marker)], ts: 0 },
   } as never);
-  await session.knobs.set({ id: "secret", value: marker });
-  await session.state.set({ key: "secret", value: marker });
+  await session.knobs.set("secret", marker);
+  await session.state.set("secret", marker);
   await session.snapshot();
 }
 

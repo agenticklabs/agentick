@@ -160,6 +160,10 @@ export interface KnobsHarnessProtocol extends HarnessEdge<KnobsFx> {
   // fiber; only the adopter edge takes the Promise face. This protocol used to
   // declare the facade ALONE, which is what put every gate transition's knob
   // write outside its tick — see the {@link HarnessEdge} docblock.
+  // `set` also takes the input's fields positionally.
+
+  set(input: KnobsSetInput): Promise<void>;
+  set(id: string, value: KnobPrimitive): Promise<void>;
 
   // ─────────── Construction seed ───────────
 

@@ -277,7 +277,7 @@ describe("<Model> — the model is state", () => {
     const app = await createApp(<Agent />, {});
     const session = await app.createSession();
     expect((await (await session.send({ messages: hi })).result).response).toBe("fast");
-    await session.knobs.set({ id: "hard_problem", value: true });
+    await session.knobs.set("hard_problem", true);
     expect((await (await session.send({ messages: hi })).result).response).toBe("deep");
     await app.closeApp();
   });
@@ -430,7 +430,7 @@ describe("model:resolve — interceptors reach every model", () => {
     await (
       await session.send({ messages: hi })
     ).result;
-    await session.knobs.set({ id: "hard_problem", value: true });
+    await session.knobs.set("hard_problem", true);
     await (
       await session.send({ messages: hi })
     ).result;
@@ -516,7 +516,7 @@ describe("<Model> — the realized executors are released", () => {
     await (
       await session.send({ messages: hi })
     ).result;
-    await session.knobs.set({ id: "hard_problem", value: true });
+    await session.knobs.set("hard_problem", true);
     await (
       await session.send({ messages: hi })
     ).result;

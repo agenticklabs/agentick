@@ -62,6 +62,7 @@ import type {
 import { HandlerError } from "@agentick/spec";
 import { type ChangeEvent } from "@agentick/pubsub";
 import { View } from "@agentick/store";
+import { positionalInput } from "@agentick/utils";
 import type { StateReader } from "./augment.js";
 import {
   createStateStore,
@@ -127,9 +128,9 @@ export class StateHarness
    * Declared commands — pure layer logic in the handlers; the
    * registry owns construction, routing, and enumeration.
    */
-  readonly set: (input: StateSetInput) => Promise<void>;
-  readonly delete: (input: StateDeleteInput) => Promise<void>;
-  readonly update: (input: StateUpdateInput) => Promise<void>;
+  readonly set: StateHarnessProtocol["set"];
+  readonly delete: StateHarnessProtocol["delete"];
+  readonly update: StateHarnessProtocol["update"];
 
   /**
    * The Effect-canonical twin. An in-process caller composes
@@ -172,7 +173,7 @@ export class StateHarness
     // adds no dims of its own declares nothing. Every command here previously
     // carried `() => ({ sessionId: this.scopeId })` — the COMPOSED key
     // `<sessionId>:<surface>`, which no session-scoped subscription can match.
-    this.set = this.command({
+    const set = this.command({
       name: "state:set",
       // Wire-reachable (three-audiences-plan G): a client `session.state` handle
       // mutates through the dynamic lane, deny-by-default like every sibling.
@@ -184,7 +185,7 @@ export class StateHarness
           this.applySet(i, yield* this.storeCtxEffect());
         }),
     });
-    this.delete = this.command({
+    const del = this.command({
       name: "state:delete",
       exposure: "wire",
       handler: (i: StateDeleteInput) =>
@@ -193,7 +194,7 @@ export class StateHarness
         }),
     });
 
-    this.update = this.command({
+    const update = this.command({
       name: "state:update",
       exposure: "internal",
       handler: (i: StateUpdateInput) =>
@@ -202,6 +203,12 @@ export class StateHarness
           this.applySet({ key: i.key, value: i.fn(this.get(i.key)) }, ctx);
         }),
     });
+    this.set = async (...args: unknown[]) =>
+      set(positionalInput<StateSetInput>("state.set", ["key", "value"], args));
+    this.delete = async (...args: unknown[]) =>
+      del(positionalInput<StateDeleteInput>("state.delete", ["key"], args));
+    this.update = async (...args: unknown[]) =>
+      update(positionalInput<StateUpdateInput>("state.update", ["key", "fn"], args));
 
     // ─── Wire read commands (three-audiences-plan G-prep) — the read lane a
     // client `session.state` handle needs (state had NO read command). Registered

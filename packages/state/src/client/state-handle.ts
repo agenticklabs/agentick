@@ -9,7 +9,8 @@
  *     (`{ key, value }`, the family projection depth), `get(key)` looks one up
  *     by key (the ROW, not the bare value — consistent with the sibling
  *     handles).
- *   - VERBS — `set(key, value)` / `delete(key)`, each a `state/*` wire command.
+ *   - VERBS — `set(key, value)` / `delete(key)` (or the `{ key, … }` input
+ *     object), each a `state/*` wire command.
  *
  * **RPC-backed, NOT channel-backed — the deliberate divergence from
  * `knobs`/`tasks`.** There is no `state-state` delta channel (state is the
@@ -28,7 +29,14 @@
  */
 
 import { polledView, type ClientHandle, type Enumerable } from "@agentick/client-core";
-import type { ClientTransport, StateListEntry } from "@agentick/spec";
+import type {
+  ClientTransport,
+  StateDeleteInput,
+  StateHarnessProtocol,
+  StateListEntry,
+  StateSetInput,
+} from "@agentick/spec";
+import { positionalInput } from "@agentick/utils";
 
 /** Command client: the `request` surface the state handle rides (RPC-only). */
 export interface StateCommandClient {
@@ -50,10 +58,10 @@ export interface StateClientHandle extends ClientHandle, Enumerable<StateListEnt
    * `Enumerable` projection depth.
    */
   get(key: string): StateListEntry | undefined;
-  /** Set a value by key. Issues `state/set`, then re-polls the snapshot. */
-  set(key: string, value: unknown): Promise<void>;
-  /** Delete a key. Issues `state/delete`, then re-polls the snapshot. */
-  delete(key: string): Promise<void>;
+  /** Set a value by key: `set(key, value)` or `set({ key, value })`. Issues `state/set`, then re-polls the snapshot. */
+  set: StateHarnessProtocol["set"];
+  /** Delete a key: `delete(key)` or `delete({ key })`. Issues `state/delete`, then re-polls the snapshot. */
+  delete: StateHarnessProtocol["delete"];
   /** Force a `state/list` re-poll; resolves with the fresh snapshot. */
   refresh(): Promise<readonly StateListEntry[]>;
   /** Tear down: drop listeners (no channel subscription to close). */
@@ -76,12 +84,14 @@ export function stateHandle(client: StateCommandClient, sessionId: string): Stat
 
   return {
     ...view,
-    set: async (key, value) => {
-      await client.transport.request("state/set", { sessionId, key, value });
+    set: async (...args: unknown[]) => {
+      const input = positionalInput<StateSetInput>("state.set", ["key", "value"], args);
+      await client.transport.request("state/set", { sessionId, ...input });
       await view.refresh();
     },
-    delete: async (key) => {
-      await client.transport.request("state/delete", { sessionId, key });
+    delete: async (...args: unknown[]) => {
+      const input = positionalInput<StateDeleteInput>("state.delete", ["key"], args);
+      await client.transport.request("state/delete", { sessionId, ...input });
       await view.refresh();
     },
   };

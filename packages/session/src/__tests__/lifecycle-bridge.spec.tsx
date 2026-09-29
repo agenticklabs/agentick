@@ -367,7 +367,7 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
         // fire-and-forget (not awaited in the loop:tick cascade), the
         // DECIDE below would read "unset".
         await new Promise((r) => setTimeout(r, 0));
-        await knobs.set({ id: "flag", value: "settled" });
+        await knobs.set("flag", "settled");
       });
       return React.createElement(System, null, "barrier");
     }

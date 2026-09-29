@@ -81,6 +81,30 @@ describe("StateHarness — Operation envelopes", () => {
   });
 });
 
+describe("StateHarness — positional call shape", () => {
+  it("journals the same command input as the object form", async () => {
+    const { harness, bus } = await makeHarness();
+    const { events, stop } = await subscribeEnvelopes(bus, { surface: "state" });
+    await harness.set("plan", "Pro");
+    await harness.set({
+      key: "plan",
+      value: "Pro",
+    });
+    await harness.delete("plan");
+    await harness.delete({ key: "plan" });
+    await settle();
+    await stop();
+    const requested = events.filter((e) => e.phase === "requested").map((e) => e.payload);
+    expect(requested).toEqual([
+      { key: "plan", value: "Pro" },
+      { key: "plan", value: "Pro" },
+      { key: "plan" },
+      { key: "plan" },
+    ]);
+    await harness.close();
+  });
+});
+
 describe("StateHarness — inbox addressability", () => {
   it("inbox set message reaches the set() Operation", async () => {
     const { harness, inbox } = await makeHarness("s_xyz");

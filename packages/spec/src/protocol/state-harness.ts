@@ -132,6 +132,14 @@ export interface StateHarnessProtocol extends HarnessEdge<StateFx> {
   // Promise facade, and `fx` as the Effect-canonical twin. An in-process
   // caller composes `state.fx.set(...)` and stays in the calling fiber, so the
   // op carries the ambient tick; only the adopter edge takes the Promise face.
+  // The facade also takes the input's fields positionally.
+
+  set(input: StateSetInput): Promise<void>;
+  set(key: string, value: unknown): Promise<void>;
+  delete(input: StateDeleteInput): Promise<void>;
+  delete(key: string): Promise<void>;
+  update(input: StateUpdateInput): Promise<void>;
+  update<T>(key: string, fn: (current: T | undefined) => T): Promise<void>;
 
   // ─────────── Construction seed ───────────
 

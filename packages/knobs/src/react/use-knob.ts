@@ -63,17 +63,14 @@ export function useKnob(
     (next) => {
       const resolved =
         typeof next === "function" ? next(knobs.get(id) ?? initialRef.current) : next;
-      void knobs.set({
-        id,
-        value: resolved,
-      });
+      void knobs.set(id, resolved);
     },
     [knobs, id],
   );
 
   const momentary = options?.momentary === true;
   useOnExecutionEnd(() => {
-    if (momentary) void knobs.set({ id, value: initialRef.current });
+    if (momentary) void knobs.set(id, initialRef.current);
   });
 
   return [value, set] as const;
