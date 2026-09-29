@@ -35,6 +35,7 @@ import {
 } from "@agentick/runtime";
 import type {
   CompilerProtocol,
+  CtxProviders,
   JournalingPolicy,
   LoopExecutorProtocol,
   ModelInfoResult,
@@ -294,6 +295,8 @@ export interface SessionHarnessOptions<P = unknown> {
    * `CreateSessionInput.initialProps` here.
    */
   readonly rootInput?: unknown;
+  /** The provided ctx slots, forwarded to `compiler.mount({ ctxProviders })` for tree handlers. */
+  readonly ctxProviders?: CtxProviders;
   /**
    * Optional per-session substrate overrides. Each accepts a
    * pre-built instance (sharing with the app) or a factory
@@ -1336,6 +1339,7 @@ export class SessionHarness<P = unknown>
           sessionId: options.sessionId,
           element: options.agent,
           ...(options.rootInput !== undefined ? { rootInput: options.rootInput } : {}),
+          ...(options.ctxProviders !== undefined ? { ctxProviders: options.ctxProviders } : {}),
           bridges: this.bridges,
         }),
       )

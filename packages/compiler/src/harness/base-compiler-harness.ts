@@ -22,6 +22,7 @@ import type {
   EventBus,
   FormatterRef,
   HookBridges,
+  CtxProviders,
   LifecycleProjectionTarget,
   MessageEnvelope,
   MessageHandlerError,
@@ -314,7 +315,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
       targets: {
         lifecycle: new LifecycleDispatch(),
         interceptors: new CommandInterceptorRegistry(),
-        handlerCtx: (operation) => this.handlerCtx(input.mountId, operation),
+        handlerCtx: (operation) => this.handlerCtx(input.mountId, operation, input.ctxProviders),
       },
     };
     const state = this.createMount(
@@ -326,10 +327,14 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
     return { mountId: input.mountId };
   }
 
-  private handlerCtx(mountId: string, operation: OperationCtx): TreeHandlerCtx {
+  private handlerCtx(
+    mountId: string,
+    operation: OperationCtx,
+    ctxProviders: CtxProviders | undefined,
+  ): TreeHandlerCtx {
     const state = this.tryMountState(mountId);
     if (!state) throw new NotMounted({ mountId });
-    return assembleAgentContext(state.bridges, state.renderContext, operation);
+    return assembleAgentContext(state.bridges, state.renderContext, operation, ctxProviders);
   }
 
   private renderTreeFx(

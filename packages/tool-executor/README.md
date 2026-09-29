@@ -276,6 +276,8 @@ const sandbox = ctx.sandbox?.get("primary");
 const out = await sandbox?.exec({ command: "ls -la" });
 ```
 
+The same slots reach tree handlers (`guardToolDispatch`, transforms, observers) on their `ctx`, resolved per event; the render `ctx` never has them. A slot named like a render member a bridge contributes replaces it there: a tree guard's `ctx.state` is the handler's `get`/`set`/`update`, not the render reader. App-level `hooks` / `guards` / `use` do not receive them.
+
 The executor receives the resolvers as `ctxProviders` and imports no optional package. Universal fields always win: provided slots are spread first, so a colliding key can never shadow `toolCallId`, `signal`, `transport`, or the rest.
 
 ## Confirmation

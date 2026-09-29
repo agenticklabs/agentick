@@ -7,6 +7,7 @@
  */
 
 import type { OperationCtx } from "../data/runtime-context.js";
+import type { ToolHandlerCtxExtensions } from "../data/tool-handler.js";
 import type { HookBridges, LoopBridge, SessionBridge } from "./hook-bridges.js";
 import type { RenderContext } from "./render-context.js";
 import type { ToolInfo } from "./tool-executor.js";
@@ -25,10 +26,12 @@ export interface AgentContext {
 
 /**
  * What a tree observer or interceptor receives: the agent context assembled when
- * the event fires, merged flat with the operation's runtime facets. A member both
- * define is an error.
+ * the event fires, the session's provided slots as a tool handler sees them, and
+ * the operation's runtime facets, merged flat.
  */
-export type TreeHandlerCtx = AgentContext & OperationCtx;
+export type TreeHandlerCtx = Omit<AgentContext, keyof ToolHandlerCtxExtensions> &
+  ToolHandlerCtxExtensions &
+  OperationCtx;
 
 export interface AgentContextContributor {
   agentContext(): object;

@@ -14,6 +14,7 @@ import {
   type Gateway,
   type Session,
 } from "agentick";
+import * as testing from "agentick/testing";
 import { scriptedAdapter } from "agentick/testing";
 
 const BLOCK_GUARDS = [
@@ -52,6 +53,8 @@ const VALUES_BY_ENTRY = [
     root,
     [
       "blocks",
+      "decisions",
+      "defineDecisionModelAdapter",
       "jsonSchema",
       "toJsonSchema",
       "registerJsonSchemaConverter",
@@ -96,6 +99,11 @@ const VALUES_BY_ENTRY = [
   ],
   ["agentick/wire", wire, ["defineWireExtension", "WireRpcError", "ErrorCode"]],
   ["agentick/stores", stores, ["ReadFailed", "WriteFailed", "CursorEvictedError"]],
+  [
+    "agentick/testing",
+    testing,
+    ["scriptedAdapter", "ScriptExhaustedError", "scriptedDecisions", "UnscriptedQuestionError"],
+  ],
 ] as const;
 
 type RootTypes = [
@@ -129,6 +137,25 @@ type RootTypes = [
   root.PromptDeclaration,
   root.PromptRenderCtx,
   root.Skill,
+  root.DecisionModelAdapter,
+  root.DecisionModelAdapterDefinition,
+  root.DecisionWire<root.DecisionQuestions>,
+  root.DecisionModelExecutorProtocol,
+  root.DecideInput,
+  root.DecideResult,
+  root.DecisionState,
+  root.DecisionQuestion,
+  root.NoulQuestion,
+  root.ChoiceQuestion,
+  root.ScoreQuestion,
+  root.DecisionAnswer,
+  root.NoulAnswer,
+  root.ChoiceAnswer,
+  root.ScoreAnswer,
+  root.AnswerFor<root.NoulQuestion>,
+  testing.ScriptedDecisions,
+  testing.DecisionScript,
+  testing.ScriptedAnswer,
 ];
 
 type ServerTypes = [
@@ -210,6 +237,14 @@ describe("metapackage entries", () => {
     expect(client.blocks).toBe(root.blocks);
     expect("text" in root).toBe(false);
     expect("text" in client).toBe(false);
+  });
+
+  it("exports question constructors as the decisions namespace, typed into ctx.decisions", () => {
+    expect(root.decisions.noul("Fraud?")).toEqual({ type: "noul", instructions: "Fraud?" });
+    expect("noul" in root).toBe(false);
+    expectTypeOf<root.ToolHandlerCtx["decisions"]>().toEqualTypeOf<
+      root.DecisionModelExecutorProtocol | undefined
+    >();
   });
 
   it("gives each wire name one import path", () => {

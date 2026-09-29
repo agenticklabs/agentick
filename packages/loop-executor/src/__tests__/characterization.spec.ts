@@ -28,7 +28,7 @@
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 
-import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
+import { LocalEventBus, LocalInbox, MemoryJournal, OperationOutcomeError } from "@agentick/runtime";
 import type {
   ContentBlock,
   DispatchResult,
@@ -977,6 +977,27 @@ describe("LoopExecutorHarness — failure classification", () => {
     // this, and it was empty there too.
     const dispatched = trace.events.find((e) => e.kind === "tool-dispatch");
     expect(dispatched?.content).toEqual(expected);
+  });
+
+  it("a guard's veto reads to the model with its reason, as an admission veto does", async () => {
+    const vetoed = (reason?: string) =>
+      runChar({
+        ticks: [toolUse("c1"), ended()],
+        maxTicks: 5,
+        dispatch: async () => {
+          throw new OperationOutcomeError({
+            outcome: "vetoed",
+            terminal: { outcome: "vetoed", ...omitUndefined({ reason }) },
+          });
+        },
+      });
+    const textOf = (trace: Awaited<ReturnType<typeof vetoed>>) =>
+      trace.terminal.result!.toolResults[0]!.content;
+
+    expect(textOf(await vetoed("route to a human"))).toEqual([
+      blocks.text('Tool "t" not permitted: route to a human'),
+    ]);
+    expect(textOf(await vetoed())).toEqual([blocks.text('Tool "t" not permitted for this turn.')]);
   });
 
   it("the persisted text NAMES the bad argument — the model cannot fix what it cannot see", async () => {

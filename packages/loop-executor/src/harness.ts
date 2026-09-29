@@ -1608,7 +1608,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           // The paired `tool_result` IS the model's feedback loop (ADR 99 slice
           // 4b) — persisted with `is_error` and an EMPTY body, it told the model
           // only that something went wrong, and it could not self-correct.
-          const content: readonly ContentBlock[] = [blocks.text(reasonOf(err))];
+          const content: readonly ContentBlock[] = [blocks.text(failedDispatchText(tc.name, err))];
           yield* input.emit({
             kind: "tool-dispatch-end",
             tick: tickIndex,
@@ -1853,6 +1853,15 @@ function streamTerminal(cause: unknown): ExecutorTerminal<LanguageModelExecution
     return { outcome: "failed", error: cause };
   }
   return { outcome: "failed", error: new ProviderRejected({ cause }) };
+}
+
+/** A guard's veto reads to the model as the tool executor's admission veto does. */
+function failedDispatchText(name: string, cause: unknown): string {
+  const settled = (cause as { readonly terminal?: TerminalEvent } | null | undefined)?.terminal;
+  if (settled?.outcome !== "vetoed") return reasonOf(cause);
+  return settled.reason
+    ? `Tool "${name}" not permitted: ${settled.reason}`
+    : `Tool "${name}" not permitted for this turn.`;
 }
 
 /**

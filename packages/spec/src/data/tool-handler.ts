@@ -55,10 +55,15 @@ export interface HandlerChannelSeed {
  *   }
  *
  * and fills it from its session extension with
- * `installer.provideToolCtx("sandbox", () => bridge)`.
+ * `installer.provideToolCtx("sandbox", () => bridge)`. Tree handlers
+ * ({@link import("../protocol/agent-context.js").TreeHandlerCtx}) receive the
+ * same slots.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ToolHandlerCtxExtensions {}
+
+/** Resolvers for the provided slots, keyed by slot name, called per event. */
+export type CtxProviders = Readonly<Record<string, () => unknown>>;
 
 /**
  * Context object passed to every tool handler as the second argument's

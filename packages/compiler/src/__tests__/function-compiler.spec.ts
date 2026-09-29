@@ -211,6 +211,39 @@ describe("assembleAgentContext", () => {
       assembleAgentContext(bridges, {}, { ...operation, knob: 1 } as typeof operation),
     ).toThrow(/"knob".*the operation.*bridges\.knobs/);
   });
+
+  it("gives the handler ctx the provided slots, resolved per assembly, replacing a bridge's render member", () => {
+    const bridges = {
+      ...fakeBridges(),
+      state: { agentContext: () => ({ state: "render reader" }) },
+    } as unknown as HookBridges;
+    const operation = detachedInterceptorCtx({ sessionId: "s1", op: "ToolDispatch" });
+    let resolved = 0;
+    const providers = {
+      decisions: () => ({ call: ++resolved }),
+      state: () => "handler state",
+    };
+
+    type Provided = Record<keyof typeof providers, unknown>;
+    const first = assembleAgentContext(bridges, {}, operation, providers) as unknown as Provided;
+    const second = assembleAgentContext(bridges, {}, operation, providers) as unknown as Provided;
+    const render = assembleAgentContext(bridges, {}) as AgentContext & Record<string, unknown>;
+
+    expect([first.decisions, second.decisions]).toEqual([{ call: 1 }, { call: 2 }]);
+    expect(first.state).toBe("handler state");
+    expect(render.state).toBe("render reader");
+    expect("decisions" in render).toBe(false);
+  });
+
+  it("throws when a provided slot collides with a compiler member or the operation", () => {
+    const operation = detachedInterceptorCtx({ sessionId: "s1", op: "ToolDispatch" });
+    expect(() =>
+      assembleAgentContext(fakeBridges(), {}, operation, { session: () => "shadow" }),
+    ).toThrow(/"session".*the provided slot "session".*the compiler/);
+    expect(() => assembleAgentContext(fakeBridges(), {}, operation, { op: () => "x" })).toThrow(
+      /"op".*the operation.*the provided slot "op"/,
+    );
+  });
 });
 
 describe("placement", () => {

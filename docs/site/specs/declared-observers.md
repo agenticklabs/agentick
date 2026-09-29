@@ -44,7 +44,7 @@ Interceptors are declarations too:
 
 ```ts
 guardToolDispatch((call, ctx) =>
-  call.name === "delete_account" && !ctx.state("confirmed", false)
+  call.name === "delete_account" && !ctx.state?.get("confirmed")
     ? { kind: "veto", reason: "confirm first" }
     : "proceed",
 );
@@ -56,7 +56,7 @@ React writes the same thing as a hook or a component:
 useOnToolEnd((call, ctx) => {
   if (call.name === "submit" && call.outcome === "succeeded") ctx.loop.stopAfterTick("done");
 });
-<GuardToolDispatch handler={(call, ctx) => (ctx.state("confirmed", false) ? "proceed" : "veto")} />;
+<GuardToolDispatch handler={(call, ctx) => (ctx.state?.get("confirmed") ? "proceed" : "veto")} />;
 ```
 
 ## Semantics

@@ -3045,6 +3045,7 @@ export class AppHarness<P = unknown, R = unknown>
       realizeModel: this.realizeModel,
       ...omitUndefined({ model: input.model }),
       toolExecutor: tools,
+      ctxProviders: toolCtxProviders,
       elicitation,
       tasks,
       resources,

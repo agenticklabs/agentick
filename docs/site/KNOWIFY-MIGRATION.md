@@ -37,6 +37,7 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 - `skills.run` composes one user-role message (skill body + args) instead of system + user. Ernesto has no server-side `skills.run` call today; if one is added and needs system authority, override `withSkills({ composeRun })`.
 - The tool executor option `ctxExtensions` is `ctxProviders`; extensions contribute handler `ctx` slots with `installer.provideToolCtx(slot, resolve)`.
 - `withState()` is deleted; `ctx.state` is installed by default.
+- State and knobs verbs take both shapes: `set({ key, value })` or `set(key, value)` (knobs: `id`), likewise `update` / `delete`, on `session.state`, `session.knobs`, `ctx.state` and the client handles. Existing calls keep working; no migration required.
 - `<Sandbox>` needs no `withSandbox()`; sandbox tools (`Bash`, …) are core definitions from `@agentick/sandbox`. A duplicate sandbox id throws `SandboxAlreadyExistsError`.
 
 ## 4. Client (`libs/ernesto-client`, `k-assistant-v3`)

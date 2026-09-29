@@ -314,7 +314,7 @@ A handler that throws is caught, logged with its kind, and skipped. It has to be
 
 ### Declared observers and interceptors
 
-Function roots and agentick JSX declare what React registers with hooks. Each builder returns a capability node (exempt from placement, like `tool()`). Every handler is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `state`, `knob`, `history`, `model`, `tools`, …) merged flat with the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`, `run`). A member both define throws.
+Function roots and agentick JSX declare what React registers with hooks. Each builder returns a capability node (exempt from placement, like `tool()`). Every handler is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `knob`, `history`, `model`, `tools`, …), the slots a tool handler gets (`ctx.decisions`, `ctx.sandbox`, `ctx.state` as `get`/`set`/`update`, …), and the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`, `run`), merged flat. Any other member two sources define throws.
 
 ```ts
 import { guardToolDispatch, onToolEnd, system, timeline, tool } from "agentick";
@@ -327,7 +327,7 @@ const Agent = () => [
     if (call.name === "submit" && call.outcome === "succeeded") ctx.loop.stopAfterTick("done");
   }),
   guardToolDispatch((call, ctx) =>
-    call.name === "delete_account" && !ctx.state("confirmed", false) ? "veto" : "proceed",
+    call.name === "delete_account" && !ctx.state?.get("confirmed") ? "veto" : "proceed",
   ),
 ];
 ```

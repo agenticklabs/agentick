@@ -55,7 +55,7 @@
 import type { InstallerInterceptors } from "./app-extension.js";
 import type { HarnessFx, Middleware } from "./middleware.js";
 import type { Effect } from "effect";
-import type { FormatterRef, RenderedTree, ToolPresentation } from "../data/index.js";
+import type { CtxProviders, FormatterRef, RenderedTree, ToolPresentation } from "../data/index.js";
 import type { SubstrateError } from "../data/errors.js";
 import type { OperationCtx } from "../data/runtime-context.js";
 import type { ReconcileErrorChannel } from "../errors/harnesses.js";
@@ -117,6 +117,9 @@ export interface MountInput extends MountScopedInput {
 
   /** Runtime-supplied bridges. See `HookBridges`. */
   readonly bridges: HookBridges;
+
+  /** The session's provided ctx slots; tree handlers receive them resolved per event. */
+  readonly ctxProviders?: CtxProviders;
 
   /**
    * Initial formatter binding for the mount. The compiler's host

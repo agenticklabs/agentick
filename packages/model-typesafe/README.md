@@ -37,7 +37,7 @@ answers.spam.probability; // P(yes)
 
 Answers are keyed and typed by the questions object: a `choice` answer's `choice` is one of its labels and its `probabilities` has one entry per label; a `score` answer carries the level, a legend and the distribution. The constructors are the SDK's own argument order, so a call site reads the same with either import.
 
-Inside an app the adapter is a slot, and tool handlers and hooks reach it as a facet:
+Inside an app the adapter is a slot. Tool handlers and tree handlers (`guardToolDispatch`, transforms, observers) reach it as `ctx.decisions`; app-level `hooks` / `guards` / `use` do not:
 
 ```tsx
 const app = await createApp(<Agent />, {
@@ -45,7 +45,7 @@ const app = await createApp(<Agent />, {
   decisions: typesafe.decisions(),
 });
 
-// in a tool handler or hook
+// in a tool handler or a tree guard
 const { answers } = await ctx.decisions.decide({ state, questions });
 ```
 

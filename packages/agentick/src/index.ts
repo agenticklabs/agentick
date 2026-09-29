@@ -99,12 +99,16 @@ export {
   generateObject,
   withRetry,
   withFallback,
+  defineDecisionModelAdapter,
   type LanguageModelAdapter,
+  type DecisionModelAdapterDefinition,
+  type DecisionWire,
 } from "@agentick/model";
 export type { CommandHooks, CommandGuards, InterceptorCtx } from "@agentick/runtime";
 
 export {
   blocks,
+  decisions,
   jsonSchema,
   toJsonSchema,
   registerJsonSchemaConverter,
@@ -193,4 +197,19 @@ export type {
   PromptDeclaration,
   PromptRenderCtx,
   Skill,
+  DecisionModelAdapter,
+  DecisionModelExecutorProtocol,
+  DecideInput,
+  DecideResult,
+  DecisionState,
+  DecisionQuestion,
+  DecisionQuestions,
+  NoulQuestion,
+  ChoiceQuestion,
+  ScoreQuestion,
+  DecisionAnswer,
+  NoulAnswer,
+  ChoiceAnswer,
+  ScoreAnswer,
+  AnswerFor,
 } from "@agentick/spec";

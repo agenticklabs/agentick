@@ -10,7 +10,7 @@ That plainness is the bet. An adapter is Promise/AsyncIterable-shaped with zero 
 npm install @agentick/model @agentick/model-openai
 ```
 
-Subpaths: `/testing` (`scriptedAdapter`, the canonical adapter double).
+Subpaths: `/testing` (`scriptedAdapter` and `scriptedDecisions`, the canonical adapter doubles).
 
 ## Quick start
 
@@ -614,6 +614,23 @@ A call past the last step throws `ScriptExhaustedError` (`repeatLast: true` answ
 
 Spread-override any hook for a behavior-specific variant: `{ ...scriptedAdapter("x"), openStream: () => { throw boom; } }`.
 
+`scriptedDecisions` is the decision-model double. The script answers by question name; an entry may be a function of the state, typed as the state you expect:
+
+```ts
+import { scriptedDecisions } from "@agentick/model/testing";
+
+const decisions = scriptedDecisions({
+  fraud: (refund: { amount: number }) => ({ probability: refund.amount > 1000 ? 0.94 : 0.02 }),
+  team: { choice: "billing" },
+  urgency: { score: 2, probabilities: [0.1, 0.2, 0.7] },
+});
+const app = await createApp(Agent, { model, decisions });
+
+decisions.requests()[0].state; // what the handler asked about
+```
+
+Omitted `probabilities` put all the mass on the answer; omitted `confidence` is the answer's probability. A question the script does not name throws `UnscriptedQuestionError`; a `choice` outside the question's labels, or an answer of the wrong type, throws a `TypeError`. `scriptedDecisions<typeof questions>({ … })` types the script against a questions object.
+
 ### `@agentick/model/conformance`
 
 Imports vitest; run it from an adapter package's own spec.
@@ -670,4 +687,5 @@ Imports vitest; run it from an adapter package's own spec.
 - `src/__tests__/message-sources-rollup.spec.ts` — `defaultFinalizeStream` deduping a source cited in two blocks and unioning distinct sources across blocks.
 - `src/__tests__/source-interner.spec.ts` — turn-stable ids in first-seen order, dedupe by URL and by document index, distinct interning with no natural key.
 - `src/__tests__/stream-tag-parser.spec.ts` — passthrough, attribute parsing, self-closing tags, tags split across chunks, handler callbacks, multiple registered tags, and flush of incomplete or unclosed tags.
+- `src/__tests__/scripted-decisions.spec.ts` — `scriptedDecisions`: each question type answered from the script with the distribution filled around the answer, a scripted distribution kept, a state-computed answer, `requests()`, `UnscriptedQuestionError`, and wrong-type / unknown-label rejection.
 - Custom blocks and per-provider `responseFormat` translation are covered in the provider packages' executor suites; the request-interception path in [@agentick/model-executor](../model-executor).

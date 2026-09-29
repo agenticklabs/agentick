@@ -363,7 +363,7 @@ Results are cached by key, so a resolved value comes back synchronously on the n
 
 ## Observing the run
 
-Lifecycle hooks register a callback for a matching event and unregister on unmount. They are fire-and-forget: they never sit in the operation's path. Every callback is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `state`, `knob`, `model`, `tools`, …) merged with the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`). Each hook has a component twin rendering nothing: `<OnToolEnd handler={…} />`, `<GuardToolDispatch handler={…} />`, and so on.
+Lifecycle hooks register a callback for a matching event and unregister on unmount. They are fire-and-forget: they never sit in the operation's path. Every callback is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `knob`, `model`, `tools`, …), the slots a tool handler gets (`ctx.decisions`, `ctx.sandbox`, `ctx.state` as `get`/`set`/`update`, …), and the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`). Each hook has a component twin rendering nothing: `<OnToolEnd handler={…} />`, `<GuardToolDispatch handler={…} />`, and so on.
 
 | Hook                                  | Fires on                           | Catches up on late mount |
 | ------------------------------------- | ---------------------------------- | ------------------------ |
@@ -444,7 +444,7 @@ import { useGuardToolDispatch } from "@agentick/compiler-react";
 
 function DangerLock() {
   useGuardToolDispatch((call, ctx) =>
-    call.name.startsWith("delete_") && !ctx.state("unlocked", false) ? "veto" : "proceed",
+    call.name.startsWith("delete_") && !ctx.state?.get("unlocked") ? "veto" : "proceed",
   );
   return null;
 }
