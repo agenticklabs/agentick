@@ -58,6 +58,7 @@ function storeWithoutHistory(): TimelineStore {
     delete: (k, ctx) => inner.delete(k, ctx),
     query: (q, ctx) => inner.query(q, ctx),
     mutate: (m, ctx) => inner.mutate(m, ctx),
+    branch: (t, from, ctx) => inner.branch(t, from, ctx),
   };
 }
 

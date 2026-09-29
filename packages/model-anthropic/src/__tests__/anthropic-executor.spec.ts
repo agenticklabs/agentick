@@ -37,6 +37,7 @@ import {
   mkContentBlockStop,
   mkMessageDelta,
   mkMessageStop,
+  mkUsage,
 } from "./stub-anthropic-client.js";
 
 describe("anthropic() adapter — non-streaming", () => {
@@ -1099,12 +1100,12 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
       model: "claude-3-5-sonnet-latest",
       stop_reason: "end_turn",
       stop_sequence: null,
-      usage: {
+      stop_details: null,
+      container: null,
+      usage: mkUsage({
         input_tokens: 12,
         output_tokens: 6,
-        cache_read_input_tokens: null,
-        cache_creation_input_tokens: null,
-      },
+      }),
       content: [
         {
           type: "text",
@@ -1117,6 +1118,7 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
               document_title: "Optics 101",
               start_char_index: 4,
               end_char_index: 11,
+              file_id: null,
             },
           ],
         },
@@ -1149,12 +1151,12 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
       model: "claude-3-5-sonnet-latest",
       stop_reason: "end_turn",
       stop_sequence: null,
-      usage: {
+      stop_details: null,
+      container: null,
+      usage: mkUsage({
         input_tokens: 5,
         output_tokens: 2,
-        cache_read_input_tokens: null,
-        cache_creation_input_tokens: null,
-      },
+      }),
       content: [{ type: "text", text: "No citations here.", citations: null }],
     };
     const result = adapter.normalize(raw);
@@ -1174,12 +1176,12 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
       model: "claude-3-5-sonnet-latest",
       stop_reason: "end_turn",
       stop_sequence: null,
-      usage: {
+      stop_details: null,
+      container: null,
+      usage: mkUsage({
         input_tokens: 20,
         output_tokens: 10,
-        cache_read_input_tokens: null,
-        cache_creation_input_tokens: null,
-      },
+      }),
       content: [
         {
           type: "text",
@@ -1192,6 +1194,7 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
               document_title: "Optics 101",
               start_char_index: 0,
               end_char_index: 5,
+              file_id: null,
             },
           ],
         },
@@ -1206,6 +1209,7 @@ describe("anthropic() adapter — provenance-half (Pass D document citations)", 
               document_title: "Optics 101",
               start_char_index: 0,
               end_char_index: 6,
+              file_id: null,
             },
           ],
         },

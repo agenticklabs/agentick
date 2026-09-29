@@ -22,7 +22,7 @@
  * exactly what surface the dispatcher requires.
  */
 
-import { emptyConnectors } from "@agentick/spec-conformance";
+import { emptyConnectors, emptyCredentials } from "@agentick/spec-conformance";
 import { describe, expect, it } from "vitest";
 import {
   defineWireExtension,
@@ -110,6 +110,7 @@ function fakeGateway(
     app: (appId: string) => augmentedApps.get(appId),
     apps: () => Array.from(augmentedApps.values()),
     connectors: emptyConnectors(),
+    credentials: emptyCredentials(),
     as: (identity) => ({ identity, app: () => undefined }),
     // Session-address resolution + the gateway destroy verb: present to satisfy
     // the protocol; no test here dispatches `gateway/destroy_session`.
@@ -290,6 +291,7 @@ describe("dispatchRequest — wire extension registry integration", () => {
       app: () => undefined,
       apps: () => [],
       connectors: emptyConnectors(),
+      credentials: emptyCredentials(),
       as: (identity) => ({ identity, app: () => undefined }),
       appForSession: async () => undefined,
       destroySession: async (sessionId: string) => ({

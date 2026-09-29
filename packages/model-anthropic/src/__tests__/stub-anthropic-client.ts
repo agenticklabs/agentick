@@ -110,6 +110,21 @@ export function throwingClient(cause: unknown): Anthropic {
 // Helpers for building canned responses
 // ============================================================================
 
+export function mkUsage(counts: Partial<Usage>): Usage {
+  return {
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_creation: null,
+    cache_creation_input_tokens: null,
+    cache_read_input_tokens: null,
+    inference_geo: null,
+    output_tokens_details: null,
+    server_tool_use: null,
+    service_tier: null,
+    ...counts,
+  };
+}
+
 export function mkMessage(opts: {
   text?: string;
   thinking?: string;
@@ -153,13 +168,14 @@ export function mkMessage(opts: {
     stop_reason:
       opts.stopReason ?? (opts.toolCalls && opts.toolCalls.length > 0 ? "tool_use" : "end_turn"),
     stop_sequence: null,
-    usage: {
-      input_tokens: u.input_tokens ?? 8,
-      output_tokens: u.output_tokens ?? 4,
-      cache_read_input_tokens: u.cache_read_input_tokens ?? null,
-      cache_creation_input_tokens: u.cache_creation_input_tokens ?? null,
-    },
-  } as AnthropicMessage;
+    stop_details: null,
+    container: null,
+    usage: mkUsage({
+      input_tokens: 8,
+      output_tokens: 4,
+      ...u,
+    }),
+  };
 }
 
 export function mkMessageStartEvent(opts: {
@@ -178,14 +194,15 @@ export function mkMessageStartEvent(opts: {
       content: [],
       stop_reason: null,
       stop_sequence: null,
-      usage: {
+      stop_details: null,
+      container: null,
+      usage: mkUsage({
         input_tokens: opts.inputTokens ?? 4,
-        output_tokens: 0,
         cache_read_input_tokens: opts.cacheRead ?? null,
         cache_creation_input_tokens: opts.cacheCreation ?? null,
-      },
+      }),
     },
-  } as RawMessageStreamEvent;
+  };
 }
 
 export function mkContentBlockStartText(index: number): RawMessageStreamEvent {

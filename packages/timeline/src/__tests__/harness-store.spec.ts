@@ -46,6 +46,7 @@ function failingStore(failOnAppend: number): TimelineStore {
     },
     query: (q, ctx) => inner.query(q, ctx),
     mutate: (m, ctx) => inner.mutate(m, ctx),
+    branch: (t, from, ctx) => inner.branch(t, from, ctx),
   };
 }
 
@@ -207,6 +208,7 @@ describe("timeline.history() — cursored read (#187)", () => {
       delete: (sid, ctx) => store.delete(sid, ctx),
       query: (q, ctx) => store.query(q, ctx),
       mutate: (m, ctx) => store.mutate(m, ctx),
+      branch: (t, from, ctx) => store.branch(t, from, ctx),
     };
     const h = stubTimelineHarness([], { store: bare });
     await h.append(messageEntry("a"));

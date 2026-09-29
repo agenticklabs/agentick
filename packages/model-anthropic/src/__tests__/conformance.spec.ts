@@ -29,7 +29,12 @@ import {
 } from "@anthropic-ai/sdk";
 
 import { anthropic } from "../anthropic-adapter.js";
-import { StubAnthropicClient, asClient, throwingClient } from "./stub-anthropic-client.js";
+import {
+  StubAnthropicClient,
+  asClient,
+  mkMessageStartEvent,
+  throwingClient,
+} from "./stub-anthropic-client.js";
 
 function messageFor(scripted: LanguageModelExecutionResult | undefined): AnthropicMessage {
   const text =
@@ -100,24 +105,7 @@ function streamingEventsFor(
         ? "max_tokens"
         : "end_turn";
   return [
-    {
-      type: "message_start",
-      message: {
-        id: "msg_conformance_stream",
-        type: "message",
-        role: "assistant",
-        model: "claude-3-5-sonnet-latest",
-        content: [],
-        stop_reason: null,
-        stop_sequence: null,
-        usage: {
-          input_tokens: scripted?.usage?.inputTokens ?? 0,
-          output_tokens: 0,
-          cache_read_input_tokens: null,
-          cache_creation_input_tokens: null,
-        },
-      },
-    } as RawMessageStreamEvent,
+    mkMessageStartEvent({ inputTokens: scripted?.usage?.inputTokens ?? 0 }),
     {
       type: "content_block_start",
       index: 0,

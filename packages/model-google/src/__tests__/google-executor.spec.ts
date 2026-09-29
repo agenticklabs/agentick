@@ -210,7 +210,6 @@ describe("google() adapter — system extraction", () => {
             kind: "message",
             id: "m3",
             role: "tool",
-            toolCallId: "call_1",
             content: [
               {
                 type: "tool_result",

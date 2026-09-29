@@ -91,19 +91,19 @@ export function emptyConnectors(): Connectors {
  * the real harness: an unregistered namespace is an error, never `undefined`.
  */
 export function emptyCredentials(): CredentialsHarnessProtocol {
-  const unknown = (namespace: string): never => {
-    throw new Error(`credentials: no provider registered for namespace "${namespace}"`);
-  };
+  const unknown = (namespace: string): Promise<never> =>
+    Promise.reject(new Error(`credentials: no provider registered for namespace "${namespace}"`));
   return {
     id: "fake:credentials",
     address: "credentials:fake",
-    get: (namespace: string) => Promise.resolve(unknown(namespace)),
-    set: (namespace: string) => Promise.resolve(unknown(namespace)),
-    delete: (namespace: string) => Promise.resolve(unknown(namespace)),
-    has: (namespace: string) => Promise.resolve(unknown(namespace)),
-    keys: (namespace: string) => Promise.resolve(unknown(namespace)),
+    get: unknown,
+    set: unknown,
+    delete: unknown,
+    has: unknown,
+    keys: unknown,
     subscribe: () => () => {},
-  } as unknown as CredentialsHarnessProtocol;
+    close: () => Promise.resolve(),
+  };
 }
 
 export function fakeGatewayHarness(

@@ -13,6 +13,7 @@ export { runAgentickErrorConformance, type AgentickErrorConformanceFactory } fro
 export {
   fakeGatewayHarness,
   emptyConnectors,
+  emptyCredentials,
   type FakeGatewayHarnessOptions,
 } from "./fake-gateway-harness.js";
 
