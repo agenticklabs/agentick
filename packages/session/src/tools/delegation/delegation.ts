@@ -13,7 +13,12 @@
  * tool returns the answer, a program keeps the handle to steer or stop it.
  */
 
-import type { SendResult, SessionExecutionHandle, SessionHarnessProtocol } from "@agentick/spec";
+import type {
+  SendResult,
+  SessionExecutionHandle,
+  SessionExtension,
+  SessionHarnessProtocol,
+} from "@agentick/spec";
 import { omitUndefined } from "@agentick/utils";
 
 export interface DelegationInput {
@@ -145,6 +150,24 @@ export function createDelegation<P>(
   return {
     spawn: (input, meta) => worker(input, undefined, meta),
     fork: (input, meta) => worker(input, input.entryId ?? true, meta),
+  };
+}
+
+/** Provides `ctx.delegation` in every session. */
+export function withDelegation(agents?: Readonly<Record<string, unknown>>): SessionExtension {
+  return {
+    name: "@agentick/session:delegation",
+    target: "session",
+    install(installer) {
+      const delegation = createDelegation(
+        () => installer.app.getSession?.(installer.sessionId),
+        omitUndefined({
+          agents,
+          metadata: () => installer.metadata,
+        }),
+      );
+      installer.provideToolCtx("delegation", () => delegation);
+    },
   };
 }
 

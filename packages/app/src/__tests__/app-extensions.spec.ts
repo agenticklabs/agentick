@@ -16,7 +16,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../react.js";
-import { FakeLanguageModelExecutor } from "@agentick/model-executor";
+import { FakeLanguageModelExecutor, withModelFamilies } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type {
   AppExtension,
@@ -28,6 +28,8 @@ import type {
 } from "@agentick/spec";
 import { jsonSchema, ToolCtxSlotTakenError } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
+import { withDelegation } from "@agentick/session";
+import { withHandlerState } from "@agentick/state";
 
 const Agent = () => React.createElement("message", { role: "user" }, "hello");
 
@@ -345,7 +347,7 @@ describe("SessionInstaller.provideToolCtx", () => {
     await app.closeApp();
   });
 
-  it("throws ToolCtxSlotTakenError when an extension claims an app-provided slot", async () => {
+  it("throws ToolCtxSlotTakenError when an extension claims a bundled slot", async () => {
     const stealState: SessionExtension = {
       name: "steal-state",
       target: "session",
@@ -360,4 +362,25 @@ describe("SessionInstaller.provideToolCtx", () => {
     await expect(app.createSession()).rejects.toBeInstanceOf(ToolCtxSlotTakenError);
     await app.closeApp();
   });
+
+  it.each([
+    ["state", withHandlerState().name],
+    ["delegation", withDelegation().name],
+    ["images", withModelFamilies({}).name],
+  ] as const)(
+    "an adopter extension named like the bundled %s provider replaces it",
+    async (slot, name) => {
+      const replacement = { replaced: slot };
+      const ctx = await dispatchCapturingCtx([
+        {
+          name,
+          target: "session",
+          install(installer) {
+            installer.provideToolCtx(slot, () => replacement as never);
+          },
+        },
+      ]);
+      expect(ctx[slot]).toBe(replacement);
+    },
+  );
 });

@@ -36,3 +36,4 @@ export {
   type EmbeddingModelExecutorOptions,
   type DecisionModelExecutorOptions,
 } from "./modality-executor.js";
+export { withModelFamilies, type ModelFamilies } from "./extension.js";

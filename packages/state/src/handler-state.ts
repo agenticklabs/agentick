@@ -1,3 +1,4 @@
+import type { SessionExtension } from "@agentick/spec";
 import type { StateHandle } from "./handle.js";
 
 /**
@@ -36,5 +37,19 @@ export function createHandlerState(resolveHandle: () => StateHandle | undefined)
       resolve().delete({
         key,
       }),
+  };
+}
+
+/** Provides `ctx.state` in every session; minted by the `state` slot. */
+export function withHandlerState(): SessionExtension {
+  return {
+    name: "@agentick/state:ctx",
+    target: "session",
+    install(installer) {
+      const state = createHandlerState(
+        () => installer.app.getSession?.(installer.sessionId)?.state,
+      );
+      installer.provideToolCtx("state", () => state);
+    },
   };
 }

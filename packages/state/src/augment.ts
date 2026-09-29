@@ -20,7 +20,7 @@ import { registerNamespaceSlot } from "@agentick/runtime";
 import { omitUndefined } from "@agentick/utils";
 import type { StateHarnessProtocol } from "@agentick/spec";
 import type { StateHandle } from "./handle.js";
-import type { HandlerState } from "./handler-state.js";
+import { withHandlerState, type HandlerState } from "./handler-state.js";
 import { createStateStore, type StateDefinition } from "./store.js";
 
 /**
@@ -74,8 +74,11 @@ declare module "@agentick/spec" {
 // (checkpointing §4) is ONE default value store per APP: cells are partitioned
 // by harness scope, so every session shares it without colliding, and an
 // evicted session's values are still there when it is rebuilt. An adopter store
-// (`createApp({ state: { store: pgStateStore } })`) wins.
+// (`createApp({ state: { store: pgStateStore } })`) wins. `toExtension` +
+// `defaultValue` install `ctx.state` in every session.
 registerNamespaceSlot("state", {
+  toExtension: () => withHandlerState(),
+  defaultValue: {},
   appScope: () => {
     const store = createStateStore();
     return (value) => ({ store, ...omitUndefined((value ?? {}) as object) });

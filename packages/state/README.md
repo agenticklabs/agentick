@@ -186,18 +186,19 @@ state.close();
 
 ### `@agentick/state`
 
-| Export                                                | Purpose                                                    |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| `withState(options?)`                                 | Session extension: `initial` seed entries, `store` backing |
-| `StateHarness` / `StateHarnessOptions`                | The implementation, for direct construction                |
-| `createStateStore()`                                  | The bundled in-memory value store                          |
-| `StateHandle` (type)                                  | What `session.state` exposes                               |
-| `HandlerState` (type) / `createHandlerState(resolve)` | A tool handler's `ctx.state`, over a `StateHandle`         |
-| `StateReader` (type)                                  | A render's `ctx.state(key, initial)`                       |
-| `StateEntry` / `StateStoreQuery` (types)              | The stored `{ scope, key, value }` cell and its query      |
-| `StateStore` (type) / `stateStoreKey()`               | The `Store` seam at state's parameterization, and its key  |
-| `StateDefinition` (type)                              | The `createApp({ state })` slot — durability, nothing else |
-| `stateScope(sessionId)`                               | The store partition a session's state occupies             |
+| Export                                                | Purpose                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `withState(options?)`                                 | Session extension: `initial` seed entries, `store` backing                       |
+| `StateHarness` / `StateHarnessOptions`                | The implementation, for direct construction                                      |
+| `createStateStore()`                                  | The bundled in-memory value store                                                |
+| `StateHandle` (type)                                  | What `session.state` exposes                                                     |
+| `HandlerState` (type) / `createHandlerState(resolve)` | A tool handler's `ctx.state`, over a `StateHandle`                               |
+| `withHandlerState()`                                  | Session extension providing `ctx.state`; the `state` slot installs it by default |
+| `StateReader` (type)                                  | A render's `ctx.state(key, initial)`                                             |
+| `StateEntry` / `StateStoreQuery` (types)              | The stored `{ scope, key, value }` cell and its query                            |
+| `StateStore` (type) / `stateStoreKey()`               | The `Store` seam at state's parameterization, and its key                        |
+| `StateDefinition` (type)                              | The `createApp({ state })` slot — durability, nothing else                       |
+| `stateScope(sessionId)`                               | The store partition a session's state occupies                                   |
 
 ### `session.state`
 

@@ -76,14 +76,14 @@ import {
   EmbeddingModelExecutor,
   DecisionModelExecutor,
   LanguageModelExecutor as TheLanguageModelExecutor,
+  withModelFamilies,
 } from "@agentick/model-executor";
 import {
   SessionHarness,
   InMemorySessionStore,
-  createDelegation,
+  withDelegation,
   type SessionHarnessOptions,
 } from "@agentick/session";
-import { createHandlerState } from "@agentick/state";
 import { compilerDiagnosticSink, type DiagnosticListener } from "./compiler-diagnostics.js";
 import { provideToolCtx, type ToolCtxProviders } from "./tool-ctx-providers.js";
 import type {
@@ -976,7 +976,6 @@ export class AppHarness<P = unknown, R = unknown>
   readonly description: string | undefined;
 
   private readonly root: R;
-  private readonly agents: Readonly<Record<string, R>> | undefined;
   private readonly diagnosticSink: ReturnType<typeof compilerDiagnosticSink>;
   /**
    * The app-default model-executor, or `undefined` for a model-less app (no
@@ -1339,7 +1338,6 @@ export class AppHarness<P = unknown, R = unknown>
     }
 
     this.root = options.root;
-    this.agents = options.agents;
     // Model/executor slots (ADR 52): `model` takes an adapter — the
     // app wraps it in the ONE LanguageModelExecutor on the app's
     // substrate. `modelExecutor` takes a BYO engine (instance or legacy
@@ -1622,9 +1620,21 @@ export class AppHarness<P = unknown, R = unknown>
     // `collectNamespaceSlots` instead.
     const adopterExtensions = options.extensions ?? [];
     const adopterExtensionNames = new Set(adopterExtensions.map((e) => e.name));
-    const slotExtensions = (
-      namespaceSlotExtensions(options as never) as readonly Extension[]
-    ).filter((e) => !adopterExtensionNames.has(e.name));
+    // The app's own resolved values reach tool ctx the way an adopter's would.
+    const hostExtensions: readonly Extension[] = [
+      withModelFamilies(
+        omitUndefined({
+          images: this.images,
+          embeddings: this.embeddings,
+          decisions: this.decisions,
+        }),
+      ),
+      withDelegation(options.agents),
+    ];
+    const slotExtensions = [
+      ...(namespaceSlotExtensions(options as never) as readonly Extension[]),
+      ...hostExtensions,
+    ].filter((e) => !adopterExtensionNames.has(e.name));
     const allExtensions = [...slotExtensions, ...adopterExtensions];
     const appExtensions: AppExtension[] = [];
     const sessionExtensions: Extension[] = [];
@@ -2871,19 +2881,6 @@ export class AppHarness<P = unknown, R = unknown>
     // registerNamespace` overlay the app-level extension bridges.
     // Close-handlers fire on session.close.
     const toolCtxProviders: ToolCtxProviders = {};
-    provideToolCtx(toolCtxProviders, "images", () => this.images);
-    provideToolCtx(toolCtxProviders, "embeddings", () => this.embeddings);
-    provideToolCtx(toolCtxProviders, "decisions", () => this.decisions);
-    const delegation = createDelegation<P>(
-      () => this.getSession(sessionId),
-      omitUndefined({
-        agents: this.agents,
-        metadata: () => this.registry.get(sessionId)?.metadata,
-      }),
-    );
-    provideToolCtx(toolCtxProviders, "delegation", () => delegation);
-    const state = createHandlerState(() => this.getSession(sessionId)?.state);
-    provideToolCtx(toolCtxProviders, "state", () => state);
     const sessionExtensionBridges = new Map<string, unknown>(this.extensionBridges);
     const sessionExtensionTools: ToolRegistration[] = [];
     const sessionExtensionToolGroups: ToolGroupInfo[] = [];

@@ -6,8 +6,7 @@
  * Importing this module loads the `ctx.delegation` augmentation as a side effect
  * (`./augment.js`). The app composes {@link delegationTools} into a session's tool
  * set explicitly (bundled, not privileged) and registers
- * {@link delegationHandlers}; the ctx slot is wired per session by the app with
- * {@link createDelegation}.
+ * {@link delegationHandlers}; {@link withDelegation} provides the ctx slot.
  */
 
 import "./augment.js";
@@ -36,6 +35,7 @@ export const delegationHandlers: ReadonlyMap<string, ToolHandler> = new Map(
 
 export {
   createDelegation,
+  withDelegation,
   UnknownDelegationAgentError,
   type Delegation,
   type DelegationHandle,
