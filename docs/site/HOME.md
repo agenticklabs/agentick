@@ -205,13 +205,13 @@ _A compiler-tabs block: React (`examples/coding-agent/src/react/coder.tsx`, read
 
 **Above:** Shell and file tools inside a jail, with the person approving anything outside the allow list.
 
-**React tab:** `[Shipped\*: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
+**React tab:** `[Shipped\*: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>`, `<Timeline />` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model })`. `<Sandbox>` needs no app config (cfcd83caf).
 
 **Function tab:** the same agent on the function compiler, with the `sandbox` option and the four tools, once that compiler lands. The earlier "Without JSX" tab (`createElement(System, …)` plus `sandbox:` and `tools:`) is retired: the function compiler replaces it.
 
 **Below:** Two `<Sandbox>` elements with the same `id` silently overwrite each other. On macOS the sandbox is a real OS jail, and it tells you when one isn't available.
 
-_Verified 2026-09-28 with the scripted model: the React tab, and `<Sandbox>` with `sandbox: {}` instead of `withSandbox()`, register the four tools and a `"primary"` sandbox; `<Sandbox>` with neither fails on first send._
+_Verified 2026-09-29 with the scripted model: React (`<Sandbox>` alone), agentick JSX (`<Bash />` from `@agentick/sandbox` plus the `sandbox` option) and Function (`tool(Bash)` plus the `sandbox` option) send identical model requests._
 
 ---
 
