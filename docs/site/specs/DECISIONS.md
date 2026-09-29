@@ -78,3 +78,13 @@ Replaces next-route §b (`ownerAuthorizer()` with an `OWNER_SCOPES` list), Q3 an
 ## Wave 2c: agentick JSX runtime (Ryan, 2026-09-28)
 
 Queued after wave 2b lands. `agentick/jsx-runtime` (`jsxImportSource: "agentick"`) compiles JSX to the function compiler's agent nodes: lowercase tags become elements, function components become deferred nodes called with `(props, ctx, position)` (the `component()` signature), and `<Timeline>`, `<Knobs>`, `<System>` in this runtime are the builders. No React installed. Closes L17 / D-11 (agent JSX types stay out of DOM code). Every site example shows three tabs where possible: React, JSX (no React), Function, each a real run file covered by the parity test; a tab that can't express something says so with the reason.
+
+## Client store (Ryan, 2026-09-28)
+
+`specs/client-store.md` supersedes `use-chat.md` for scope. Decisions on its open questions:
+
+| Question                                 | Decision                                                                                                                                                                                     |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 session existence                     | Open-or-create, non-eager, on first subscribe and on each handshake (reverses use-chat Q7 "lazy"). Durable record written on the first turn.                                                 |
+| Q2 dispatched results                    | Opt-in `record: true` on dispatch appends an `event`-role entry with a `user_action` block, so the result reloads and the model sees it.                                                     |
+| Q3 message during a pending confirmation | Test first. If a steer waits behind an `input_required` confirmation, the server declines the parked confirmation when a steer arrives, as the overridable default answer of `tool:confirm`. |
