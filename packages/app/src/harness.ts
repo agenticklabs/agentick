@@ -1269,7 +1269,9 @@ export class AppHarness<P = unknown, R = unknown>
   }
   /** Pending install promise resolved once all app-targeted extensions complete `install()`. */
   private readonly extensionsReady: Promise<void>;
-  private readonly credentialsReady: Promise<void>;
+  /** Resolves to the namespaces this app registered, in registration order. */
+  private readonly credentialsReady: Promise<readonly string[]>;
+  private readonly credentialsInherited: boolean;
   private readonly openEventIterators = new Set<AsyncIterator<ProtocolEvent<unknown>>>();
 
   constructor(options: AppHarnessOptions<P, R>) {
@@ -1405,6 +1407,7 @@ export class AppHarness<P = unknown, R = unknown>
         providers: [inMemoryCredentialProvider()],
         interceptorParent: this,
       });
+    this.credentialsInherited = options.inheritedCredentials !== undefined;
     this.credentialsReady = registerAll(this.credentials, options.credentials ?? []);
     this.target = options.target ?? this.modelExecutor?.target;
     // The modality slots resolve like `model:` — a bare adapter becomes an
@@ -3575,6 +3578,7 @@ export class AppHarness<P = unknown, R = unknown>
     // alive while sessions detach. `close()` may not exist on
     // user-supplied impls — guard it.
     await Promise.allSettled([closeOf(this.compiler), closeOf(this.loop)]);
+    if (this.credentialsInherited) await this.unregisterOwnedCredentials();
     // `super.close()` fires substrate-close handlers registered via
     // factories' `parent.onClose(h)`. Safe to run here because
     // `app:command:close-app` is policy-marked `"bus-only"` in the
@@ -3582,6 +3586,18 @@ export class AppHarness<P = unknown, R = unknown>
     // the journal for this op, so a handler closing the journal
     // doesn't break the framework's terminal append.
     await super.close();
+  }
+
+  /** Hand this app's namespaces back to the gateway's registry. Best effort, like the rest of close. */
+  private async unregisterOwnedCredentials(): Promise<void> {
+    const owned = await this.credentialsReady.catch((): readonly string[] => []);
+    for (const namespace of owned.slice().reverse()) {
+      try {
+        await this.credentials.unregister(namespace);
+      } catch {
+        // best effort
+      }
+    }
   }
 
   /**
@@ -4392,7 +4408,7 @@ function readyOf(v: unknown): Promise<void> {
 async function registerAll(
   credentials: CredentialsHarnessProtocol,
   providers: readonly CredentialProvider[],
-): Promise<void> {
+): Promise<readonly string[]> {
   const registered: string[] = [];
   try {
     for (const provider of providers) {
@@ -4403,6 +4419,7 @@ async function registerAll(
     for (const namespace of registered.reverse()) await credentials.unregister(namespace);
     throw err;
   }
+  return registered;
 }
 
 /** Probe an optional `close()` method on duck-typed harnesses. */

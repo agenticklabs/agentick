@@ -116,6 +116,84 @@ describe("the credentials slot", () => {
     }
   });
 
+  it("a namespace a live hosted app owns rejects a second hosted app", async () => {
+    const gateway = await createGateway({});
+    await gateway.listen();
+    try {
+      await gateway.createApp(React.createElement(Agent), {
+        appId: "a1",
+        compiler: reactCompiler(),
+        credentials: [provider("x", "a1-token")],
+      });
+      await expect(
+        gateway.createApp(React.createElement(Agent), {
+          appId: "a2",
+          compiler: reactCompiler(),
+          credentials: [provider("x", "a2-token")],
+        }),
+      ).rejects.toBeInstanceOf(DuplicateCredentialNamespace);
+      expect(await gateway.credentials.get("x", "k")).toBe("a1-token");
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("closing a hosted app frees its namespaces for the next app on the gateway", async () => {
+    const gateway = await createGateway({});
+    await gateway.listen();
+    try {
+      const first = await gateway.createApp(React.createElement(Agent), {
+        appId: "a1",
+        compiler: reactCompiler(),
+        credentials: [provider("x", "a1-token")],
+      });
+      await first.closeApp();
+
+      await gateway.createApp(React.createElement(Agent), {
+        appId: "a2",
+        compiler: reactCompiler(),
+        credentials: [provider("x", "a2-token")],
+      });
+      expect(await gateway.credentials.get("x", "k")).toBe("a2-token");
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("closing a hosted app removes all of its namespaces and none of the gateway's", async () => {
+    const gateway = await createGateway({ credentials: [provider("acme", "gw-token")] });
+    await gateway.listen();
+    try {
+      const gatewayNamespaces = gateway.credentials.namespaces;
+      const app = await gateway.createApp(React.createElement(Agent), {
+        appId: "a1",
+        compiler: reactCompiler(),
+        credentials: [provider("x", "a1-token"), provider("y", "a1-token")],
+      });
+      expect(gateway.credentials.namespaces).toEqual([...gatewayNamespaces, "x", "y"]);
+
+      await app.closeApp();
+
+      expect(gateway.credentials.namespaces).toEqual(gatewayNamespaces);
+      expect(await gateway.credentials.get("acme", "k")).toBe("gw-token");
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("a standalone app keeps its own registry through close", async () => {
+    const { createApp } = await import("@agentick/app/react");
+    const app = await createApp(React.createElement(Agent), {
+      credentials: [provider("local", "app-token")],
+    });
+    const namespaces = app.credentials.namespaces;
+    expect(namespaces).toContain("local");
+
+    await app.close();
+
+    expect(app.credentials.namespaces).toEqual(namespaces);
+  });
+
   it("a standalone app listing one namespace twice fails construction with the typed error", async () => {
     const { createApp } = await import("@agentick/app/react");
     await expect(
