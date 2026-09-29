@@ -908,103 +908,111 @@ export interface ExtensionsListResult {
  * Used by `@agentick/client-core` for typed `client.request(method, ...)`
  * and by `@agentick/wire-openrpc` (deferred) for schema export.
  *
- * Adopters extending the wire add entries via declaration merging:
+ * Rows are added to the global `Agentick.WireMethods`, never to a module:
  *
  * ```ts
- * declare module "@agentick/spec" {
- *   interface WireMethods {
- *     "tenant/list": { params: TenantListParams; result: TenantListResult };
+ * declare global {
+ *   namespace Agentick {
+ *     interface WireMethods {
+ *       "tenant/list": { params: TenantListParams; result: TenantListResult };
+ *     }
  *   }
  * }
  * ```
  */
-export interface WireMethods {
-  initialize: { params: InitializeParams; result: InitializeResult };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      initialize: { params: InitializeParams; result: InitializeResult };
 
-  "gateway/list_apps": { params: GatewayListAppsParams; result: GatewayListAppsResult };
-  "gateway/get_app": { params: GatewayGetAppParams; result: GatewayGetAppResult };
-  "gateway/destroy_session": {
-    params: GatewayDestroySessionParams;
-    result: GatewayDestroySessionResult;
-  };
-  "gateway/list_sessions": {
-    params: GatewayListSessionsParams;
-    result: GatewayListSessionsResult;
-  };
+      "gateway/list_apps": { params: GatewayListAppsParams; result: GatewayListAppsResult };
+      "gateway/get_app": { params: GatewayGetAppParams; result: GatewayGetAppResult };
+      "gateway/destroy_session": {
+        params: GatewayDestroySessionParams;
+        result: GatewayDestroySessionResult;
+      };
+      "gateway/list_sessions": {
+        params: GatewayListSessionsParams;
+        result: GatewayListSessionsResult;
+      };
 
-  "app/create_session": { params: AppCreateSessionParams; result: AppCreateSessionResult };
-  "app/get_session": { params: AppGetSessionParams; result: AppGetSessionResult };
-  "app/model_info": { params: AppModelInfoParams; result: AppModelInfoResult };
-  "app/list_sessions": { params: AppListSessionsParams; result: AppListSessionsResult };
-  "app/destroy_session": { params: AppDestroySessionParams; result: AppDestroySessionResult };
-  "app/run_once": { params: AppRunOnceParams; result: AppRunOnceResult };
-  "app/close": { params: AppCloseParams; result: AppCloseResult };
+      "app/create_session": { params: AppCreateSessionParams; result: AppCreateSessionResult };
+      "app/get_session": { params: AppGetSessionParams; result: AppGetSessionResult };
+      "app/model_info": { params: AppModelInfoParams; result: AppModelInfoResult };
+      "app/list_sessions": { params: AppListSessionsParams; result: AppListSessionsResult };
+      "app/destroy_session": { params: AppDestroySessionParams; result: AppDestroySessionResult };
+      "app/run_once": { params: AppRunOnceParams; result: AppRunOnceResult };
+      "app/close": { params: AppCloseParams; result: AppCloseResult };
 
-  "session/send": { params: SessionSendParams; result: SessionSendResult };
-  "session/get": { params: SessionGetParams; result: SessionGetResult };
-  "session/dry_run": { params: SessionPreviewParams; result: SessionDryRunWireResult };
-  "session/compile": { params: SessionPreviewParams; result: SessionCompileResult };
-  "session/project": { params: SessionPreviewParams; result: SessionProjectResult };
-  "session/dispatch": { params: SessionDispatchParams; result: SessionDispatchResult };
-  "session/publish": { params: SessionPublishParams; result: SessionPublishResult };
-  "session/list_tools": { params: SessionListToolsParams; result: SessionListToolsResult };
-  "session/abort": { params: SessionAbortParams; result: SessionAbortResult };
-  "session/model_info": { params: SessionModelInfoParams; result: SessionModelInfoResult };
-  "session/rebind": { params: SessionRebindParams; result: SessionRebindResult };
-  "session/close": { params: SessionCloseParams; result: SessionCloseResult };
-  "session/respond_to_elicitation": {
-    params: SessionRespondToElicitationParams;
-    result: SessionRespondToElicitationResult;
-  };
-  /**
-   * DECLARE a client's full CLIENT-HANDLED tool set into a session (raw
-   * JSON-Schema inputs, no handlers) — a whole-slice replace, the wire twin
-   * of the compiler's `replaceCompilerTools`. Session-namespace +
-   * gateway-resident handler, so the row lives here (spec) rather than a
-   * harness `declare module` augment — the gateway that owns
-   * `sessionWireExtension` is harness-agnostic and can't depend on
-   * `@agentick/tool-executor` to see an augment. Mirrors
-   * `session/respond_to_elicitation`.
-   */
-  "session/set_client_tools": {
-    params: SessionSetClientToolsParams;
-    result: SessionSetClientToolsResult;
-  };
-  /** Relay a client's result for a suspended client-handled tool call. */
-  "session/respond_to_tool_call": {
-    params: SessionRespondToToolCallParams;
-    result: SessionRespondToToolCallResult;
-  };
-  /**
-   * Open a durable subscription on a scope's event bus. Server
-   * allocates a `subscriptionId`; the client uses `sub/unsubscribe`
-   * later to tear down. Wire-namespaced so the method
-   * fits under `subscriptionsWireExtension`.
-   */
-  "sub/subscribe": { params: SubscribeParams; result: SubscribeResult };
-  "sub/unsubscribe": { params: UnsubscribeParams; result: UnsubscribeResult };
+      "session/send": { params: SessionSendParams; result: SessionSendResult };
+      "session/get": { params: SessionGetParams; result: SessionGetResult };
+      "session/dry_run": { params: SessionPreviewParams; result: SessionDryRunWireResult };
+      "session/compile": { params: SessionPreviewParams; result: SessionCompileResult };
+      "session/project": { params: SessionPreviewParams; result: SessionProjectResult };
+      "session/dispatch": { params: SessionDispatchParams; result: SessionDispatchResult };
+      "session/publish": { params: SessionPublishParams; result: SessionPublishResult };
+      "session/list_tools": { params: SessionListToolsParams; result: SessionListToolsResult };
+      "session/abort": { params: SessionAbortParams; result: SessionAbortResult };
+      "session/model_info": { params: SessionModelInfoParams; result: SessionModelInfoResult };
+      "session/rebind": { params: SessionRebindParams; result: SessionRebindResult };
+      "session/close": { params: SessionCloseParams; result: SessionCloseResult };
+      "session/respond_to_elicitation": {
+        params: SessionRespondToElicitationParams;
+        result: SessionRespondToElicitationResult;
+      };
+      /**
+       * DECLARE a client's full CLIENT-HANDLED tool set into a session (raw
+       * JSON-Schema inputs, no handlers) — a whole-slice replace, the wire twin
+       * of the compiler's `replaceCompilerTools`. Session-namespace +
+       * gateway-resident handler, so the row lives here (spec) rather than a
+       * harness `declare module` augment — the gateway that owns
+       * `sessionWireExtension` is harness-agnostic and can't depend on
+       * `@agentick/tool-executor` to see an augment. Mirrors
+       * `session/respond_to_elicitation`.
+       */
+      "session/set_client_tools": {
+        params: SessionSetClientToolsParams;
+        result: SessionSetClientToolsResult;
+      };
+      /** Relay a client's result for a suspended client-handled tool call. */
+      "session/respond_to_tool_call": {
+        params: SessionRespondToToolCallParams;
+        result: SessionRespondToToolCallResult;
+      };
+      /**
+       * Open a durable subscription on a scope's event bus. Server
+       * allocates a `subscriptionId`; the client uses `sub/unsubscribe`
+       * later to tear down. Wire-namespaced so the method
+       * fits under `subscriptionsWireExtension`.
+       */
+      "sub/subscribe": { params: SubscribeParams; result: SubscribeResult };
+      "sub/unsubscribe": { params: UnsubscribeParams; result: UnsubscribeResult };
 
-  "auth/refresh": { params: AuthRefreshParams; result: AuthRefreshResult };
-  "auth/completeChallenge": {
-    params: AuthCompleteChallengeParams;
-    result: AuthCompleteChallengeResult;
-  };
-  "auth/signOut": { params: AuthSignOutParams; result: AuthSignOutResult };
+      "auth/refresh": { params: AuthRefreshParams; result: AuthRefreshResult };
+      "auth/completeChallenge": {
+        params: AuthCompleteChallengeParams;
+        result: AuthCompleteChallengeResult;
+      };
+      "auth/signOut": { params: AuthSignOutParams; result: AuthSignOutResult };
 
-  ping: { params: PingParams; result: PingResult };
+      ping: { params: PingParams; result: PingResult };
 
-  /**
-   * Capability discovery. Returns every wire extension
-   * registered on the gateway: `{ name, namespace, version, methods,
-   * notifications }[]`. SDKs call this immediately after `initialize`
-   * to populate `client.capabilities`.
-   *
-   * The `_extensions` prefix is reserved for framework-internal
-   * methods — adopter wire extensions can't claim it (validator
-   * rejects).
-   */
-  "_extensions/list": { params: ExtensionsListParams; result: ExtensionsListResult };
+      /**
+       * Capability discovery. Returns every wire extension
+       * registered on the gateway: `{ name, namespace, version, methods,
+       * notifications }[]`. SDKs call this immediately after `initialize`
+       * to populate `client.capabilities`.
+       *
+       * The `_extensions` prefix is reserved for framework-internal
+       * methods — adopter wire extensions can't claim it (validator
+       * rejects).
+       */
+      "_extensions/list": { params: ExtensionsListParams; result: ExtensionsListResult };
+    }
+  }
 }
+
+export type WireMethods = Agentick.WireMethods;
 
 export type WireMethod = keyof WireMethods;
 export type WireParams<M extends WireMethod> = WireMethods[M]["params"];

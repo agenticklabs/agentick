@@ -8,10 +8,10 @@
  *   - **LSP convention** (-32800, -32801): cancellation / content modified.
  *     Borrowed because the LSP / MCP ecosystem treats them as standard.
  *   - **Agentick application codes** (-32000 to -32050): our domain-specific
- *     errors. Codes -32099 to -32051 reserved for adopter overrides.
+ *     errors. Codes -32099 to -32051 are the adopter's.
  *
- * Codes outside these ranges are not used. Adopters define their own
- * application error codes by extending `ErrorCode` via declaration merging.
+ * `ErrorCode` is a closed `const`. An adopter code becomes legal on
+ * {@link WireRpcError} by declaring its `data` shape in `Agentick.ErrorData`.
  */
 
 /**
@@ -57,37 +57,50 @@ export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 import type { Cursor } from "../protocol/event-log.js";
 
 /**
- * Structured error `data` shapes for specific error codes. Carrying typed
- * data lets clients match on the code and read the data with type safety.
- *
- * Extend via declaration merging when an adopter introduces a new code:
+ * Structured error `data` shapes by code. A key here is also a legal
+ * {@link WireRpcError} code, so an adopter code is declared once:
  *
  * ```ts
- * declare module "@agentick/spec" {
- *   interface ErrorData {
- *     [-32100]: { customField: string };
+ * declare global {
+ *   namespace Agentick {
+ *     interface ErrorData {
+ *       [-32060]: { orderId: string };
+ *     }
  *   }
  * }
  * ```
  */
-export interface ErrorData {
-  [ErrorCode.SessionNotFound]: { readonly appId: string; readonly sessionId: string };
-  [ErrorCode.AppNotFound]: { readonly appId: string };
-  [ErrorCode.SubscriptionNotFound]: { readonly subscriptionId: string };
-  [ErrorCode.CursorEvicted]: {
-    readonly requested: Cursor;
-    readonly oldestAvailable: Cursor;
-  };
-  [ErrorCode.ChallengeRequired]: {
-    readonly challengeId: string;
-    readonly method: string;
-    readonly acr?: string;
-  };
-  [ErrorCode.RateLimited]: {
-    readonly retryAfterMs: number;
-    readonly limit?: number;
-  };
+declare global {
+  namespace Agentick {
+    interface ErrorData {
+      [ErrorCode.SessionNotFound]: { readonly appId: string; readonly sessionId: string };
+      [ErrorCode.AppNotFound]: { readonly appId: string };
+      [ErrorCode.SubscriptionNotFound]: { readonly subscriptionId: string };
+      [ErrorCode.CursorEvicted]: {
+        readonly requested: Cursor;
+        readonly oldestAvailable: Cursor;
+      };
+      [ErrorCode.ChallengeRequired]: {
+        readonly challengeId: string;
+        readonly method: string;
+        readonly acr?: string;
+      };
+      [ErrorCode.RateLimited]: {
+        readonly retryAfterMs: number;
+        readonly limit?: number;
+      };
+    }
+  }
 }
+
+export type ErrorData = Agentick.ErrorData;
+
+export type WireErrorCode = ErrorCode | keyof ErrorData;
+
+/** The `data` a code carries: its `ErrorData` row, else an open record. */
+export type WireErrorData<C extends WireErrorCode> = C extends keyof ErrorData
+  ? ErrorData[C]
+  : Readonly<Record<string, unknown>>;
 
 /**
  * Typed throwable for wire-method handlers. Transports map it onto the
@@ -95,11 +108,11 @@ export interface ErrorData {
  * else thrown becomes an opaque `InternalError`. Registered here so the dynamic command lane and porcelain handlers throw
  * ONE shape.
  */
-export class WireRpcError extends Error {
+export class WireRpcError<C extends WireErrorCode = WireErrorCode> extends Error {
   constructor(
-    readonly code: ErrorCode,
+    readonly code: C,
     message: string,
-    readonly data?: Readonly<Record<string, unknown>>,
+    readonly data?: WireErrorData<C>,
   ) {
     super(message);
     this.name = "WireRpcError";

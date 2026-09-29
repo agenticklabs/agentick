@@ -2,6 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import * as root from "agentick";
 import * as server from "agentick/server";
 import * as client from "agentick/client";
+import * as wire from "agentick/wire";
 import * as stores from "agentick/stores";
 import {
   createApp,
@@ -72,9 +73,6 @@ const VALUES_BY_ENTRY = [
     "agentick/server",
     server,
     [
-      "defineWireExtension",
-      "WireRpcError",
-      "ErrorCode",
       "IngressAuthRequired",
       "IngressAuthFailed",
       "IngressCredentialUnsupported",
@@ -92,12 +90,11 @@ const VALUES_BY_ENTRY = [
       "extractText",
       "foldCost",
       "isAgentickError",
-      "WireRpcError",
-      "ErrorCode",
       "SessionNotFoundError",
       ...BLOCK_GUARDS,
     ],
   ],
+  ["agentick/wire", wire, ["defineWireExtension", "WireRpcError", "ErrorCode"]],
   ["agentick/stores", stores, ["ReadFailed", "WriteFailed", "CursorEvictedError"]],
 ] as const;
 
@@ -135,9 +132,6 @@ type RootTypes = [
 ];
 
 type ServerTypes = [
-  server.WireMethods,
-  server.WireExtension,
-  server.WireExtensionContext,
   server.GatewayExtension,
   server.ServerTransport,
   server.IngressIdentity,
@@ -151,7 +145,6 @@ type ClientTypes = [
   client.TimelineEntry,
   client.StreamEvent,
   client.SendResult,
-  client.WireMethods,
   client.ClientMiddleware,
   client.MethodMiddleware<"session/send">,
   client.Tool,
@@ -161,6 +154,19 @@ type ClientTypes = [
   client.ToolPresentation,
   client.TaskInfo,
   client.Cost,
+];
+
+type WireTypes = [
+  wire.WireMethods,
+  wire.WireMethod,
+  wire.WireParams<"session/send">,
+  wire.WireResult<"session/send">,
+  wire.WireNotifications,
+  wire.ErrorData,
+  wire.WireErrorCode,
+  wire.WireErrorData<wire.ErrorCode>,
+  wire.WireExtension,
+  wire.WireExtensionContext,
 ];
 
 type StoreTypes = [
@@ -189,6 +195,7 @@ describe("metapackage entries", () => {
     expectTypeOf<RootTypes>().not.toBeAny();
     expectTypeOf<ServerTypes>().not.toBeAny();
     expectTypeOf<ClientTypes>().not.toBeAny();
+    expectTypeOf<WireTypes>().not.toBeAny();
     expectTypeOf<StoreTypes>().not.toBeAny();
   });
 
@@ -203,6 +210,16 @@ describe("metapackage entries", () => {
     expect(client.blocks).toBe(root.blocks);
     expect("text" in root).toBe(false);
     expect("text" in client).toBe(false);
+  });
+
+  it("gives each wire name one import path", () => {
+    for (const name of ["defineWireExtension", "WireRpcError", "ErrorCode"]) {
+      expect({ name, server: name in server, client: name in client }).toEqual({
+        name,
+        server: false,
+        client: false,
+      });
+    }
   });
 
   it("names the handles createApp, createSession and createGateway return", async () => {

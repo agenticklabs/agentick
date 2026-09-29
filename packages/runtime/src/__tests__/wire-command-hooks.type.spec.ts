@@ -16,15 +16,17 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { CommandHooks, HookRegistrars } from "../substrate/middleware.js";
 
-// An ADOPTER wire row, added exactly as an adopter would (declaration merge of
-// `@agentick/spec`). `wire:crm/deleteContact` Pascalizes to
+// An ADOPTER wire row, added exactly as an adopter would (the global
+// `Agentick.WireMethods`). `wire:crm/deleteContact` Pascalizes to
 // `WireCrmDeleteContact` (colon + slash splits; camelCase method segment kept).
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "crm/deleteContact": {
-      params: { sessionId: string; contactId: string };
-      result: { deleted: boolean };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "crm/deleteContact": {
+        params: { sessionId: string; contactId: string };
+        result: { deleted: boolean };
+      };
+    }
   }
 }
 

@@ -79,10 +79,11 @@ Each entry targets one environment. Server entries never reach a browser bundle,
 | `agentick/react`             | server      | `createApp`, `run`, `createGateway` (element roots); `reactCompiler`; the components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Model`, `Tool`, …), `createTool`, and the hooks (`useKnob`, `useSessionState`, `useHistory`, `useAgentContext`, `useGate`, …)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `agentick/jsx-runtime`       | any         | the JSX runtime for `jsxImportSource: "agentick"` (and `agentick/jsx-dev-runtime`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `agentick/react/jsx-runtime` | any         | React's JSX runtime with the agent intrinsics, for `jsxImportSource: "agentick/react"` (and `agentick/react/jsx-dev-runtime`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `agentick/server`            | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)); the gateway authorizers `allow`, `staticGrants`, `claims`, `anonymousIdentity` and their types; `defineWireExtension`, `WireRpcError`, the ingress-auth errors, and `WireMethods` for augmentation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `agentick/client`            | browser     | [client](../client), the WebSocket and HTTP client transports; the content, timeline and stream types; `blocks`, `jsonSchema`, `extractText`, the `is*Block` guards, `foldCost`; `WireRpcError`, `WireMethods`, `ClientMiddleware`, `forMethod`; `createTool` (a tool the browser runs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `agentick/server`            | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)); the gateway authorizers `allow`, `staticGrants`, `claims`, `anonymousIdentity` and their types; the ingress-auth errors                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `agentick/client`            | browser     | [client](../client), the WebSocket and HTTP client transports; the content, timeline and stream types; `blocks`, `jsonSchema`, `extractText`, the `is*Block` guards, `foldCost`; `ClientMiddleware`, `forMethod`; `createTool` (a tool the browser runs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `agentick/client/react`      | browser     | [client-react](../client-react)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `agentick/client/angular`    | browser     | [client-angular](../client-angular)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `agentick/wire`              | any         | `defineWireExtension`, `WireRpcError`, `ErrorCode`; the types `WireMethods`, `WireMethod`, `WireParams`, `WireResult`, `WireNotifications`, `ErrorData`, `WireErrorCode`, `WireErrorData`, `WireExtension`, `WireExtensionContext`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `agentick/stores`            | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store); the adapter-author types (`StoreCtx`, `Store`, `LogStore`, `SessionRecord`, `SessionIndex`, `Cursor`, …) and `ReadFailed`/`WriteFailed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `agentick/testing`           | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
@@ -99,18 +100,29 @@ const session: Session = await app.createSession();
 
 ### Add a wire method
 
-```ts
-import { createGateway } from "agentick";
-import { defineWireExtension } from "agentick/server";
+Declare the row once, in a file both your server and your browser code import:
 
-declare module "agentick/server" {
-  interface WireMethods {
-    "orders/status": {
-      params: { id: string };
-      result: { status: "pending" | "shipped" };
-    };
+```ts
+// src/wire-contract.ts
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "orders/status": {
+        params: { sessionId: string; id: string };
+        result: { status: "pending" | "shipped" };
+      };
+    }
   }
 }
+export {};
+```
+
+Serve it:
+
+```ts
+import "./wire-contract.js";
+import { createGateway } from "agentick";
+import { defineWireExtension } from "agentick/wire";
 
 const orders = defineWireExtension({
   name: "@acme/orders",
@@ -123,7 +135,34 @@ const orders = defineWireExtension({
 const gateway = await createGateway({ wireExtensions: [orders] });
 ```
 
-The augmentation reaches `agentick/client`'s `WireMethods` too, so `client.request("orders/status", { id })` is typed.
+Call it. The session handle grows `orders.status`, with no client code:
+
+```ts
+import "./wire-contract.js";
+
+const { status } = await session.orders.status({ id: "o1" });
+```
+
+The built-in harnesses add their rows with the same block. `declare module "agentick/wire"` or `"@agentick/spec"` is a `TS2300 Duplicate identifier 'WireMethods'`; a `declare module` on any other entry declares an unrelated interface, so the row's first use fails to compile.
+
+> [!WARNING]
+> `namespace Agentick { … }` needs the `declare global` around it. Written bare inside a module, it declares a module-local namespace nobody reads, and nothing reports it until you use the row.
+
+`Agentick.WireNotifications`, `Agentick.MessageSource` (the `metadata.source` provenance slots) and `Agentick.ErrorData` widen the same way. A key in `ErrorData` is a legal `WireRpcError` code with typed `data`:
+
+```ts
+import { WireRpcError } from "agentick/wire";
+
+declare global {
+  namespace Agentick {
+    interface ErrorData {
+      [-32060]: { orderId: string };
+    }
+  }
+}
+
+throw new WireRpcError(-32060, "order not found", { orderId: id });
+```
 
 ### Serve an agent
 
@@ -221,4 +260,4 @@ These carry drivers, SDKs or optional capability, so they are not bundled: model
 - Planned: `defineMCP` and a string form of `session.send("Hi")`; they land here when their packages ship them.
 - A Next.js entry is not planned as a subpath yet; serving from a route handler uses `fetchServerTransport` from `agentick/server`.
 - `agentick/testing` re-exports vitest-based conformance suites, so importing it needs vitest installed even when you only want `scriptedAdapter`. Import `@agentick/model/testing` directly to avoid that.
-- Verified by `src/__tests__/no-react.spec.ts` (the root loads and runs with React unresolvable), `src/__tests__/surface.spec.tsx` (slot augmentations and root typing from both entries, one `createTool` mounted in both forms), `src/__tests__/entries.spec.ts` (every adopter export on its entry, the handle types, typed `app.events` payloads) and `src/__tests__/augmentation.spec.ts` (`declare module "agentick/server"` and `"agentick"` merge into the real `WireMethods` and `MessageSource`).
+- Verified by `src/__tests__/no-react.spec.ts` (the root loads and runs with React unresolvable), `src/__tests__/surface.spec.tsx` (slot augmentations and root typing from both entries, one `createTool` mounted in both forms), `src/__tests__/entries.spec.ts` (every adopter export on its entry, the handle types, typed `app.events` payloads), `src/__tests__/augmentation.spec.ts` (one `Agentick` block types the wire entry, the client handle, `forMethod`, `defineWireExtension`, the gateway hooks, `MessageSource` and `WireRpcError` codes) and `src/__tests__/wire-augmentation-order.spec.ts` (an adopter block listed before or after the built-ins leaves every row typed; `declare module` on the wrong targets fails to compile).

@@ -5,15 +5,9 @@ export { anonymousIdentity, fetchServerTransport } from "@agentick/transport-htt
 export { inProcessServerTransport } from "@agentick/transport-in-process";
 export { AuthorizerRequiredError } from "@agentick/gateway";
 export {
-  defineWireExtension,
-  WireRpcError,
-  ErrorCode,
   IngressAuthRequired,
   IngressAuthFailed,
   IngressCredentialUnsupported,
-  type WireMethods,
-  type WireExtension,
-  type WireExtensionContext,
   type GatewayExtension,
   type ServerTransport,
   type IngressIdentity,

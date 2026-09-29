@@ -169,8 +169,10 @@ describe("GatewayHarness — framework wire extensions", () => {
 });
 
 // Synthetic type for the adopter-namespace test.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "crm/listContacts": { params: object; result: { contacts: readonly string[] } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "crm/listContacts": { params: object; result: { contacts: readonly string[] } };
+    }
   }
 }

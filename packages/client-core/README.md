@@ -450,12 +450,14 @@ A session-scoped wire method needs no client code at all. Declare the row and th
 gateway handler; the typed client method falls out.
 
 ```ts
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "billing/approve": {
-      params: { sessionId: string; invoiceId: string };
-      result: { approved: boolean };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "billing/approve": {
+        params: { sessionId: string; invoiceId: string };
+        result: { approved: boolean };
+      };
+    }
   }
 }
 

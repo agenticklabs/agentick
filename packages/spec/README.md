@@ -103,8 +103,8 @@ function charge(ctx: ToolHandlerCtx, usd: number): void {
 > export {}; // ← without this, the block below SHADOWS the module
 >
 > declare module "@agentick/spec" {
->   interface WireNotifications {
->     "acme/ping": { params: { at: number } };
+>   interface HookBridges {
+>     readonly budget?: Budget;
 >   }
 > }
 > ```
@@ -119,7 +119,7 @@ function charge(ctx: ToolHandlerCtx, usd: number): void {
 | `ToolHandlerCtxExtensions`                                          | Optional dispatch-resolved slots on a tool handler's `ctx`    | Optional harness packages                                    | `ctx.sandbox?.get("primary")` inside a handler                        |
 | `RenderContext`                                                     | Per-render facts the IR is a function of, read synchronously  | Whoever produces the fact (the loop, the session, your code) | `useRenderContext().budget?.remainingUsd`                             |
 | `ProviderClientOptions` · `ProviderOptions` · `ProviderToolOptions` | Provider escapes at client, per-call, and per-tool level      | Model adapter packages                                       | `target.providerOptions.openai`, typed as the SDK's own params        |
-| `WireMethods` · `WireNotifications`                                 | The JSON-RPC method and notification registry                 | Harness `wire-augment.ts` files, adopter wire extensions     | Typed `client.request("timeline/compact", …)` + derived wire hooks    |
+| `Agentick.WireMethods` · `Agentick.WireNotifications`               | The JSON-RPC method and notification registry                 | Harness `wire-augment.ts` files, adopter wire extensions     | Typed `client.request("timeline/compact", …)` + derived wire hooks    |
 | `EventScopeExtensions`                                              | Harness-specific identifier dimensions on every event's scope | Harnesses with their own routing id                          | `event.scope.sandboxId`; subscribe filtered by that dimension         |
 | `SessionHandleExtensions`                                           | Client-side per-harness sub-handles                           | Each harness's `/client` subpath                             | `client.session(id).timeline`, `.tasks`, `.knobs`                     |
 | `ClientNamespaces`                                                  | Client-level namespaces                                       | Client extension packages                                    | `client.offline.flush()`                                              |
@@ -127,10 +127,27 @@ function charge(ctx: ToolHandlerCtx, usd: number): void {
 | `ClientCapabilityExtensions`                                        | Capability metadata richer than a boolean                     | Extension packages                                           | `capabilities.ext.mcp?.authFlavors`                                   |
 | `AppExtensions` · `SessionExtensions`                               | Extension-installed harnesses at app and session scope        | Optional extension packages                                  | `app.extensions.sandbox?`, `session.extensions.<name>`                |
 | `GatewayBridges` · `GatewayExtensions`                              | Gateway-scope singletons and extensions                       | Gateway-scope packages                                       | `gateway.bridges.credentials`, `gateway.extensions.mcpServers?`       |
-| `MessageSource`                                                     | Inbound platform provenance, stamped at `metadata.source`     | Connector packages                                           | `metadata.source.telegram?.chatId`                                    |
+| `Agentick.MessageSource`                                            | Inbound platform provenance, stamped at `metadata.source`     | Connector packages                                           | `metadata.source.telegram?.chatId`                                    |
 | `RuntimeContextUser`                                                | Your ambient state on every `ctx`                             | Your application                                             | `ctx.user?.tenantId` in any handler, hook, guard, or store method     |
 | `StoreCtxExtensions`                                                | Store-only ambient fields across the Effect/Promise edge      | Store adapter packages                                       | `ctx.tenantShard` inside a store method                               |
-| `ErrorData`                                                         | Typed `data` payloads keyed by JSON-RPC error code            | Anyone adding a code                                         | `err.data` narrowed once you match the code                           |
+| `Agentick.ErrorData`                                                | Typed `data` payloads keyed by JSON-RPC error code            | Anyone adding a code                                         | `err.data` narrowed once you match the code                           |
+
+The four `Agentick.*` seeds are the ones application code widens too, so they
+live in a global namespace instead of a module. A global merges by name, so the
+declaration reaches every entry that re-exports it regardless of file order or
+duplicate package copies. `@agentick/spec` exports each as a type alias, which
+makes `declare module "@agentick/spec" { interface WireMethods … }` a
+`TS2300 Duplicate identifier`:
+
+```ts
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "acme/reindex": { params: { readonly tenant: string }; result: { readonly queued: number } };
+    }
+  }
+}
+```
 
 Two of these deserve more than a row.
 
@@ -259,14 +276,16 @@ The lifetime is also what a timeline reads to know where the prefix was last rew
 
 ### Wire methods derive their own hooks
 
-Augmenting `WireMethods` is the only declaration a new wire method needs. The key is statically known, so the runtime's command registry folds every row in wholesale and the typed interceptor names are _derived_ — `Pascal` (exported here) is the pure type-level function that mints them:
+Augmenting `Agentick.WireMethods` is the only declaration a new wire method needs. The key is statically known, so the runtime's command registry folds every row in wholesale and the typed interceptor names are _derived_ — `Pascal` (exported here) is the pure type-level function that mints them:
 
 ```ts
 import type { Pascal } from "@agentick/spec";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "acme/reindex": { params: { readonly tenant: string }; result: { readonly queued: number } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "acme/reindex": { params: { readonly tenant: string }; result: { readonly queued: number } };
+    }
   }
 }
 

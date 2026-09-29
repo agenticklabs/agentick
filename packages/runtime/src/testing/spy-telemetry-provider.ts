@@ -10,14 +10,14 @@
  *     test can assert nesting.
  *   - `.metrics` — every `ctx.metrics.*` emission (kind, name, value,
  *     labels).
- *   - `.tracer` — the recording Effect tracer Layer (feeds a
- *     `ManagedRuntime`).
+ *   - `.tracer` — the recording Effect tracer (`Layer.setTracer(spy.tracer)`
+ *     feeds a `ManagedRuntime`).
  *   - `.meter` — the recording {@link MetricSink}.
  *
  * @see ../substrate/observability.ts
  */
 
-import { Layer, Option, Tracer } from "effect";
+import { Option, Tracer } from "effect";
 import type { MetricLabels } from "@agentick/spec";
 import type { MetricSink, TelemetryProvider } from "../substrate/observability.js";
 
@@ -47,7 +47,7 @@ export interface RecordedSpan {
 
 /** A recording {@link TelemetryProvider} plus the assertion accessors. */
 export interface SpyTelemetryProvider extends TelemetryProvider {
-  readonly tracer: TelemetryProvider["tracer"];
+  readonly tracer: Tracer.Tracer;
   readonly meter: MetricSink;
   /** All spans opened on the recording tracer, in creation order. */
   readonly spans: readonly RecordedSpan[];
@@ -106,7 +106,7 @@ export function spyTelemetryProvider(): SpyTelemetryProvider {
   };
 
   return {
-    tracer: Layer.setTracer(tracer),
+    tracer,
     meter,
     spans,
     metrics,

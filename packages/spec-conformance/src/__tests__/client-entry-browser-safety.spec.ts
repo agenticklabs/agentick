@@ -83,7 +83,7 @@ function deniesBrowser(entry: unknown): boolean {
   );
 }
 
-/** The entries a web bundler can land on: `./client`, `@agentick/client*`, `browser`. */
+/** The entries a web bundler can land on: `./client`, `./wire`, `@agentick/client*`, `browser`. */
 function browserEntries(): readonly { readonly label: string; readonly file: string }[] {
   const out: { label: string; file: string }[] = [];
   for (const [name, pkg] of PKGS) {
@@ -92,8 +92,8 @@ function browserEntries(): readonly { readonly label: string; readonly file: str
       const file = target === undefined ? undefined : join(pkg.dir, target);
       if (file !== undefined && existsSync(file)) out.push({ label, file });
     };
-    if (!deniesBrowser(pkg.exports["./client"])) {
-      add(`${name}/client`, pick(pkg.exports["./client"]));
+    for (const sub of ["./client", "./wire"]) {
+      if (!deniesBrowser(pkg.exports[sub])) add(`${name}${sub.slice(1)}`, pick(pkg.exports[sub]));
     }
     if (name.startsWith("@agentick/client")) add(name, pick(dot));
     if (typeof dot === "object" && dot !== null) {
@@ -182,6 +182,10 @@ describe("browser entry points reach no Node builtin", () => {
     // inspected nothing. Pin both ends: entries discovered, files actually read.
     expect(entries.length).toBeGreaterThan(10); // 21 at the time of writing
     expect(seen.size).toBeGreaterThan(100); // 264 at the time of writing
+  });
+
+  it("walks the environment-neutral agentick/wire entry", () => {
+    expect(entries.map((e) => e.label)).toContain("agentick/wire");
   });
 
   it("a `/client` that denies the browser condition is excluded, by declaration", () => {

@@ -48,10 +48,12 @@ afterEach(async () => {
 });
 
 // Synthetic probe methods, merged so the definition and registry types line up.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "failProbe/subscribe": { params: object; result: null };
-    "failProbe/park": { params: object; result: null };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "failProbe/subscribe": { params: object; result: null };
+      "failProbe/park": { params: object; result: null };
+    }
   }
 }
 

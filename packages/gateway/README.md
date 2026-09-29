@@ -481,19 +481,21 @@ The layers compose cleanly: **authorization decides reachability** (structural, 
 
 An adopter extension contributes a JSON-RPC namespace the gateway routes to, reachable from [@agentick/client](../client). It is the same mechanism the framework's own `gateway/*`, `app/*`, `session/*`, and `sub/*` methods use — there is no privileged path.
 
-Declaring the namespace is **two** steps, and both are required. First widen the method registry by declaration merging, which is what buys you typed params and results on both sides of the wire; then define the extension against those types:
+Declaring the namespace is **two** steps, and both are required. First add the rows to the global `Agentick.WireMethods` registry, which is what buys you typed params and results on both sides of the wire; then define the extension against those types:
 
 ```ts
 import { createGateway } from "@agentick/gateway";
 import { defineWireExtension } from "@agentick/spec";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "crm/listContacts": { params: object; result: { contacts: Contact[] } };
-    "crm/deleteContact": { params: { id: string }; result: null };
-  }
-  interface WireNotifications {
-    "crm/contactChanged": { readonly id: string };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "crm/listContacts": { params: object; result: { contacts: Contact[] } };
+      "crm/deleteContact": { params: { id: string }; result: null };
+    }
+    interface WireNotifications {
+      "crm/contactChanged": { readonly id: string };
+    }
   }
 }
 
@@ -514,7 +516,7 @@ const gateway = await createGateway({ wireExtensions: [crmExt] });
 ```
 
 > [!IMPORTANT]
-> `methods` is keyed by `keyof WireMethods`, so **without the augmentation the method names do not typecheck.** That is deliberate: one registry is the single source of truth for params and results, which is what makes `client.request("crm/listContacts", {})` typed for free rather than `any`. Put the `declare module` block in a file with at least one top-level `import` or `export` — a file containing only `declare module` is a script, and it will _shadow_ `@agentick/spec` instead of augmenting it.
+> `methods` is keyed by `keyof WireMethods`, so **without the augmentation the method names do not typecheck.** That is deliberate: one registry is the single source of truth for params and results, which is what makes `client.request("crm/listContacts", {})` typed for free rather than `any`. Keep the `declare global` wrapper: a bare `namespace Agentick` inside a module is module-local and widens nothing.
 
 Streaming methods reach their verbs through `ctx.wire` on the handler context: `progress(...)` for progress frames, `registerCancel(...)` for the cancellation seam, `registerSubscription(subscriptionId, cleanup)` for subscription fan-out.
 

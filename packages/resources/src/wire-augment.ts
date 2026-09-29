@@ -7,11 +7,7 @@
  * `client.transport.request("resources/list", …)` etc.
  *
  * Pure type-only augmentation (zero runtime), so a browser bundle importing it
- * as a side effect pulls no server code. MUST carry a top-level `import`/`export`
- * (the `import type` below suffices) so this stays a MODULE that AUGMENTS
- * `@agentick/spec` rather than a script that SHADOWS it (the ambient-module
- * shadow trap: a `declare module` with no top-level import/export is a script,
- * which erases every export of the shadowed module).
+ * as a side effect pulls no server code.
  *
  * Resources declares its reads as `exposure: "wire"` COMMANDS
  * (`resources:read` / `resources:list` / `resources:listTemplates`,
@@ -29,23 +25,25 @@ import type {
   ResourcesListTemplatesResult,
 } from "@agentick/spec";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "resources/list": {
-      params: { sessionId: string; cursor?: string };
-      result: ResourcesListResult;
-    };
-    "resources/listTemplates": {
-      params: { sessionId: string; cursor?: string };
-      result: ResourcesListTemplatesResult;
-    };
-    "resources/read": {
-      params: { sessionId: string; uri: string };
-      result: readonly ResourceContents[];
-    };
-    "resources/commands": {
-      params: { sessionId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "resources/list": {
+        params: { sessionId: string; cursor?: string };
+        result: ResourcesListResult;
+      };
+      "resources/listTemplates": {
+        params: { sessionId: string; cursor?: string };
+        result: ResourcesListTemplatesResult;
+      };
+      "resources/read": {
+        params: { sessionId: string; uri: string };
+        result: readonly ResourceContents[];
+      };
+      "resources/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

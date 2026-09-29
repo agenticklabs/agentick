@@ -32,10 +32,12 @@ import { fakeWireCtx } from "./fake-wire-ctx.js";
  * between them is the declaration. Registered through the adopter
  * `wireExtensions` tier — the same fold the built-in tier goes through.
  */
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "journaltest/loud": { params: { sessionId: string }; result: null };
-    "journaltest/quiet": { params: { sessionId: string }; result: null };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "journaltest/loud": { params: { sessionId: string }; result: null };
+      "journaltest/quiet": { params: { sessionId: string }; result: null };
+    }
   }
 }
 

@@ -61,25 +61,27 @@ declare module "@agentick/spec" {
 // Read/discovery + task status/cancel rows.
 // call-tool / call-tool-as-task are NOT exposed (matrix hold: they
 // bypass the model loop AND the capability-policy gate).
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "mcp/list_tools": { params: { sessionId: string; serverId: string }; result: unknown };
-    "mcp/list_tasks": { params: { sessionId: string; serverId: string }; result: unknown };
-    "mcp/get_task": {
-      params: { sessionId: string; serverId: string; taskId: string };
-      result: unknown;
-    };
-    "mcp/get_task_result": {
-      params: { sessionId: string; serverId: string; taskId: string };
-      result: unknown;
-    };
-    "mcp/cancel_task": {
-      params: { sessionId: string; serverId: string; taskId: string };
-      result: unknown;
-    };
-    "mcp/commands": {
-      params: { sessionId: string; serverId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "mcp/list_tools": { params: { sessionId: string; serverId: string }; result: unknown };
+      "mcp/list_tasks": { params: { sessionId: string; serverId: string }; result: unknown };
+      "mcp/get_task": {
+        params: { sessionId: string; serverId: string; taskId: string };
+        result: unknown;
+      };
+      "mcp/get_task_result": {
+        params: { sessionId: string; serverId: string; taskId: string };
+        result: unknown;
+      };
+      "mcp/cancel_task": {
+        params: { sessionId: string; serverId: string; taskId: string };
+        result: unknown;
+      };
+      "mcp/commands": {
+        params: { sessionId: string; serverId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

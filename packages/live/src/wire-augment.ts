@@ -8,44 +8,40 @@
  * Pure type-only augmentation (zero runtime) — a browser bundle importing it as
  * a side effect pulls no server code. Mirrors `@agentick/tasks`'s
  * `wire-augment.ts`.
- *
- * The `export {}` is load-bearing: without a top-level import/export this file
- * is a SCRIPT, and `declare module "@agentick/spec"` would be read as an
- * ambient module declaration that SHADOWS the real spec module (every export
- * vanishes). The empty export makes it a module, so the block is a merging
- * augmentation instead.
  */
 
 export {};
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    /**
-     * Open a new continuous media stream (control plane). Mints the `streamId`
-     * server-side when omitted and returns the auto-bound ref. The media plane
-     * itself rides the separate `MediaTransport` sidecar, not this RPC.
-     */
-    "live/start": {
-      params: { sessionId: string; streamId?: string };
-      result: { sessionId: string; streamId: string };
-    };
-    /**
-     * End a media stream — `hard: true` a hard kill, else graceful. The
-     * observable effect (a `closed` state transition) returns on the
-     * `live-state` channel (CQRS — no state in the response).
-     */
-    "live/stop": {
-      params: { sessionId: string; streamId: string; hard?: boolean; reason?: string };
-      result: null;
-    };
-    /**
-     * Within-stream barge-in signal carrying the played-audio offset (ms) the
-     * client alone knows. Lands on the server as `LiveStream.onInterrupt`; the
-     * stream stays OPEN. Barge-in policy is app-composed.
-     */
-    "live/interrupt": {
-      params: { sessionId: string; streamId: string; playedMs?: number };
-      result: null;
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      /**
+       * Open a new continuous media stream (control plane). Mints the `streamId`
+       * server-side when omitted and returns the auto-bound ref. The media plane
+       * itself rides the separate `MediaTransport` sidecar, not this RPC.
+       */
+      "live/start": {
+        params: { sessionId: string; streamId?: string };
+        result: { sessionId: string; streamId: string };
+      };
+      /**
+       * End a media stream — `hard: true` a hard kill, else graceful. The
+       * observable effect (a `closed` state transition) returns on the
+       * `live-state` channel (CQRS — no state in the response).
+       */
+      "live/stop": {
+        params: { sessionId: string; streamId: string; hard?: boolean; reason?: string };
+        result: null;
+      };
+      /**
+       * Within-stream barge-in signal carrying the played-audio offset (ms) the
+       * client alone knows. Lands on the server as `LiveStream.onInterrupt`; the
+       * stream stays OPEN. Barge-in policy is app-composed.
+       */
+      "live/interrupt": {
+        params: { sessionId: string; streamId: string; playedMs?: number };
+        result: null;
+      };
+    }
   }
 }

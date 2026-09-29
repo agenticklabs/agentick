@@ -26,11 +26,13 @@ import { fakeGatewayHarness } from "@agentick/spec-conformance";
 
 import { dispatchRequest, type DispatchHost, type DispatchSink } from "../server/dispatch.js";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "authX/plain": { params: { sessionId?: string }; result: { ok: true } };
-    "authX/open": { params: { sessionId?: string }; result: { ok: true } };
-    "authX/scoped": { params: object; result: { ok: true } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "authX/plain": { params: { sessionId?: string }; result: { ok: true } };
+      "authX/open": { params: { sessionId?: string }; result: { ok: true } };
+      "authX/scoped": { params: object; result: { ok: true } };
+    }
   }
 }
 

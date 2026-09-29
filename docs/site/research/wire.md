@@ -253,17 +253,19 @@ const gateway = await createGateway({
 
 **12. Custom wire namespaces (`defineWireExtension`)**
 
-- **What:** adds your own typed JSON-RPC namespace, typed through module augmentation of `WireMethods`. Each method can carry its own guard, middleware, span attributes and auth. Each method also gets typed gateway hooks (`onBeforeWire<Ns><Method>`).
+- **What:** adds your own typed JSON-RPC namespace, typed through the global `Agentick.WireMethods`. Each method can carry its own guard, middleware, span attributes and auth. Each method also gets typed gateway hooks (`onBeforeWire<Ns><Method>`).
 - **Implementation:** `packages/spec/src/wire/extension.ts:626`, `packages/gateway/src/wire-registry.ts`
 - **Tests:** `gateway/src/__tests__/wire-registry.spec.ts`, `wire-framework-extensions.spec.ts`; `transport/src/__tests__/wire-extension-dispatch.spec.ts`, `wire-command-e2e.spec.ts`
 - **Status: SHIPPED.** The registry locks at construction, so namespaces cannot be added later, and `gateway:capabilities:changed` cannot fire in normal operation.
 
 ```ts
-import { defineWireExtension } from "@agentick/spec";
-import { createGateway } from "@agentick/gateway";
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "crm/ping": { params: object; result: { ok: true } };
+import { defineWireExtension } from "agentick/wire";
+import { createGateway } from "agentick";
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "crm/ping": { params: object; result: { ok: true } };
+    }
   }
 }
 const crm = defineWireExtension({

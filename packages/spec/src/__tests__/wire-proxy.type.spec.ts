@@ -10,9 +10,8 @@
  *   - NO index signature / `Record<string, Fn>` / `(string & {})` escape hatch
  *     polluting the key set (that would collapse autocomplete to "any string").
  *
- * A module augmentation supplies two example verticals, exactly as an adopter
- * would (the guide §1 shape). Because it augments the package under test, these
- * namespaces are visible to the derived types here.
+ * A global `Agentick.WireMethods` augmentation supplies two example verticals,
+ * exactly as an adopter would.
  *
  * @see docs/proposals/v2/guide-wire-and-client.md §1
  * @see docs/proposals/v2/client-handles.md §"SLICE-4 SPEC v2"
@@ -25,23 +24,28 @@ import type {
   SessionWireNamespaces,
 } from "../client/index.js";
 
-declare module "../wire/params.js" {
-  interface WireMethods {
-    // The guide §1 vertical — a session-scoped namespace with a bound sessionId.
-    "billing/approve": {
-      params: { sessionId: string; orderId: string };
-      result: { ok: boolean };
-    };
-    // A second namespace, for enumeration assertions.
-    "testns/doThing": {
-      params: { sessionId: string; count: number };
-      result: { echoed: number };
-    };
-    // A namespace a rich sub-handle CLAIMS below — three rows, one of which the
-    // handle mirrors under the same name with a different contract.
-    "merged/get": { params: { sessionId: string; id: string }; result: { row: string } };
-    "merged/compact": { params: { sessionId: string; keep: number }; result: { removed: number } };
-    "merged/commands": { params: { sessionId: string }; result: readonly string[] };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      // The guide §1 vertical — a session-scoped namespace with a bound sessionId.
+      "billing/approve": {
+        params: { sessionId: string; orderId: string };
+        result: { ok: boolean };
+      };
+      // A second namespace, for enumeration assertions.
+      "testns/doThing": {
+        params: { sessionId: string; count: number };
+        result: { echoed: number };
+      };
+      // A namespace a rich sub-handle CLAIMS below — three rows, one of which the
+      // handle mirrors under the same name with a different contract.
+      "merged/get": { params: { sessionId: string; id: string }; result: { row: string } };
+      "merged/compact": {
+        params: { sessionId: string; keep: number };
+        result: { removed: number };
+      };
+      "merged/commands": { params: { sessionId: string }; result: readonly string[] };
+    }
   }
 }
 

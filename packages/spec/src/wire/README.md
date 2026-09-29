@@ -146,8 +146,8 @@ without patching the framework. Each extension declares:
   cluster-routing hints.
 - **Notifications** the extension publishes.
 
-Type-level extension is via TypeScript declaration merging into
-`WireMethods` / `WireNotifications`. Runtime registration is via the
+Type-level extension is via declaration merging into the global
+`Agentick.WireMethods` / `Agentick.WireNotifications`. Runtime registration is via the
 gateway's `wireExtensions: [...]` option (adopter ad-hoc) or via
 package composite extension factories (`withX(...)` returning
 `{ session?, wire?, ... }`).
@@ -160,13 +160,15 @@ design rationale.
 ## Authoring a wire extension
 
 ```ts
-// Step 1 — declare-merge type-level entries:
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "myext/do_thing": { params: DoThingParams; result: DoThingResult };
-  }
-  interface WireNotifications {
-    "myext/thing_changed": ThingChangedParams;
+// Step 1 — add the rows to the global registry:
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "myext/do_thing": { params: DoThingParams; result: DoThingResult };
+    }
+    interface WireNotifications {
+      "myext/thing_changed": ThingChangedParams;
+    }
   }
 }
 

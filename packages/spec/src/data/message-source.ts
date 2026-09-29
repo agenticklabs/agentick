@@ -9,23 +9,17 @@
  * index on {@link MessageMetadata} already permits the key; this type is
  * what makes it *typed* and *discoverable*).
  *
- * **Empty-seed.** Mirroring the
- * `HookBridges` / `ProviderOptions` / `EventScopeExtensions` pattern, the
- * spec ships an empty surface and platform packages contribute slots via
- * TypeScript module augmentation. The spec hardcodes no platform shape:
+ * **Empty-seed.** The spec ships an empty surface and platform packages
+ * contribute slots to the global `Agentick.MessageSource`. The spec hardcodes
+ * no platform shape:
  *
  * ```ts
  * // in @agentick/connector-telegram
- * declare module "@agentick/spec" {
- *   interface MessageSource {
- *     readonly telegram?: { readonly chatId: number; readonly userId?: number };
- *   }
- * }
- *
- * // in @agentick/connector-imessage
- * declare module "@agentick/spec" {
- *   interface MessageSource {
- *     readonly imessage?: { readonly type: "dm" | "group"; readonly handle: string };
+ * declare global {
+ *   namespace Agentick {
+ *     interface MessageSource {
+ *       readonly telegram?: { readonly chatId: number; readonly userId?: number };
+ *     }
  *   }
  * }
  * ```
@@ -57,7 +51,7 @@
  * **Convention: stamp at `metadata.source`.** A connector wraps inbound
  * platform text into a `SendMessageInput` (or the projected
  * {@link MessageEntry}) with `metadata: { source: { <platform>: … } }`.
- * Because `MessageSource` is a module-augmentable empty-seed interface it
+ * Because `MessageSource` is an augmentable empty-seed interface it
  * cannot itself be a typed field on the foundational
  * {@link MessageMetadata} shape without hardcoding a connector concept
  * into the message model — so it lives in the open metadata bag and this
@@ -74,5 +68,11 @@
  * conflate the two: one is where it came from, the other is who it's for.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface MessageSource {}
+declare global {
+  namespace Agentick {
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    interface MessageSource {}
+  }
+}
+
+export type MessageSource = Agentick.MessageSource;

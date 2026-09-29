@@ -56,9 +56,11 @@ import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
 // The adopter's wire row — declared exactly as an adopter would (declaration
 // merge), so `idcheck/whoami` is a typed method the extension can register.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "idcheck/whoami": { params: object; result: { ok: boolean } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "idcheck/whoami": { params: object; result: { ok: boolean } };
+    }
   }
 }
 

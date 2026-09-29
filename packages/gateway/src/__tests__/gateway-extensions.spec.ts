@@ -52,8 +52,13 @@ declare module "@agentick/spec" {
     testCap: { readonly ping: () => string };
     other: { readonly value: number };
   }
-  interface WireMethods {
-    "gwext/ping": { params: object; result: { readonly pong: true } };
+}
+
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "gwext/ping": { params: object; result: { readonly pong: true } };
+    }
   }
 }
 

@@ -40,12 +40,14 @@ import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 // The adopter's wire row — declared exactly as an adopter would (declaration
 // merge). `crm/deleteContact` Pascalizes to `WireCrmDeleteContact` at the
 // gateway boundary, minting the typed `onBeforeWireCrmDeleteContact` hook.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "crm/deleteContact": {
-      params: { sessionId: string; contactId: string };
-      result: { deleted: boolean; contactId: string };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "crm/deleteContact": {
+        params: { sessionId: string; contactId: string };
+        result: { deleted: boolean; contactId: string };
+      };
+    }
   }
 }
 

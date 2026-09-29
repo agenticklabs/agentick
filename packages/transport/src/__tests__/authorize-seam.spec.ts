@@ -31,9 +31,11 @@ import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
 // Synthetic wire method for these tests. `authz/probe` derives verb scope
 // `authz:probe` — a fresh namespace, no collision with framework methods.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "authz/probe": { params: { echo: string }; result: { echoed: string } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "authz/probe": { params: { echo: string }; result: { echoed: string } };
+    }
   }
 }
 

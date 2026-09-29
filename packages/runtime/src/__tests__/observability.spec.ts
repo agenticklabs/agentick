@@ -85,7 +85,7 @@ describe("deriveObservability — off path (condition 3)", () => {
 describe("deriveObservability — live trace (condition 1: parenting)", () => {
   it("opens a child span that parents under the current operation span", async () => {
     const spy = spyTelemetryProvider();
-    const rt = ManagedRuntime.make(spy.tracer!);
+    const rt = ManagedRuntime.make(Layer.setTracer(spy.tracer));
     try {
       // Simulate an operation: open an op span, capture the runtime INSIDE it
       // (exactly as the tool-executor does), then run a ctx.trace child.
@@ -122,7 +122,7 @@ describe("deriveObservability — live trace (condition 1: parenting)", () => {
 describe("deriveObservability — log↔span correlation (trace-id stamping)", () => {
   it("stamps the op span on logs outside trace and the child span on logs inside it", async () => {
     const spy = spyTelemetryProvider();
-    const rt = ManagedRuntime.make(spy.tracer!);
+    const rt = ManagedRuntime.make(Layer.setTracer(spy.tracer));
     const recorded: Array<{ where: string; trace: unknown }> = [];
     try {
       await rt.runPromise(

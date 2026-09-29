@@ -67,9 +67,11 @@ afterEach(async () => {
 });
 
 // Declare an augmented telegram slot so `metadata.source` typechecks.
-declare module "@agentick/spec" {
-  interface MessageSource {
-    readonly telegram?: { readonly chatId: number };
+declare global {
+  namespace Agentick {
+    interface MessageSource {
+      readonly telegram?: { readonly chatId: number };
+    }
   }
 }
 

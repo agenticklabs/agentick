@@ -1,0 +1,15 @@
+export {
+  defineWireExtension,
+  WireRpcError,
+  ErrorCode,
+  type WireMethods,
+  type WireMethod,
+  type WireParams,
+  type WireResult,
+  type WireNotifications,
+  type ErrorData,
+  type WireErrorCode,
+  type WireErrorData,
+  type WireExtension,
+  type WireExtensionContext,
+} from "@agentick/spec";

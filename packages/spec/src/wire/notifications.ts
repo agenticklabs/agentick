@@ -117,21 +117,26 @@ export interface AuthChallengeNotificationParams {
 // ============================================================================
 
 /**
- * Canonical map of every wire notification to its params shape.
- *
- * Adopters extending the wire add entries via declaration merging.
+ * Canonical map of every wire notification to its params shape. Adopters add
+ * rows to the global `Agentick.WireNotifications`, the same way as `WireMethods`.
  */
-export interface WireNotifications {
-  "notifications/initialized": InitializedNotificationParams;
-  "notifications/progress": ProgressNotificationParams;
-  "notifications/progress/complete": ProgressCompleteParams;
-  "notifications/subscription/event": SubscriptionEventParams;
-  "notifications/subscription/evicted": SubscriptionEvictedParams;
-  "notifications/subscription/closed": SubscriptionClosedParams;
-  "notifications/cancelled": CancelledNotificationParams;
-  "notifications/auth/expired": AuthExpiredNotificationParams;
-  "notifications/auth/challenge": AuthChallengeNotificationParams;
+declare global {
+  namespace Agentick {
+    interface WireNotifications {
+      "notifications/initialized": InitializedNotificationParams;
+      "notifications/progress": ProgressNotificationParams;
+      "notifications/progress/complete": ProgressCompleteParams;
+      "notifications/subscription/event": SubscriptionEventParams;
+      "notifications/subscription/evicted": SubscriptionEvictedParams;
+      "notifications/subscription/closed": SubscriptionClosedParams;
+      "notifications/cancelled": CancelledNotificationParams;
+      "notifications/auth/expired": AuthExpiredNotificationParams;
+      "notifications/auth/challenge": AuthChallengeNotificationParams;
+    }
+  }
 }
+
+export type WireNotifications = Agentick.WireNotifications;
 
 export type WireNotificationMethod = keyof WireNotifications;
 export type WireNotificationParams<M extends WireNotificationMethod> = WireNotifications[M];

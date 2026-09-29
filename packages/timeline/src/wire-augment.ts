@@ -15,13 +15,6 @@
  * Reaching any of them therefore requires a GRANT on the verb's scope label —
  * `timeline:history`, `timeline:compact` — and the same-principal target rule
  * gates the addressed session. Deny by default: no grant, no read.
- *
- * The exported types below are load-bearing beyond their own use: without a
- * top-level import/export this file would be a SCRIPT, and
- * `declare module "@agentick/spec"` would be read as an ambient module
- * declaration that SHADOWS the real spec module (every export vanishes). They
- * make it a module, so the block is a merging augmentation. Do not leave this
- * file export-less.
  */
 
 import type { CommandInfo, LogHistoryOptions, SeqTagged, TimelineEntry } from "@agentick/spec";
@@ -65,30 +58,32 @@ export interface TimelineHistoryPage {
   readonly nextToSeq?: number;
 }
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    /**
-     * Read a cursored, bounded page of this session's DURABLE timeline log — the
-     * client scroll-back door. Side-effect-free
-     * req-res; the harness flushes its write-behind buffer first, so a page
-     * reflects every completed append.
-     *
-     * Grant-gated on `timeline:history` and scoped to the addressed session by
-     * the same-principal target rule. `session.timeline.history()` /
-     * `loadOlder()` are the typed client faces.
-     */
-    "timeline/history": {
-      params: { sessionId: string } & TimelineHistoryInput;
-      result: TimelineHistoryPage;
-    };
-    /** The flagship signal form: bare verb + optional advisory instructions. */
-    "timeline/compact": {
-      params: { sessionId: string; instructions?: string };
-      result: unknown;
-    };
-    "timeline/commands": {
-      params: { sessionId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      /**
+       * Read a cursored, bounded page of this session's DURABLE timeline log — the
+       * client scroll-back door. Side-effect-free
+       * req-res; the harness flushes its write-behind buffer first, so a page
+       * reflects every completed append.
+       *
+       * Grant-gated on `timeline:history` and scoped to the addressed session by
+       * the same-principal target rule. `session.timeline.history()` /
+       * `loadOlder()` are the typed client faces.
+       */
+      "timeline/history": {
+        params: { sessionId: string } & TimelineHistoryInput;
+        result: TimelineHistoryPage;
+      };
+      /** The flagship signal form: bare verb + optional advisory instructions. */
+      "timeline/compact": {
+        params: { sessionId: string; instructions?: string };
+        result: unknown;
+      };
+      "timeline/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

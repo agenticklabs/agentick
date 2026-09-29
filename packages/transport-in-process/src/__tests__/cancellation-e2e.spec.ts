@@ -27,9 +27,11 @@ import { inProcessTransport } from "../index.js";
 // Synthetic method names for the probe extension, merged so the definition and
 // the registry types line up (the house pattern — see
 // `@agentick/transport`'s `wire-extension-dispatch.spec.ts`).
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "cancelProbe/park": { params: { readonly tag: string }; result: { readonly ended: string } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "cancelProbe/park": { params: { readonly tag: string }; result: { readonly ended: string } };
+    }
   }
 }
 

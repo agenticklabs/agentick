@@ -76,6 +76,11 @@
       "import": "./src/client-angular.ts",
       "default": "./src/client-angular.ts"
     },
+    "./wire": {
+      "types": "./src/wire.ts",
+      "import": "./src/wire.ts",
+      "default": "./src/wire.ts"
+    },
     "./stores": {
       "types": "./src/stores.ts",
       "import": "./src/stores.ts",
@@ -140,6 +145,11 @@
         "import": "./dist/client-angular.js",
         "default": "./dist/client-angular.js"
       },
+      "./wire": {
+        "types": "./dist/wire.d.ts",
+        "import": "./dist/wire.js",
+        "default": "./dist/wire.js"
+      },
       "./stores": {
         "types": "./dist/stores.d.ts",
         "import": "./dist/stores.js",
@@ -181,6 +191,9 @@
         ],
         "client/angular": [
           "./dist/client-angular.d.ts"
+        ],
+        "wire": [
+          "./dist/wire.d.ts"
         ],
         "stores": [
           "./dist/stores.d.ts"

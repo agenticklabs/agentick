@@ -6,9 +6,7 @@
  * `/client` handle issues `client.transport.request("prompts/list", …)` etc.
  *
  * Pure type-only augmentation (zero runtime), so a browser bundle importing it
- * as a side effect pulls no server code. MUST carry a top-level `import`/`export`
- * (the `import type` below suffices) so this stays a MODULE that AUGMENTS
- * `@agentick/spec` rather than a script that SHADOWS it.
+ * as a side effect pulls no server code.
  *
  * The ratified `exposure: "wire"` prompt commands: `prompts/register` /
  * `prompts/update` / `prompts/remove` (mutations), `prompts/get` (declaration
@@ -36,31 +34,36 @@ export interface PromptsListInput {
   readonly cursor?: string;
 }
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "prompts/register": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    "prompts/update": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    // The handler reads `PromptsRemoveInput` (`{ name }`) — the wire key is `name`.
-    "prompts/remove": { params: { sessionId: string; name: string }; result: unknown };
-    /** Declaration read by name (wire-safe record — no `template`/`render` fns); `null` on miss. */
-    "prompts/get": {
-      params: { sessionId: string; name: string };
-      result: PromptDeclarationRecord | null;
-    };
-    /**
-     * Declarations as wire-safe records (name-sorted), one page at a time. Pass
-     * the previous reply's `nextCursor` to continue.
-     */
-    "prompts/list": {
-      params: { sessionId: string; cursor?: string };
-      result: PromptsListResult;
-    };
-    /** Render a prompt to messages WITHOUT queueing (the MCP `prompts/get` analog). */
-    "prompts/render": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    "prompts/invoke": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    "prompts/commands": {
-      params: { sessionId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "prompts/register": {
+        params: { sessionId: string; [key: string]: unknown };
+        result: unknown;
+      };
+      "prompts/update": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
+      // The handler reads `PromptsRemoveInput` (`{ name }`) — the wire key is `name`.
+      "prompts/remove": { params: { sessionId: string; name: string }; result: unknown };
+      /** Declaration read by name (wire-safe record — no `template`/`render` fns); `null` on miss. */
+      "prompts/get": {
+        params: { sessionId: string; name: string };
+        result: PromptDeclarationRecord | null;
+      };
+      /**
+       * Declarations as wire-safe records (name-sorted), one page at a time. Pass
+       * the previous reply's `nextCursor` to continue.
+       */
+      "prompts/list": {
+        params: { sessionId: string; cursor?: string };
+        result: PromptsListResult;
+      };
+      /** Render a prompt to messages WITHOUT queueing (the MCP `prompts/get` analog). */
+      "prompts/render": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
+      "prompts/invoke": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
+      "prompts/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

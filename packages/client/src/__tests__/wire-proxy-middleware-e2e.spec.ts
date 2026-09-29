@@ -25,12 +25,14 @@ import "@agentick/knobs/client";
 
 // The ONLY type definition for the `testns` vertical — the row. The client method
 // falls out of it (guide §1). An adopter writes exactly this + the handler below.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "testns/doThing": {
-      params: { sessionId: string; count: number };
-      result: { echoed: number };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "testns/doThing": {
+        params: { sessionId: string; count: number };
+        result: { echoed: number };
+      };
+    }
   }
 }
 

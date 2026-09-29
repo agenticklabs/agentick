@@ -6,9 +6,7 @@
  * `/client` handle issues `client.transport.request("skills/list", …)` etc.
  *
  * Pure type-only augmentation (zero runtime), so a browser bundle importing it
- * as a side effect pulls no server code. MUST carry a top-level `import`/`export`
- * (the `import type` below suffices) so this stays a MODULE that AUGMENTS
- * `@agentick/spec` rather than a script that SHADOWS it.
+ * as a side effect pulls no server code.
  *
  * These are the ratified `exposure: "wire"` skill commands: `skills/register` /
  * `skills/update` / `skills/remove` (mutations), the G-prep read lane
@@ -36,30 +34,32 @@ export interface SkillsListInput {
   readonly cursor?: string;
 }
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "skills/register": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    "skills/update": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
-    // The handler reads `SkillsRemoveInput` (`{ name }`) — the wire key is `name`.
-    "skills/remove": { params: { sessionId: string; name: string }; result: unknown };
-    /**
-     * Enumerate skills (wire-safe records — `content` INCLUDED), one page at a
-     * time. Pass the previous reply's `nextCursor` to continue.
-     */
-    "skills/list": {
-      params: { sessionId: string; cursor?: string };
-      result: SkillsListResult;
-    };
-    /** Read one skill by name; `null` on miss. */
-    "skills/get": { params: { sessionId: string; name: string }; result: Skill | null };
-    /** Substring + tag filter (mirrors `SkillsSearchInput`). */
-    "skills/search": {
-      params: { sessionId: string } & SkillsSearchInput;
-      result: readonly Skill[];
-    };
-    "skills/commands": {
-      params: { sessionId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "skills/register": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
+      "skills/update": { params: { sessionId: string; [key: string]: unknown }; result: unknown };
+      // The handler reads `SkillsRemoveInput` (`{ name }`) — the wire key is `name`.
+      "skills/remove": { params: { sessionId: string; name: string }; result: unknown };
+      /**
+       * Enumerate skills (wire-safe records — `content` INCLUDED), one page at a
+       * time. Pass the previous reply's `nextCursor` to continue.
+       */
+      "skills/list": {
+        params: { sessionId: string; cursor?: string };
+        result: SkillsListResult;
+      };
+      /** Read one skill by name; `null` on miss. */
+      "skills/get": { params: { sessionId: string; name: string }; result: Skill | null };
+      /** Substring + tag filter (mirrors `SkillsSearchInput`). */
+      "skills/search": {
+        params: { sessionId: string } & SkillsSearchInput;
+        result: readonly Skill[];
+      };
+      "skills/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

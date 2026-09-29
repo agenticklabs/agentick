@@ -10,9 +10,7 @@
  * Split out of {@link ./augment.ts} for the same reason `./wire-augment.ts` is:
  * the CLIENT reads this stamp (it is the client that renders the pill), and it
  * must type `metadata.source.skill` WITHOUT loading the server augmentations.
- * Pure type-only augmentation, zero runtime. The exported interface below is what
- * keeps this a MODULE that AUGMENTS `@agentick/spec` rather than a script that
- * SHADOWS it — do not reduce this file to the `declare module` block alone.
+ * Pure type-only augmentation, zero runtime.
  *
  * @see packages/spec/src/data/message-source.ts (the seed, and why the grammar is
  *   a keyed bag rather than a `kind` union)
@@ -43,13 +41,15 @@ export interface SkillMessageSource {
   readonly opId?: string;
 }
 
-declare module "@agentick/spec" {
-  interface MessageSource {
-    /**
-     * Present iff `skills.run` composed this entry. A reader discriminates on the
-     * KEY (`source.skill !== undefined`) — see the seed's doc-block for why the
-     * grammar is a keyed bag and not a `kind` union.
-     */
-    readonly skill?: SkillMessageSource;
+declare global {
+  namespace Agentick {
+    interface MessageSource {
+      /**
+       * Present iff `skills.run` composed this entry. A reader discriminates on the
+       * KEY (`source.skill !== undefined`) — see the seed's doc-block for why the
+       * grammar is a keyed bag and not a `kind` union.
+       */
+      readonly skill?: SkillMessageSource;
+    }
   }
 }

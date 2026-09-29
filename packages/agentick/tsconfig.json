@@ -7,5 +7,5 @@
     "jsxImportSource": "react"
   },
   "include": ["src"],
-  "exclude": ["src/__tests__/l17"]
+  "exclude": ["src/__tests__/l17", "src/__tests__/wire-order"]
 }

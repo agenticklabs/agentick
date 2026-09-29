@@ -2,6 +2,13 @@
 
 **Status:** Proposed — 2026-06-30.
 
+> **Amended 2026-09-29 (`docs/site/specs/wire.md`).** `WireMethods`,
+> `WireNotifications` and `ErrorData` are the global `Agentick.*`
+> interfaces; every `declare module "@agentick/spec" { interface WireMethods … }`
+> below reads as `declare global { namespace Agentick { interface WireMethods … } }`.
+> Augmenting through a module is `TS2300` (spec exports type aliases). Adopters
+> import the wire names from `agentick/wire`.
+
 **Touches:** `@agentick/spec/wire/extension.ts` (new — the
 `WireExtension` interface + registry contract), `@agentick/spec/wire/params.ts`
 (typed-method augmentation pattern already exists — this ADR

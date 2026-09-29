@@ -17,6 +17,7 @@ describe("the agentick root imports no React or Angular", () => {
     const { createApp, system } = await import("agentick");
     const { scriptedAdapter } = await import("agentick/testing");
     await import("agentick/server");
+    await import("agentick/wire");
 
     const app = await createApp(() => system("x"), { model: scriptedAdapter("ok") });
     const session = await app.createSession();

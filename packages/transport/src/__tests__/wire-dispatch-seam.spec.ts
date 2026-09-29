@@ -27,10 +27,12 @@ import { dispatchRequest, type DispatchSink } from "../server/dispatch.js";
 
 // Synthetic wire methods for these tests. `wire:probe/run` Pascalizes to
 // `WireProbeRun`; `wire:probe/other` to `WireProbeOther` — used to prove op-scoping.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "probe/run": { params: { echo: string }; result: { echoed: string } };
-    "probe/other": { params: object; result: { ok: true } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "probe/run": { params: { echo: string }; result: { echoed: string } };
+      "probe/other": { params: object; result: { ok: true } };
+    }
   }
 }
 

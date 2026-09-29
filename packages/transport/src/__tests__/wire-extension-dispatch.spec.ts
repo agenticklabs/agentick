@@ -45,17 +45,19 @@ import { dispatchRequest, type DispatchHost, type DispatchSink } from "../server
 // TypeScript declaration merges — the tests use synthetic method
 // names ("myExt/*"). Merge them into WireMethods so the extension
 // definition + registry types line up.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "myExt/echo": { params: { message: string }; result: { echoed: string } };
-    "myExt/ping": { params: object; result: { ok: true } };
-    "myExt/boom": { params: object; result: never };
-    "myExt/sessionOp": { params: { sessionId: string }; result: { ok: true } };
-    "myExt/appOp": { params: { appId: string }; result: { ok: true } };
-    "myExt/notify": { params: object; result: null };
-  }
-  interface WireNotifications {
-    "myExt/thing-happened": { readonly at: number };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "myExt/echo": { params: { message: string }; result: { echoed: string } };
+      "myExt/ping": { params: object; result: { ok: true } };
+      "myExt/boom": { params: object; result: never };
+      "myExt/sessionOp": { params: { sessionId: string }; result: { ok: true } };
+      "myExt/appOp": { params: { appId: string }; result: { ok: true } };
+      "myExt/notify": { params: object; result: null };
+    }
+    interface WireNotifications {
+      "myExt/thing-happened": { readonly at: number };
+    }
   }
 }
 
@@ -222,12 +224,14 @@ const echoExtEmptyNotifs: WireExtension = defineWireExtension({
 });
 
 // Extend WireMethods + WireNotifications for the second extension too.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "otherExt/publishUndeclared": { params: object; result: null };
-  }
-  interface WireNotifications {
-    "otherExt/declared": { readonly ok: true };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "otherExt/publishUndeclared": { params: object; result: null };
+    }
+    interface WireNotifications {
+      "otherExt/declared": { readonly ok: true };
+    }
   }
 }
 
@@ -507,8 +511,10 @@ describe("dispatchRequest — initialize", () => {
 // call makes the extension body above compile without cluttering the
 // module-level types section.
 function declareModuleAugmentationForNoNotifsExt(): void {}
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "silent/publishAttempt": { params: object; result: null };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "silent/publishAttempt": { params: object; result: null };
+    }
   }
 }

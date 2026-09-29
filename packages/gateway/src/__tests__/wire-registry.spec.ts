@@ -13,15 +13,17 @@ import { createWireExtensionRegistry } from "../wire-registry.js";
 // TypeScript declaration-merge — the tests use fabricated wire method
 // names ("test/*", "other/*"). Merge them into WireMethods so the
 // extension bodies typecheck.
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "test/list": { params: object; result: { items: readonly string[] } };
-    "test/get": { params: { id: string }; result: { id: string } };
-    "other/list": { params: object; result: { items: readonly string[] } };
-  }
-  interface WireNotifications {
-    "test/changed": { readonly id: string };
-    "test/added": { readonly id: string };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "test/list": { params: object; result: { items: readonly string[] } };
+      "test/get": { params: { id: string }; result: { id: string } };
+      "other/list": { params: object; result: { items: readonly string[] } };
+    }
+    interface WireNotifications {
+      "test/changed": { readonly id: string };
+      "test/added": { readonly id: string };
+    }
   }
 }
 

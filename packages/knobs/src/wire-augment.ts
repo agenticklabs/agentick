@@ -13,15 +13,17 @@
 
 import type { CommandInfo } from "@agentick/spec";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "knobs/set": {
-      params: { sessionId: string; id: string; value: unknown };
-      result: unknown;
-    };
-    "knobs/commands": {
-      params: { sessionId: string };
-      result: { commands: readonly CommandInfo[] };
-    };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "knobs/set": {
+        params: { sessionId: string; id: string; value: unknown };
+        result: unknown;
+      };
+      "knobs/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }

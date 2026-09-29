@@ -83,7 +83,7 @@ describe("interceptor ctx facets (ADR 64/78/19/83) — the .use/hook/guard surfa
 
   it("a hook using ctx.trace opens a child span parented under the op span", async () => {
     const spy = spyTelemetryProvider();
-    const rt = ManagedRuntime.make(spy.tracer!);
+    const rt = ManagedRuntime.make(Layer.setTracer(spy.tracer));
     try {
       const h = new FacetHarness(spy);
       await h.ready;
