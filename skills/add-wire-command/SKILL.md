@@ -109,26 +109,31 @@ export class FooHarness extends BaseHarness<"foo"> {
 
 ### 2. The wire shape — `wire-augment.ts` (type-only)
 
-Augment the `WireMethods` seed so `client.transport.request("foo/bar", …)` is
-typed, and add the `foo/commands` discovery meta-verb.
+Add rows to the global `Agentick.WireMethods` so `client.transport.request("foo/bar", …)` is
+typed, and add the `foo/commands` discovery meta-verb. Built-ins and apps write the same block.
 
 ```ts
 import type { CommandInfo } from "@agentick/spec";
 
-declare module "@agentick/spec" {
-  interface WireMethods {
-    "foo/bar": { params: { sessionId: string; q: string }; result: unknown };
-    "foo/commands": { params: { sessionId: string }; result: { commands: readonly CommandInfo[] } };
+declare global {
+  namespace Agentick {
+    interface WireMethods {
+      "foo/bar": { params: { sessionId: string; q: string }; result: unknown };
+      "foo/commands": {
+        params: { sessionId: string };
+        result: { commands: readonly CommandInfo[] };
+      };
+    }
   }
 }
 ```
 
 > [!WARNING]
-> This file MUST carry a top-level `import`/`export` (the `import type` above
-> suffices). A `declare module` file with no top-level import/export is a SCRIPT
-> that SHADOWS `@agentick/spec` instead of a MODULE that AUGMENTS it — your rows
-> silently replace the whole interface. Keep it separate from server-side
-> `augment.ts` so the client subpath types `foo/*` without loading server code.
+> The file needs a top-level `import`/`export` (the `import type` above suffices), and the
+> namespace must sit inside `declare global`. `declare module "@agentick/spec" { interface WireMethods }`
+> is a duplicate-identifier error, and a bare `namespace Agentick` in a module merges with nothing,
+> silently. Keep this file separate from server-side `augment.ts` so the client subpath types `foo/*`
+> without loading server code.
 
 ### 3. Mount it — `extension.ts`
 
