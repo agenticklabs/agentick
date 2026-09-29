@@ -4,6 +4,12 @@ Implementation plan for rule G1 (one noun per capability on every surface) and G
 
 Places: `R` render ctx, `Rh` React agent hooks, `H` tool handler ctx, `T` tree handler ctx, `S` server session, `A` app, `C` client session, `Cr`/`Ca` React/Angular client bindings. Counts are `rg` line hits on 2026-09-29, `feat/site-launch`. "docs/site" counts are design records (specs, research, DX-LEDGER); they are not rewritten, see §5.
 
+## 0. Corrections (Ryan, 2026-09-29) — these override the plan below
+
+- **R3 is reversed.** `session.elicitation` is NOT deleted: the session exposes each harness by its name. It gains the pending-asks API (`list`, `get`, `subscribe`, `respond(id, answer)`). The client renames `elicitations` → `elicitation` to match. `ctx.elicit` stays. The raw ask stays `session.elicitation.elicit(request)`; Q3 is moot. The wire verb question (Q4) becomes `elicitation/respond`.
+- **Q6 and Q8 are open**, not decided. Q7 (`app.models.get`) waits on the models.dev catalogue note.
+- **Batches wait for the scope design note.**
+
 ## 1. Renames
 
 ### R1. `ctx.history` → `ctx.timeline` (render view)
