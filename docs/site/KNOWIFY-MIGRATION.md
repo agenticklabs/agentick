@@ -31,7 +31,7 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 - **Compiler warnings reach `console.warn`** in development (once per session per code and key). Route them with `onDiagnostic` if the logs should go elsewhere.
 
 - **Compiler warning text changed; codes did not.** `MID_STREAM_SYSTEM` and the other placement warnings name the concept ("a system message") instead of `<System>`. `grounding-placement.spec.tsx:175` asserts codes only, so it is unaffected.
-- **`ctx.emit` publishes now.** `notify_user` (`libs/ernesto-v2/src/apps/ernesto/tools/notify-user.ts`, `TODO(ctx-emit)`) drops its `AppExtension` and the `getSession` lookup for `await ctx.emit!(NOTICE_CHANNEL, frame)`; the signature is `emit(channel, payload, metadata?)`, not the old seed object.
+- **`ctx.channels.publish` publishes from a tool.** `notify_user` (`libs/ernesto-v2/src/apps/ernesto/tools/notify-user.ts`, `TODO(ctx-emit)`) drops its `AppExtension` and the `getSession` lookup for `await ctx.channels!.publish(NOTICE_CHANNEL, frame)`; the frame carries the dispatch's `parentOpId` / `executionId`. Declare the frame type once in `Agentick.Channels` to type both the tool and the UI subscriber. Client code moves from `session.publish(channel, payload)` to `session.channels.publish(channel, payload)`.
 
 ### Also changed, no Knowify call sites found (grep, 2026-09-29)
 

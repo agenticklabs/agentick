@@ -84,9 +84,10 @@ describe("defineSession — defaults", () => {
       _tag: "ExecutionFailed",
     });
     // `tools` is a whole handle now (three-audiences-plan §F): the unconfigured
-    // default throws synchronously on access, like `channel`/`knob` below.
+    // default throws synchronously on access, like `channels`/`knob` below.
     expect(() => session.tools).toThrow(/tools/);
-    expect(() => session.channel("x")).toThrow(/channel/);
+    expect(() => session.channels).toThrow(/channels/);
+    expect(() => session.channel("x")).toThrow(/channels/);
     expect(() => session.knob("x")).toThrow(/knob/);
   });
 

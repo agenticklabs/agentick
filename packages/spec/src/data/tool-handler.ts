@@ -46,8 +46,11 @@ import type { Progress, ProgressToken } from "./signals.js";
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ToolHandlerCtxExtensions {}
 
+/** Resolves a provided slot for one handler call; `origin` is the calling operation's context. */
+export type CtxProvider<T = unknown> = (origin: RuntimeContext) => T;
+
 /** Resolvers for the provided slots, keyed by slot name, called per event. */
-export type CtxProviders = Readonly<Record<string, () => unknown>>;
+export type CtxProviders = Readonly<Record<string, CtxProvider>>;
 
 /**
  * Context object passed to every tool handler as the second argument's

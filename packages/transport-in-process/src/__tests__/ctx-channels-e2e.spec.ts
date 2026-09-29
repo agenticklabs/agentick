@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { channelStream, createClient } from "@agentick/client-core";
+import { createClient } from "@agentick/client-core";
 import { fakeCompiler } from "@agentick/compiler/testing";
 import { createGateway } from "@agentick/gateway";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import "@agentick/session";
-import { jsonSchema, type ContentBlock, type ToolHandler } from "@agentick/spec";
+import {
+  jsonSchema,
+  type ChannelEventMeta,
+  type ContentBlock,
+  type ToolHandler,
+} from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { waitFor } from "@agentick/utils/testing";
 
@@ -16,8 +21,12 @@ interface Notice {
   readonly message: string;
 }
 
+const caller: { opId?: string; executionId?: string } = {};
+
 const notify: ToolHandler = async (_input, { ctx }) => {
-  await ctx.emit!("notice", { message: "working" } satisfies Notice);
+  caller.opId = ctx.opId;
+  caller.executionId = ctx.executionId;
+  await ctx.channels!.publish("notice", { message: "working" } satisfies Notice);
   return [blocks.text("shown")];
 };
 
@@ -78,21 +87,47 @@ async function makeStack() {
   };
 }
 
-describe("ctx.emit over the wire", () => {
-  it("a tool handler's emit reaches a client subscribed to the channel", async () => {
+describe("channels over the wire", () => {
+  it("a tool handler's publish reaches a client subscriber as the dispatch", async () => {
     const { client, session, cleanup } = await makeStack();
-    const stream = channelStream<Notice>(client, { kind: "session", id: session.id }, "notice");
-    const received: Notice[] = [];
-    stream.onChange((frame) => received.push(frame));
-    await stream.opened;
+    const received: { payload: unknown; meta: ChannelEventMeta }[] = [];
+    client
+      .session(session.id)
+      .channels.subscribe("notice", (payload, meta) => received.push({ payload, meta }));
+    await new Promise((r) => setTimeout(r, 30));
 
     await (
       await client.session(session.id).send({ messages: [{ role: "user", content: "go" }] })
     ).result;
 
     await waitFor(() => received.length === 1);
-    expect(received).toEqual([{ message: "working" }]);
-    stream.close();
+    expect(received[0]!.payload).toEqual({ message: "working" });
+    expect(caller.opId).toBeDefined();
+    expect(caller.executionId).toBeDefined();
+    expect(received[0]!.meta).toMatchObject({
+      parentOpId: caller.opId,
+      executionId: caller.executionId,
+    });
+    await cleanup();
+  });
+
+  it("a client publish reaches a host subscriber and stops at unsubscribe", async () => {
+    const { client, session, cleanup } = await makeStack();
+    const onHost: unknown[] = [];
+    const onClient: unknown[] = [];
+    session.channels.subscribe("board", (payload) => onHost.push(payload));
+    const channels = client.session(session.id).channels;
+    const off = channels.subscribe("board", (payload) => onClient.push(payload));
+    await new Promise((r) => setTimeout(r, 30));
+
+    await channels.publish("board", { n: 1 });
+    await waitFor(() => onHost.length === 1 && onClient.length === 1);
+    off();
+    await channels.publish("board", { n: 2 });
+    await waitFor(() => onHost.length === 2);
+
+    expect(onHost).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(onClient).toEqual([{ n: 1 }]);
     await cleanup();
   });
 });

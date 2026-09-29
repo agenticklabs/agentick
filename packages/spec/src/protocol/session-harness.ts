@@ -32,6 +32,7 @@ import type { CommandOutcome, TerminalEvent } from "../data/outcomes.js";
 import type { ModelInfoResult } from "../wire/params.js";
 import type { IngressIdentity } from "../wire/authorizer.js";
 import type { EventEnvelope } from "../data/events.js";
+import type { ChannelPayload } from "../data/channels.js";
 import type { RenderedTree } from "../data/rendered-tree.js";
 import type { ContentBlock } from "../data/content-blocks.js";
 import type { LoopStopReason, StopCause, UsageStats } from "../data/execution-result.js";
@@ -1232,11 +1233,14 @@ export interface SessionHarnessProtocol<P = unknown> {
   readonly tools: ToolsHandle;
 
   /**
-   * Return a programmatic handle for a named channel. Each call
-   * returns a new handle bound to the same name — handles are cheap
-   * wrappers, not registered. Channel events flow on
-   * `surface: "session"` with name `session:channel:<name>`.
+   * The session's channels: `publish` / `subscribe` fan out, `request` /
+   * `onRequest` correlate. Events flow on `surface: "session"` with name
+   * `session:channel:<name>`; payloads are typed by `Agentick.Channels`.
    */
+  readonly channels: ChannelsHandle;
+
+  // TODO(channel-handle-fate): the values-vs-signals decision settles whether a per-channel handle survives.
+  /** One channel of {@link channels}, bound by name. */
   channel<T = unknown>(name: string): ChannelHandle<T>;
 
   /**
@@ -1420,6 +1424,35 @@ export interface ForkInput {
 // ============================================================================
 
 /**
+ * The session's channels, addressed by name. The same collection is
+ * `ctx.channels` in tool handlers and tree guards/observers, where frames
+ * carry the publishing operation as `parentOpId` / `executionId` and `publish`
+ * rejects `ChannelReservedError` on a channel a framework harness reserved.
+ */
+export interface ChannelsHandle {
+  publish<N extends string>(
+    name: N,
+    payload: ChannelPayload<N>,
+    metadata?: Readonly<Record<string, unknown>>,
+  ): Promise<void>;
+  /** Publishes only; request envelopes go to {@link onRequest}. */
+  subscribe<N extends string>(
+    name: N,
+    listener: (payload: ChannelPayload<N>, meta: ChannelEventMeta) => void,
+  ): Unsubscribe;
+  /** Resolves with the first `respond` from an {@link onRequest} listener. */
+  request<TResp = unknown, N extends string = string>(
+    name: N,
+    payload: ChannelPayload<N>,
+    opts?: { timeoutMs?: number; signal?: AbortSignal },
+  ): Promise<TResp>;
+  onRequest<N extends string, TResp = unknown>(
+    name: N,
+    listener: (payload: ChannelPayload<N>, ctx: RequestContext<TResp>) => void,
+  ): Unsubscribe;
+}
+
+/**
  * Per-channel programmatic handle returned by `session.channel(name)`.
  * Ergonomic wrapper over the session's bus + (optional) channel
  * publisher — callers don't need to know the envelope shape.
@@ -1484,7 +1517,9 @@ export interface ChannelEventMeta {
   readonly channelSequence?: number;
   readonly metadata?: Readonly<Record<string, unknown>>;
   readonly correlationId?: string;
+  /** The operation that published the frame, when one did (a tool dispatch, a tree handler). */
   readonly parentOpId?: string;
+  readonly executionId?: string;
 }
 
 /**

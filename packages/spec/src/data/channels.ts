@@ -70,3 +70,31 @@ export function isChannelSnapshotProvider(x: unknown): x is ChannelSnapshotProvi
     typeof (x as ChannelSnapshotProvider).channelSnapshotPayload === "function"
   );
 }
+
+/**
+ * Payload types per channel name. Declare a row to type `publish` and
+ * `subscribe` for that name on `ctx.channels`, `session.channels` and the
+ * client's `session.channels`; an undeclared name carries `unknown`.
+ *
+ * ```ts
+ * declare global {
+ *   namespace Agentick {
+ *     interface Channels {
+ *       progress: { pct: number };
+ *     }
+ *   }
+ * }
+ * ```
+ */
+declare global {
+  namespace Agentick {
+    // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+    interface Channels {}
+  }
+}
+
+export type ChannelPayloads = Agentick.Channels;
+
+export type ChannelPayload<N extends string> = N extends keyof ChannelPayloads
+  ? ChannelPayloads[N]
+  : unknown;

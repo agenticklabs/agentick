@@ -63,7 +63,7 @@ export function assembleAgentContext(
       delete ctx[slot];
       owners.delete(slot);
     }
-    const value = resolve();
+    const value = resolve(operation);
     if (value !== undefined) claim({ [slot]: value }, `the provided slot "${slot}"`);
   }
   claim(operation, "the operation");

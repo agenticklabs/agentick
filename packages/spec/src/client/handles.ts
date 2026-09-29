@@ -26,6 +26,8 @@ import type {
 } from "../protocol/session-harness.js";
 import type { ContentBlock } from "../data/content-blocks.js";
 import type { SessionStatusFrame } from "../data/session-status-channel.js";
+import type { ChannelPayload } from "../data/channels.js";
+import type { ChannelEventMeta } from "../protocol/session-harness.js";
 import type { SessionStatus } from "../protocol/hook-bridges.js";
 import type {
   GatewayListAppsResult,
@@ -236,6 +238,23 @@ export interface ClientSendInput<P = unknown> extends SendInput<P> {
 }
 
 /**
+ * A session's channels over the wire. `request` / `onRequest` are server-side
+ * only: the wire has no correlated channel verb.
+ */
+export interface ChannelsClientHandle {
+  /**
+   * Stamped with the publishing client as its origin. Admission is the gateway
+   * authorizer's (scope `session:publish`); a reserved channel rejects.
+   */
+  publish<N extends string>(name: N, payload: ChannelPayload<N>): Promise<void>;
+  /** One wire subscription per call; the session handle's `close()` ends them all. */
+  subscribe<N extends string>(
+    name: N,
+    listener: (payload: ChannelPayload<N>, meta: ChannelEventMeta) => void,
+  ): Unsubscribe;
+}
+
+/**
  * The hand-written CORE of the client session handle — the members that are NOT
  * derived from wire rows and NOT per-harness sub-handles. `send()` returns a
  * `ClientSessionExecutionHandle` (same shape as the server-side
@@ -287,12 +306,8 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
    */
   readonly status: ChannelView<SessionStatus | undefined, SessionStatusFrame>;
   send<P = unknown>(input: ClientSendInput<P>): ClientSessionExecutionHandle;
-  /**
-   * Emit `payload` on this session's `session:channel:<channel>`, stamped with
-   * the publishing client as its origin. Admission is the gateway authorizer's
-   * (scope `session:publish`).
-   */
-  publish(channel: string, payload: unknown): Promise<void>;
+  /** The session's channels, the same verbs as `session.channels` on the server. */
+  readonly channels: ChannelsClientHandle;
   /** `record: true` appends the call and its result to the timeline as a `user_action` event. */
   dispatch(
     tool: string,

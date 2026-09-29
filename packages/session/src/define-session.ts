@@ -53,6 +53,7 @@ import type {
   ApplyResult,
   ApplyToolResultsInput,
   ChannelHandle,
+  ChannelsHandle,
   ToolsHandle,
   EscalationInterceptor,
   EventBus,
@@ -95,6 +96,7 @@ import type {
 } from "@agentick/spec";
 import { ExecutionFailed, HandlerError } from "@agentick/spec";
 import type { ModelSelectionHandle } from "./model-facade.js";
+import { channelOf } from "./channels.js";
 
 // ============================================================================
 // Public API
@@ -145,7 +147,7 @@ export interface DefineSessionInput<P = unknown> {
    * `dispatch` + subscription). Omit to get a throwing default.
    */
   readonly tools?: ToolsHandle;
-  readonly channel?: <T = unknown>(name: string) => ChannelHandle<T>;
+  readonly channels?: ChannelsHandle;
   /**
    * Render a channel's current snapshot as its opening frame
    * (`SessionHarnessProtocol.channelSnapshot`). Omit to opt out: the façade
@@ -434,9 +436,13 @@ class CallbackSessionHarness<P = unknown>
     throw new Error("defineSession: tools not configured");
   }
 
+  get channels(): ChannelsHandle {
+    if (this.spec.channels) return this.spec.channels;
+    throw new Error("defineSession: channels not configured");
+  }
+
   channel<T = unknown>(name: string): ChannelHandle<T> {
-    if (this.spec.channel) return this.spec.channel<T>(name);
-    throw new Error(`defineSession: channel("${name}") not configured`);
+    return channelOf<T>(this.channels, name);
   }
 
   channelSnapshot(channel: string): Promise<EventEnvelope | undefined> {

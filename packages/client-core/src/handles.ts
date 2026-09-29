@@ -11,6 +11,7 @@ import type {
   AppHandle,
   AppModelInfoResult,
   SessionModelInfoResult,
+  ChannelsClientHandle,
   ChannelView,
   ChannelViewConfig,
   ClientBranchInput,
@@ -51,6 +52,7 @@ import {
 import { onLog as onLogFn, onProgress as onProgressFn } from "./signals.js";
 import { channelView as channelViewFn } from "./channel-view.js";
 import { sessionStatusView, type SessionStatusView } from "./session-status-view.js";
+import { sessionChannels } from "./session-channels.js";
 import {
   applySessionHandleExtensions,
   knownSessionHandleExtensionImports,
@@ -315,9 +317,11 @@ export function makeSessionHandle(
   // sub-handle factories get this view of the client rather than the raw one.
   const handleClient = withMiddlewareTransport(client);
   let statusView: SessionStatusView | undefined;
+  let channels: ReturnType<typeof sessionChannels> | undefined;
   /** Everything this handle opened, released together. Returns the failures. */
   const release = (): readonly unknown[] => {
     statusView?.close();
+    channels?.close();
     return closeSubHandles();
   };
   // Typed against the hand-written BASE ({@link SessionHandleBase}) so the literal
@@ -337,8 +341,8 @@ export function makeSessionHandle(
     send<P = unknown>(input: ClientSendInput<P>): ClientSessionExecutionHandle {
       return createSessionExecutionHandle(client, sessionId, entry.appId, input);
     },
-    async publish(channel: string, payload: unknown): Promise<void> {
-      await client.request("session/publish", { sessionId, channel, payload });
+    get channels(): ChannelsClientHandle {
+      return (channels ??= sessionChannels(handleClient, sessionId));
     },
     modelInfo() {
       return client.request("session/model_info", {

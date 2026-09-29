@@ -14,6 +14,7 @@
  */
 
 import type {
+  CtxProviders,
   ElicitationHarnessProtocol,
   Resources,
   TasksHarnessProtocol,
@@ -149,11 +150,12 @@ export interface ToolExecutorHarnessOptions {
   readonly resources?: Resources;
 
   /**
-   * `ctx.<slot>` resolvers, called per dispatch; an `undefined` result omits
-   * the slot. Slot types come from `ToolHandlerCtxExtensions` augmentations;
-   * the app fills this from `installer.provideToolCtx`.
+   * `ctx.<slot>` resolvers, called per dispatch with the dispatch operation's
+   * context; an `undefined` result omits the slot. Slot types come from
+   * `ToolHandlerCtxExtensions` augmentations; the app fills this from
+   * `installer.provideToolCtx`.
    */
-  readonly ctxProviders?: Readonly<Record<string, () => unknown>>;
+  readonly ctxProviders?: CtxProviders;
 
   /**
    * Telemetry provider for the observability facet's `ctx.trace` /

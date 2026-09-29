@@ -11,6 +11,7 @@
 
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type {
+  CtxProviders,
   ElicitationHarnessProtocol,
   TasksHarnessProtocol,
   ToolBinding,
@@ -80,7 +81,7 @@ export interface TestHarnessOptions {
    */
   readonly tasks?: TasksHarnessProtocol;
   /** `ctx.<slot>` resolvers, called per dispatch (e.g. `ctx.sandbox`). */
-  readonly ctxProviders?: Readonly<Record<string, () => unknown>>;
+  readonly ctxProviders?: CtxProviders;
 }
 
 export interface TestHarnessBundle {

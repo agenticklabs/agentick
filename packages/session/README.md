@@ -928,23 +928,24 @@ const session = factory({
 
 ### Session verbs
 
-| Method                           | Returns                                                              |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `status`                         | What the session is doing now — the live twin of the record          |
-| `send(input)`                    | `Promise<SessionExecutionHandle>` — `.result` + `.events()`          |
-| `spawn(input)`                   | An internal worker, or its handle when `send` is supplied            |
-| `fork(input?)`                   | A conversation branching away from an entry (default: the tip)       |
-| `reply(entryId, input?)`         | A side-thread anchored at that entry                                 |
-| `branch(input)`                  | The explicit form the two above are defaults over                    |
-| `ctx.delegation` (in a handler)  | `spawn` / `fork` → `{ sessionId, executionId, result, send, abort }` |
-| `reflect(input)`                 | One more turn with an appended instruction; `output` → `data`        |
-| `snapshot()` / `restore()`       | Flush every store-backed layer / read it back; both `void`           |
-| `resumeExecution(id)`\*          | Re-drive a crashed turn under its own id; resolves at accept         |
-| `close(opts?)`                   | Teardown; `{ reason: "evicted" }` is a checkpoint, not an end        |
-| `channel(name)`                  | Per-channel publish/subscribe plus correlated request/response       |
-| `ctx.emit(name, data)` (handler) | `channel(name).publish(data)`; a reserved channel rejects            |
-| `interceptEscalation(handler)`   | Mediate a descendant's input request; returns an `Unsubscribe`       |
-| `use` / `guard` / `hook`         | Session-scoped interceptors and the command hook surface             |
+| Method                          | Returns                                                              |
+| ------------------------------- | -------------------------------------------------------------------- |
+| `status`                        | What the session is doing now — the live twin of the record          |
+| `send(input)`                   | `Promise<SessionExecutionHandle>` — `.result` + `.events()`          |
+| `spawn(input)`                  | An internal worker, or its handle when `send` is supplied            |
+| `fork(input?)`                  | A conversation branching away from an entry (default: the tip)       |
+| `reply(entryId, input?)`        | A side-thread anchored at that entry                                 |
+| `branch(input)`                 | The explicit form the two above are defaults over                    |
+| `ctx.delegation` (in a handler) | `spawn` / `fork` → `{ sessionId, executionId, result, send, abort }` |
+| `reflect(input)`                | One more turn with an appended instruction; `output` → `data`        |
+| `snapshot()` / `restore()`      | Flush every store-backed layer / read it back; both `void`           |
+| `resumeExecution(id)`\*         | Re-drive a crashed turn under its own id; resolves at accept         |
+| `close(opts?)`                  | Teardown; `{ reason: "evicted" }` is a checkpoint, not an end        |
+| `channels`                      | `publish` / `subscribe` / `request` / `onRequest`, by channel name   |
+| `ctx.channels` (in a handler)   | The same verbs; frames carry the operation, reserved channels reject |
+| `channel(name)`                 | One channel of `channels`, bound by name                             |
+| `interceptEscalation(handler)`  | Mediate a descendant's input request; returns an `Unsubscribe`       |
+| `use` / `guard` / `hook`        | Session-scoped interceptors and the command hook surface             |
 
 \* On the concrete `SessionHarness`, not `SessionHarnessProtocol` — as is `flushRecordWrites()`. Both are the app's to call.
 

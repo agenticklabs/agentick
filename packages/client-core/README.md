@@ -161,11 +161,22 @@ every sub-handle — so handing out a second one would open a second copy of eac
 and leave whichever half of the app held the other one deaf. `close()` releases
 it, and a lookup after that builds a fresh handle.
 
-| Handle               | Verbs                                                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `client.gateway()`   | `listApps` · `getApp` · `listSessions` · `destroySession` · `app(id)` · `events`                                    |
-| `client.app(id)`     | `createSession` · `getSession` · `listSessions` · `destroySession` · `runOnce` · `close` · `session(id)` · `events` |
-| `client.session(id)` | `send` · `dispatch` · `abort` · `reply` · `fork` · `branch` · `status` · `snapshot` · `rebind` · `close` · `events` |
+| Handle               | Verbs                                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `client.gateway()`   | `listApps` · `getApp` · `listSessions` · `destroySession` · `app(id)` · `events`                                                 |
+| `client.app(id)`     | `createSession` · `getSession` · `listSessions` · `destroySession` · `runOnce` · `close` · `session(id)` · `events`              |
+| `client.session(id)` | `send` · `dispatch` · `abort` · `reply` · `fork` · `branch` · `status` · `channels` · `snapshot` · `rebind` · `close` · `events` |
+
+`session.channels` has the server's verbs and payload types (`Agentick.Channels`):
+
+```ts
+const channels = client.session(id).channels;
+const off = channels.subscribe("progress", (payload, meta) => render(payload, meta.parentOpId));
+await channels.publish("board", { from: "browser" });
+off();
+```
+
+Each `subscribe` is one wire subscription; `close()` on the session handle ends any still open. `request` / `onRequest` stay server-side: the wire has no correlated channel verb.
 
 Every handle also carries `onLog`, `onProgress`, and `channelView` pre-bound to
 its own scope. The generic `client.onLog(scope, cb)` stays available for a scope

@@ -32,12 +32,14 @@ import type {
   ToolSteerInput,
   ChannelSnapshotProvider,
   ContentBlock,
+  CtxProviders,
   DispatchContext,
   Derived,
   DispatchInput,
   DispatchResult,
   ElicitationHarnessProtocol,
   EventBus,
+  RuntimeContext,
   EventScope,
   MessageEnvelope,
   MessageHandlerError,
@@ -177,7 +179,7 @@ export class ToolExecutorHarness
   private readonly elicitation: ElicitationHarnessProtocol;
   private readonly tasks: TasksHarnessProtocol | undefined;
   private readonly resources: Resources | undefined;
-  private readonly ctxProviders: Readonly<Record<string, () => unknown>>;
+  private readonly ctxProviders: CtxProviders;
   /**
    * Cancel an in-flight dispatch. A declared command —
    * so the same verb is reachable in-process (this method), over the
@@ -332,10 +334,10 @@ export class ToolExecutorHarness
     });
   }
 
-  private resolveCtxProviders(): Record<string, unknown> {
+  private resolveCtxProviders(origin: RuntimeContext): Record<string, unknown> {
     return omitUndefined(
       Object.fromEntries(
-        Object.entries(this.ctxProviders).map(([slot, resolve]) => [slot, resolve()]),
+        Object.entries(this.ctxProviders).map(([slot, resolve]) => [slot, resolve(origin)]),
       ),
     );
   }
@@ -1040,7 +1042,7 @@ export class ToolExecutorHarness
         },
         {
           // First, so the universal fields below win any key collision.
-          ...this.resolveCtxProviders(),
+          ...this.resolveCtxProviders({ ...ambient, ...dispatchScope, opId: opIdForCausality }),
           toolCallId: input.toolCallId,
           ...omitUndefined({
             sessionId: input.context.sessionId,

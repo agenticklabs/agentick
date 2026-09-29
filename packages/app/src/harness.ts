@@ -82,7 +82,6 @@ import {
 import {
   SessionHarness,
   InMemorySessionStore,
-  withChannelEmit,
   withDelegation,
   type SessionHarnessOptions,
 } from "@agentick/session";
@@ -1628,7 +1627,6 @@ export class AppHarness<P = unknown, R = unknown>
         }),
       ),
       withDelegation(options.agents),
-      withChannelEmit(),
     ];
     const slotExtensions = [
       ...(namespaceSlotExtensions(options as never) as readonly Extension[]),
@@ -3198,6 +3196,7 @@ export class AppHarness<P = unknown, R = unknown>
       }),
     });
     claimed.push(session);
+    provideToolCtx(toolCtxProviders, "channels", (caller) => session.channelsFor(caller));
     session.onClose(toolBridge.release);
     // The node outlives the session only if something else still holds it —
     // the last session on a principal's node takes the node down with it.

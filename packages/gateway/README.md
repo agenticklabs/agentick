@@ -734,7 +734,7 @@ for await (const e of gateway.events({
 
 ## A client publishing into a session
 
-`session/publish { sessionId, channel, payload }` emits on the live session's `session:channel:<channel>`, the same channel `session.channel(name)` publishes and subscribes on the server. The metadata carries `origin: { kind: "client", clientId }`, so a subscriber can tell a client's frame from one the server wrote. A channel a framework harness publishes on (`status`, `elicitation`, `tool_call`, `task-status`, `task-progress`, `knobs-state`, and any an installed extension reserves with `reserveChannel` from `@agentick/runtime`) is refused with `ChannelReservedError`, so a frame there is always the harness's own. On application channels, admission is the authorizer's, under the derived scope `session:publish`.
+`session/publish { sessionId, channel, payload }` emits on the live session's `session:channel:<channel>`, the same channel `session.channels` publishes and subscribes on the server (`client.session(id).channels.publish(name, payload)` sends it). The metadata carries `origin: { kind: "client", clientId }`, so a subscriber can tell a client's frame from one the server wrote. A channel a framework harness publishes on (`status`, `elicitation`, `tool_call`, `task-status`, `task-progress`, `knobs-state`, and any an installed extension reserves with `reserveChannel` from `@agentick/runtime`) is refused with `ChannelReservedError`, so a frame there is always the harness's own. On application channels, admission is the authorizer's, under the derived scope `session:publish`.
 
 ## Telemetry
 

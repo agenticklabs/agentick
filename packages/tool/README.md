@@ -220,7 +220,7 @@ export const deploy = createTool({
 | `ctx.elicit`                            | Ask the user a question mid-handler — `text`, `select`, `confirm`                |
 | `ctx.tasks` / `ctx.resource`            | Raw substrate primitives for long-running work and readable content              |
 | `ctx.tools`                             | Dispatch a sibling tool by name — same door and exposure gate as `session.tools` |
-| `ctx.state` / `ctx.emit(channel, data)` | The session's state store (`@agentick/state`); publish on a session channel      |
+| `ctx.state` / `ctx.channels`            | The session's state store (`@agentick/state`); the session's channels            |
 | `ctx.transport`                         | `"in-process"` or `"mcp"` — branch only when behavior genuinely differs          |
 | `ctx.mcp`                               | Wire-level extras (client capabilities, authenticated user); MCP only            |
 

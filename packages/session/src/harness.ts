@@ -48,6 +48,8 @@ import type {
   ApplyResult,
   ApplyToolResultsInput,
   ChannelHandle,
+  ChannelsHandle,
+  RuntimeContext,
   ChannelSnapshotProvider,
   CompactDecisionCtx,
   ContentBlock,
@@ -179,6 +181,7 @@ import {
   type SetModelInput,
 } from "./model-facade.js";
 import { SessionRuntime } from "./session-state.js";
+import { channelOf, createChannels, type ChannelsPort } from "./channels.js";
 import {
   forwardDeltas,
   reflectionData,
@@ -820,6 +823,7 @@ export class SessionHarness<P = unknown>
    * `provider.snapshotChannel`. Built once on first `channelSnapshot`.
    */
   private _snapshotProviders: Map<string, ChannelSnapshotProvider> | null = null;
+  private _channels: ChannelsHandle | undefined;
   /**
    * Telemetry runtime. The composed execution runs on
    * it so spans export + nest; `undefined` → default runtime (no-op
@@ -2858,111 +2862,25 @@ export class SessionHarness<P = unknown>
     );
   }
 
+  get channels(): ChannelsHandle {
+    return (this._channels ??= createChannels(this.channelsPort()));
+  }
+
+  /** {@link channels} as the operation `caller` sees it: the `ctx.channels` slot. */
+  channelsFor(caller: RuntimeContext): ChannelsHandle {
+    return createChannels(this.channelsPort(), caller);
+  }
+
   channel<T = unknown>(name: string): ChannelHandle<T> {
-    const fullName = `session:channel:${name}`;
-    const sessionId = this.runtime.id;
-    const scope = omitUndefined({ sessionId, principal: this.principal });
-    const bus = this.bus;
-    const inbox = this.inbox;
-    const sessionAddress = this.address;
+    return channelOf<T>(this.channels, name);
+  }
+
+  private channelsPort(): ChannelsPort {
     return {
-      name,
-      publish: async (payload: T, metadata?: Readonly<Record<string, unknown>>) => {
-        const ev: ProtocolEvent = {
-          id: generateId(),
-          surface: "session",
-          name: fullName,
-          phase: "delta",
-          timestamp: Date.now(),
-          scope,
-          payload,
-          ...(metadata !== undefined ? { metadata } : {}),
-        } as ProtocolEvent;
-        await Effect.runPromise(bus.append(ev));
-      },
-      subscribe: (listener) => {
-        // Subscribe is pub/sub only — drop envelopes tagged as
-        // requests so handlers using onRequest aren't double-routed.
-        const fiber = Effect.runFork(
-          Stream.runForEach(
-            bus.subscribe({ surface: "session", name: { exact: fullName } }),
-            (ev) =>
-              Effect.sync(() => {
-                const evx = ev as {
-                  channelSequence?: number;
-                  parentOpId?: string;
-                  metadata?: Readonly<Record<string, unknown>>;
-                  correlationId?: string;
-                };
-                if (evx.metadata?.requestType === "request") return;
-                const meta: import("@agentick/spec").ChannelEventMeta = {
-                  id: ev.id,
-                  timestamp: ev.timestamp,
-                  ...omitUndefined({
-                    metadata: evx.metadata,
-                    correlationId: evx.correlationId,
-                    parentOpId: evx.parentOpId,
-                    channelSequence: evx.channelSequence,
-                  }),
-                };
-                listener(ev.payload as T, meta);
-              }),
-          ),
-        );
-        return () => {
-          runDetached(Fiber.interrupt(fiber));
-        };
-      },
-      request: async <TReq, TResp>(
-        payload: TReq,
-        opts?: { timeoutMs?: number; signal?: AbortSignal },
-      ): Promise<TResp> => {
-        // Delegate to the session's BaseHarness.request capability.
-        // The session is itself a BaseHarness — protected method
-        // accessed via the public sessionRequest helper below.
-        return this.sessionRequest<TReq, TResp>(name, payload, opts);
-      },
-      onRequest: <TReq = unknown, TResp = unknown>(
-        listener: (payload: TReq, ctx: import("@agentick/spec").RequestContext<TResp>) => void,
-      ) => {
-        const fiber = Effect.runFork(
-          Stream.runForEach(
-            bus.subscribe({ surface: "session", name: { exact: fullName } }),
-            (ev) =>
-              Effect.sync(() => {
-                const evx = ev as {
-                  metadata?: Readonly<Record<string, unknown>>;
-                };
-                const md = evx.metadata;
-                if (md?.requestType !== "request") return;
-                const correlationId = md.correlationId as string | undefined;
-                const replyTo = md.replyTo as string | undefined;
-                if (!correlationId || !replyTo) return;
-                const ctx: import("@agentick/spec").RequestContext<TResp> = {
-                  correlationId,
-                  replyTo,
-                  metadata: md,
-                  respond: async (response: TResp) => {
-                    await Effect.runPromise(
-                      inbox.send(replyTo, {
-                        type: "request-response",
-                        messageId: `m_${correlationId}`,
-                        payload: { correlationId, response },
-                      }),
-                    );
-                  },
-                };
-                listener(ev.payload as TReq, ctx);
-              }),
-          ),
-        );
-        return () => {
-          runDetached(Fiber.interrupt(fiber));
-        };
-        // sessionAddress acknowledged via the outer closure so the
-        // lint doesn't flag it as unused when the parent uses it.
-        void sessionAddress;
-      },
+      bus: this.bus,
+      inbox: this.inbox,
+      scope: omitUndefined({ sessionId: this.runtime.id, principal: this.principal }),
+      request: (name, payload, opts) => runHarnessProtocol(this.request(name, payload, opts)),
     };
   }
 
@@ -3111,19 +3029,6 @@ export class SessionHarness<P = unknown>
       this._snapshotProviders = map;
     }
     return this._snapshotProviders;
-  }
-
-  /**
-   * Public bridge to `BaseHarness.request` — channel handles call
-   * this so they don't need access to the protected method.
-   */
-  async sessionRequest<TReq, TResp>(
-    channel: string,
-    payload: TReq,
-    opts?: { timeoutMs?: number; signal?: AbortSignal },
-  ): Promise<TResp> {
-    const eff = this.request<TReq, TResp>(channel, payload, opts ?? {});
-    return runHarnessProtocol(eff);
   }
 
   /**
