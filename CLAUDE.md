@@ -68,11 +68,16 @@ for the full reasoning. Summary:**
   architectural pattern as optional extensions (sandbox, mcp). The
   metapackage bundles the built-ins (`agentick` = the React-free framework,
   `agentick/react` = the React surface, `agentick/server`, `/client`,
-  `/client/react`, `/stores`, `/testing`); optionals are separate installs.
+  `/client/react`, `/client/angular`, `/wire`, `/stores`, `/testing`); optionals
+  are separate installs.
   No code-level distinction between the two.
 - **Harness slots on `HookBridges` come from module augmentation.** Every
   harness package augments it (`declare module "@agentick/spec"`). Spec
   keeps only the core bridges (`data`, `loop`, `session`, `tools`, `models`).
+- **Wire methods, message sources and error data augment the global `Agentick`
+  namespace**, never a module: `declare global { namespace Agentick { interface
+WireMethods { … } } }`. Built-ins and adopters write the same block; augmenting
+  through a re-exported module depends on file order and drops rows.
 - **Capability lives in the framework; compilers wrap it.** Every capability
   is a compiler-agnostic primitive (`defineX()`, a `createApp` slot, a handler
   `ctx` slot, a node builder). Compilers expose it through thin wrappers.
