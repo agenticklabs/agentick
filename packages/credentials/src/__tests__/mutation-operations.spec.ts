@@ -117,12 +117,12 @@ function withSet(
 }
 
 /** Read a credential directly off the store, bypassing the harness surface. */
-function read<T>(
+function read(
   providers: ReadonlyMap<string, CredentialProvider>,
   ns: string,
   key: string,
-): Promise<T | undefined> {
-  return providers.get(ns)!.get<T>(key, stubStoreCtx());
+): Promise<unknown> {
+  return providers.get(ns)!.get(key, stubStoreCtx());
 }
 
 function opsNamed(events: readonly ProtocolEvent[], name: string): readonly ProtocolEvent[] {

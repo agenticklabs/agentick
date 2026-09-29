@@ -1,19 +1,11 @@
 /**
- * `CredentialsHarnessProtocol` — substrate-level credential storage
- * primitive. Adopter-pluggable backend adapter (the
- * `CredentialsStore` interface, defined in `@agentick/credentials`)
- * plus reactive change notification.
+ * `CredentialsHarnessProtocol` — a registry of {@link CredentialProvider}s,
+ * one per namespace, plus change notification. The gateway constructs one and
+ * every hosted app shares it (`gateway.credentials` / `app.credentials`).
  *
- * Server-resident always — `bridges.credentials` is populated by an
- * app- or gateway-level `withCredentials({ store })` install and
- * threaded into every session's bridge tree. The slot itself never
- * crosses the wire; only adopter-defined verbs over the wire-extensions
- * framework drive it from client code.
- *
- * The protocol exposes the same CRUD shape as the underlying
- * `CredentialsStore` adapter — `get`, `set`, `delete`, `has`, `keys`
- * — wrapped with reactive `subscribe` semantics so adopter UIs can
- * render credential state without polling.
+ * Server-resident always — the harness never crosses the wire; only
+ * adopter-defined verbs over the wire-extensions framework drive it from
+ * client code.
  */
 
 import type { Unsubscribe } from "./inbox.js";
@@ -37,10 +29,6 @@ export interface CredentialsChangeEvent {
   readonly key: string;
 }
 
-/**
- * Substrate primitive surfaced via `bridges.credentials` on the
- * session bridge tree.
- */
 export interface CredentialsHarnessProtocol {
   /**
    * Harness identifier. Composes into the inbox address as
@@ -56,6 +44,18 @@ export interface CredentialsHarnessProtocol {
    * the harness via inbox messages today).
    */
   readonly address: string;
+
+  /** Namespaces with a provider, in registration order. */
+  readonly namespaces: readonly string[];
+
+  /**
+   * Claim a namespace. Rejects with `DuplicateCredentialNamespace` when the
+   * namespace already has a provider.
+   */
+  register(provider: CredentialProvider): Promise<void>;
+
+  /** Release a namespace, stopping its provider. Idempotent. */
+  unregister(namespace: string): Promise<void>;
 
   /**
    * Read stored credentials. Resolves `undefined` for absent keys;
@@ -166,10 +166,10 @@ export interface CredentialProvider {
    * provider serving many principals enforces its own policy on read. A
    * namespace is a naming scheme; this is the boundary.
    */
-  get<T>(key: string, ctx: StoreCtx): Promise<T | undefined>;
+  get(key: string, ctx: StoreCtx): Promise<unknown>;
 
   /** Write. Absent ⇒ read-only provider (a minter, an env-backed store). */
-  set?<T>(key: string, value: T, ctx: StoreCtx): Promise<void>;
+  set?(key: string, value: unknown, ctx: StoreCtx): Promise<void>;
 
   /** Remove. Resolves whether anything was removed. Absent ⇒ unsupported. */
   delete?(key: string, ctx: StoreCtx): Promise<boolean>;

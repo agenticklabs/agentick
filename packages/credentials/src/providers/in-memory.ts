@@ -37,9 +37,8 @@ export function inMemoryCredentialProvider(
   return defineCredentialProvider({
     namespace: options.namespace ?? EPHEMERAL_NAMESPACE,
     backend: "in-memory",
-    get: <T>(key: string, _ctx: StoreCtx): Promise<T | undefined> =>
-      Promise.resolve(values.get(key) as T | undefined),
-    set: <T>(key: string, value: T, _ctx: StoreCtx): Promise<void> => {
+    get: (key: string, _ctx: StoreCtx): Promise<unknown> => Promise.resolve(values.get(key)),
+    set: (key: string, value: unknown, _ctx: StoreCtx): Promise<void> => {
       values.set(key, value);
       announce(key);
       return Promise.resolve();

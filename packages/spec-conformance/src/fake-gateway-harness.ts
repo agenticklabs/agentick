@@ -96,6 +96,10 @@ export function emptyCredentials(): CredentialsHarnessProtocol {
   return {
     id: "fake:credentials",
     address: "credentials:fake",
+    namespaces: [],
+    register: (provider) =>
+      Promise.reject(new Error(`credentials: the inert fake refuses "${provider.namespace}"`)),
+    unregister: () => Promise.resolve(),
     get: unknown,
     set: unknown,
     delete: unknown,

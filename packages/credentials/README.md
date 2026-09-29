@@ -41,6 +41,7 @@ your app does with a session cookie or an `Authorization` header today.
 const authSource: AuthSource = {
   backend: "acme-sso",
   async authenticate(credential) {
+    if (credential.kind !== "bearer" || !credential.token) throw new Error("unauthenticated");
     const claims = await verifyYourToken(credential.token);
     return { principal: `${claims.tenant}:${claims.user}`, scopes: claims.scopes };
   },
@@ -59,8 +60,9 @@ import { defineCredentialProvider } from "@agentick/credentials";
 const acmeTokens = defineCredentialProvider({
   namespace: "acme",
   backend: "redis",
-  // `key` is yours to choose. The principal is a natural one.
-  get: (key, ctx) => redis.get(`token:${key}`),
+  // `key` is yours to choose. The principal is a natural one. Redis answers a
+  // miss with null; absence is `undefined`.
+  get: async (key) => (await redis.get(`token:${key}`)) ?? undefined,
 });
 ```
 
@@ -74,7 +76,8 @@ const gateway = await createGateway({ credentials: [acmeTokens] });
 
 ```ts
 async function sendInvoice(invoiceId: string, principal: string) {
-  const token = await bridges.credentials.get<string>("acme", principal);
+  const token = await gateway.credentials.get<string>("acme", principal);
+  if (token === undefined) throw new Error(`no acme token for ${principal}`);
   return fetch(`${API}/invoices/${invoiceId}/send`, { headers: { Authorization: token } });
 }
 ```
@@ -105,6 +108,8 @@ const invoices = {
 // The tool — calls a function. Never sees, and cannot ask for, a token.
 createTool({
   name: "send_invoice",
+  description: "Send an invoice to its customer",
+  inputSchema: z.object({ invoice_id: z.string() }),
   handler: async ({ invoice_id }, { ctx }) => {
     await invoices.send(invoice_id, ctx.principal!);
     return "Sent.";
@@ -126,7 +131,7 @@ create something on demand. Callers cannot tell, and should not need to.
 defineCredentialProvider({
   namespace: "acme",
   backend: "redis",
-  get: (principal) => redis.get(`token:${principal}`),
+  get: async (principal) => (await redis.get(`token:${principal}`)) ?? undefined,
 });
 
 // Mints per call. Nothing is stored at all.
@@ -189,10 +194,10 @@ A namespace is a naming scheme, not an isolation boundary. The isolation is that
 defineCredentialProvider({
   namespace: "acme",
   backend: "redis",
-  get: (key, ctx) => {
+  get: async (key, ctx) => {
     // ctx.principal is the identity this work is running as.
     if (key !== ctx.principal) return undefined; // no cross-tenant reads
-    return redis.get(`token:${key}`);
+    return (await redis.get(`token:${key}`)) ?? undefined;
   },
 });
 ```
@@ -251,10 +256,11 @@ an absent `set` must be genuinely absent, not one that quietly does nothing.
 |                                             |                                                                         |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `defineCredentialProvider(spec)`            | Validate and freeze a provider. Requires `namespace`, `backend`, `get`. |
-| `bridges.credentials.get(ns, key)`          | Resolve. `undefined` when absent; throws on an unknown namespace.       |
+| `credentials.get(ns, key)`                  | Resolve. `undefined` when absent; throws on an unknown namespace.       |
 | `.set(ns, key, value)` / `.delete(ns, key)` | Journaled write operations.                                             |
 | `.has(ns, key)` / `.keys(ns)`               | Presence and enumeration, where the provider supports them.             |
 | `.register(p)` / `.unregister(ns)`          | Registry changes at runtime.                                            |
+| `.namespaces`                               | Namespaces with a provider, in registration order.                      |
 | `.start(ns)` / `.stop(ns)`                  | Acquire and release whatever backs a provider.                          |
 | `.subscribe(fn)`                            | `{ namespace, key }` on every change. Never the value.                  |
 

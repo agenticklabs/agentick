@@ -300,7 +300,7 @@ import { defineCredentialProvider } from "@agentick/credentials";
 const acme = defineCredentialProvider({
   namespace: "acme",
   backend: "env",
-  get: async <T>(key: string) => process.env[`ACME_TOKEN_${key}`] as T | undefined,
+  get: async (key: string) => process.env[`ACME_TOKEN_${key}`],
 });
 const app = await createApp(null, { model, credentials: [acme] });
 export const token = await app.credentials.get<string>("acme", "default");

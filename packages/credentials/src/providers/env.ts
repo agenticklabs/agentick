@@ -49,17 +49,17 @@ export function envCredentialProvider(options: EnvCredentialProviderOptions): Cr
   return defineCredentialProvider({
     namespace,
     backend: "env",
-    get: <T>(key: string, _ctx: StoreCtx): Promise<T | undefined> => {
+    get: (key: string, _ctx: StoreCtx): Promise<unknown> => {
       const raw = env()[varName(key)];
       if (raw === undefined) return Promise.resolve(undefined);
       try {
-        return Promise.resolve(JSON.parse(raw) as T);
+        return Promise.resolve(JSON.parse(raw) as unknown);
       } catch (cause) {
         // A bare secret is the common case and JSON is the documented one; a
         // value that is neither parses as the string it is rather than failing
         // a deployment over quoting.
         if (!raw.trimStart().startsWith("{") && !raw.trimStart().startsWith("[")) {
-          return Promise.resolve(raw as unknown as T);
+          return Promise.resolve(raw);
         }
         throw new CredentialsCorrupted({ namespace, key, cause });
       }

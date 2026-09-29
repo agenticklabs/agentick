@@ -10,6 +10,7 @@
 
 import React from "react";
 import { describe, expect, it } from "vitest";
+import { waitFor } from "@agentick/utils/testing";
 import { defineCredentialProvider, EPHEMERAL_NAMESPACE } from "@agentick/credentials";
 import { UnknownCredentialNamespace } from "@agentick/credentials";
 import { reactCompiler } from "@agentick/compiler-react";
@@ -62,6 +63,23 @@ describe("the credentials slot", () => {
       // the occlusion this design exists to prevent.
       expect(app.credentials).toBe(gateway.credentials);
       expect(await app.credentials.get("acme", "k")).toBe("gw-token");
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  it("a hosted app's providers register into the gateway's harness", async () => {
+    const gateway = await createGateway({});
+    await gateway.listen();
+    try {
+      const app = await gateway.createApp(React.createElement(Agent), {
+        appId: "a1",
+        compiler: reactCompiler(),
+        credentials: [provider("app-ns", "app-token")],
+      });
+      await waitFor(() => gateway.credentials.namespaces.includes("app-ns"));
+      expect(await gateway.credentials.get("app-ns", "k")).toBe("app-token");
+      expect(app.credentials.namespaces).toEqual(gateway.credentials.namespaces);
     } finally {
       await gateway.close();
     }

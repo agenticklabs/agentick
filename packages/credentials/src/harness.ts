@@ -197,7 +197,7 @@ export class CredentialsHarness
   // resolve.
 
   async get<T>(namespace: string, key: string): Promise<T | undefined> {
-    return this.require(namespace).get<T>(key, this.storeCtx());
+    return (await this.require(namespace).get(key, this.storeCtx())) as T | undefined;
   }
 
   async has(namespace: string, key: string): Promise<boolean> {

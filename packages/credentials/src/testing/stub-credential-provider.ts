@@ -43,9 +43,8 @@ export function stubCredentialProvider(options: StubCredentialProviderOptions): 
   return defineCredentialProvider({
     namespace,
     backend: "stub",
-    get: <T>(key: string, _ctx: StoreCtx): Promise<T | undefined> =>
-      Promise.resolve(seed.get(key) as T | undefined),
-    set: <T>(key: string, value: T, _ctx: StoreCtx): Promise<void> => {
+    get: (key: string, _ctx: StoreCtx): Promise<unknown> => Promise.resolve(seed.get(key)),
+    set: (key: string, value: unknown, _ctx: StoreCtx): Promise<void> => {
       if (readOnly) refuse(key);
       seed.set(key, value);
       return Promise.resolve();

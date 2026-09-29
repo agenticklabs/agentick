@@ -65,7 +65,7 @@ export function runCredentialProviderConformance(opts: CredentialProviderConform
   it.skipIf(!writable)(`${opts.label}: round-trips a value through set/get`, async () => {
     const provider = await setup();
     await provider.set!("k", { token: "abc", expires: 1000 }, ctx);
-    expect(await provider.get<{ token: string; expires: number }>("k", ctx)).toEqual({
+    expect(await provider.get("k", ctx)).toEqual({
       token: "abc",
       expires: 1000,
     });
@@ -75,7 +75,7 @@ export function runCredentialProviderConformance(opts: CredentialProviderConform
     const provider = await setup();
     await provider.set!("k", "first", ctx);
     await provider.set!("k", "second", ctx);
-    expect(await provider.get<string>("k", ctx)).toBe("second");
+    expect(await provider.get("k", ctx)).toBe("second");
   });
 
   it.skipIf(!writable)(`${opts.label}: delete removes, and is idempotent`, async () => {

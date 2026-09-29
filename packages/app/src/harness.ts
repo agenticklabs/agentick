@@ -1400,7 +1400,7 @@ export class AppHarness<P = unknown, R = unknown>
         interceptorParent: this,
       });
     for (const provider of options.credentials ?? []) {
-      void (this.credentials as CredentialsHarness).register(provider);
+      void this.credentials.register(provider);
     }
     this.target = options.target ?? this.modelExecutor?.target;
     // The modality slots resolve like `model:` — a bare adapter becomes an

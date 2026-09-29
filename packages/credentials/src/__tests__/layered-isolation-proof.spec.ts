@@ -86,10 +86,10 @@ describe("policy on read — the provider sees who is asking", () => {
     const owned = defineCredentialProvider({
       namespace: "tokens",
       backend: "principal-scoped",
-      get: <T>(key: string, ctx: StoreCtx): Promise<T | undefined> => {
+      get: (key: string, ctx: StoreCtx): Promise<unknown> => {
         const [owner] = key.split(":");
         if (owner !== ctx.principal) return Promise.resolve(undefined);
-        return Promise.resolve(`secret-for-${owner}` as unknown as T);
+        return Promise.resolve(`secret-for-${owner}`);
       },
     });
 
