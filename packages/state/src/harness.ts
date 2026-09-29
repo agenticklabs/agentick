@@ -282,7 +282,7 @@ export class StateHarness
 
   /**
    * Install caller-supplied entries — the construction seed
-   * (`withState({ initial })`, `CreateSessionInput.initialState`). UPSERT, not
+   * (`CreateSessionInput.initialState`). UPSERT, not
    * replace: a key the seed does not name keeps whatever `hydrate` loaded, and
    * each seeded cell writes through so it is durable like any other write.
    */

@@ -137,7 +137,7 @@ export interface StateHarnessProtocol extends HarnessEdge<StateFx> {
 
   /**
    * Install caller-supplied entries — the construction seed
-   * (`withState({ initial })`, `CreateSessionInput.initialState`). UPSERT, not
+   * (`CreateSessionInput.initialState`). UPSERT, not
    * replace: a key the seed does not name keeps whatever `hydrate` loaded.
    */
   seed(values: Readonly<Record<string, unknown>>): void;

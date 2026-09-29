@@ -65,12 +65,7 @@ function PlainAgent(): React.ReactElement {
   );
 }
 
-/**
- * `@agentick/app` does not declare `@agentick/state` directly, so the
- * `session.state` augmentation type isn't in scope here. The handle exists at
- * RUNTIME (the session constructs the StateHarness unconditionally); this
- * narrow face reaches it without the package import.
- */
+/** `@agentick/state` is a dev dependency here; this face reaches `session.state` without its augmentation. */
 interface StateFace {
   set(input: { key: string; value: unknown }): Promise<void>;
   get(key: string): unknown;

@@ -374,9 +374,6 @@ importers:
       '@agentick/spec':
         specifier: workspace:*
         version: link:../spec
-      '@agentick/state':
-        specifier: workspace:*
-        version: link:../state
       '@agentick/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -441,6 +438,9 @@ importers:
       '@agentick/skills':
         specifier: workspace:*
         version: link:../skills
+      '@agentick/state':
+        specifier: workspace:*
+        version: link:../state
       '@agentick/store':
         specifier: workspace:*
         version: link:../store

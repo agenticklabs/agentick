@@ -2,8 +2,8 @@
  * @agentick/state — the StateHarness package.
  *
  * Private workspace package. Bundled into the `agentick` metapackage;
- * not published independently. Adopters consume `withState()` +
- * `StateHarness` via the metapackage.
+ * not published independently. Adopters consume `StateHarness` via the
+ * metapackage.
  */
 
 // Side-effect import — registers the `bridges.state` slot on
@@ -18,7 +18,6 @@ export { StateHarness, type StateHarnessOptions } from "./harness.js";
 export type { StateReader } from "./augment.js";
 export type { StateHandle } from "./handle.js";
 export { createHandlerState, withHandlerState, type HandlerState } from "./handler-state.js";
-export { withState, type WithStateOptions } from "./extension.js";
 export {
   createStateStore,
   stateScope,

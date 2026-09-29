@@ -188,7 +188,6 @@ state.close();
 
 | Export                                                | Purpose                                                                          |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `withState(options?)`                                 | Session extension: `initial` seed entries, `store` backing                       |
 | `StateHarness` / `StateHarnessOptions`                | The implementation, for direct construction                                      |
 | `createStateStore()`                                  | The bundled in-memory value store                                                |
 | `StateHandle` (type)                                  | What `session.state` exposes                                                     |
@@ -250,7 +249,6 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 
 - **No live client mirror.** The client handle polls. State has no snapshot-plus-delta channel, so a UI bound to it updates after its own mutations, not when the session mutates a key on its own. The wire codec for such a channel has to encode a present-but-`undefined` value explicitly, or the key vanishes on apply.
 - **No model-facing tools.** There are deliberately no `state_get` / `state_set` tools. Whether session state should ever get a model surface — and how that would relate to knobs — is an open policy question, not a missing feature.
-- **`withState()` is not the construction site yet.** Sessions construct their state directly; the extension factory is correct but the wiring point still moves.
 
 ## Verified by
 

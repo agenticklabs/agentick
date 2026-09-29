@@ -79,7 +79,6 @@
     "@agentick/runtime": "workspace:*",
     "@agentick/session": "workspace:*",
     "@agentick/spec": "workspace:*",
-    "@agentick/state": "workspace:*",
     "@agentick/tasks": "workspace:*",
     "@agentick/timeline": "workspace:*",
     "@agentick/tool": "workspace:*",
@@ -103,6 +102,7 @@
     "@agentick/sandbox": "workspace:*",
     "@agentick/sandbox-local": "workspace:*",
     "@agentick/skills": "workspace:*",
+    "@agentick/state": "workspace:*",
     "@agentick/store": "workspace:*",
     "@types/react": "^19.2.5",
     "react": "^19.2.4"

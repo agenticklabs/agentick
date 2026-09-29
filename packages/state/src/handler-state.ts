@@ -43,7 +43,7 @@ export function createHandlerState(resolveHandle: () => StateHandle | undefined)
 /** Provides `ctx.state` in every session; minted by the `state` slot. */
 export function withHandlerState(): SessionExtension {
   return {
-    name: "@agentick/state:ctx",
+    name: "@agentick/state",
     target: "session",
     install(installer) {
       const state = createHandlerState(
