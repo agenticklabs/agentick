@@ -13,17 +13,26 @@ import React from "react";
 import { Effect, Stream, Chunk } from "effect";
 import { describe, expect, it } from "vitest";
 
+import type { ElicitationHarness, ElicitationSnapshotFrame } from "@agentick/elicitation";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type {
+  AppSubstrate,
+  ContentBlock,
   EventBus,
   EventBusFactory,
   ExecutionTarget,
   MessageInbox,
+  OperationJournal,
   ProtocolEvent,
+  SessionExtension,
   SessionFromInput,
+  SessionHarnessProtocol,
+  ToolDeclaration,
 } from "@agentick/spec";
+import { jsonSchema } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
+import { waitFor } from "@agentick/utils/testing";
 
 import { createApp } from "../react.js";
 
@@ -454,6 +463,157 @@ describe("createSession substrate slots — instance form (sharing across sessio
     expect((sessionB as unknown as { bus: EventBus }).bus).toBe(sharedSessionBus);
     // closeApp shouldn't crash even though the shared bus is referenced
     // twice — factories never registered close on it.
+    await app.closeApp();
+  });
+});
+
+const echo: ToolDeclaration = {
+  id: "t.echo",
+  name: "echo",
+  description: "Echo",
+  inputSchema: jsonSchema({ type: "object" }),
+  exposure: ["model", "dispatch"],
+  handlerRef: "h.echo",
+};
+
+const toolHandlers = new Map([
+  ["h.echo", async (): Promise<ContentBlock[]> => [blocks.text("echo")]],
+]);
+
+function substrateOf(owner: unknown): AppSubstrate {
+  return owner as AppSubstrate;
+}
+
+/** Identity per slot — a failing `toBe` on a substrate instance pretty-prints it out of memory. */
+function sameInstances(a: AppSubstrate, b: AppSubstrate): Record<keyof AppSubstrate, boolean> {
+  return {
+    journal: a.journal === b.journal,
+    bus: a.bus === b.bus,
+    inbox: a.inbox === b.inbox,
+  };
+}
+
+function recordBus(bus: EventBus): ProtocolEvent[] {
+  const seen: ProtocolEvent[] = [];
+  Effect.runFork(
+    Stream.runForEach(bus.subscribe({}), (event) =>
+      Effect.sync(() => {
+        seen.push(event);
+      }),
+    ),
+  );
+  return seen;
+}
+
+async function journaled(journal: OperationJournal): Promise<readonly ProtocolEvent[]> {
+  return Chunk.toReadonlyArray(
+    await Effect.runPromise(Stream.runCollect(journal.readByQuery({}, "beginning"))),
+  );
+}
+
+const TOOL_CALL = "tool:command:dispatch";
+const TASK = "session:channel:task-status";
+const ELICITATION = "elicitation:command:elicit";
+
+function namesIn(events: readonly ProtocolEvent[], names: readonly string[]): string[] {
+  return names.filter((name) => events.some((e) => e.name === name));
+}
+
+async function answerPendingAsk(
+  session: SessionHarnessProtocol<unknown>,
+  value: string,
+): Promise<void> {
+  const harness = session.elicitation as ElicitationHarness;
+  await waitFor(() => harness.pendingCount() === 1, { description: "an ask to be raised" });
+  const frame = (await session.channelSnapshot("elicitation"))?.payload as ElicitationSnapshotFrame;
+  await harness.respond({
+    correlationId: frame.requests[0]!.correlationId,
+    outcome: "accepted",
+    value,
+  });
+}
+
+describe("a session's own substrate carries its sub-harnesses", () => {
+  it("a tool call, a task and an elicitation land on the session's bus, journal and inbox — none on the app's", async () => {
+    const app = await createApp(React.createElement(MinimalAgent), {
+      modelExecutor: mkExecutor(),
+      target: mkTarget(),
+      tools: [echo],
+      toolHandlers,
+    });
+    const own = {
+      bus: new LocalEventBus(),
+      inbox: new LocalInbox(),
+      journal: new MemoryJournal(),
+    };
+    const appSubstrate = substrateOf(app);
+    const onAppBus = recordBus(appSubstrate.bus);
+    const onSessionBus = recordBus(own.bus);
+    await new Promise((r) => setImmediate(r));
+
+    const session = await app.createSession({ sessionId: "own", ...own });
+    await session.tools.dispatch("echo", {});
+    const task = session.tasks.submit<readonly ContentBlock[]>(async (ctx) => [
+      blocks.text(await ctx.elicit.text("Approve?")),
+    ]);
+    await answerPendingAsk(session, "approved");
+    expect(await task.result).toEqual([blocks.text("approved")]);
+
+    const all = [TOOL_CALL, TASK, ELICITATION];
+    expect(namesIn(onSessionBus, all)).toEqual(all);
+    expect(namesIn(onAppBus, all)).toEqual([]);
+    expect(namesIn(await journaled(own.journal), all)).toEqual([TOOL_CALL, ELICITATION]);
+    expect(namesIn(await journaled(appSubstrate.journal), all)).toEqual([]);
+    expect(own.inbox.registeredAddresses()).toEqual(
+      expect.arrayContaining([
+        "session:own",
+        "tool:own",
+        "tasks:own:tasks",
+        "elicitation:own:elicitation",
+        "resources:own:resources",
+      ]),
+    );
+    expect(
+      (appSubstrate.inbox as LocalInbox).registeredAddresses().filter((a) => a.includes("own")),
+    ).toEqual([]);
+
+    await app.closeApp();
+  });
+
+  it("an extension installs on the session's substrate, resolved once from the app's session defaults", async () => {
+    let installed: AppSubstrate | undefined;
+    const probe: SessionExtension = {
+      name: "substrate-probe",
+      target: "session",
+      install: (installer) => {
+        installed = installer.substrate;
+      },
+    };
+    const app = await createApp(React.createElement(MinimalAgent), {
+      modelExecutor: mkExecutor(),
+      target: mkTarget(),
+      extensions: [probe],
+      session: {
+        bus: LocalEventBus.factory(),
+        inbox: LocalInbox.factory(),
+        journal: MemoryJournal.factory(),
+      },
+    });
+    const session = await app.createSession();
+    const own = substrateOf(session);
+
+    expect(sameInstances(own, substrateOf(app))).toEqual({
+      journal: false,
+      bus: false,
+      inbox: false,
+    });
+    expect(sameInstances(installed!, own)).toEqual({ journal: true, bus: true, inbox: true });
+    expect(sameInstances(substrateOf(session.tasks), own)).toEqual({
+      journal: true,
+      bus: true,
+      inbox: true,
+    });
+
     await app.closeApp();
   });
 });

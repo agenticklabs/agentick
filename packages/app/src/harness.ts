@@ -28,6 +28,7 @@ import {
   type CommandHooks,
   forkBusSubscription,
   type HarnessShell,
+  resolveSyncSubstrateSlot,
   hooksToMiddlewares,
   interceptorLayers,
   type InterceptorLayers,
@@ -136,6 +137,7 @@ import type {
   AppHarnessProtocol,
   AppInstaller,
   AppInstallerHost,
+  AppSubstrate,
   CostResolver,
   Extension,
   CreateSessionInput,
@@ -167,6 +169,7 @@ import type {
   SendInput,
   SendResult,
   SessionSendCapability,
+  SessionSubstrateParent,
   ServiceRegistry,
   SessionExtension,
   SessionInstaller,
@@ -1818,7 +1821,7 @@ export class AppHarness<P = unknown, R = unknown>
    */
   private makeSessionInstaller(
     sessionId: string,
-    sessionBus: EventBus,
+    substrate: AppSubstrate,
     elicitation: ElicitationHarness,
     tasks: TasksHarness,
     resources: ResourcesHarness,
@@ -1917,7 +1920,7 @@ export class AppHarness<P = unknown, R = unknown>
         // forkBusSubscription = shared fork/interrupt semantics; the
         // busUnregs tracking (session-close teardown for subscriptions
         // the extension never unsubscribed) stays a session concern.
-        const unreg = forkBusSubscription(sessionBus, filter, listener);
+        const unreg = forkBusSubscription(substrate.bus, filter, listener);
         busUnregs.push(unreg);
         return () => {
           const idx = busUnregs.indexOf(unreg);
@@ -1925,11 +1928,7 @@ export class AppHarness<P = unknown, R = unknown>
           unreg();
         };
       },
-      substrate: {
-        journal: self.journal,
-        bus: sessionBus,
-        inbox: self.inbox,
-      },
+      substrate,
       app: installerHost,
     };
   }
@@ -2783,12 +2782,16 @@ export class AppHarness<P = unknown, R = unknown>
     }
 
     // ADR 102 — the session's node in the scope tree, held for as long as
-    // the session lives. Unconfigured (or when the adopter wired an
-    // explicit per-session bus), this is the app's own bus and every
-    // construction below is byte-for-byte what it was.
+    // the session lives.
     const nodeLease = this.resolveSessionNode(sessionId, input);
-    const sessionBus = nodeLease?.bus ?? this.bus;
     if (nodeLease !== undefined) claimed.push({ close: () => nodeLease.release() });
+    // Every construction below — sub-harnesses, extensions, the session — sits on this.
+    const { substrate, release: releaseSubstrate } = this.resolveSessionSubstrate(
+      sessionId,
+      input,
+      nodeLease,
+    );
+    claimed.push({ close: releaseSubstrate });
 
     // ADR 76 tier 3 + ADR 83 amendment — ONE construction-fold value. Snapshot
     // the app's RESOLVED interceptors NOW (captures boot-time `app.use()` /
@@ -2835,9 +2838,9 @@ export class AppHarness<P = unknown, R = unknown>
     // this single fold. No parent pointer, one threaded value (was two).
     const elicitation = new ElicitationHarness(
       `${sessionId}:elicitation`,
-      this.journal,
-      sessionBus,
-      this.inbox,
+      substrate.journal,
+      substrate.bus,
+      substrate.inbox,
       // `principal` on every per-session harness: what its emitters stamp on
       // frame scopes (#304's last mile — the mechanism landed with stampScope).
       {
@@ -2854,30 +2857,36 @@ export class AppHarness<P = unknown, R = unknown>
     // `bridges.tasks` for JSX, and routed through the ToolExecutor's
     // `tasks` slot so handlers returning a TaskHandle branch on the
     // tool's `taskSupport` annotation (#156).
-    const tasks = new TasksHarness(`${sessionId}:tasks`, this.journal, sessionBus, this.inbox, {
-      parentScope: { sessionId },
-      ...omitUndefined({ principal: input.principal }),
-      // ADR 68 — the shared app-scoped store + executor registry, so
-      // detached tasks outlive the per-session harness and child-process
-      // reattach finds its still-live children. Scope-filtered by
-      // `{ sessionId }` above.
-      store: this.taskStore,
-      executors: this.taskExecutors,
-      // TASK-WAKE — app-wide default wake policy (per-submit `wake` overrides).
-      ...(this.taskDefaultWake !== undefined ? { defaultWake: this.taskDefaultWake } : {}),
-      // ADR 69 — task `ctx.elicit` escalation. Inject the elicit-sugar factory
-      // so a task's `ctx.elicit.*` escalates to its owning session
-      // (`record.scope.sessionId`, stamped from `parentScope` above) via
-      // `inbox.ask` and resolves with the client's response. Without it every
-      // `ctx.elicit.*` throws "not configured" (tasks/task-elicit.ts) — this is
-      // THE construction site for app-composed sessions, so it must be here.
-      // `@agentick/tasks` stays elicitation-free; the sugar is injected.
-      buildElicit: buildElicitSugar,
-      // ADR 76/83 — the app's resolved interceptor snapshot incl. the app+session
-      // command hooks as op-scoped middleware. Live via `interceptorParent`.
-      inheritedInterceptors,
-      interceptorParent: this,
-    });
+    const tasks = new TasksHarness(
+      `${sessionId}:tasks`,
+      substrate.journal,
+      substrate.bus,
+      substrate.inbox,
+      {
+        parentScope: { sessionId },
+        ...omitUndefined({ principal: input.principal }),
+        // ADR 68 — the shared app-scoped store + executor registry, so
+        // detached tasks outlive the per-session harness and child-process
+        // reattach finds its still-live children. Scope-filtered by
+        // `{ sessionId }` above.
+        store: this.taskStore,
+        executors: this.taskExecutors,
+        // TASK-WAKE — app-wide default wake policy (per-submit `wake` overrides).
+        ...(this.taskDefaultWake !== undefined ? { defaultWake: this.taskDefaultWake } : {}),
+        // ADR 69 — task `ctx.elicit` escalation. Inject the elicit-sugar factory
+        // so a task's `ctx.elicit.*` escalates to its owning session
+        // (`record.scope.sessionId`, stamped from `parentScope` above) via
+        // `inbox.ask` and resolves with the client's response. Without it every
+        // `ctx.elicit.*` throws "not configured" (tasks/task-elicit.ts) — this is
+        // THE construction site for app-composed sessions, so it must be here.
+        // `@agentick/tasks` stays elicitation-free; the sugar is injected.
+        buildElicit: buildElicitSugar,
+        // ADR 76/83 — the app's resolved interceptor snapshot incl. the app+session
+        // command hooks as op-scoped middleware. Live via `interceptorParent`.
+        inheritedInterceptors,
+        interceptorParent: this,
+      },
+    );
     claimed.push(tasks);
 
     // Per-session resources harness (ADR 62) — the application-controlled
@@ -2889,9 +2898,9 @@ export class AppHarness<P = unknown, R = unknown>
     // proxy-registration) all reach one registry. Lifecycle owned here.
     const resources = new ResourcesHarness(
       `${sessionId}:resources`,
-      this.journal,
-      sessionBus,
-      this.inbox,
+      substrate.journal,
+      substrate.bus,
+      substrate.inbox,
       // ADR 76/83 — the app's resolved interceptor snapshot incl. the app+session
       // command hooks as op-scoped middleware. Live via `interceptorParent`.
       {
@@ -2937,7 +2946,7 @@ export class AppHarness<P = unknown, R = unknown>
     if (this.sessionExtensions.length > 0) {
       const installer = this.makeSessionInstaller(
         sessionId,
-        sessionBus,
+        substrate,
         elicitation,
         tasks,
         resources,
@@ -3017,13 +3026,11 @@ export class AppHarness<P = unknown, R = unknown>
     const tools: ToolExecutorProtocol = this.toolFactory
       ? this.toolFactory({
           scopeId: sessionId,
-          journal: this.journal,
-          bus: sessionBus,
-          inbox: this.inbox,
+          ...substrate,
           // The same cascade the bundled `ToolExecutorHarness` gets below.
           interceptors: { inheritedInterceptors, interceptorParent: this },
         })
-      : new ToolExecutorHarness(sessionId, this.journal, sessionBus, this.inbox, {
+      : new ToolExecutorHarness(sessionId, substrate.journal, substrate.bus, substrate.inbox, {
           ...this.toolDefaults,
           ...omitUndefined({ principal: input.principal }),
           ...omitUndefined({ initialTools: mergedInitialTools }),
@@ -3072,8 +3079,9 @@ export class AppHarness<P = unknown, R = unknown>
     // TODO(#151): a per-session HandlerResolver over the app's would make
     // cross-session ref collisions impossible by construction.
     const toolBridge = scopedToolBridge(this.handlerResolver);
-    const session = new SessionHarness<P>(this.journal, sessionBus, this.inbox, {
+    const session = new SessionHarness<P>(substrate.journal, substrate.bus, substrate.inbox, {
       ...this.sessionDefaults,
+      ...substrate,
       sessionId,
       // Agent cascade: spawn-supplied (overrides.agent) > per-call
       // input.root > the app's root.
@@ -3183,24 +3191,6 @@ export class AppHarness<P = unknown, R = unknown>
         : this.sessionDefaults.initialState !== undefined
           ? { initialState: this.sessionDefaults.initialState }
           : {}),
-      // Per-session substrate overrides (ADR 31 Phase 3). Cascade:
-      // per-call input > app-level session defaults. Omitted → session
-      // inherits the app's substrate directly.
-      ...(input.bus !== undefined
-        ? { bus: input.bus }
-        : this.sessionDefaults.bus !== undefined
-          ? { bus: this.sessionDefaults.bus }
-          : {}),
-      ...(input.inbox !== undefined
-        ? { inbox: input.inbox }
-        : this.sessionDefaults.inbox !== undefined
-          ? { inbox: this.sessionDefaults.inbox }
-          : {}),
-      ...(input.journal !== undefined
-        ? { journal: input.journal }
-        : this.sessionDefaults.journal !== undefined
-          ? { journal: this.sessionDefaults.journal }
-          : {}),
       // Adopter metadata flows through to session.metadata + to
       // session-level substrate factories via `parent.metadata`.
       ...omitUndefined({ metadata: input.metadata }),
@@ -3235,6 +3225,7 @@ export class AppHarness<P = unknown, R = unknown>
       }),
     });
     claimed.push(session);
+    session.onClose(releaseSubstrate);
     provideToolCtx(toolCtxProviders, "channels", (caller) => session.channelsFor(caller));
     session.onClose(toolBridge.release);
     // The node outlives the session only if something else still holds it —
@@ -4076,6 +4067,57 @@ export class AppHarness<P = unknown, R = unknown>
         ...omitUndefined({ principal: input.principal }),
       }),
     );
+  }
+
+  /**
+   * The session's one substrate: per-call > app session defaults > the scope
+   * node's bus > the app's. Factories run here, once, against the app's
+   * substrate; what they register on `onClose` runs on `release`, LIFO.
+   */
+  private resolveSessionSubstrate(
+    sessionId: string,
+    input: CreateSessionInput<P>,
+    nodeLease: ScopeNodeLease | undefined,
+  ): { readonly substrate: AppSubstrate; readonly release: () => Promise<void> } {
+    const closeHandlers: Array<() => void | Promise<void>> = [];
+    const upstream: SessionSubstrateParent = {
+      id: sessionId,
+      metadata: input.metadata ?? {},
+      journal: this.journal,
+      bus: nodeLease?.bus ?? this.bus,
+      inbox: this.inbox,
+      onClose: (handler) => closeHandlers.push(handler),
+    };
+    const substrate: AppSubstrate = {
+      journal: resolveSyncSubstrateSlot(
+        input.journal ?? this.sessionDefaults.journal,
+        upstream,
+        () => upstream.journal,
+        "session.journal",
+      ),
+      bus: resolveSyncSubstrateSlot(
+        input.bus ?? this.sessionDefaults.bus,
+        upstream,
+        () => upstream.bus,
+        "session.bus",
+      ),
+      inbox: resolveSyncSubstrateSlot(
+        input.inbox ?? this.sessionDefaults.inbox,
+        upstream,
+        () => upstream.inbox,
+        "session.inbox",
+      ),
+    };
+    const release = async (): Promise<void> => {
+      while (closeHandlers.length > 0) {
+        try {
+          await closeHandlers.pop()!();
+        } catch {
+          // best effort, like BaseHarness.onClose
+        }
+      }
+    };
+    return { substrate, release };
   }
 
   private touchActivity(sessionId: string): void {
