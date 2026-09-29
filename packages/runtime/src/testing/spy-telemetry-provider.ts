@@ -43,6 +43,8 @@ export interface RecordedSpan {
   readonly traceId: string;
   /** Trace ids this span links to. Empty unless the span was opened with links. */
   readonly links: readonly string[];
+  /** The exporting OTel Resource's attributes — recorded by `spyTelemetrySink` only. */
+  readonly resource?: ReadonlyMap<string, unknown>;
 }
 
 /** A recording {@link TelemetryProvider} plus the assertion accessors. */

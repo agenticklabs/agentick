@@ -414,9 +414,9 @@ export type TelemetryLayer = Layer.Layer<never, never, never>;
  */
 export interface TelemetryOptions {
   /**
-   * Logical service name, stamped as `<ns>.service_name` on every span. An
-   * OTel resource-level identity, surfaced here so it rides the enrichment
-   * without the adopter hand-building a resource.
+   * Logical service name — the OTel Resource's `service.name` on the exporters
+   * the framework builds (span processors, metric readers, autodiscovery). A
+   * raw `layer` brings its own Resource.
    */
   readonly serviceName?: string;
   /**

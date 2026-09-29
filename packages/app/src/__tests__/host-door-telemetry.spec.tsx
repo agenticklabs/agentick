@@ -36,9 +36,38 @@ async function mkApp(spy?: ReturnType<typeof spyTelemetrySink>) {
     model: scriptedAdapter([{ toolCalls: [{ name: "search", input: { q: "spans" } }] }, "done"]),
     tools: [search],
     toolHandlers,
-    ...(spy !== undefined ? { telemetry: createTelemetry({ serviceName: "doors" }, spy) } : {}),
+    name: "doors-app",
+    ...(spy !== undefined
+      ? {
+          telemetry: createTelemetry(
+            {
+              serviceName: "doors",
+              attributes: { "deploy.region": "us-east" },
+            },
+            spy,
+          ),
+        }
+      : {}),
   });
 }
+
+const IDENTITY_KEYS = [
+  "agentick.app.name",
+  "agentick.function.id",
+  "deploy.region",
+  "service.name",
+] as const;
+
+function identity(span: RecordedSpan | undefined): Record<string, unknown> {
+  return Object.fromEntries(IDENTITY_KEYS.map((k) => [k, span?.attributes.get(k)]));
+}
+
+const APP_IDENTITY = {
+  "agentick.app.name": "doors-app",
+  "agentick.function.id": "doors-app",
+  "deploy.region": "us-east",
+  "service.name": undefined,
+};
 
 /** The dispatch span and everything under it, as `[name, parent]` pairs. */
 function dispatchSubtree(
@@ -118,6 +147,62 @@ describe("host-door operations export spans on the app's tracer", () => {
     await session.state.set({ key: "k", value: 1 });
 
     expect(spy.spans.map((s) => s.name)).toEqual(["timeline:command:append", "state:command:set"]);
+    await app.closeApp();
+  });
+
+  it("host-door dispatch and state.set spans carry the app identity; service.name rides the Resource", async () => {
+    const spy = spyTelemetrySink();
+    const app = await mkApp(spy);
+    const session = await app.createSession({ sessionId: "identity" });
+    spy.reset();
+
+    await session.tools.dispatch("search", { q: "spans" });
+    await session.state.set({ key: "k", value: 1 });
+
+    const dispatch = spy.spans.find((s) => s.name === "tool:command:dispatch");
+    const set = spy.spans.find((s) => s.name === "state:command:set");
+    expect(identity(dispatch)).toEqual(APP_IDENTITY);
+    expect(identity(set)).toEqual(APP_IDENTITY);
+    expect(dispatch?.resource?.get("service.name")).toBe("doors");
+    await app.closeApp();
+  });
+
+  it("a host-door dispatch and a model-driven dispatch carry equal identity attributes", async () => {
+    const spy = spyTelemetrySink();
+    const app = await mkApp(spy);
+    const session = await app.createSession({ sessionId: "parity" });
+    await (
+      await session.send({ messages: [{ role: "user", content: "find spans" }] })
+    ).result;
+    const modelDriven = spy.spans.find((s) => s.name === "tool:command:dispatch");
+    spy.reset();
+
+    await session.tools.dispatch("search", { q: "spans" });
+
+    const hostDoor = spy.spans.find((s) => s.name === "tool:command:dispatch");
+    expect(identity(hostDoor)).toEqual(APP_IDENTITY);
+    expect(identity(hostDoor)).toEqual(identity(modelDriven));
+    await app.closeApp();
+  });
+
+  it("a send's functionId overrides inside the send and does not leak to a later host-door span", async () => {
+    const spy = spyTelemetrySink();
+    const app = await mkApp(spy);
+    const session = await app.createSession({ sessionId: "override" });
+    await (
+      await session.send({
+        messages: [{ role: "user", content: "find spans" }],
+        telemetry: { functionId: "triage" },
+      })
+    ).result;
+    const inSend = spy.spans.find((s) => s.name === "tool:command:dispatch");
+    spy.reset();
+
+    await session.tools.dispatch("search", { q: "spans" });
+
+    const hostDoor = spy.spans.find((s) => s.name === "tool:command:dispatch");
+    expect(inSend?.attributes.get("agentick.function.id")).toBe("triage");
+    expect(hostDoor?.attributes.get("agentick.function.id")).toBe("doors-app");
     await app.closeApp();
   });
 

@@ -67,6 +67,7 @@ import {
 } from "@agentick/model";
 import {
   buildTelemetryInterceptors,
+  telemetryIdentityAttributes,
   normalizeTelemetry,
   type NormalizedTelemetry,
 } from "./telemetry-defaults.js";
@@ -1193,11 +1194,11 @@ export class AppHarness<P = unknown, R = unknown>
   private readonly telemetryReady: Promise<void>;
 
   /**
-   * Telemetry enrichment interceptors (rung 1) — built ONCE from
-   * `options.telemetry` when the switch is on (`buildTelemetryInterceptors`),
-   * forwarded to every session so they ride the tier-4 `withCallMiddleware`
-   * send seam (the ONE path reaching model/tool/tick ops uniformly, incl. a BYO
-   * or per-tick-swapped executor). `[]` when telemetry is off → zero overhead.
+   * Send-scoped telemetry enrichment (rung 1: usage/cost) — built ONCE when the
+   * switch is on (`buildTelemetryInterceptors`), forwarded to every session so
+   * it rides the tier-4 `withCallMiddleware` send seam (reaching model ops
+   * uniformly, incl. a BYO or per-tick-swapped executor). `[]` when telemetry
+   * is off → zero overhead. App identity rides {@link telemetryProvider} instead.
    */
   private readonly telemetryMiddleware: readonly import("@agentick/spec").Middleware<
     unknown,
@@ -1468,15 +1469,8 @@ export class AppHarness<P = unknown, R = unknown>
     // `{…}` form.
     this.appName = options.name;
     const telemetry = normalizeTelemetry(options.telemetry);
-    // TODO(host-door-enrichment): these ride sends only (tier 4), so a host-door op
-    // (`session.tools.dispatch`, `session.state.set`) exports without `<ns>.app.name`,
-    // `<ns>.function.id` or the adopter's `attributes`.
     this.telemetryMiddleware = telemetry.enabled
-      ? buildTelemetryInterceptors(this.telemetryNamespace, {
-          ...(this.appName !== undefined ? { appName: this.appName } : {}),
-          ...(telemetry.serviceName !== undefined ? { serviceName: telemetry.serviceName } : {}),
-          ...(telemetry.attributes !== undefined ? { attributes: telemetry.attributes } : {}),
-        })
+      ? buildTelemetryInterceptors(this.telemetryNamespace)
       : [];
     // Export path (tracer runtime + metrics meter) is built ASYNC — env-driven
     // OTLP autodiscovery lazily imports the optional sink package. Sessions are
@@ -1679,7 +1673,15 @@ export class AppHarness<P = unknown, R = unknown>
     // op runtime — a no-op tracer annotates but does not export). OFF → no
     // provider (the tool executor takes the shared off-path singletons).
     this.telemetryProvider = n.enabled
-      ? omitUndefined({ meter: built.meter, tracer: built.tracer })
+      ? omitUndefined({
+          meter: built.meter,
+          tracer: built.tracer,
+          attributes: telemetryIdentityAttributes(
+            this.telemetryNamespace,
+            this.appName,
+            n.attributes,
+          ),
+        })
       : undefined;
     // ADR 64/78 — late-bind the resolved provider into the APP-SHARED SPINE
     // harnesses (loop / model executor / compiler). They were constructed in

@@ -1218,7 +1218,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
       bus: this.bus,
       policy: this.policy,
       interceptors: () => [...this.inherited.snapshot(), ...this.middleware.snapshot()],
-      spanAttributes: (op) => this.spanAttributes(op),
+      spanAttributes: (op) => this.operationSpanAttributes(op),
       tracer: () => this.operationTracer(),
       buildInterceptorCtx: (ctxScope, scope, runtime) =>
         this.buildInterceptorCtx(ctxScope, scope, runtime),
@@ -1296,6 +1296,19 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   /** The tracer this harness's ops record on: its own provider's, else its construction parent's. */
   private operationTracer(): Tracer.Tracer | undefined {
     return this.telemetryProvider?.tracer ?? this.telemetryParent?.operationTracer();
+  }
+
+  /** Provider attributes (own, else the construction parent's) under the harness's own identity. */
+  private operationSpanAttributes(
+    op: Operation<unknown, unknown, unknown>,
+  ): Readonly<Record<string, unknown>> {
+    const provided = this.providerSpanAttributes();
+    const own = this.spanAttributes(op);
+    return provided === undefined ? own : { ...provided, ...own };
+  }
+
+  private providerSpanAttributes(): Readonly<Record<string, unknown>> | undefined {
+    return this.telemetryProvider?.attributes ?? this.telemetryParent?.providerSpanAttributes();
   }
 
   /**

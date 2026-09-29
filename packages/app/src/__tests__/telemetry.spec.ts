@@ -205,7 +205,7 @@ describe("App telemetry rung 1 — the enrichment switch", () => {
       modelExecutor: await mkToolExecutor(),
       target: pricedTarget,
       toolHandlers,
-      telemetry: { layer, serviceName: "svc", attributes: { "deploy.region": "us-east" } },
+      telemetry: { layer, attributes: { "deploy.region": "us-east" } },
     });
     const session = await app.createSession({ sessionId: "rung1" });
     const handle = await session.send({ messages: [{ role: "user", content: "47*23" }] });
@@ -228,10 +228,9 @@ describe("App telemetry rung 1 — the enrichment switch", () => {
     expect(gen!.attributes.get("gen_ai.response.finish_reason")).toBe("tool_use");
     // cost = 8/1e6*1 + 4/1e6*2 = 1.6e-5
     expect(gen!.attributes.get("agentick.usage.cost_usd")).toBeCloseTo(1.6e-5, 10);
-    // App identity (framework namespace) + functionId default + service.name.
+    // App identity (framework namespace) + functionId default.
     expect(gen!.attributes.get("agentick.app.name")).toBe("test-app");
     expect(gen!.attributes.get("agentick.function.id")).toBe("test-app");
-    expect(gen!.attributes.get("service.name")).toBe("svc");
     expect(gen!.attributes.get("deploy.region")).toBe("us-east"); // adopter key, verbatim
 
     // Tool-dispatch span carries the tool name.

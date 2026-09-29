@@ -90,6 +90,7 @@ class RecordingSpanProcessor implements SpanProcessor {
       attributes,
       traceId: span.spanContext().traceId,
       links: span.links.map((l) => l.context.traceId),
+      resource: new Map(Object.entries(span.resource.attributes)),
     });
   }
 

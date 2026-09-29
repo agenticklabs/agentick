@@ -13,10 +13,6 @@ export {
   buildTelemetryExport,
   type BuiltTelemetryExport,
 } from "./telemetry-wiring.js";
-export {
-  normalizeTelemetry,
-  type NormalizedTelemetry,
-  type TelemetryDefaultsConfig,
-} from "./telemetry-defaults.js";
+export { normalizeTelemetry, type NormalizedTelemetry } from "./telemetry-defaults.js";
 export { run, type RunOptions, type RunHandle } from "./run.js";
 export { builtinWireExtensions } from "./builtin-wire.js";

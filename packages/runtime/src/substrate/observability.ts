@@ -140,6 +140,8 @@ export interface TelemetryProvider {
   readonly tracer?: Tracer.Tracer;
   /** The metrics sink. When present, `ctx.metrics.*` emit to it. */
   readonly meter?: MetricSink;
+  /** Stamped on every operation span recorded under this provider, on every door. */
+  readonly attributes?: Readonly<Record<string, unknown>>;
 }
 
 // ============================================================================

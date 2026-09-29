@@ -8,30 +8,27 @@
  *     stamped by each harness's own `spanAttributes` override — ALWAYS-ON,
  *     exactly like the base identity ids (op_id / surface / session_id / …).
  *     Those attrs are NOT built here.
- *   - What remains here is genuinely cross-cutting: GLOBAL app identity
- *     (app/function/service names + adopter attributes) and RESULT-derived
- *     usage tokens + cost. Cost needs the app's rate card; usage is read off
- *     the model result, so neither can be an input-derived `spanAttributes`
- *     override.
+ *   - What remains here is genuinely cross-cutting. App identity (app/function
+ *     names + adopter attributes) is APP-scoped: it rides the app's
+ *     `TelemetryProvider`, so every op of the app and its sessions stamps it,
+ *     host doors included. RESULT-derived usage tokens + cost are SEND-scoped:
+ *     they need the model result and the app's rate card, so they ride the
+ *     session's tier-4 `withCallMiddleware` seam (the same seam rung 2 rides).
  *
- * This module is PURE SUGAR over rungs 2–3: it builds a list of Effect-native
- * {@link Middleware} from the rung-3 helpers ({@link spanAttributes},
- * {@link annotateOperationSpan}) plus the pricing module. There is NO bespoke
- * telemetry machinery here — every interceptor annotates the ambient operation
- * span that `runOperation` already opened. The list is threaded onto the
- * session's tier-4 `withCallMiddleware` seam (the same seam rung 2 rides), so
- * it reaches every op a send touches across construction-siblings and
- * per-tick-swapped executors alike. When the switch is off the list is never
- * built (zero overhead) — but the harness identity overrides still run, because
- * identity is free and always on.
+ * The send-scoped half is PURE SUGAR over rungs 2–3: Effect-native
+ * {@link Middleware} over {@link annotateOperationSpan} plus the pricing
+ * module. When the switch is off neither half is built (zero overhead) — but
+ * the harness identity overrides still run, because identity is free and
+ * always on.
  *
  * Attribute-key naming (Ryan's rule): keys are DOT-separated, never colon
  * (colons live only in span/op NAMES). Two tiers:
  *   1. Where the OTel GenAI semantic conventions define a key, use it VERBATIM
  *      (`gen_ai.request.model`, `gen_ai.system`, `gen_ai.usage.input_tokens`,
  *      `gen_ai.usage.output_tokens`, `gen_ai.response.finish_reason`) — vendor
- *      LLM dashboards auto-recognize these. `service.name` is likewise the
- *      standard OTel resource key. These are NOT whitelabeled.
+ *      LLM dashboards auto-recognize these. `service.name` is a Resource
+ *      attribute, set on the exporters' Resource (`telemetry-wiring.ts`),
+ *      never per span. These are NOT whitelabeled.
  *   2. Framework-specific keys under the whitelabelable `<ns>.*` namespace
  *      (`agentick.app.name`, `agentick.function.id`, `agentick.tool.name`,
  *      `agentick.tick.index`, `agentick.usage.cost_usd`).
@@ -45,7 +42,6 @@ import {
   annotateOperationSpan,
   deriveHookNames,
   getContext,
-  spanAttributes,
   type Middleware,
 } from "@agentick/runtime";
 import { estimateCost } from "@agentick/model";
@@ -127,16 +123,6 @@ export function normalizeTelemetry(setting: TelemetrySetting | undefined): Norma
   };
 }
 
-/** Config the switch normalizes into (the enrichment inputs). */
-export interface TelemetryDefaultsConfig {
-  /** `<ns>.app_name` + the default `<ns>.function_id` (rung 1's app-name default). */
-  readonly appName?: string;
-  /** `<ns>.service_name`. */
-  readonly serviceName?: string;
-  /** Static attributes stamped on every span (construction-time seam). */
-  readonly attributes?: Readonly<Record<string, unknown>>;
-}
-
 // The op-scoping key is `ctx.op` — the Pascal command suffix `runOperation`
 // stamps on the RuntimeContext (`deriveHookNames("x:command:y")[0]` minus the
 // "onBefore" prefix; the exact twin of `SessionModelFacade`'s GENERATE_OP).
@@ -187,34 +173,36 @@ function resultUsage(result: unknown): UsageStats | undefined {
 }
 
 /**
- * Build the rung-1 enrichment interceptor list from the normalized config. Each
- * entry is a rung-3 helper instance; the usage/cost entry reads the model
- * result then annotates via {@link annotateOperationSpan}. Order is irrelevant
- * (all pure annotators). Never empty when called (the switch calls it only when
- * enrichment is on), so the session reads `telemetryMiddleware.length > 0` as
- * "enrichment on".
+ * The app's identity attributes: `<ns>.app.name`, `<ns>.function.id` (defaulting
+ * to the app name; a send's `SendInput.telemetry.functionId` overrides it inside
+ * that send), and the adopter's `attributes` verbatim. Carried on the app's
+ * `TelemetryProvider`, so every operation of the app and its sessions stamps
+ * them, host doors included. `undefined` when there is nothing to stamp.
+ *
+ * @verifiedBy packages/app/src/__tests__/host-door-telemetry.spec.tsx
+ */
+export function telemetryIdentityAttributes(
+  ns: string,
+  appName: string | undefined,
+  attributes: Readonly<Record<string, unknown>> | undefined,
+): Readonly<Record<string, unknown>> | undefined {
+  const identity: Record<string, unknown> = { ...attributes };
+  if (appName !== undefined) {
+    identity[`${ns}.app.name`] = appName;
+    identity[`${ns}.function.id`] = appName;
+  }
+  return Object.keys(identity).length > 0 ? identity : undefined;
+}
+
+/**
+ * Build the rung-1 send-scoped enrichment: result-derived usage/cost on
+ * model-call spans. Never empty, so the session reads
+ * `telemetryMiddleware.length > 0` as "enrichment on".
  *
  * @verifiedBy packages/app/src/__tests__/telemetry.spec.ts
  */
-export function buildTelemetryInterceptors(
-  ns: string,
-  config: TelemetryDefaultsConfig,
-): Middleware<unknown, unknown, unknown>[] {
+export function buildTelemetryInterceptors(ns: string): Middleware<unknown, unknown, unknown>[] {
   const list: Middleware<unknown, unknown, unknown>[] = [];
-
-  // Global identity — stamped on EVERY op. `<ns>.function.id` defaults to the
-  // app name here (rung 1); a per-call `SendInput.telemetry.functionId`
-  // (rung 2) composes innermost and overrides it. `service.name` is the
-  // STANDARD OTel resource key (not whitelabeled). Adopter `attributes` keys
-  // are stamped verbatim.
-  const globalAttrs: Record<string, unknown> = {};
-  if (config.appName !== undefined) {
-    globalAttrs[`${ns}.app.name`] = config.appName;
-    globalAttrs[`${ns}.function.id`] = config.appName;
-  }
-  if (config.serviceName !== undefined) globalAttrs["service.name"] = config.serviceName;
-  for (const [k, v] of Object.entries(config.attributes ?? {})) globalAttrs[k] = v;
-  if (Object.keys(globalAttrs).length > 0) list.push(spanAttributes(() => globalAttrs));
 
   // Token usage + cost — read the model result, estimate cost, annotate the
   // model-call span. Result-derived (not input/scope-derived), so it stays on
