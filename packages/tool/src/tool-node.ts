@@ -2,18 +2,18 @@ import type { AgentDeferred } from "@agentick/spec";
 import { deferred, element } from "@agentick/spec";
 
 import {
-  defineTool,
+  createTool,
   type NoDeps,
   type ToolDefinition,
   type ToolDeps,
   type ToolSpec,
-} from "./define-tool.js";
+} from "./create-tool.js";
 import { mountTool, type ToolOverrides } from "./mount-tool.js";
 
 export type ToolNodeOptions<TInput, TDeps extends ToolDeps> = ToolOverrides<TInput> &
   ([keyof TDeps] extends [never] ? { readonly use?: TDeps } : { readonly use: TDeps });
 
-type ToolNodeArgs<TInput, TDeps extends ToolDeps> = [keyof TDeps] extends [never]
+export type ToolNodeArgs<TInput, TDeps extends ToolDeps> = [keyof TDeps] extends [never]
   ? [options?: ToolNodeOptions<TInput, TDeps>]
   : [options: ToolNodeOptions<TInput, TDeps>];
 
@@ -56,7 +56,7 @@ export type DefinedToolProps<TInput, TDeps extends ToolDeps> = {
   readonly definition: ToolDefinition<TInput, TDeps>;
 } & ToolNodeOptions<TInput, TDeps>;
 
-/** An inline tool: the `defineTool` fields; the handler closes over render values. */
+/** An inline tool: the `createTool` fields; the handler closes over render values. */
 export type InlineToolProps<TInput> = ToolSpec<TInput> & { readonly definition?: never };
 
 export type ToolProps<TInput = unknown, TDeps extends ToolDeps = NoDeps> =
@@ -67,7 +67,7 @@ export type ToolProps<TInput = unknown, TDeps extends ToolDeps = NoDeps> =
 export function Tool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
   props: ToolProps<TInput, TDeps>,
 ): AgentDeferred {
-  if (props.definition === undefined) return tool(defineTool<TInput>(props));
+  if (props.definition === undefined) return tool(createTool<TInput>(props));
   const { definition, ...options } = props;
   return tool(definition, ...([options] as ToolNodeArgs<TInput, TDeps>));
 }

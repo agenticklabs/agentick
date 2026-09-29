@@ -67,7 +67,7 @@ const app = await createApp(
 
 The component names match `agentick/react`; the entry decides which runtime they belong to, and mixing the two is a type error. Agent intrinsics (`<message>`, `<tool>`) exist only in files on the `agentick` or `agentick/react` JSX source; React agents that use only components need no JSX setting. See `docs/site/specs/jsx-runtime.md` §8 for the TypeScript setups.
 
-Each entry types its root: `createApp` from `agentick` takes a function, from `agentick/react` an element. A tool defined once with `defineTool` mounts in either form, `tool(Weather)` or `<Tool definition={Weather} />`.
+Each entry types its root: `createApp` from `agentick` takes a function, from `agentick/react` an element. A tool defined once with `createTool` mounts in either form, `tool(Weather)` or `<Tool definition={Weather} />`.
 
 ## Entry points
 
@@ -75,7 +75,7 @@ Each entry targets one environment. Server entries never reach a browser bundle,
 
 | Entry                        | Environment | Exports                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agentick`                   | server      | `createApp`, `run`, `createGateway` (function roots); `component` and the builders `system`, `user`, `assistant`, `grounding`, `section`, `messages`, `timeline`, `knobs`, `resources`, `tool`, `model`; their JSX components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Tool`, `Model`, …); `defineTool`, `defineTimeline`, gates, delegation, model utilities, types. No React |
+| `agentick`                   | server      | `createApp`, `run`, `createGateway` (function roots); `component` and the builders `system`, `user`, `assistant`, `grounding`, `section`, `messages`, `timeline`, `knobs`, `resources`, `tool`, `model`; their JSX components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Tool`, `Model`, …); `createTool`, `defineTimeline`, gates, delegation, model utilities, types. No React |
 | `agentick/react`             | server      | `createApp`, `run`, `createGateway` (element roots); `reactCompiler`; the components (`System`, `Section`, `Message`, `Timeline`, `Knobs`, `Resources`, `Model`, `Tool`, …), `createTool`, and the hooks (`useKnob`, `useSessionState`, `useHistory`, `useAgentContext`, `useGate`, …)                                                                                                                    |
 | `agentick/jsx-runtime`       | any         | the JSX runtime for `jsxImportSource: "agentick"` (and `agentick/jsx-dev-runtime`)                                                                                                                                                                                                                                                                                                                        |
 | `agentick/react/jsx-runtime` | any         | React's JSX runtime with the agent intrinsics, for `jsxImportSource: "agentick/react"` (and `agentick/react/jsx-dev-runtime`)                                                                                                                                                                                                                                                                             |
@@ -102,24 +102,31 @@ await gateway.createApp(<Support />, {
 });
 ```
 
-### Read a session from the browser
+### Chat from the browser
 
 ```tsx
-import { createClient, websocket } from "agentick/client";
-import { useHandle } from "agentick/client/react";
+import { websocket } from "agentick/client";
+import { AgentickProvider, useChat } from "agentick/client/react";
 
-const client = await createClient({ transport: websocket({ url: "wss://example.com/agentick" }) });
-await client.connect();
-const session = client.session("sess-123");
-
-export function Conversation() {
-  const entries = useHandle(session.timeline);
+export function App() {
   return (
-    <ul>
-      {entries.map((e) => (
-        <li key={e.id}>{JSON.stringify(e.content)}</li>
+    <AgentickProvider transport={websocket({ url: "wss://example.com/agentick" })}>
+      <Chat />
+    </AgentickProvider>
+  );
+}
+
+function Chat() {
+  const chat = useChat({ app: "support" });
+  return (
+    <>
+      {chat.messages.map((message) => (
+        <p key={message.key}>
+          <b>{message.role}</b> {message.text}
+        </p>
       ))}
-    </ul>
+      <button onClick={() => chat.send("Hi")}>Say hi</button>
+    </>
   );
 }
 ```
@@ -142,7 +149,7 @@ These carry drivers, SDKs or optional capability, so they are not bundled: model
 
 ## Roadmap & known gaps
 
-- Planned: `useChat` in `agentick/client/react`, `defineMCP`, and a string form of `session.send("Hi")`; they land here when their packages ship them.
+- Planned: `defineMCP` and a string form of `session.send("Hi")`; they land here when their packages ship them.
 - A Next.js entry is not planned as a subpath yet; serving from a route handler uses `fetchServerTransport` from `agentick/server`.
 - `agentick/testing` re-exports vitest-based conformance suites, so importing it needs vitest installed even when you only want `scriptedAdapter`. Import `@agentick/model/testing` directly to avoid that.
-- Verified by `src/__tests__/no-react.spec.ts` (the root loads and runs with React unresolvable) and `src/__tests__/surface.spec.tsx` (slot augmentations and root typing from both entries, one `defineTool` mounted in both forms).
+- Verified by `src/__tests__/no-react.spec.ts` (the root loads and runs with React unresolvable) and `src/__tests__/surface.spec.tsx` (slot augmentations and root typing from both entries, one `createTool` mounted in both forms).

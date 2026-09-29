@@ -9,9 +9,11 @@ import type {
   ToolHandlerResult,
   Validator,
 } from "@agentick/spec";
+import type { AgentDeferred } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
 
 import { fromStandardSchema, permissiveValidator } from "./validator.js";
+import { tool, type ToolNodeArgs } from "./tool-node.js";
 import { omitUndefined } from "@agentick/utils";
 
 // ============================================================================
@@ -75,7 +77,7 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
    * handler context; `use` is what the mount's `use()` returned (`{}` for
    * an unmounted registration).
    *
-   * OPTIONAL. Omit it to declare a CLIENT-HANDLED tool: `defineTool`
+   * OPTIONAL. Omit it to declare a CLIENT-HANDLED tool: `createTool`
    * synthesizes no `handlerRef` (the declaration's `handlerRef` stays
    * `undefined`) and registers no handler, so the tool executor relays
    * dispatch to the client rather than invoking a server handler. This
@@ -116,7 +118,7 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
    * DISTINCTLY from the model's own `_summary` narration and from
    * `title`/name; the framework collapses none of them (the client
    * composes precedence). Typed to `TInput`; erased to `unknown` on
-   * {@link ToolAnnotations.displaySummary} (same typed-on-defineTool /
+   * {@link ToolAnnotations.displaySummary} (same typed-on-createTool /
    * erased-on-declaration pattern as `handler`). `[V1-RESTORED]`.
    */
   readonly displaySummary?:
@@ -134,7 +136,7 @@ export interface ToolSpec<TInput = unknown, TDeps extends ToolDeps = NoDeps> {
    * + dispatch ctx (sync or async), evaluated at the gate into the
    * elicitation request's `message` (falling back to a default prompt).
    * Typed here to `TInput`; erased to `unknown` on the declaration's
-   * {@link ToolAnnotations.confirmationMessage} (the same typed-on-defineTool
+   * {@link ToolAnnotations.confirmationMessage} (the same typed-on-createTool
    * / erased-on-declaration pattern as `handler`). Threaded into
    * `annotations.confirmationMessage` (top-level wins over any set inside
    * `annotations`).
@@ -198,7 +200,7 @@ export type TypedToolHandler<TInput, TDeps extends ToolDeps> = (
 ) => ToolHandlerResult;
 
 /**
- * What `defineTool` returns. `handler` and `validator` are ABSENT for a
+ * What `createTool` returns. `handler` and `validator` are ABSENT for a
  * CLIENT-HANDLED tool (no `handler` in the spec): `declaration.handlerRef`
  * is then `undefined` and the executor relays dispatch to the client.
  */
@@ -208,6 +210,13 @@ export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDep
   readonly handler?: TypedToolHandler<TInput, TDeps>;
   readonly validator?: Validator;
 }
+
+/** A definition that is also its mount: `Weather(options)` is `tool(Weather, options)`, so `<Weather />` works in agentick JSX. */
+export type AgentToolComponent<TInput = unknown, TDeps extends ToolDeps = NoDeps> = ToolDefinition<
+  TInput,
+  TDeps
+> &
+  ((...args: ToolNodeArgs<TInput, TDeps>) => AgentDeferred);
 
 /**
  * Discriminates a {@link ToolDefinition} from a raw `ToolDeclaration`: the
@@ -222,7 +231,7 @@ export function isToolDefinition(value: unknown): value is ToolDefinition {
 }
 
 // ============================================================================
-// defineTool
+// createTool
 // ============================================================================
 
 let autoCounter = 0;
@@ -247,7 +256,7 @@ function buildAnnotations<TInput, TDeps extends ToolDeps>(
   return { ...spec.annotations, ...seams };
 }
 
-export function defineTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
+function toolDefinition<TInput, TDeps extends ToolDeps>(
   spec: ToolSpec<TInput, TDeps>,
 ): ToolDefinition<TInput, TDeps> {
   const schema: StandardSchemaV1<unknown, TInput> =
@@ -286,4 +295,12 @@ export function defineTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
     handler: spec.handler,
     validator: spec.inputSchema ? fromStandardSchema(schema) : permissiveValidator,
   };
+}
+
+export function createTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
+  spec: ToolSpec<TInput, TDeps>,
+): AgentToolComponent<TInput, TDeps> {
+  const definition = toolDefinition(spec);
+  const mount = (...args: ToolNodeArgs<TInput, TDeps>) => tool(definition, ...args);
+  return Object.assign(mount, definition);
 }

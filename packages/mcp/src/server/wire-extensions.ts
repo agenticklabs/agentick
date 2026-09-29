@@ -114,11 +114,11 @@ export type McpMetadataFragment<T> = { readonly [MCP_METADATA_KEY]: T };
 
 /**
  * Build the `metadata` fragment carrying declaration-side MCP extensions.
- * Merge (or spread) the result into `defineTool({ metadata })` — never
+ * Merge (or spread) the result into `createTool({ metadata })` — never
  * hand-write the `mcp` key.
  *
  * @example
- *   defineTool({
+ *   createTool({
  *     name: "search_invoices",
  *     description: "Search invoices (read-only).",
  *     input: schema,

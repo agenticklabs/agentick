@@ -1,12 +1,12 @@
 {
   "name": "@agentick/tool",
   "version": "1.0.0-next.218",
-  "description": "Compiler-agnostic tool authoring for Agentick v2. defineTool() returns a definition (declaration + handler + validator) for any tool executor or MCP server; mountTool() is the per-mount binding compilers wrap.",
+  "description": "Compiler-agnostic tool authoring for Agentick v2. createTool() returns a definition (declaration + handler + validator) for any tool executor or MCP server; mountTool() is the per-mount binding compilers wrap.",
   "keywords": [
     "agent",
     "agentick",
     "ai",
-    "defineTool",
+    "createTool",
     "tool"
   ],
   "license": "MIT",

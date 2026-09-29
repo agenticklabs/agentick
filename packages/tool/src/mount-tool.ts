@@ -8,7 +8,7 @@ import type {
 } from "@agentick/spec";
 import { generateId, omitUndefined } from "@agentick/utils";
 
-import type { ToolDefinition, ToolDeps } from "./define-tool.js";
+import type { ToolDefinition, ToolDeps } from "./create-tool.js";
 
 /** Per-mount overrides of a definition's defaults. `name` is identity, so it is not one. */
 export interface ToolOverrides<TInput = unknown> {

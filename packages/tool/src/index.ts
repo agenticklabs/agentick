@@ -1,12 +1,13 @@
 export {
-  defineTool,
+  createTool,
+  type AgentToolComponent,
   isToolDefinition,
   type NoDeps,
   type ToolDefinition,
   type ToolDeps,
   type ToolSpec,
   type TypedToolHandler,
-} from "./define-tool.js";
+} from "./create-tool.js";
 export {
   mountTool,
   type ToolMount,

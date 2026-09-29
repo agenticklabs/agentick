@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import {
-  defineTool,
+  createTool as createCoreTool,
   mountTool,
   type NoDeps,
   type ToolDefinition,
@@ -45,7 +45,7 @@ export function createTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
   spec: ReactToolSpec<TInput, TDeps>,
 ): ToolComponent<TInput, TDeps> {
   const { use, ...core } = spec;
-  const definition = defineTool<TInput, TDeps>(core);
+  const definition = createCoreTool<TInput, TDeps>(core);
   const Component = (props: ToolOverrides<TInput>) =>
     useMountedTool(definition, use?.() ?? (NO_DEPS as TDeps), props);
   Component.displayName = `Tool(${spec.name})`;
@@ -55,7 +55,7 @@ export function createTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
 export function Tool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
   props: ToolProps<TInput, TDeps>,
 ): React.ReactElement {
-  if (props.definition === undefined) return useMountedTool(defineTool(props), NO_DEPS);
+  if (props.definition === undefined) return useMountedTool(createCoreTool(props), NO_DEPS);
   const { definition, use = NO_DEPS as TDeps, ...overrides } = props;
   return useMountedTool(definition, use, overrides);
 }

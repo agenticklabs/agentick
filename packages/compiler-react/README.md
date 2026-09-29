@@ -474,7 +474,7 @@ function ConfirmDestructive() {
 
 ## Tools in the tree
 
-`createTool` returns one value that is both a component and a tool. Mount it and the model can call it; unmount it and it can't. It wraps `defineTool` + `mountTool` from [@agentick/tool](../tool): each mount gets its own handler ref and its own `use`, so two sessions — or two positions in one tree — never share a binding.
+`createTool` returns one value that is both a component and a tool. Mount it and the model can call it; unmount it and it can't. It wraps the core `createTool` + `mountTool` from [@agentick/tool](../tool): each mount gets its own handler ref and its own `use`, so two sessions — or two positions in one tree — never share a binding.
 
 ```tsx
 import { z } from "zod";

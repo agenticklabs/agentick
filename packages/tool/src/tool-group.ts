@@ -9,7 +9,7 @@
 
 import type { ToolDeclaration } from "@agentick/spec";
 
-import { isToolDefinition, type ToolDefinition } from "./define-tool.js";
+import { isToolDefinition, type ToolDefinition } from "./create-tool.js";
 
 /** A tool, a raw declaration, or a nested group's flattened output. */
 export type ToolGroupMember =

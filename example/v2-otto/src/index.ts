@@ -14,7 +14,7 @@
  *     (Pattern B over the MCP wire). Auto-registered by `withMCP`;
  *     the model sees them with NO JSX ceremony.
  *
- * The MCP server is the v2 `McpServerHarness` — same `defineTool`
+ * The MCP server is the v2 `McpServerHarness` — same `createTool`
  * authoring surface as in-process tools, no hand-rolled task
  * bookkeeping (`tasks/get` / `tasks/result` / `tasks/cancel` /
  * `notifications/tasks/status` are all served by the harness's
@@ -39,7 +39,7 @@ import { NoneAuth, withMCP } from "@agentick/mcp";
 import { inMemoryServerTransport, McpServerHarness } from "@agentick/mcp/server";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { withTasks } from "@agentick/tasks";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 
 import { Agent } from "./agent.js";
 
@@ -58,7 +58,7 @@ import { Agent } from "./agent.js";
  * Compare to the v1-style raw-SDK approach (replaced #171d.3): the
  * server-side task bookkeeping (Map of taskId → status, manual
  * `tools/call` → `CreateTaskResult`, hand-rolled `tasks/get` etc.)
- * collapses into the standard `defineTool` + `ctx.tasks!.submit`
+ * collapses into the standard `createTool` + `ctx.tasks!.submit`
  * pattern that already works in-process.
  */
 async function mkMcpServer(): Promise<{
@@ -78,7 +78,7 @@ async function mkMcpServer(): Promise<{
       transports: [transport],
       serverInfo: { name: "otto-demo-mcp", version: "1.0.0" },
       tools: [
-        defineTool({
+        createTool({
           name: "echo",
           description: "Echo the supplied message back as text.",
           inputSchema: z.object({ message: z.string() }),
@@ -86,7 +86,7 @@ async function mkMcpServer(): Promise<{
             { type: "text", text: `echo: ${message}` } as ContentBlock,
           ],
         }),
-        defineTool({
+        createTool({
           name: "lint_repo",
           description:
             "Lint the whole repository — runs ~2 seconds in the background. " +

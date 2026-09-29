@@ -10,7 +10,7 @@
  *    `CallToolResult` — the previously-INERT `wwwAuthenticateMeta` helper
  *    now reaches the wire.
  *  - Declaration-side: `mcpToolExtensions({ meta, annotations })` on a
- *    `defineTool` surfaces as `_meta` + `annotations` in the client's
+ *    `createTool` surfaces as `_meta` + `annotations` in the client's
  *    `tools/list`.
  *  - Regression: a tool carrying no extensions produces a
  *    `CallToolResult` with no `_meta` (byte-identical result-side).
@@ -20,7 +20,7 @@ import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
-import { defineTool, type ToolDefinition } from "@agentick/tool";
+import { createTool, type ToolDefinition } from "@agentick/tool";
 
 import {
   inMemoryServerTransport,
@@ -63,7 +63,7 @@ async function connect(transport: ReturnType<typeof inMemoryServerTransport>): P
 
 describe("3b-0b-B — result-side _meta (step-up auth) reaches the wire", () => {
   it("a tool returning wwwAuthenticateMeta surfaces _meta on the client CallToolResult", async () => {
-    const stepUp = defineTool({
+    const stepUp = createTool({
       name: "pay_invoice",
       description: "Pay an invoice (needs write scope).",
       handler: async () => ({
@@ -97,7 +97,7 @@ describe("3b-0b-B — result-side _meta (step-up auth) reaches the wire", () => 
   });
 
   it("REGRESSION: a tool carrying no extensions produces a result with no _meta", async () => {
-    const plain = defineTool({
+    const plain = createTool({
       name: "echo",
       description: "echo",
       handler: async (input) => [blocks.text(`echo: ${(input as { q: string }).q}`)],
@@ -119,7 +119,7 @@ describe("3b-0b-B — result-side _meta (step-up auth) reaches the wire", () => 
 
 describe("3b-0b-B — declaration-side _meta + annotations reach tools/list", () => {
   it("mcpToolExtensions surfaces _meta and advisory annotation hints", async () => {
-    const search = defineTool({
+    const search = createTool({
       name: "search_invoices",
       description: "Search invoices (read-only).",
       handler: async () => [blocks.text("ok")],
@@ -142,7 +142,7 @@ describe("3b-0b-B — declaration-side _meta + annotations reach tools/list", ()
   });
 
   it("REGRESSION: a plain tool has no annotations/_meta in tools/list", async () => {
-    const plain = defineTool({
+    const plain = createTool({
       name: "plain",
       description: "plain",
       handler: async () => [blocks.text("ok")],

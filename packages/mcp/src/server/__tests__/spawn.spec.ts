@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 
 import { inMemoryServerTransport, spawnStandaloneMcpServer } from "../index.js";
 import * as blocks from "@agentick/spec/blocks";
@@ -23,7 +23,7 @@ describe("spawnStandaloneMcpServer", () => {
       name: "spawn-test",
       transports: [transport],
       tools: [
-        defineTool({
+        createTool({
           name: "echo",
           description: "echo input",
           handler: async () => [blocks.text("echoed")],

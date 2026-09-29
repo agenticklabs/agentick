@@ -940,7 +940,7 @@ function resolveFromToolDefinitions(
         String(i),
       ]);
     }
-    // A CLIENT-HANDLED tool (handler-less `defineTool`) has no server
+    // A CLIENT-HANDLED tool (handler-less `createTool`) has no server
     // handler to project onto the MCP server — an MCP server the host
     // OWNS must resolve its own handlers. Reject explicitly.
     const handlerRef = t.declaration.handlerRef;

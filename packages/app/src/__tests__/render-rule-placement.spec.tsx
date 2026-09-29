@@ -17,7 +17,7 @@ import type {
 } from "@agentick/spec";
 import { timeline } from "@agentick/timeline";
 import { Timeline, useHistory } from "@agentick/timeline/react";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 
 import { createApp } from "../create-app.js";
 import { createApp as createReactApp } from "../react.js";
@@ -226,7 +226,7 @@ describe.each(["fn", "react"] as const)("the render rule at createApp (%s compil
   });
 
   it("narration is off by default and on with narrate: true", async () => {
-    const lookup = defineTool({
+    const lookup = createTool({
       name: "lookup",
       description: "Look something up",
       inputSchema: z.object({ q: z.string() }),

@@ -888,7 +888,7 @@ export class ToolExecutorHarness
       // handler exists; dispatch relays the call to the client (see the
       // client-tool branch after the confirmation gate). `handlerRef`
       // PRESENT but the resolver returns undefined stays a
-      // `ToolHandlerMissing` bug. `defineTool` synthesizes a handlerRef
+      // `ToolHandlerMissing` bug. `createTool` synthesizes a handlerRef
       // for server tools, so absence only arises for handler-less /
       // wire-registered declarations.
       const isClientHandled = reg.handlerRef === undefined;

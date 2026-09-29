@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 
 import { component, messages, section, system } from "@agentick/compiler";
-import { createTool, Message, Section, System } from "@agentick/compiler-react";
+import { createTool as createReactTool, Message, Section, System } from "@agentick/compiler-react";
 import { knobs } from "@agentick/knobs";
 import { Knobs, useKnob } from "@agentick/knobs/react";
 import { defaultProject } from "@agentick/model";
@@ -20,7 +20,7 @@ import * as blocks from "@agentick/spec/blocks";
 import { useSessionState } from "@agentick/state/react";
 import { timeline } from "@agentick/timeline";
 import { Timeline, useHistory } from "@agentick/timeline/react";
-import { defineTool, tool, type ToolSpec } from "@agentick/tool";
+import { createTool, tool, type ToolSpec } from "@agentick/tool";
 
 import { createApp } from "../create-app.js";
 import { createApp as createReactApp } from "../react.js";
@@ -233,8 +233,8 @@ const addTodoSpec: ToolSpec<{ title: string }> = {
     return "Added";
   },
 };
-const AddTodo = defineTool(addTodoSpec);
-const AddTodoComponent = createTool(addTodoSpec);
+const AddTodo = createTool(addTodoSpec);
+const AddTodoComponent = createReactTool(addTodoSpec);
 
 const titlesAdded = (records: readonly TimelineEntry[]) =>
   records
@@ -317,11 +317,11 @@ describe("OpenTodos, the spec's example in both forms", () => {
         </Section>
       );
     }
-    const AddTodoUnrecorded = defineTool({
+    const AddTodoUnrecorded = createTool({
       ...addTodoSpec,
       handler: async () => "Added",
     });
-    const AddTodoUnrecordedComponent = createTool({
+    const AddTodoUnrecordedComponent = createReactTool({
       ...addTodoSpec,
       handler: async () => "Added",
     });

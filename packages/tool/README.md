@@ -2,7 +2,7 @@
 
 Author a tool once, run it anywhere.
 
-`defineTool()` takes a name, a description, a schema, and a handler, and returns a tool definition — a wire-ready declaration plus the handler and validator that back it. The definition drops into an Agentick session, into an MCP server projection, or into any executor that speaks the same shapes. This package depends only on `@agentick/spec`: no compiler, no React, no runtime.
+`createTool()` takes a name, a description, a schema, and a handler, and returns a tool definition — a wire-ready declaration plus the handler and validator that back it. The definition drops into an Agentick session, into an MCP server projection, or into any executor that speaks the same shapes. This package depends only on `@agentick/spec`: no compiler, no React, no runtime.
 
 ## Install
 
@@ -15,10 +15,10 @@ Any [Standard Schema](https://standardschema.dev) library works — Zod, Valibot
 ## Quick start
 
 ```ts
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 import { z } from "zod";
 
-export const getWeather = defineTool({
+export const getWeather = createTool({
   name: "get_weather",
   description: "Look up the current weather for a city.",
   inputSchema: z.object({
@@ -38,7 +38,7 @@ export const getWeather = defineTool({
 
 ## The definition
 
-`defineTool` returns three things, one per job:
+`createTool` returns three things, one per job:
 
 ```ts
 const { declaration, handler, validator } = getWeather;
@@ -49,6 +49,8 @@ const { declaration, handler, validator } = getWeather;
 | `declaration` | The model-facing and wire-facing description: name, schemas, exposure, annotations, and `handlerRef` (the id binding the two) |
 | `handler`     | The function to invoke at dispatch, typed from the schema — call it directly in a test                                        |
 | `validator`   | Runs against dispatched input **before** the handler sees it                                                                  |
+
+The value is also its own mount in a function root: `getWeather(options)` is `tool(getWeather, options)`, so in agentick JSX a capitalized binding mounts as a component (`<Weather />`). In React, mount it with `<Tool definition={getWeather} />`, or author with compiler-react's `createTool` instead.
 
 `createApp({ tools })` and the MCP server take the definition as-is. If you're writing the low-level wiring, the declaration goes to the registry and `declaration.handlerRef` + `handler` + `validator` go to the handler resolver — see [@agentick/tool-executor](../tool-executor).
 
@@ -69,7 +71,7 @@ const release = mount.attach(session.bridges.tools); // registers once; later up
 release(); // on unmount — removes this mount's ref and nothing else
 ```
 
-`update` returns the declaration this mount contributes, with `description`, `exposure`, `requiresConfirmation`, `confirmationMessage` and `narrate` overridable per mount; `name` is identity and is not. A client-handled tool (no handler) gets no ref, and `attach` is a no-op. The React `createTool` in [@agentick/compiler-react](../compiler-react) is `defineTool` + `mountTool` + one effect.
+`update` returns the declaration this mount contributes, with `description`, `exposure`, `requiresConfirmation`, `confirmationMessage` and `narrate` overridable per mount; `name` is identity and is not. A client-handled tool (no handler) gets no ref, and `attach` is a no-op. The React `createTool` in [@agentick/compiler-react](../compiler-react) is this package's `createTool` + `mountTool` + one effect.
 
 ## In a function root — `tool`
 
@@ -92,7 +94,7 @@ Bring any Standard Schema validator:
 ```ts
 import { jsonSchema } from "@agentick/spec";
 
-export const search = defineTool({
+export const search = createTool({
   name: "search",
   description: "Search the docs.",
   inputSchema: jsonSchema<{ query: string }>({
@@ -107,7 +109,7 @@ export const search = defineTool({
 Omit `inputSchema` entirely and the tool accepts anything — the definition carries a pass-through validator and the handler's input is `unknown`:
 
 ```ts
-export const anything = defineTool({
+export const anything = createTool({
   name: "anything",
   description: "Takes whatever the model sends.",
   handler: async (input) => JSON.stringify(input),
@@ -146,7 +148,7 @@ Handlers may also return a `Promise`, an `Effect`, or a `TaskHandle` for long-ru
 Declare an `outputSchema` and the executor validates `structuredContent` against it before the dispatch resolves — the same Standard Schema acceptance as `inputSchema`, and the same typed failure on a mismatch.
 
 ```ts
-export const forecast = defineTool({
+export const forecast = createTool({
   name: "forecast",
   description: "Three-day forecast.",
   inputSchema: z.object({ city: z.string() }),
@@ -167,7 +169,7 @@ A typed output shape is what lets a model chain one tool's result into another's
 They are different things and the framework keeps them different:
 
 ```ts
-export const readFile = defineTool({
+export const readFile = createTool({
   name: "read_file",
   description: "Read a UTF-8 file.",
   inputSchema: z.object({ path: z.string() }),
@@ -194,7 +196,7 @@ export const readFile = defineTool({
 Every handler's second argument carries a `ctx` that is the same object in-process and on an MCP server. **The same handler runs unchanged whether an Agentick session dispatched it or an MCP client called it over the wire.**
 
 ```ts
-export const deploy = defineTool({
+export const deploy = createTool({
   name: "deploy",
   description: "Deploy the current branch.",
   inputSchema: z.object({ env: z.enum(["staging", "prod"]) }),
@@ -250,7 +252,7 @@ Override any field, including the transport discriminator; the MCP-side result i
 Omit the handler and you've declared a tool the **client** executes. The declaration carries no `handlerRef`, so the executor relays the call to the client instead of looking for a server implementation.
 
 ```ts
-export const openFile = defineTool({
+export const openFile = createTool({
   name: "open_file",
   description: "Open a file in the user's editor.",
   inputSchema: z.object({ path: z.string() }),
@@ -266,7 +268,7 @@ export const openFile = defineTool({
 The fields below are all _seams_: pass a static value, or a function of the validated input and the dispatch context (sync or async) evaluated at the moment it's needed.
 
 ```ts
-export const deleteFile = defineTool({
+export const deleteFile = createTool({
   name: "delete_file",
   description: "Delete a file from the workspace.",
   inputSchema: z.object({ path: z.string() }),
@@ -290,7 +292,7 @@ export const deleteFile = defineTool({
 `exposure` says where a tool is reachable from. It defaults to `["model"]`.
 
 ```ts
-export const compactHistory = defineTool({
+export const compactHistory = createTool({
   name: "compact_history",
   description: "Summarize and drop old turns.",
   exposure: ["dispatch"], // host-callable, invisible to the model
@@ -313,7 +315,7 @@ A large toolbox is unreadable as a flat list — for the model and for the perso
 **`group`** is a path: `["api", "jobs"]`. The tree is nothing but the set of paths. No registry holds a group, dispatch never consults one, and a client derives its tree view by grouping the flat tool list on this field.
 
 ```ts
-export const listJobs = defineTool({
+export const listJobs = createTool({
   name: "list_jobs",
   description: "List jobs, optionally filtered by status.",
   summary: "Lists jobs.",
@@ -445,7 +447,7 @@ composeTransforms(prefix("api_"), rename({ a: "b" })); // "a" → "api_a" (renam
 
 | Export                               | Purpose                                                              |
 | ------------------------------------ | -------------------------------------------------------------------- |
-| `defineTool(spec)`                   | The factory. Returns a `ToolDefinition`                              |
+| `createTool(spec)`                   | The factory. Returns an `AgentToolComponent`                         |
 | `isToolDefinition(value)`            | Structural guard separating a definition from a raw declaration      |
 | `mountTool()`                        | Per-mount binding: own `handlerRef`, own `use`, register-once        |
 | `tool(definition, options?)`         | Mount a tool in a function root; `use` plus `ToolOverrides`          |
@@ -455,7 +457,8 @@ composeTransforms(prefix("api_"), rename({ a: "b" })); // "a" → "api_a" (renam
 | `createToolCatalog(initial?)`        | Mutable catalog with change notifications                            |
 | `staticToolCatalog(decls)`           | Read-only catalog over a fixed array                                 |
 | `isToolCatalog(x)`                   | Duck-typed guard (`list` + `subscribeAll`)                           |
-| `ToolSpec` / `ToolDefinition`        | Factory input and returned definition types                          |
+| `ToolSpec` / `ToolDefinition`        | Factory input and the definition shape                               |
+| `AgentToolComponent`                 | A `ToolDefinition` that is also its agentick-JSX component           |
 | `ToolOverrides` / `ToolMount`        | Per-mount overrides and the mount handle                             |
 | `fakeToolHandlerCtx` (`/testing`)    | Complete `ToolHandlerCtx` double for direct handler calls            |
 | `ToolGroupSpec` / `ToolGroupMember`  | `createToolGroup` input, and what may sit in its `tools`             |
@@ -465,7 +468,7 @@ Additional `ToolSpec` fields not covered above: `narrate` (this tool's model nar
 
 ## Patterns
 
-**JSX agents.** With the React compiler, author with `createTool` from [@agentick/compiler-react](../compiler-react) — same spec plus a `use()` hook for tree-positional context, returning a value that is both a component (`<Weather />`) and a `ToolDefinition`. It is `defineTool` + `mountTool`; this package is what you reach for when there's no compiler in the picture.
+**JSX agents.** With the React compiler, author with `createTool` from [@agentick/compiler-react](../compiler-react) — same spec plus a `use()` hook for tree-positional context, returning a value that is both a component (`<Weather />`) and a `ToolDefinition`. It is this package's `createTool` + `mountTool`; this package is what you reach for when there's no compiler in the picture.
 
 **Serving tools over MCP.** [@agentick/mcp](../mcp) accepts `ToolDefinition[]` directly and does the split for you — declarations to `tools/list`, handlers to `tools/call`. Pair with transforms for per-connection views.
 
@@ -481,7 +484,7 @@ Additional `ToolSpec` fields not covered above: `narrate` (this tool's model nar
 
 ## Verified by
 
-- `src/__tests__/define-tool.spec.ts` — definition shape, typed direct calls, default exposure, `handlerRef` override, annotation/metadata forwarding, confirmation seams and aliases, client-handled tools, permissive-vs-Standard-Schema validation, handler invocation contract.
+- `src/__tests__/create-tool.spec.ts` — definition shape, typed direct calls, default exposure, `handlerRef` override, annotation/metadata forwarding, confirmation seams and aliases, client-handled tools, permissive-vs-Standard-Schema validation, handler invocation contract.
 - [@agentick/app](../app) `src/__tests__/tool-node.spec.tsx` — `tool(Weather)` and `<Weather />` send the same model input and the handler dispatches; two sessions dispatch with their own `use`; the handler reads the latest render's `use`; the handler registers only while the root returns the tool and releases on close.
 - `src/__tests__/mount-tool.spec.ts` — distinct refs and independent `use` per mount, register-once with in-place swap, client-handled mounts, unsubscribe scoping, and per-mount overrides.
 - `src/__tests__/tool-group.spec.ts` — `summary`/`group` on the declaration (both handler shapes, and absent when unset), and `createToolGroup` flattening: parent-first path prefixing across nesting levels, pre-existing paths, mixed definition/declaration members, source declarations left unmutated.

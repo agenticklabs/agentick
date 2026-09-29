@@ -64,7 +64,7 @@ import type {
 } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { defineTool, createToolCatalog, type MutableToolCatalog } from "@agentick/tool";
+import { createTool, createToolCatalog, type MutableToolCatalog } from "@agentick/tool";
 import { ELICITATION_CHANNEL_FQN } from "@agentick/elicitation";
 
 import { McpClientHarness, NoneAuth, selectCodec, type McpSpecEra } from "../client/index.js";
@@ -620,7 +620,7 @@ function loopbackSections(factories: McpConformanceFactories, era: McpSpecEra): 
 // ============================================================================
 
 /** A short-running Pattern B tool for the tasks section. */
-const lintRepoTool = defineTool({
+const lintRepoTool = createTool({
   name: "lint_repo",
   description: "Lint the repo as a background task.",
   inputSchema: emptySchema,

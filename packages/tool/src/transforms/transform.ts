@@ -23,7 +23,7 @@
  *
  * Transforms are NOT a place to enforce semantic annotations like
  * `readOnlyHint` / `destructiveHint`. Those are SEMANTIC properties
- * set at `defineTool` time — flowing them through projection unchanged
+ * set at `createTool` time — flowing them through projection unchanged
  * is intentional. Lying about destructiveness per-connection is a
  * safety footgun.
  */

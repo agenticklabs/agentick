@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ToolBridge, ToolHandler, Validator } from "@agentick/spec";
 import { fakeToolHandlerCtx } from "../testing/index.js";
 
-import { defineTool } from "../define-tool.js";
+import { createTool } from "../create-tool.js";
 import { mountTool } from "../mount-tool.js";
 
 function spyBridge() {
@@ -17,7 +17,7 @@ function spyBridge() {
   return { bridge, entries };
 }
 
-const echoTag = defineTool<unknown, { tag: string }>({
+const echoTag = createTool<unknown, { tag: string }>({
   name: "echo_tag",
   description: "Echo the mount's tag.",
   handler: (_input, { use }) => use.tag,
@@ -42,7 +42,7 @@ describe("mountTool", () => {
   it("update() after attach swaps handler, validator and use without re-registering", async () => {
     const { bridge, entries } = spyBridge();
     const mount = mountTool();
-    const first = defineTool({
+    const first = createTool({
       name: "t",
       description: "first",
       inputSchema: z.object({ n: z.number() }),
@@ -50,7 +50,7 @@ describe("mountTool", () => {
     });
     const ref = mount.update({ tool: first, use: {} }).handlerRef!;
     mount.attach(bridge);
-    const second = defineTool({
+    const second = createTool({
       name: "t",
       description: "second",
       inputSchema: z.object({ s: z.string() }),
@@ -70,7 +70,7 @@ describe("mountTool", () => {
   it("a client-handled tool yields no handlerRef and attach registers nothing", () => {
     const { bridge } = spyBridge();
     const mount = mountTool();
-    const client = defineTool({ name: "client_side", description: "Runs on the client." });
+    const client = createTool({ name: "client_side", description: "Runs on the client." });
     expect(mount.update({ tool: client, use: {} }).handlerRef).toBeUndefined();
     mount.attach(bridge)();
     expect(bridge.register).not.toHaveBeenCalled();
@@ -92,7 +92,7 @@ describe("mountTool", () => {
 describe("applyToolOverrides (through mountTool.update)", () => {
   it("description/exposure replace; confirmation and narrate merge into annotations; name is untouched", () => {
     const message = () => "Sure?";
-    const tool = defineTool({
+    const tool = createTool({
       name: "risky",
       description: "default",
       annotations: { timeout: 5 },

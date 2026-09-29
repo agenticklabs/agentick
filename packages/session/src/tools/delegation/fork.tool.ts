@@ -5,11 +5,11 @@
  */
 
 import { jsonSchema } from "@agentick/spec";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 
 export const FORK = "fork";
 
-export const forkTool = defineTool({
+export const forkTool = createTool({
   name: FORK,
   summary: "Delegate a task to a sub-agent that starts with this conversation's context.",
   description: [

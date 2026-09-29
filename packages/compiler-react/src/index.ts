@@ -90,7 +90,7 @@ export type {
   InterceptorOutput,
 } from "./react/hooks/index.js";
 
-// createTool / <Tool>: React wrappers over @agentick/tool's defineTool + mountTool
+// createTool / <Tool>: React wrappers over @agentick/tool's createTool + mountTool
 export { createTool, Tool } from "./react/create-tool.js";
 export type { ReactToolSpec, ToolComponent } from "./react/create-tool.js";
 export type { DefinedToolProps, InlineToolProps, ToolProps } from "@agentick/tool";

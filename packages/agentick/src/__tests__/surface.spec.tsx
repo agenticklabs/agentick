@@ -4,17 +4,31 @@ import type { Elicit } from "@agentick/spec";
 import {
   createApp,
   defineTimeline,
-  defineTool,
+  createTool,
   system,
   tool,
   type AgentFn,
+  type AgentToolComponent,
   type AppHarness,
   type Delegation,
 } from "agentick";
-import { createApp as createReactApp, createTool, System, Tool } from "agentick/react";
+import {
+  createApp as createReactApp,
+  createTool as createReactTool,
+  System,
+  Tool,
+  type ToolComponent,
+} from "agentick/react";
 import { scriptedAdapter } from "agentick/testing";
 
-const Echo = defineTool({
+const Echo = createTool({
+  name: "echo",
+  description: "echo",
+  exposure: ["model", "dispatch"],
+  handler: async () => [{ type: "text", text: "echoed" }],
+});
+
+const ReactEcho = createReactTool({
   name: "echo",
   description: "echo",
   exposure: ["model", "dispatch"],
@@ -52,7 +66,7 @@ describe("agentick surface", () => {
   });
 
   it("exposes ctx.delegation and ctx.elicit to tool handlers", () => {
-    createTool({
+    createReactTool({
       name: "t",
       description: "t",
       handler: async (_input, { ctx }) => {
@@ -61,6 +75,40 @@ describe("agentick surface", () => {
         return [];
       },
     });
+  });
+
+  it("types createTool by the entry it is imported from", () => {
+    expectTypeOf(Echo).toEqualTypeOf<AgentToolComponent>();
+    expectTypeOf(ReactEcho).toEqualTypeOf<ToolComponent>();
+    expectTypeOf(Echo).returns.not.toEqualTypeOf<ReactElement>();
+    expectTypeOf(ReactEcho).returns.toEqualTypeOf<ReactElement>();
+  });
+
+  it("mounts the React form as a component and the core form only through <Tool definition>", () => {
+    const reactForm = () => <ReactEcho description="per mount" />;
+    // @ts-expect-error — the core form renders agent nodes, not a React element
+    const coreAsComponent = () => <Echo />;
+    const coreViaTool = () => <Tool definition={Echo} />;
+    expectTypeOf(reactForm).toBeFunction();
+    expectTypeOf(coreAsComponent).toBeFunction();
+    expectTypeOf(coreViaTool).toBeFunction();
+  });
+
+  it("mounts the React form as <ReactEcho />", async () => {
+    const app = await createReactApp(
+      <>
+        <System>x</System>
+        <ReactEcho />
+      </>,
+      { model: scriptedAdapter("ok") },
+    );
+    const session = await app.createSession();
+    await (
+      await session.send({ messages: [{ role: "user", content: "Hi" }] })
+    ).result;
+    const content = await session.tools.dispatch("echo", {});
+    expect(content[0]).toMatchObject({ type: "text", text: "echoed" });
+    await app.closeApp();
   });
 
   it("mounts one core tool definition in both forms", async () => {

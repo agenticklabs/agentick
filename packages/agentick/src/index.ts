@@ -32,7 +32,14 @@ export {
 export { timeline, Timeline, defineTimeline, compactEntries } from "@agentick/timeline";
 export { knobs, Knobs } from "@agentick/knobs";
 export { resources, Resources } from "@agentick/resources";
-export { tool, Tool, defineTool, createToolGroup, type ToolDefinition } from "@agentick/tool";
+export {
+  tool,
+  Tool,
+  createTool,
+  createToolGroup,
+  type AgentToolComponent,
+  type ToolDefinition,
+} from "@agentick/tool";
 export { gate, stopOnTools } from "@agentick/gates";
 
 export { delegationTools, delegationHandlers, type Delegation } from "@agentick/session";

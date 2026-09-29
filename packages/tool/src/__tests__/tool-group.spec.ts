@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ToolDeclaration } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
 
-import { defineTool } from "../define-tool.js";
+import { createTool } from "../create-tool.js";
 import { createToolGroup } from "../tool-group.js";
 
 const declaration = (name: string, group?: readonly string[]): ToolDeclaration => ({
@@ -54,7 +54,7 @@ describe("createToolGroup", () => {
   });
 
   it("accepts a ToolDefinition bundle and a bare declaration side by side", () => {
-    const created = defineTool({
+    const created = createTool({
       name: "run_job",
       description: "Run a job",
       handler: async () => "ok",
@@ -72,9 +72,9 @@ describe("createToolGroup", () => {
   });
 });
 
-describe("defineTool — summary + group", () => {
+describe("createTool — summary + group", () => {
   it("lands both on the declaration", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "list_jobs",
       description: "List jobs",
       summary: "Lists the open jobs.",
@@ -86,7 +86,7 @@ describe("defineTool — summary + group", () => {
   });
 
   it("lands both on a client-handled declaration", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "open_file",
       description: "Open a file",
       summary: "Opens a file in the editor.",
@@ -97,7 +97,7 @@ describe("defineTool — summary + group", () => {
   });
 
   it("omits both keys when unset", () => {
-    const t = defineTool({ name: "x", description: "y", handler: async () => "ok" });
+    const t = createTool({ name: "x", description: "y", handler: async () => "ok" });
     expect(t.declaration).not.toHaveProperty("summary");
     expect(t.declaration).not.toHaveProperty("group");
   });

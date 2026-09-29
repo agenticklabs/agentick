@@ -434,7 +434,7 @@ interface HandlerState {
 A store:
 
 ```ts
-import { component, createApp, defineTool, section, system, timeline, tool } from "agentick";
+import { component, createApp, createTool, section, system, timeline, tool } from "agentick";
 import { z } from "zod";
 
 interface Todo {
@@ -442,7 +442,7 @@ interface Todo {
   readonly done: boolean;
 }
 
-const AddTodo = defineTool({
+const AddTodo = createTool({
   name: "add_todo",
   description: "Add a todo",
   inputSchema: z.object({
@@ -601,7 +601,7 @@ interface McpServersOptions {
 | `timeline`  | `src/placement.ts`: `placeTimeline(snapshot, options)` → `{ kept, evicted, budget, seqs }`; `src/token-budget.ts` moved from `src/react/`                  | `src/timeline-node.ts`                | `src/react/timeline.tsx` calls `placeTimeline` in `useMemo`; `src/react/use-history.ts` (new)                               |
 | `resources` | `src/catalog.ts`: `resourcesCatalog(snapshot)` → `{ catalog, resources }` (moved `resourcesCatalogText`, `gloss`, `groupByPrefix`, `formatCatalogLine`)    | `src/resources-node.ts`               | `src/react/resources.tsx` (moved from compiler-react)                                                                       |
 | `mcp`       | `src/integration/server-summary.ts`: `mcpServersText(infos)`, `mcpServerLine(info)` (moved)                                                                | `src/integration/mcp-servers-node.ts` | `src/react/mcp-servers.tsx`: `<McpServers>`, `<McpServerLine>` (moved)                                                      |
-| `knobs`     | `src/section.ts`: `buildGroups`, `formatKnobsForModel`, `knobSetTool` as a `defineTool` whose handler takes `use.knobs` (moved from `src/react/knobs.tsx`) | `src/knobs-node.ts`                   | `src/react/knobs.tsx` keeps `Knobs.Provider`/`Controls`; every section it renders sits in `<Project projectionKey="knobs">` |
+| `knobs`     | `src/section.ts`: `buildGroups`, `formatKnobsForModel`, `knobSetTool` as a `createTool` whose handler takes `use.knobs` (moved from `src/react/knobs.tsx`) | `src/knobs-node.ts`                   | `src/react/knobs.tsx` keeps `Knobs.Provider`/`Controls`; every section it renders sits in `<Project projectionKey="knobs">` |
 
 `ctx` members contributed through `AgentContextContributor`:
 
@@ -672,7 +672,7 @@ The React compiler's `createMount` throws `UnsupportedRoot` for a non-element ro
 
 | Entry                  | Exports                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agentick`             | `createApp`, `run`, `createGateway`, `AppHarness`, `functionCompiler`; `component`, `system`, `user`, `assistant`, `grounding`, `messages`, `section`, `tool`, `timeline`, `resources`, `knobs`; `defineTool`, `defineTimeline`, `compactEntries`, `gate`, `stopOnTools`, `createToolGroup`, `delegationTools`, `delegationHandlers`, `generate`, `generateObject`, `withRetry`, `withFallback`; types incl. `AgentFn`, `AgentContext`, `AgentNodes` |
+| `agentick`             | `createApp`, `run`, `createGateway`, `AppHarness`, `functionCompiler`; `component`, `system`, `user`, `assistant`, `grounding`, `messages`, `section`, `tool`, `timeline`, `resources`, `knobs`; `createTool`, `defineTimeline`, `compactEntries`, `gate`, `stopOnTools`, `createToolGroup`, `delegationTools`, `delegationHandlers`, `generate`, `generateObject`, `withRetry`, `withFallback`; types incl. `AgentFn`, `AgentContext`, `AgentNodes` |
 | `agentick/react` (new) | React `createApp`, `run`, `createGateway`; `reactCompiler`; every component and hook `src/index.ts` exports today from `compiler-react`, plus `useAgentContext`; `createTool`, `Tool`; `Timeline`, `Compaction`, `useHistory`; `Knobs`, `useKnob`; `useSessionState`; `useGate`; `Resources`                                                                                                                                                         |
 | `agentick/server`      | transports and auth helpers only; `createGateway` moves to the two entries above (Q4)                                                                                                                                                                                                                                                                                                                                                                |
 

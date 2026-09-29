@@ -436,7 +436,7 @@ export interface ToolRegistration {
    *
    * ABSENT (`undefined`) marks a CLIENT-HANDLED tool: no server handler
    * exists and the tool executor relays dispatch to the client instead
-   * of invoking locally (a handler-less `defineTool`, or a wire-
+   * of invoking locally (a handler-less `createTool`, or a wire-
    * registered declaration). PRESENT-but-unresolvable stays a
    * `ToolHandlerMissing` bug. `toRegistration` fills the `declaration.id`
    * fallback, so registrations built through it are always

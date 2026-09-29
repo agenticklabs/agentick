@@ -29,7 +29,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/
 import { waitFor } from "@agentick/utils/testing";
 import type { ContentBlock } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { defineTool, type NoDeps, type ToolDefinition } from "@agentick/tool";
+import { createTool, type NoDeps, type ToolDefinition } from "@agentick/tool";
 import { z } from "zod";
 
 import { inMemoryServerTransport, McpServerHarness } from "../index.js";
@@ -69,7 +69,7 @@ async function makeClient(
 
 // A canonical Pattern B tool — kicks off a short-running task that
 // completes with a single text block.
-const LintRepo = defineTool({
+const LintRepo = createTool({
   name: "lint_repo",
   description: "Lint the repo as a background task.",
   inputSchema: z.object({ strict: z.boolean().optional() }),
@@ -106,7 +106,7 @@ describe("MCP server tasks projection — Pattern B over the wire", () => {
   });
 
   it("does NOT advertise tasks capability with no Pattern B tools", async () => {
-    const Inline = defineTool({
+    const Inline = createTool({
       name: "echo",
       description: "Echo input",
       inputSchema: z.object({ text: z.string() }),
@@ -254,7 +254,7 @@ describe("MCP server tasks projection — Pattern B over the wire", () => {
     const gate = new Promise<void>((resolve) => {
       releaseGate = resolve;
     });
-    const AwaitsInput = defineTool({
+    const AwaitsInput = createTool({
       name: "awaits_input",
       description: "Pauses awaiting external input, then completes.",
       inputSchema: z.object({}),

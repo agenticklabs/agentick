@@ -174,8 +174,7 @@ The framework provides **building blocks**, not opinions.
 | Primitive (React / function)                                   | Purpose                                                                             |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `<Timeline>` / `timeline({ render })`                          | Places the conversation (filter, window, token budget, compaction)                  |
-| `createTool` → `<Weather />`, `<Tool>` / `tool()`              | Function the model can call; mounted where it applies                               |
-| `defineTool`                                                   | Core tool definition; `<Tool definition={…} />`, `tool()`, `createApp({ tools })`   |
+| `createTool` → `<Weather />`, `<Tool>` / `tool()`              | Function the model can call; the import decides the form (below)                    |
 | `<Section>` / `section()`                                      | Content rendered to model context                                                   |
 | `<Message>` / `messages()`                                     | Literal messages                                                                    |
 | `<Model>` / `model()`                                          | Model and generation settings from the tree, reactive per step                      |
@@ -243,6 +242,12 @@ An adapter is accepted everywhere a model is set: `createApp({ model })`,
 The resolved model is the only model anything sees for that step.
 
 **See `packages/compiler-react/README.md` for the complete JSX reference.**
+
+`createTool` has one name and two forms. From `agentick` (`@agentick/tool`) it is the
+core definition: `tool(Weather)` in a function root, `<Weather />` in agentick JSX,
+`<Tool definition={Weather} />` in React, `createApp({ tools })`, MCP servers. From
+`agentick/react` (`@agentick/compiler-react`) it adds `use()` and mounts as `<Weather />`
+in React. The browser-side factory is `createClientTool`.
 
 Patterns (todos, artifacts, memory) are **state parallel to the timeline**, built from primitives.
 

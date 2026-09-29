@@ -616,7 +616,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
   readonly toolExecutor?: ToolExecutorDefaults | ToolExecutorFactory;
 
   /**
-   * App-level tools (layered config): declarations, or `defineTool` /
+   * App-level tools (layered config): declarations, or `createTool` /
    * `createTool` values (their handler registers on the app resolver;
    * a tool with `use` needs a mount, so it is not accepted). Each is
    * bound at app scope and merged into every session's tool registry

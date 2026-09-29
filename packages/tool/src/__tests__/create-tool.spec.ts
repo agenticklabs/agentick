@@ -1,5 +1,5 @@
 /**
- * Smoke tests for `defineTool` — verifies the bundle shape and that
+ * Smoke tests for `createTool` — verifies the bundle shape and that
  * it registers cleanly with the tool-executor harness (testing the
  * peer-dependency arrangement end-to-end).
  */
@@ -8,12 +8,12 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
 import { fakeToolHandlerCtx } from "../testing/index.js";
 
-import { defineTool, isToolDefinition } from "../define-tool.js";
+import { createTool, isToolDefinition } from "../create-tool.js";
 import * as blocks from "@agentick/spec/blocks";
 
-describe("defineTool — bundle shape", () => {
+describe("createTool — bundle shape", () => {
   it("produces { declaration, handler, validator }", () => {
-    const tool = defineTool({
+    const tool = createTool({
       name: "calculator",
       description: "Evaluate arithmetic",
       handler: async () => [blocks.text("ok")],
@@ -26,7 +26,7 @@ describe("defineTool — bundle shape", () => {
   });
 
   it("defaults exposure to ['model']", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "x",
       description: "y",
       handler: async () => [],
@@ -35,7 +35,7 @@ describe("defineTool — bundle shape", () => {
   });
 
   it("respects caller-supplied handlerRef override", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "x",
       description: "y",
       handlerRef: "my.custom.ref",
@@ -45,7 +45,7 @@ describe("defineTool — bundle shape", () => {
   });
 
   it("forwards annotations + metadata to the declaration", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "x",
       description: "y",
       annotations: { requiresConfirmation: true, timeout: 30_000 },
@@ -57,11 +57,11 @@ describe("defineTool — bundle shape", () => {
     expect(t.declaration.metadata?.custom).toBe("tag");
   });
 
-  it("threads confirmation seams + aliases (typed on defineTool, on the declaration)", () => {
+  it("threads confirmation seams + aliases (typed on createTool, on the declaration)", () => {
     type Del = { path: string };
     const preview = async (i: Del) => ({ path: i.path });
     const message = (i: Del) => `Delete ${i.path}?`;
-    const t = defineTool<Del>({
+    const t = createTool<Del>({
       name: "delete_file",
       description: "risky",
       inputSchema: z.object({ path: z.string() }),
@@ -80,7 +80,7 @@ describe("defineTool — bundle shape", () => {
 
   it("callable defaultResult on a client-handled tool lands on annotations", () => {
     const fn = () => [blocks.text("ack")];
-    const t = defineTool({
+    const t = createTool({
       name: "client_default",
       description: "client",
       defaultResult: fn,
@@ -90,9 +90,9 @@ describe("defineTool — bundle shape", () => {
   });
 });
 
-describe("defineTool — Standard Schema runtime validation", () => {
+describe("createTool — Standard Schema runtime validation", () => {
   it("permissiveValidator when no input schema is supplied", async () => {
-    const t = defineTool({
+    const t = createTool({
       name: "permissive",
       description: "no validation",
       handler: async () => [],
@@ -103,7 +103,7 @@ describe("defineTool — Standard Schema runtime validation", () => {
 
   it("Zod schema validates and narrows the handler input type", async () => {
     type Calc = { a: number; b: number };
-    const t = defineTool<Calc>({
+    const t = createTool<Calc>({
       name: "add",
       description: "sum two numbers",
       inputSchema: z.object({ a: z.number(), b: z.number() }),
@@ -116,11 +116,11 @@ describe("defineTool — Standard Schema runtime validation", () => {
   });
 });
 
-describe("defineTool — handler invocation contract", () => {
+describe("createTool — handler invocation contract", () => {
   it("handler receives validated input + ctx bundle", async () => {
     let receivedInput: unknown;
     let receivedCtx: unknown;
-    const t = defineTool({
+    const t = createTool({
       name: "echo",
       description: "echo input",
       handler: async (input, { ctx }) => {
@@ -136,9 +136,9 @@ describe("defineTool — handler invocation contract", () => {
   });
 });
 
-describe("defineTool — client-handled (no handler)", () => {
+describe("createTool — client-handled (no handler)", () => {
   it("produces a declaration with handlerRef undefined + no handler/validator", () => {
-    const t = defineTool({
+    const t = createTool({
       name: "client_tool",
       description: "handled by the client",
       annotations: { requiresResponse: true },
@@ -154,9 +154,9 @@ describe("defineTool — client-handled (no handler)", () => {
   });
 });
 
-describe("defineTool — typing", () => {
+describe("createTool — typing", () => {
   it("handler is callable with typed input; a wrong input is a compile error", async () => {
-    const t = defineTool({
+    const t = createTool({
       name: "add",
       description: "sum",
       inputSchema: z.object({ a: z.number(), b: z.number() }),

@@ -729,13 +729,13 @@ Every session the app creates gets it, spawned and forked children included. Whe
 
 ## Patterns
 
-**Tools at app scope.** `createApp({ tools })` reaches every session; `createSession({ tools })` overrides per session, and the narrower scope wins. Build them with `defineTool` from [@agentick/tool](../tool); a `createTool` value from compiler-react works too, provided it declares no `use` (that needs a mount).
+**Tools at app scope.** `createApp({ tools })` reaches every session; `createSession({ tools })` overrides per session, and the narrower scope wins. Build them with `createTool` from [@agentick/tool](../tool); the React form from compiler-react works too, provided it declares no `use` (that needs a mount).
 
 ```tsx
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 import { z } from "zod";
 
-const calculator = defineTool({
+const calculator = createTool({
   name: "calculator",
   description: "Add two numbers",
   inputSchema: z.object({ a: z.number(), b: z.number() }),

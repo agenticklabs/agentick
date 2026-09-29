@@ -64,6 +64,7 @@ export {
   type ModelProps,
   type GenerationSettings,
   type ToolProps,
+  type ToolComponent,
 } from "@agentick/compiler-react";
 
 export {

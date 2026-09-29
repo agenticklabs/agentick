@@ -373,7 +373,7 @@ export function projectTools(
  *
  * The wire `title` resolves `metadata.title ?? annotations.title`:
  * `metadata.title` is the per-connection OVERRIDE a `setTitle` transform
- * writes, and `annotations.title` is where `defineTool({ title })` lands.
+ * writes, and `annotations.title` is where `createTool({ title })` lands.
  * The MCP `annotations` block on the wire still carries hints ONLY — the
  * title is a top-level field, one source of truth for the value.
  *
@@ -392,7 +392,7 @@ export function toWireTool(decl: ToolDeclaration): McpWireTool {
     wire.outputSchema = toJsonSchema(decl.outputSchema) as McpWireTool["outputSchema"];
   }
   // `metadata.title` is the OVERRIDE (a per-connection `setTitle` transform
-  // writes there); `annotations.title` is what `defineTool({ title })` sets.
+  // writes there); `annotations.title` is what `createTool({ title })` sets.
   // Reading only the former made an authored title vanish from the wire —
   // the tool showed up under its snake_case name with no way to tell why.
   const title = readMetadataTitle(meta) ?? decl.annotations?.title;
@@ -405,7 +405,7 @@ export function toWireTool(decl: ToolDeclaration): McpWireTool {
   }
   // 3b-0b-B — MCP declaration extensions carried under `metadata.mcp`.
   // TODO(hints): the four hints are typed on `ToolAnnotations` now, so
-  // `defineTool({ annotations: { readOnlyHint } })` should project here too —
+  // `createTool({ annotations: { readOnlyHint } })` should project here too —
   // `metadata.mcp.annotations` overriding, as `title` already does above.
   const mcpExt = readMcpToolExtensions(meta);
   // The declaration's own `group` / `summary` ride `_meta` under agentick

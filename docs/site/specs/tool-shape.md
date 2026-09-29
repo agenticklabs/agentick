@@ -103,12 +103,12 @@ Findings from reading the code. Line numbers are at `db029c01c`.
 > const ShellUS = shellFor("shell_us");
 > ```
 >
-> **Without JSX.** The core form is `defineTool` from `@agentick/tool`. It takes the same fields except `use`, returns `{ declaration, handler, validator }`, and goes straight into `createApp({ tools: [...] })` or an MCP server. `createTool`'s value is also accepted there, provided it declares no `use`.
+> **Without JSX.** The core form is `createTool` from `@agentick/tool` (re-exported by `agentick`). It takes the same fields except `use`, returns `{ declaration, handler, validator }`, and goes straight into `createApp({ tools: [...] })` or an MCP server. The React form's value is also accepted there, provided it declares no `use`.
 >
 > **Another compiler.** The per-mount binding is a framework primitive (`mountTool` in `@agentick/tool`), so a compiler without React gets the same behaviour. The sketch below is a plain-function compiler (ADR 44 shape; it doesn't exist yet):
 >
 > ```ts
-> const Weather = defineTool({
+> const Weather = createTool({
 >   name: "get_weather",
 >   description: "…",
 >   inputSchema,
@@ -194,7 +194,7 @@ export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDep
   readonly validator?: Validator;
 }
 
-export function defineTool<TInput, TDeps extends ToolDeps = NoDeps>(
+export function createTool<TInput, TDeps extends ToolDeps = NoDeps>(
   spec: ToolSpec<TInput, TDeps>,
 ): ToolDefinition<TInput, TDeps>;
 export function isToolDefinition(value: unknown): value is ToolDefinition; // accepts functions (the React value)
@@ -240,20 +240,20 @@ function useMountedTool(tool, use, overrides?) {
 
 export function createTool(spec) {
   const { use, ...core } = spec;
-  const definition = defineTool(core);
+  const definition = createCoreTool(core);
   const Component = (props) => useMountedTool(definition, use?.() ?? NO_DEPS, props);
   Component.displayName = `Tool(${spec.name})`;
   return Object.assign(Component, definition);
 }
 
 export function Tool(props) {
-  return useMountedTool(defineTool(props), NO_DEPS);
+  return useMountedTool(createCoreTool(props), NO_DEPS);
 }
 ```
 
 - React owns only three things: calling `use()` during render, `useState` for mount identity, and the attach effect. The per-mount binding, overrides, handler ref, teardown and duplicate detection are all in the framework.
 - `mount.update` writes the mount's own cell during render, as the code does today. It's unknown whether agentick's reconciler ever discards a render. If it does, move the `use` write into `useInsertionEffect`, which is one line.
-- Inline `<Tool>` calls `defineTool` on every render. That's cheap (object spread plus `fromStandardSchema`), and the mount's delegating registration means nothing downstream sees the new identity.
+- Inline `<Tool>` calls `createTool` on every render. That's cheap (object spread plus `fromStandardSchema`), and the mount's delegating registration means nothing downstream sees the new identity.
 - The `name` exclusion is enforced by the prop type: `ToolOverrides` has no `name`, so `<Weather name="x"/>` is a compile error.
 
 ---
@@ -303,7 +303,7 @@ Each test names the claim it proves. The adopter-entry tests live in `packages/a
 11. `applyToolOverrides: description/exposure replace; confirmation and narrate merge into annotations; name is untouched`.
 12. `collect: two tool sources with one name yield DUPLICATE_TOOL_NAME and keep the first in walk order`.
 13. `replaceCompilerSlice: a structurally equal slice (fresh zod schema, same shape) mutates nothing and notifies no listener`.
-14. `defineTool: handler is callable with typed input and assignable to ToolHandler` (type test).
+14. `createTool: handler is callable with typed input and assignable to ToolHandler` (type test).
 
 **React (`compiler-react`)**
 
@@ -331,7 +331,7 @@ Each test names the claim it proves. The adopter-entry tests live in `packages/a
 - `packages/sandbox/src/react/tools.tsx:31,60,79,99` (comments)
 - `packages/compiler-react/src/__tests__/create-tool.spec.tsx` (6, rewritten)
 
-`@agentick/tool` `createTool` → `defineTool`, 12 files:
+`@agentick/tool` `createTool` → `defineTool`, 12 files (superseded 2026-09-28: the core name is `createTool` again; see DECISIONS.md):
 
 - Source: `session/src/tools/delegation/spawn.tool.ts`, `fork.tool.ts`; `mcp/src/server/bin.ts`; `mcp/src/testing/conformance.ts`; `example/v2-otto/src/index.ts`; `compiler-react/src/react/create-tool.tsx`.
 - Tests: `tool/src/__tests__/create-tool.spec.ts` (→ `define-tool.spec.ts`), `tool-group.spec.ts`; `mcp/src/server/__tests__/{spawn,tasks-projection,tool-extensions-e2e,tools-slot}.spec.ts`; `tool-executor/src/__tests__/client-tools.spec.ts`.
@@ -365,6 +365,6 @@ Docs to fix:
 
 **Q3. Where does `fakeToolHandlerCtx` live?** It's in `@agentick/spec-conformance`, a conformance package, and the docs example needs it. **Recommend** moving it to `@agentick/tool/testing` (spec-conformance re-imports it), so testing a tool doesn't pull in the conformance kit.
 
-**Q4. `defineTool` vs `defineToolDeclaration`.** **Recommend `defineTool`.** The value holds the handler and validator, not just a declaration, and D-16's convention is `defineX()`. `createToolGroup` and `createToolCatalog` keep their names; they build collections, not tools.
+**Q4. `defineTool` vs `defineToolDeclaration`.** _Superseded 2026-09-28: one name, `createTool`; the import decides the form (DECISIONS.md)._ **Recommend `defineTool`.** The value holds the handler and validator, not just a declaration, and D-16's convention is `defineX()`. `createToolGroup` and `createToolCatalog` keep their names; they build collections, not tools.
 
 **Q5. Per-session `HandlerResolver` (#151).** Unique per-mount refs plus the scoped bridge release are enough for correctness. A per-session resolver layered over the app's would make cross-session collisions impossible by construction rather than by ref uniqueness. **Recommend deferring:** it touches executor construction in app, and this spec doesn't need it. Leave a `TODO(#151)` at `app/src/harness.ts:1623`.

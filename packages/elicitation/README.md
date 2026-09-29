@@ -18,10 +18,10 @@ A tool handler asks before it does something destructive:
 
 ```ts
 import { rm } from "node:fs/promises";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 import { z } from "zod";
 
-export const DeleteFile = defineTool({
+export const DeleteFile = createTool({
   name: "delete_file",
   description: "Delete a file from the workspace",
   inputSchema: z.object({ path: z.string() }),

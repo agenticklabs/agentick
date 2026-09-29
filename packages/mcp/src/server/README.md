@@ -10,10 +10,10 @@ same wire vocabulary, opposite direction.
 
 ```ts
 import { spawnStandaloneMcpServer, stdioTransport } from "@agentick/mcp/server";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 import { z } from "zod";
 
-const Calculator = defineTool({
+const Calculator = createTool({
   name: "calculator",
   description: "Evaluate an arithmetic expression.",
   inputSchema: z.object({ expression: z.string() }),
@@ -214,7 +214,7 @@ status } }` wire shape) on the MCP side. The harness:
   any registered tool declares `taskSupport`.
 
 ```ts
-const Lint = defineTool({
+const Lint = createTool({
   name: "lint_repo",
   description: "Lint the repository (long-running)",
   annotations: { taskSupport: "required" },
@@ -259,7 +259,7 @@ per-request `sdkServer.request("elicitation/create")` calls — same `Elicit`
 interface adopters use in-process (`session.elicit`, in-process `ctx.elicit`).
 
 ```ts
-const Whoami = defineTool({
+const Whoami = createTool({
   name: "whoami",
   description: "Identify the user.",
   handler: async (_input, { ctx }) => {
@@ -387,7 +387,7 @@ for their existence. `capabilities: { logging: false }` does NOT remove
 `ctx.log` — it only suppresses the MCP wire projection.
 
 ```ts
-const tool = defineTool({
+const tool = createTool({
   name: "reindex",
   handler: async (input, { ctx }) => {
     ctx.log("info", { phase: "start", input });
@@ -827,7 +827,7 @@ them the same way.
 record's `title` / `icons`. Prompts and resource descriptors also have a
 first-class `title`; `metadata.title` overrides it, which is what lets a
 per-connection transform relabel without touching the declaration. A tool has no
-declaration-level title field — `defineTool({ title })` lands on
+declaration-level title field — `createTool({ title })` lands on
 `annotations.title`, and that is the fallback when no `metadata.title` overrides
 it.
 
@@ -842,7 +842,7 @@ import {
   mcpResourceExtensions,
 } from "@agentick/mcp/server";
 
-defineTool({
+createTool({
   name: "search_invoices",
   // …
   metadata: mcpToolExtensions({

@@ -376,7 +376,7 @@ Addressable command names: `sandbox:exec`, `sandbox:read-file`, `sandbox:write-f
 
 **Approval UI.** [@agentick/elicitation](../elicitation) owns the prompt transport. Filter on `hints.kind === "sandbox_permission"` to render a purpose-built dialog instead of a generic form.
 
-**Tools.** [@agentick/compiler-react](../compiler-react) owns `createTool` and the `use:` slot; [@agentick/tool](../tool) owns `defineTool` and `mountTool`, the per-mount binding under both.
+**Tools.** [@agentick/compiler-react](../compiler-react) owns the React `createTool` and the `use:` slot; [@agentick/tool](../tool) owns the core `createTool` and `mountTool`, the per-mount binding under both.
 
 **Observability.** Every command journals through [@agentick/runtime](../runtime), so `app.events({ scope: { sandboxId } })` narrows the audit trail to one sandbox.
 

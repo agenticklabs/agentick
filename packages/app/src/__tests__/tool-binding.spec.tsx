@@ -2,7 +2,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 
 import { z } from "zod";
-import { createTool } from "@agentick/compiler-react";
+import { createTool as createReactTool } from "@agentick/compiler-react";
 import { Knobs, useKnob } from "@agentick/knobs/react";
 import type { KnobsHarness } from "@agentick/knobs";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
@@ -16,7 +16,7 @@ import {
   type ToolBridge,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { defineTool } from "@agentick/tool";
+import { createTool } from "@agentick/tool";
 import { waitFor } from "@agentick/utils/testing";
 
 import { createApp } from "../react.js";
@@ -100,7 +100,7 @@ async function interleave(
 
 const seen: { sessionId: string | undefined; tag: string }[] = [];
 
-const WhoAmI = createTool({
+const WhoAmI = createReactTool({
   name: "who_am_i",
   description: "Report the tree-positional tag.",
   use: () => ({ tag: React.useContext(TagContext) }),
@@ -293,7 +293,7 @@ describe("tool binding at the adopter's entry point", () => {
   });
 
   it("createApp({ tools: [Weather] }) registers a React-created tool without JSX", async () => {
-    const Weather = createTool({
+    const Weather = createReactTool({
       name: "get_weather",
       description: "Current weather for a city.",
       inputSchema: z.object({ city: z.string() }),
@@ -306,7 +306,7 @@ describe("tool binding at the adopter's entry point", () => {
     const app = await appWith(
       <></>,
       [callTool("tc-1", "get_weather", { city: "Lisbon" }), reply()],
-      { tools: [Weather, defineTool({ name: "noop", description: "Nothing." })] },
+      { tools: [Weather, createTool({ name: "noop", description: "Nothing." })] },
     );
     const session = await app.createSession({ sessionId: "w" });
     await (
@@ -358,7 +358,7 @@ function recordingProvider(label: string, hits: string[]) {
 }
 
 const shellFor = (name: string) =>
-  createTool({
+  createReactTool({
     name,
     description: "Run a command in the enclosing sandbox.",
     inputSchema: z.object({ command: z.string() }),

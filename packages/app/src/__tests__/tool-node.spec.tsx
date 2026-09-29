@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { z } from "zod";
 import { system } from "@agentick/compiler";
-import { createTool, Project, System } from "@agentick/compiler-react";
+import { createTool as createReactTool, Project, System } from "@agentick/compiler-react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { AgentFn, ContentBlock, ExecutionTarget } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { defineTool, tool } from "@agentick/tool";
+import { createTool, tool } from "@agentick/tool";
 
 import { createApp } from "../create-app.js";
 import { createApp as createReactApp } from "../react.js";
@@ -100,7 +100,7 @@ function gate() {
 const handlerCount = (app: unknown) =>
   (app as { handlerResolver: { size(): number } }).handlerResolver.size();
 
-const Weather = createTool({
+const Weather = createReactTool({
   name: "get_weather",
   description: "Current weather for a city.",
   inputSchema: z.object({ city: z.string() }),
@@ -109,7 +109,7 @@ const Weather = createTool({
 
 const seen: { sessionId: string | undefined; tag: string }[] = [];
 
-const WhoAmI = defineTool<unknown, { readonly tag: string }>({
+const WhoAmI = createTool<unknown, { readonly tag: string }>({
   name: "who_am_i",
   description: "Report the tag this session's root passed.",
   handler: (_input, { ctx, use }) => {
