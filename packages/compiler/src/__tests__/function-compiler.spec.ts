@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { AgentContext, HookBridges, PlacementSource } from "@agentick/spec";
 import { deferred, element, MissingNodeKey, RenderFailed, UnsupportedRoot } from "@agentick/spec";
 
+import { detachedInterceptorCtx } from "@agentick/runtime";
+
 import { assembleAgentContext } from "../agent-context.js";
 import { collect } from "../collect/collect.js";
 import { createBuiltInRegistry } from "../collect/contributors/built-ins.js";
@@ -193,6 +195,21 @@ describe("assembleAgentContext", () => {
       b: { agentContext: () => ({ dup: 2 }) },
     } as unknown as HookBridges;
     expect(() => assembleAgentContext(bridges, {})).toThrow(/"dup".*bridges\.b.*bridges\.a/);
+  });
+
+  it("lands an operation's members flat, and throws when one collides with an agent member", () => {
+    const bridges = {
+      ...fakeBridges(),
+      knobs: { agentContext: () => ({ knob: () => 1 }) },
+    } as unknown as HookBridges;
+    const operation = detachedInterceptorCtx({ sessionId: "s1", op: "ToolDispatch" });
+    const merged = assembleAgentContext(bridges, {}, operation);
+    expect(merged.op).toBe("ToolDispatch");
+    expect(merged.loop).toBe(bridges.loop);
+
+    expect(() =>
+      assembleAgentContext(bridges, {}, { ...operation, knob: 1 } as typeof operation),
+    ).toThrow(/"knob".*the operation.*bridges\.knobs/);
   });
 });
 

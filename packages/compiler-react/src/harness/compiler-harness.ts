@@ -27,8 +27,7 @@ import { isThenable } from "@agentick/utils";
 import { createCompiler, type FiberRoot, type Compiler } from "../react/compiler.js";
 import { AgentContextContext } from "../react/agent-context-context.js";
 import { BridgeContext } from "../react/bridge-context.js";
-import { LifecycleContext } from "../react/lifecycle-context.js";
-import { InterceptorContext } from "../react/interceptor-context.js";
+import { DeclarationTargetsContext } from "../react/declarations.js";
 
 interface ReactMount extends CompilerMount {
   element: ReactNode;
@@ -188,13 +187,9 @@ export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
       BridgeContext.Provider,
       { value: state.bridges },
       React.createElement(
-        LifecycleContext.Provider,
-        { value: state.lifecycle },
-        React.createElement(
-          InterceptorContext.Provider,
-          { value: state.commandInterceptors },
-          React.createElement(AgentContextContext.Provider, { value: state.ctx }, state.element),
-        ),
+        DeclarationTargetsContext.Provider,
+        { value: state.targets },
+        React.createElement(AgentContextContext.Provider, { value: state.ctx }, state.element),
       ),
     );
     try {

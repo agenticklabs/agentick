@@ -32,7 +32,7 @@
  */
 
 import type { DispatchInput } from "@agentick/spec";
-import { useGuardToolDispatch } from "../hooks/use-guard-tool-dispatch.js";
+import { useGuardToolDispatch } from "../declarations.js";
 
 export interface ToolGateProps {
   /**

@@ -1,34 +1,15 @@
 /**
- * Per-mount lifecycle dispatch — the compiler's HALF of the lifecycle
- * projection.
+ * Per-mount lifecycle dispatch: the compiler's half of the lifecycle
+ * projection. The session's command-hook forwarders route each projected
+ * event here (`dispatchLifecycle`); tree observers register against it.
  *
- * Tracks handlers registered by user-supplied `useOnTickStart` /
- * `useOnTickEnd` / `useOnExecutionStart` / `useOnExecutionEnd` /
- * `useOnToolStart` / `useOnToolEnd` / `useOnModelGenerateStart` /
- * `useOnModelGenerateEnd` / `useOnError` hooks and fans a dispatched
- * event out to them. The EVENTS come from the real command-hook system:
- * the SESSION (the composition root) registers forwarders on the
- * constituent command hooks (`loop:run-execution`, `loop:tick`,
- * `tool:dispatch`, `model:generate[_stream]`) and routes each projected
- * event here via the harness's `dispatchLifecycle` (the
- * `LifecycleProjectionTarget` capability). The compiler owns NO feed of
- * its own — this class is the thin per-mount dispatch plus the catch-up
- * cache below, nothing more.
- *
- * **Tick-start catch-up.** Components that mount *during* a tick
- * register their `useOnTickStart` handler AFTER the tick-start event
- * has already been dispatched for that tick. Without intervention they
- * would never see tick-start until the *next* tick.
- *
- * The dispatch remembers the current tick-start event (cleared at
- * tick-end). Newly-registered tick-start handlers receive the cached
- * event immediately on registration, so a mid-tick mount catches up.
- *
- * The same pattern applies to `execution-start` for components that
- * mount mid-execution.
+ * **Catch-up.** A handler that registers while a tick-start (or
+ * execution-start) is active receives it once on registration, so a
+ * component that mounts mid-tick does not miss the tick it mounted in.
  */
 
 import type {
+  LifecycleCustom,
   LifecycleError,
   LifecycleEvent,
   LifecycleExecutionEnd,
@@ -39,13 +20,11 @@ import type {
   LifecycleTickStart,
   LifecycleToolEnd,
   LifecycleToolStart,
+  OperationCtx,
 } from "@agentick/spec";
-import { createKeyedNotifier, type KeyedNotifier } from "@agentick/pubsub";
+import { detachedInterceptorCtx, EMPTY_CONTEXT } from "@agentick/runtime";
 
-/**
- * Kinds the dispatch routes and that user hooks register against.
- * `tick-start` and `execution-start` are catch-up eligible.
- */
+/** The framework's lifecycle kinds; any other kind is a namespaced `LifecycleCustom`. */
 export type LifecycleHandlerKind =
   | "tick-start"
   | "tick-end"
@@ -57,132 +36,125 @@ export type LifecycleHandlerKind =
   | "model-generate-end"
   | "error";
 
-/** Map a handler kind to the narrowed event type it receives. */
-type EventForKind<K extends LifecycleHandlerKind> = K extends "tick-start"
-  ? LifecycleTickStart
-  : K extends "tick-end"
-    ? LifecycleTickEnd
-    : K extends "execution-start"
-      ? LifecycleExecutionStart
-      : K extends "execution-end"
-        ? LifecycleExecutionEnd
-        : K extends "tool-start"
-          ? LifecycleToolStart
-          : K extends "tool-end"
-            ? LifecycleToolEnd
-            : K extends "model-generate-start"
-              ? LifecycleModelGenerateStart
-              : K extends "model-generate-end"
-                ? LifecycleModelGenerateEnd
-                : K extends "error"
-                  ? LifecycleError
-                  : never;
+const HANDLER_KINDS: readonly LifecycleHandlerKind[] = [
+  "tick-start",
+  "tick-end",
+  "execution-start",
+  "execution-end",
+  "tool-start",
+  "tool-end",
+  "model-generate-start",
+  "model-generate-end",
+  "error",
+];
 
-type Handler<E extends LifecycleEvent> = (event: E) => void | Promise<void>;
+interface EventsByKind {
+  "tick-start": LifecycleTickStart;
+  "tick-end": LifecycleTickEnd;
+  "execution-start": LifecycleExecutionStart;
+  "execution-end": LifecycleExecutionEnd;
+  "tool-start": LifecycleToolStart;
+  "tool-end": LifecycleToolEnd;
+  "model-generate-start": LifecycleModelGenerateStart;
+  "model-generate-end": LifecycleModelGenerateEnd;
+  error: LifecycleError;
+}
 
-type AnyHandler = Handler<LifecycleEvent>;
+/** The event a handler registered for `K` receives. */
+export type LifecycleEventOf<K extends string> = K extends LifecycleHandlerKind
+  ? EventsByKind[K]
+  : LifecycleCustom;
+
+export type LifecycleHandler<E extends LifecycleEvent = LifecycleEvent> = (
+  event: E,
+  operation: OperationCtx,
+) => void | Promise<void>;
+
+type CatchUpKind = "tick-start" | "execution-start";
+
+const CATCH_UP_ENDED_BY: Readonly<Record<string, CatchUpKind>> = {
+  "tick-end": "tick-start",
+  "execution-end": "execution-start",
+};
+
+interface Active {
+  readonly event: LifecycleEvent;
+  readonly operation: OperationCtx;
+  readonly fired: Set<LifecycleHandler>;
+}
 
 export class LifecycleDispatch {
-  private readonly handlers: Record<LifecycleHandlerKind, Set<AnyHandler>> = {
-    "tick-start": new Set(),
-    "tick-end": new Set(),
-    "execution-start": new Set(),
-    "execution-end": new Set(),
-    "tool-start": new Set(),
-    "tool-end": new Set(),
-    "model-generate-start": new Set(),
-    "model-generate-end": new Set(),
-    error: new Set(),
-  };
-
-  /**
-   * Custom lifecycle kinds — `LifecycleCustom` events whose `kind` is a
-   * namespaced application-defined string. Keyed by exact kind match.
-   *
-   * Wired via `registerCustom(kind, handler)` (and the public
-   * `useOnLifecycleCustom` hook).
-   *
-   * Backed by the shared `KeyedNotifier` primitive — async dispatch
-   * with serial ordering propagates handler errors so the compiler
-   * can react. `count(kind)` powers the unhandled-warning logic.
-   */
-  private readonly customHandlers: KeyedNotifier<string, LifecycleEvent> = createKeyedNotifier<
-    string,
-    LifecycleEvent
-  >();
-
-  /**
-   * Track which custom kinds have already produced an "unhandled" warning
-   * so a chatty dispatcher doesn't flood stderr.
-   */
+  private readonly handlers = new Map<string, Set<LifecycleHandler>>();
+  private readonly active = new Map<CatchUpKind, Active>();
   private readonly warnedUnhandledKinds = new Set<string>();
 
-  /**
-   * Currently-active tick-start event (set on dispatch, cleared on
-   * tick-end). Used to catch up handlers registered mid-tick.
-   */
-  private activeTickStart: LifecycleTickStart | null = null;
-  /** Handlers that have already received the active tick-start. */
-  private firedForTickStart = new Set<AnyHandler>();
-
-  private activeExecutionStart: LifecycleExecutionStart | null = null;
-  private firedForExecutionStart = new Set<AnyHandler>();
-
-  /**
-   * Register a handler. Returns an unsubscribe. If a tick-start (or
-   * execution-start) is currently active AND this handler has not yet
-   * received it, fire it now (catch-up).
-   */
-  register<K extends LifecycleHandlerKind>(kind: K, handler: Handler<EventForKind<K>>): () => void {
-    const wrapped = handler as AnyHandler;
-    this.handlers[kind].add(wrapped);
-
-    if (kind === "tick-start" && this.activeTickStart && !this.firedForTickStart.has(wrapped)) {
-      this.firedForTickStart.add(wrapped);
-      void this.invokeSafely(wrapped, this.activeTickStart);
-    } else if (
-      kind === "execution-start" &&
-      this.activeExecutionStart &&
-      !this.firedForExecutionStart.has(wrapped)
-    ) {
-      this.firedForExecutionStart.add(wrapped);
-      void this.invokeSafely(wrapped, this.activeExecutionStart);
+  register<K extends string>(kind: K, handler: LifecycleHandler<LifecycleEventOf<K>>): () => void {
+    const wrapped = handler as LifecycleHandler;
+    let set = this.handlers.get(kind);
+    if (set === undefined) {
+      set = new Set();
+      this.handlers.set(kind, set);
     }
-
+    set.add(wrapped);
+    const active = this.active.get(kind as CatchUpKind);
+    if (active !== undefined && !active.fired.has(wrapped)) {
+      active.fired.add(wrapped);
+      void this.invokeSafely(wrapped, active.event, active.operation);
+    }
     return () => {
-      this.handlers[kind].delete(wrapped);
-      this.firedForTickStart.delete(wrapped);
-      this.firedForExecutionStart.delete(wrapped);
+      this.handlers.get(kind)?.delete(wrapped);
+      this.active.get(kind as CatchUpKind)?.fired.delete(wrapped);
     };
   }
 
-  /**
-   * Register a handler for an application-defined `LifecycleCustom`
-   * kind (namespaced string, e.g. `"app:my-app:phase-x"`). Returns an
-   * unsubscribe. Catch-up is NOT applied to custom kinds — application
-   * code owns the replay semantics if it needs them.
-   */
-  registerCustom(
-    kind: string,
-    handler: (event: LifecycleEvent) => void | Promise<void>,
-  ): () => void {
-    return this.customHandlers.subscribe(kind, handler);
+  /** Invokes every handler for `event.kind`, serially. A throwing handler is logged, never propagated. */
+  async dispatch(
+    event: LifecycleEvent,
+    operation: OperationCtx = detachedInterceptorCtx(EMPTY_CONTEXT),
+  ): Promise<void> {
+    const kind = event.kind;
+    const ended = CATCH_UP_ENDED_BY[kind];
+    if (ended !== undefined) this.active.delete(ended);
+    const fired = new Set<LifecycleHandler>();
+    if (isCatchUpKind(kind)) {
+      this.active.set(kind, {
+        event,
+        operation,
+        fired,
+      });
+    }
+    const handlers = [...(this.handlers.get(kind) ?? [])];
+    if (handlers.length === 0 && !isHandlerKind(kind)) this.warnUnhandled(kind);
+    for (const handler of handlers) {
+      fired.add(handler);
+      await this.invokeSafely(handler, event, operation);
+    }
+  }
+
+  /** Diagnostic: counts of registered handlers per framework kind. */
+  counts(): Record<LifecycleHandlerKind, number> {
+    return Object.fromEntries(
+      HANDLER_KINDS.map((kind) => [kind, this.handlers.get(kind)?.size ?? 0]),
+    ) as Record<LifecycleHandlerKind, number>;
+  }
+
+  clear(): void {
+    this.handlers.clear();
+    this.active.clear();
+    this.warnedUnhandledKinds.clear();
   }
 
   /**
-   * Invoke ONE handler in isolation. A user-supplied lifecycle observer
-   * that throws (or rejects) must never fail the run or float an
-   * unhandled rejection: the tick-start / tick-end forwarders AWAIT
-   * dispatch in the `loop:tick` command cascade (a propagated throw
-   * would abort the tick), and the rest are fire-and-forget (a
-   * propagated throw would float). Catch, log with the kind for triage,
-   * and continue — one bad observer never takes down the loop or its
-   * siblings. Mirrors React's "an effect that throws is surfaced, not
-   * fatal" posture.
+   * An observer that throws must not fail the run: tick-start and tick-end are
+   * awaited in the `loop:tick` cascade, and the rest are fire-and-forget.
    */
-  private async invokeSafely(handler: AnyHandler, event: LifecycleEvent): Promise<void> {
+  private async invokeSafely(
+    handler: LifecycleHandler,
+    event: LifecycleEvent,
+    operation: OperationCtx,
+  ): Promise<void> {
     try {
-      await handler(event);
+      await handler(event, operation);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error(
@@ -193,117 +165,21 @@ export class LifecycleDispatch {
     }
   }
 
-  /**
-   * Dispatch a lifecycle event. Invokes every registered handler for
-   * `event.kind` and updates catch-up bookkeeping.
-   *
-   * Awaits handlers serially: serial gives deterministic
-   * ordering for tests + matches v1's lifecycle semantics.
-   */
-  async dispatch(event: LifecycleEvent): Promise<void> {
-    switch (event.kind) {
-      case "tick-start": {
-        const ev = event as LifecycleTickStart;
-        this.activeTickStart = ev;
-        this.firedForTickStart = new Set();
-        for (const h of [...this.handlers["tick-start"]]) {
-          this.firedForTickStart.add(h);
-          await this.invokeSafely(h, ev);
-        }
-        return;
-      }
-      case "tick-end": {
-        this.activeTickStart = null;
-        for (const h of [...this.handlers["tick-end"]]) await this.invokeSafely(h, event);
-        return;
-      }
-      case "execution-start": {
-        const ev = event as LifecycleExecutionStart;
-        this.activeExecutionStart = ev;
-        this.firedForExecutionStart = new Set();
-        for (const h of [...this.handlers["execution-start"]]) {
-          this.firedForExecutionStart.add(h);
-          await this.invokeSafely(h, ev);
-        }
-        return;
-      }
-      case "execution-end": {
-        this.activeExecutionStart = null;
-        for (const h of [...this.handlers["execution-end"]]) await this.invokeSafely(h, event);
-        return;
-      }
-      case "tool-start": {
-        for (const h of [...this.handlers["tool-start"]]) await this.invokeSafely(h, event);
-        return;
-      }
-      case "tool-end": {
-        for (const h of [...this.handlers["tool-end"]]) await this.invokeSafely(h, event);
-        return;
-      }
-      case "model-generate-start": {
-        for (const h of [...this.handlers["model-generate-start"]]) {
-          await this.invokeSafely(h, event);
-        }
-        return;
-      }
-      case "model-generate-end": {
-        for (const h of [...this.handlers["model-generate-end"]]) {
-          await this.invokeSafely(h, event);
-        }
-        return;
-      }
-      case "error": {
-        for (const h of [...this.handlers.error]) await this.invokeSafely(h, event);
-        return;
-      }
-      default: {
-        // `LifecycleCustom` — application-defined kinds. The spec
-        // requires the kind to be namespaced (`"app:…"`). Dispatch to
-        // any handlers registered via `registerCustom(kind, …)`. If
-        // nothing is listening, log a one-shot warning so typos surface
-        // instead of silently dropping events.
-        const kind = event.kind;
-        if (this.customHandlers.count(kind) > 0) {
-          await this.customHandlers.notifyAsync(kind, event);
-          return;
-        }
-        if (!this.warnedUnhandledKinds.has(kind)) {
-          this.warnedUnhandledKinds.add(kind);
-          // eslint-disable-next-line no-console
-          console.warn(
-            `[@agentick/compiler] LifecycleEvent kind "${kind}" dispatched ` +
-              `with no registered handlers. Register one via ` +
-              `useOnLifecycleCustom("${kind}", handler).`,
-          );
-        }
-        return;
-      }
-    }
+  private warnUnhandled(kind: string): void {
+    if (this.warnedUnhandledKinds.has(kind)) return;
+    this.warnedUnhandledKinds.add(kind);
+    // eslint-disable-next-line no-console
+    console.warn(
+      `[@agentick/compiler] LifecycleEvent kind "${kind}" dispatched with no registered ` +
+        `handlers. Observe it with onLifecycleCustom("${kind}", handler).`,
+    );
   }
+}
 
-  /** Diagnostic: counts of registered handlers. */
-  counts(): Record<LifecycleHandlerKind, number> {
-    return {
-      "tick-start": this.handlers["tick-start"].size,
-      "tick-end": this.handlers["tick-end"].size,
-      "execution-start": this.handlers["execution-start"].size,
-      "execution-end": this.handlers["execution-end"].size,
-      "tool-start": this.handlers["tool-start"].size,
-      "tool-end": this.handlers["tool-end"].size,
-      "model-generate-start": this.handlers["model-generate-start"].size,
-      "model-generate-end": this.handlers["model-generate-end"].size,
-      error: this.handlers.error.size,
-    };
-  }
+function isCatchUpKind(kind: string): kind is CatchUpKind {
+  return kind === "tick-start" || kind === "execution-start";
+}
 
-  /** Reset all state. Used on unmount. */
-  clear(): void {
-    for (const set of Object.values(this.handlers)) set.clear();
-    this.customHandlers.clear();
-    this.warnedUnhandledKinds.clear();
-    this.activeTickStart = null;
-    this.activeExecutionStart = null;
-    this.firedForTickStart.clear();
-    this.firedForExecutionStart.clear();
-  }
+function isHandlerKind(kind: string): kind is LifecycleHandlerKind {
+  return (HANDLER_KINDS as readonly string[]).includes(kind);
 }

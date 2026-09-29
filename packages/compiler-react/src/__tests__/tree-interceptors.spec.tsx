@@ -15,11 +15,13 @@ import React from "react";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { fakeBridges } from "@agentick/compiler";
 import { CompilerHarness } from "../harness/compiler-harness.js";
-import { useGuardToolDispatch } from "../react/hooks/use-guard-tool-dispatch.js";
-import { useTransformToolDispatch } from "../react/hooks/use-transform-tool-dispatch.js";
-import { useTransformModelInput } from "../react/hooks/use-transform-model-input.js";
-import { useCommandInterceptor } from "../react/hooks/use-command-interceptor.js";
-import { useOnToolStart } from "../react/hooks/use-on-tool-start.js";
+import {
+  useCommandInterceptor,
+  useGuardToolDispatch,
+  useOnToolStart,
+  useTransformModelInput,
+  useTransformToolDispatch,
+} from "../react/declarations.js";
 import { System } from "../react/components/index.js";
 
 // Op tags (`ctx.op`) — the PascalCase suffix the commands carry at dispatch

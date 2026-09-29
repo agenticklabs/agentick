@@ -57,6 +57,7 @@ import type { HarnessFx, Middleware } from "./middleware.js";
 import type { Effect } from "effect";
 import type { FormatterRef, RenderedTree, ToolPresentation } from "../data/index.js";
 import type { SubstrateError } from "../data/errors.js";
+import type { OperationCtx } from "../data/runtime-context.js";
 import type { ReconcileErrorChannel } from "../errors/harnesses.js";
 import type { ReconcileDiagnostic, RenderToStringPayload } from "../data/compiler-diagnostics.js";
 import type { HookBridges } from "./hook-bridges.js";
@@ -350,14 +351,16 @@ export interface LifecycleToolStart {
 /**
  * A tool dispatch FINISHED. Carries the terminal `outcome` and
  * `durationMs`. Lights up `useOnToolEnd` (inject corrective context on
- * failure, record results after a search).
+ * failure, record results after a search). A guard verdict at any tier
+ * ends the call `vetoed` / `deferred` / `replaced`, never `failed`: every
+ * attempted call gets a tool-start before any guard runs and a tool-end after.
  */
 export interface LifecycleToolEnd {
   readonly kind: "tool-end";
   readonly tickId: string;
   readonly callId: string;
   readonly name: string;
-  readonly outcome: "succeeded" | "failed";
+  readonly outcome: "succeeded" | "failed" | "vetoed" | "deferred" | "replaced";
   readonly durationMs: number;
   readonly executionId?: string;
   /**
@@ -433,6 +436,8 @@ export interface LifecycleCustom {
 
 export interface DispatchLifecycleInput extends MountScopedInput {
   readonly event: LifecycleEvent;
+  /** The operation the event projects from; its facets reach every handler's `ctx`. */
+  readonly ctx?: OperationCtx;
 }
 
 /**

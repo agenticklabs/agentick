@@ -6,6 +6,7 @@
  * {@link AgentContextContributor} on their bridge.
  */
 
+import type { OperationCtx } from "../data/runtime-context.js";
 import type { HookBridges, LoopBridge, SessionBridge } from "./hook-bridges.js";
 import type { RenderContext } from "./render-context.js";
 import type { ToolInfo } from "./tool-executor.js";
@@ -21,6 +22,13 @@ export interface AgentContext {
   /** The whole envelope, augmented slots included. */
   readonly renderContext: RenderContext;
 }
+
+/**
+ * What a tree observer or interceptor receives: the agent context assembled when
+ * the event fires, merged flat with the operation's runtime facets. A member both
+ * define is an error.
+ */
+export type TreeHandlerCtx = AgentContext & OperationCtx;
 
 export interface AgentContextContributor {
   agentContext(): object;

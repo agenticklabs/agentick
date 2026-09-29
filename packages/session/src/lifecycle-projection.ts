@@ -25,10 +25,9 @@
  *    (`phase: "model"`) instead.
  *  - `tool:dispatch` around (`onToolDispatch`) → `tool-start` /
  *    `tool-end` (+ `error` with `phase: "tool"` on a HARD handler
- *    failure). The around form is used deliberately: `onAfter` hooks do
- *    not run on failed terminals, but the around interceptor's catch
- *    sees the failure in-path (the one interceptor primitive — the
- *    in-process half of the observe/bus split). Loop-driven
+ *    failure). Call-scoped and guard-tagged, so it composes outermost:
+ *    a verdict from any guard tier (app, session, tree) reaches its catch
+ *    and ends the call `vetoed` / `deferred` / `replaced`. Loop-driven
  *    dispatches only (`context.tickId` present): host-door
  *    `session.tools.dispatch()` calls never produced lifecycle events, and
  *    `LifecycleToolStart.tickId` is required.
@@ -65,9 +64,11 @@
 import {
   hooksToMiddlewares,
   isOperationSignal,
+  tagInterceptor,
   type CommandHooks,
+  type InterceptorCtx,
   type Middleware,
-  type RuntimeContext,
+  type OperationSignal,
 } from "@agentick/runtime";
 import type {
   DispatchInput,
@@ -75,12 +76,12 @@ import type {
   ExecutionTerminal,
   LifecycleEvent,
   LifecycleProjectionTarget,
+  LifecycleToolEnd,
   LoopExecutorProtocol,
   CompilerProtocol,
   RunExecutionInput,
   TickInput,
   TickResult,
-  ToolExecutorProtocol,
   Unsubscribe,
 } from "@agentick/spec";
 import { supportsLifecycleProjection, TOOL_NARRATION_FIELD } from "@agentick/spec";
@@ -88,13 +89,13 @@ import { omitUndefined } from "@agentick/utils";
 
 export interface LifecycleProjection {
   /**
-   * The `model:generate[_stream]` forwarders, as call-scoped (tier-4)
-   * middleware. The session wraps each `loop.fx.runExecution` effect in
-   * `withCallMiddleware(projection.callMiddleware, …)` so the
-   * projection reaches WHICHEVER executor instance runs a tick.
+   * The `tool:dispatch` and `model:generate[_stream]` forwarders, as
+   * call-scoped (tier-4) middleware. The session wraps each
+   * `loop.fx.runExecution` effect in `withCallMiddleware(projection.callMiddleware, …)`
+   * so the projection reaches WHICHEVER executor instance runs a tick.
    */
   readonly callMiddleware: readonly Middleware<unknown, unknown, unknown>[];
-  /** Unsubscribe every tier-2 forwarder (loop + tool executor). */
+  /** Unsubscribe every tier-2 forwarder (the loop's). */
   dispose(): void;
 }
 
@@ -103,7 +104,6 @@ export interface WireLifecycleProjectionOptions {
   readonly mountId: string;
   readonly compiler: CompilerProtocol;
   readonly loop: LoopExecutorProtocol;
-  readonly toolExecutor: ToolExecutorProtocol;
 }
 
 /**
@@ -115,40 +115,56 @@ export interface WireLifecycleProjectionOptions {
 export function wireLifecycleProjection(
   opts: WireLifecycleProjectionOptions,
 ): LifecycleProjection | undefined {
-  const { sessionId, mountId, loop, toolExecutor, compiler } = opts;
+  const { sessionId, mountId, loop, compiler } = opts;
   if (!supportsLifecycleProjection(compiler)) return undefined;
   const target: LifecycleProjectionTarget = compiler;
 
   /** Awaited dispatch — a rejection propagates into the command cascade. */
-  const settle = (event: LifecycleEvent): Promise<void> =>
-    target.dispatchLifecycle({ mountId, event });
+  const settle = (event: LifecycleEvent, ctx: InterceptorCtx): Promise<void> =>
+    target.dispatchLifecycle({
+      mountId,
+      event,
+      ctx,
+    });
   /** Fire-and-forget dispatch — a rejection (teardown NotMounted) never floats. */
-  const notify = (event: LifecycleEvent): void => {
-    void target.dispatchLifecycle({ mountId, event }).catch(() => {});
+  const notify = (event: LifecycleEvent, ctx: InterceptorCtx): void => {
+    void target
+      .dispatchLifecycle({
+        mountId,
+        event,
+        ctx,
+      })
+      .catch(() => {});
   };
 
   // ── loop forwarders (tier 2 on the app-shared loop; identity-filtered) ──
   const loopHooks = {
-    onBeforeLoopRunExecution: (input: RunExecutionInput): void => {
+    onBeforeLoopRunExecution: (input: RunExecutionInput, ctx: InterceptorCtx): void => {
       if (input.mountId !== mountId) return;
-      notify({ kind: "execution-start", executionId: input.executionId });
+      notify({ kind: "execution-start", executionId: input.executionId }, ctx);
     },
-    onAfterLoopRunExecution: (terminal: ExecutionTerminal, ctx: RuntimeContext): void => {
+    onAfterLoopRunExecution: (terminal: ExecutionTerminal, ctx: InterceptorCtx): void => {
       if (ctx.sessionId !== sessionId || ctx.executionId === undefined) return;
-      notify({ kind: "execution-end", executionId: ctx.executionId, outcome: terminal.outcome });
+      notify(
+        { kind: "execution-end", executionId: ctx.executionId, outcome: terminal.outcome },
+        ctx,
+      );
     },
-    onBeforeLoopTick: async (input: TickInput): Promise<void> => {
+    onBeforeLoopTick: async (input: TickInput, ctx: InterceptorCtx): Promise<void> => {
       if (input.mountId !== mountId) return;
       // AWAITED before the tick body renders — a throw vetoes the tick
       // and fails the run (→ ExecutionError), the pinned behavior of the
       // retired in-body tick-start bridge.
-      await settle({
-        kind: "tick-start",
-        tickId: input.tickId,
-        executionId: input.executionId,
-      });
+      await settle(
+        {
+          kind: "tick-start",
+          tickId: input.tickId,
+          executionId: input.executionId,
+        },
+        ctx,
+      );
     },
-    onAfterLoopTick: async (result: TickResult): Promise<void> => {
+    onAfterLoopTick: async (result: TickResult, ctx: InterceptorCtx): Promise<void> => {
       if (result.sessionId !== sessionId) return;
       const terminal = result.executorTerminal;
       if (terminal.outcome === "succeeded") {
@@ -172,94 +188,115 @@ export function wireLifecycleProjection(
           cost: result.cost,
           model: result.model,
         });
-        await settle({
-          kind: "tick-end",
-          tickId: result.tickId,
-          executionId: result.executionId,
-          result,
-          ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
-        });
+        await settle(
+          {
+            kind: "tick-end",
+            tickId: result.tickId,
+            executionId: result.executionId,
+            result,
+            ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+          },
+          ctx,
+        );
         return;
       }
       // No settle for `canceled` / `vetoed` — neither reaches the DECIDE, so
       // there is no decision for a tree effect to influence.
       if (terminal.outcome !== "failed") return;
-      notify({
-        kind: "error",
-        phase: "model",
-        error: describeError(terminal.error),
-        tickId: result.tickId,
-        executionId: result.executionId,
-      });
+      notify(
+        {
+          kind: "error",
+          phase: "model",
+          error: describeError(terminal.error),
+          tickId: result.tickId,
+          executionId: result.executionId,
+        },
+        ctx,
+      );
       // A FAILED tick settles too (ADR 99 slice 2): it reaches the DECIDE, so a
       // `useOnTickEnd` effect calling `continueAfterTick()` is what re-issues
       // it — and that has to be awaited before the DECIDE, on the same cascade
       // the success path uses. Handlers discriminate on
       // `result.executorTerminal.outcome`; there is no usage metadata to carry.
-      await settle({
-        kind: "tick-end",
-        tickId: result.tickId,
-        executionId: result.executionId,
-        result,
-      });
+      await settle(
+        {
+          kind: "tick-end",
+          tickId: result.tickId,
+          executionId: result.executionId,
+          result,
+        },
+        ctx,
+      );
     },
   };
 
-  // ── tool forwarder (around `tool:dispatch` — sees failures in-path) ──
+  // ── tool forwarder (around `tool:dispatch` — sees failures and verdicts in-path) ──
   const toolHooks = {
     onToolDispatch: async (
       input: DispatchInput,
       next: (input: DispatchInput) => Promise<DispatchResult>,
+      ctx: InterceptorCtx,
     ): Promise<DispatchResult> => {
       const c = input.context;
       const tickId = c.tickId;
       if (c.sessionId !== sessionId || tickId === undefined) return next(input);
       const startedAt = Date.now();
-      notify({
-        kind: "tool-start",
-        tickId,
-        callId: input.toolCallId,
-        name: input.name,
-        via: c.via,
-        executionId: c.executionId,
-        ...maybeNarration(input.input),
-      });
+      const end = (
+        outcome: LifecycleToolEnd["outcome"],
+        durationMs: number,
+        out?: DispatchResult,
+      ): void =>
+        notify(
+          {
+            kind: "tool-end",
+            tickId,
+            callId: input.toolCallId,
+            name: input.name,
+            outcome,
+            durationMs,
+            executionId: c.executionId,
+            ...(out?.presentation !== undefined ? { presentation: out.presentation } : {}),
+          },
+          ctx,
+        );
+      notify(
+        {
+          kind: "tool-start",
+          tickId,
+          callId: input.toolCallId,
+          name: input.name,
+          via: c.via,
+          executionId: c.executionId,
+          ...maybeNarration(input.input),
+        },
+        ctx,
+      );
       try {
         const out = await next(input);
-        notify({
-          kind: "tool-end",
-          tickId,
-          callId: input.toolCallId,
-          name: input.name,
-          // ADR 70 — a resolved dispatch is a success unless it flags a
-          // soft/domain error; HARD failures reject (caught below).
-          outcome: out.isError !== true ? "succeeded" : "failed",
-          durationMs: out.durationMs ?? Date.now() - startedAt,
-          executionId: c.executionId,
-          ...(out.presentation !== undefined ? { presentation: out.presentation } : {}),
-        });
+        // ADR 70 — a resolved dispatch is a success unless it flags a
+        // soft/domain error; HARD failures reject (caught below).
+        end(
+          out.isError !== true ? "succeeded" : "failed",
+          out.durationMs ?? Date.now() - startedAt,
+          out,
+        );
         return out;
       } catch (err) {
-        notify({
-          kind: "tool-end",
-          tickId,
-          callId: input.toolCallId,
-          name: input.name,
-          outcome: "failed",
-          durationMs: Date.now() - startedAt,
-          executionId: c.executionId,
-        });
-        // A guard verdict (veto/replace/defer) is an outcome, not an
-        // error — only real failures project `useOnError`.
-        if (!isOperationSignal(err)) {
-          notify({
+        if (isOperationSignal(err)) {
+          end(VERDICT_OUTCOME[err._signal], Date.now() - startedAt);
+          throw err;
+        }
+        end("failed", Date.now() - startedAt);
+        notify(
+          {
             kind: "error",
             phase: "tool",
             error: describeError(err),
             tickId,
             executionId: c.executionId,
-          });
-        }
+          },
+          ctx,
+        );
         throw err;
       }
     },
@@ -267,17 +304,17 @@ export function wireLifecycleProjection(
 
   // ── model forwarders (tier 4 — ride the send's fiber to ANY executor) ──
   const modelHooks = {
-    onBeforeModelGenerate: (_input: unknown, ctx: RuntimeContext): void => {
-      notify(modelEvent("model-generate-start", false, ctx));
+    onBeforeModelGenerate: (_input: unknown, ctx: InterceptorCtx): void => {
+      notify(modelEvent("model-generate-start", false, ctx), ctx);
     },
-    onAfterModelGenerate: (_out: unknown, ctx: RuntimeContext): void => {
-      notify(modelEvent("model-generate-end", false, ctx));
+    onAfterModelGenerate: (_out: unknown, ctx: InterceptorCtx): void => {
+      notify(modelEvent("model-generate-end", false, ctx), ctx);
     },
-    onBeforeModelGenerateStream: (_input: unknown, ctx: RuntimeContext): void => {
-      notify(modelEvent("model-generate-start", true, ctx));
+    onBeforeModelGenerateStream: (_input: unknown, ctx: InterceptorCtx): void => {
+      notify(modelEvent("model-generate-start", true, ctx), ctx);
     },
-    onAfterModelGenerateStream: (_out: unknown, ctx: RuntimeContext): void => {
-      notify(modelEvent("model-generate-end", true, ctx));
+    onAfterModelGenerateStream: (_out: unknown, ctx: InterceptorCtx): void => {
+      notify(modelEvent("model-generate-end", true, ctx), ctx);
     },
   };
 
@@ -292,10 +329,12 @@ export function wireLifecycleProjection(
   for (const mw of hooksToMiddlewares(loopHooks as CommandHooks)) {
     unsubs.push(loop.fx.use(mw));
   }
-  for (const mw of hooksToMiddlewares(toolHooks as unknown as CommandHooks)) {
-    unsubs.push(toolExecutor.fx.use(mw));
-  }
-  const callMiddleware = hooksToMiddlewares(modelHooks as CommandHooks);
+  const callMiddleware = [
+    ...hooksToMiddlewares(toolHooks as unknown as CommandHooks).map((mw) =>
+      tagInterceptor("guard", mw),
+    ),
+    ...hooksToMiddlewares(modelHooks as CommandHooks),
+  ];
 
   return {
     callMiddleware,
@@ -305,10 +344,16 @@ export function wireLifecycleProjection(
   };
 }
 
+const VERDICT_OUTCOME: Record<OperationSignal["_signal"], LifecycleToolEnd["outcome"]> = {
+  veto: "vetoed",
+  defer: "deferred",
+  replace: "replaced",
+};
+
 function modelEvent(
   kind: "model-generate-start" | "model-generate-end",
   stream: boolean,
-  ctx: RuntimeContext,
+  ctx: InterceptorCtx,
 ): LifecycleEvent {
   return {
     kind,

@@ -7,14 +7,13 @@ import {
   System,
   Timeline,
   Tool,
-  type AgentContext,
 } from "agentick";
 
 import { observedTools, recordToolEnd, unconfirmedDelete, type Observed } from "./observers.js";
 
 export function jsxObserver(observed: Observed) {
   const { submit, deleteAccount } = observedTools(observed);
-  function Agent(_props: unknown, ctx: AgentContext) {
+  function Agent() {
     return (
       <>
         <System>Answer, then call submit.</System>
@@ -22,7 +21,7 @@ export function jsxObserver(observed: Observed) {
         <Tool definition={submit} />
         <Tool definition={deleteAccount} />
         <OnTickStart handler={() => void observed.log.push("tick-start")} />
-        <OnToolEnd handler={recordToolEnd(observed, ctx)} />
+        <OnToolEnd handler={recordToolEnd(observed)} />
         <GuardToolDispatch handler={unconfirmedDelete} />
         <OnTickEnd handler={() => void observed.log.push("tick-end")} />
       </>

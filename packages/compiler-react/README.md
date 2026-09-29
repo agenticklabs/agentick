@@ -361,7 +361,7 @@ Results are cached by key, so a resolved value comes back synchronously on the n
 
 ## Observing the run
 
-Lifecycle hooks register a callback for a matching event and unregister on unmount. They are fire-and-forget: they never sit in the operation's path.
+Lifecycle hooks register a callback for a matching event and unregister on unmount. They are fire-and-forget: they never sit in the operation's path. Every callback is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `state`, `knob`, `model`, `tools`, …) merged with the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`). Each hook has a component twin rendering nothing: `<OnToolEnd handler={…} />`, `<GuardToolDispatch handler={…} />`, and so on.
 
 | Hook                                  | Fires on                           | Catches up on late mount |
 | ------------------------------------- | ---------------------------------- | ------------------------ |
@@ -370,7 +370,7 @@ Lifecycle hooks register a callback for a matching event and unregister on unmou
 | `useOnExecutionStart(cb)`             | execution start                    | **yes**                  |
 | `useOnExecutionEnd(cb)`               | execution end                      | no                       |
 | `useOnToolStart(cb)`                  | tool dispatch start                | no                       |
-| `useOnToolEnd(cb)`                    | tool dispatch end                  | no                       |
+| `useOnToolEnd(cb)`                    | tool dispatch end, incl. verdicts  | no                       |
 | `useOnModelGenerateStart(cb)`         | model call start (both tick paths) | no                       |
 | `useOnModelGenerateEnd(cb)`           | model call end (both tick paths)   | no                       |
 | `useOnError(cb)`                      | any phase error                    | no                       |
@@ -403,20 +403,26 @@ Ordinary `useState` survives across ticks within a mount. For state that survive
 And stop the loop from an observation:
 
 ```tsx
-import { useLoopControl, useOnToolEnd } from "@agentick/compiler-react";
+import { useOnToolEnd } from "@agentick/compiler-react";
 
 function StopOnSubmit() {
-  const loop = useLoopControl();
-  useOnToolEnd((e) => {
-    if (e.name === "submit_answer" && e.outcome === "succeeded") {
-      loop.stopAfterTick("answer submitted");
+  useOnToolEnd((call, ctx) => {
+    if (call.name === "submit_answer" && call.outcome === "succeeded") {
+      ctx.loop.stopAfterTick("answer submitted");
     }
   });
   return null;
 }
 ```
 
-Function roots and agentick JSX have the same observers as declarations (`onToolEnd(fn)`, `<OnToolEnd handler>`, `ctx.loop`); see [@agentick/compiler](../compiler#declared-observers-and-interceptors).
+A call a guard stops (at any tier: app, session or tree) still ends: its `tool-end` carries `vetoed`, `deferred` or `replaced`, never `failed`.
+
+Function roots and agentick JSX have the same observers as declarations (`onToolEnd(fn)`, `<OnToolEnd handler>`); see [@agentick/compiler](../compiler#declared-observers-and-interceptors). The hooks and components here are generated from those builders by `hookFrom(builder)` and `componentFrom(builder)`, so an extension's own `defineObserver(kind)` builder gets React forms the same way:
+
+```ts
+export const useOnPhaseChanged = hookFrom(onPhaseChanged);
+export const OnPhaseChanged = componentFrom(onPhaseChanged);
+```
 
 ## Participating in the run
 
@@ -429,16 +435,14 @@ The other half. Where the observers above only watch, these register real interc
 | `useTransformModelInput(fn)`            | `transform` | `model:generate` + `model:generate_stream`    |
 | `useCommandInterceptor(name, kind, fn)` | either      | any command (registry-typed; `string` escape) |
 
-`useCommandInterceptor` is the primitive and the named hooks are typed aliases over it. Its generic is derived from the command registry, so a package that adds a command makes it tree-interceptable with full types and no new React code. A guard returns `"proceed" | "veto" | "defer" | { replace }`, or the full verdict object when it wants to attach a reason.
+`useCommandInterceptor` is typed from the command registry, so a package that adds a command makes it tree-interceptable with full types and no new React code. A guard is `(input, ctx)` and returns `"proceed" | "veto" | "defer" | { replace }`, or the full verdict object when it wants to attach a reason; a transform is `(input, next, ctx)`.
 
 ```tsx
-import { useState } from "react";
 import { useGuardToolDispatch } from "@agentick/compiler-react";
 
 function DangerLock() {
-  const [unlocked] = useState(false);
-  useGuardToolDispatch((call) =>
-    call.name.startsWith("delete_") && !unlocked ? "veto" : "proceed",
+  useGuardToolDispatch((call, ctx) =>
+    call.name.startsWith("delete_") && !ctx.state("unlocked", false) ? "veto" : "proceed",
   );
   return null;
 }
@@ -641,35 +645,34 @@ Anything that needs the live session — tool dispatch, hibernate and resume, ch
 
 ### Hooks
 
-| Hook                                      | Returns / signature                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------- |
-| `useData<T>(key, fetcher, opts?)`         | `T` — blocking async resolve                                          |
-| `useSessionInfo()`                        | `{ id, status, currentTick?, executionId? }`                          |
-| `useLoopControl()`                        | `{ continueAfterTick(reason?), stopAfterTick(reason?) }`              |
-| `useContextInfo()`                        | `{ contextWindow?, usedTokens, utilization? }`                        |
-| `useActiveModel()`                        | `ActiveModel \| undefined`                                            |
-| `useRenderContext()`                      | the full render envelope                                              |
-| `useBridges()`                            | the live bridge record (`timeline`, `elicitation`, …)                 |
-| `useToolBridge()` / `useModelBridge()`    | registration bridges, `undefined` when absent                         |
-| `useModelRegistration(model?, settings?)` | `ReactElement` — **the caller renders it**                            |
-| the `useOn*` family                       | lifecycle observers — see [Observing the run](#observing-the-run)     |
-| the guard / transform family              | in-path interceptors — see [Participating](#participating-in-the-run) |
+| Hook                                           | Returns / signature                                                   |
+| ---------------------------------------------- | --------------------------------------------------------------------- |
+| `useData<T>(key, fetcher, opts?)`              | `T` — blocking async resolve                                          |
+| `useSessionInfo()`                             | `{ id, status, currentTick?, executionId? }`                          |
+| `useLoopControl()`                             | `{ continueAfterTick(reason?), stopAfterTick(reason?) }`              |
+| `useContextInfo()`                             | `{ contextWindow?, usedTokens, utilization? }`                        |
+| `useActiveModel()`                             | `ActiveModel \| undefined`                                            |
+| `useRenderContext()`                           | the full render envelope                                              |
+| `useBridges()`                                 | the live bridge record (`timeline`, `elicitation`, …)                 |
+| `useToolBridge()` / `useModelBridge()`         | registration bridges, `undefined` when absent                         |
+| `useModelRegistration(model?, settings?)`      | `ReactElement` — **the caller renders it**                            |
+| the `useOn*` family                            | lifecycle observers — see [Observing the run](#observing-the-run)     |
+| the guard / transform family                   | in-path interceptors — see [Participating](#participating-in-the-run) |
+| `hookFrom(builder)` / `componentFrom(builder)` | a declaration builder's React hook and component                      |
 
 `useModelRegistration` is `<Model>` as a hook: it registers the model on the bridge under a per-instance ref and returns the `<model>` element for you to render. It returns an element rather than nothing because declarations enter the IR through exactly one path — the walker traversing the committed tree — and a `void` hook cannot contribute to it.
 
 ### Compiler, factory, contexts
 
-| Export                                                                         | Purpose                                     |
-| ------------------------------------------------------------------------------ | ------------------------------------------- |
-| `reactCompiler(opts?)`                                                         | `CompilerFactory` for `createApp`           |
-| `CompilerHarness` / `CompilerHarnessOptions`                                   | The implementation, for direct construction |
-| `createCompiler` / `createHostConfig`                                          | Low-level `react-reconciler` integration    |
-| `compileTemplate` / `renderTemplate`                                           | One-shot IR and string entry points         |
-| `createTool` / `Tool` / `ToolComponent`                                        | Tool as a component, over `mountTool`       |
-| `BridgeProvider` / `useBridges` / `BridgeContext`                              | React context over the bridge record        |
-| `LifecycleProvider` / `useLifecycleDispatch` / `LifecycleContext`              | React context over lifecycle dispatch       |
-| `InterceptorProvider` / `useCommandInterceptorRegistry` / `InterceptorContext` | React context over the per-mount registry   |
-| `enableReactDevTools` / `isReactDevToolsConnected` / `disableReactDevTools`    | React DevTools bridge                       |
+| Export                                                                      | Purpose                                     |
+| --------------------------------------------------------------------------- | ------------------------------------------- |
+| `reactCompiler(opts?)`                                                      | `CompilerFactory` for `createApp`           |
+| `CompilerHarness` / `CompilerHarnessOptions`                                | The implementation, for direct construction |
+| `createCompiler` / `createHostConfig`                                       | Low-level `react-reconciler` integration    |
+| `compileTemplate` / `renderTemplate`                                        | One-shot IR and string entry points         |
+| `createTool` / `Tool` / `ToolComponent`                                     | Tool as a component, over `mountTool`       |
+| `BridgeProvider` / `useBridges` / `BridgeContext`                           | React context over the bridge record        |
+| `enableReactDevTools` / `isReactDevToolsConnected` / `disableReactDevTools` | React DevTools bridge                       |
 
 ### `/testing`
 
@@ -713,6 +716,7 @@ import { flush, waitFor } from "@agentick/compiler-react/testing";
 - `src/__tests__/semantic-html.spec.tsx` — the HTML markup surface end to end: coalescing into one text block, headings, lists, links, images, blockquote, and the markdown / XML / plain-text formatter outputs.
 - `src/__tests__/placement.spec.tsx` — no conversation without a placement, `<Project>` at its tree position, one `UNPLACED_CONTENT` per unplaced source, an empty placement counting as placed, a keyless `<project>`, tools tagged `authored:tools`, and a scan proving this package's source names no harness slot.
 - `src/__tests__/lifecycle.spec.tsx` — every `useOn*` hook, catch-up on mid-tick mount, and unregister on unmount.
+- `src/__tests__/declarations.spec.tsx` — the generated hooks' exact handler types (`expectTypeOf`), `<OnToolEnd>` and `useOnToolEnd` receiving the event-time `ctx`, and an extension's custom kind through `hookFrom` / `componentFrom`.
 - `src/__tests__/tree-interceptors.spec.tsx` — guard and transform registration, per-mount isolation, and unmount cleanup. The end-to-end veto, defer-to-elicitation, and transform-reaches-the-model paths are covered in [@agentick/session](../session).
 - `src/__tests__/use-context-info.spec.tsx` — the window / `usedTokens` / `utilization` merge across the two channels.
 - `src/__tests__/render-context.spec.tsx` — `useActiveModel` and render-context threading.

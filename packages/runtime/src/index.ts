@@ -48,6 +48,7 @@ export {
   interceptorLayers,
   isOperationSignal,
   liftMiddleware,
+  detachedInterceptorCtx,
   orderInterceptors,
   spanAttributes,
   spanMiddleware,

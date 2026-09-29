@@ -7,11 +7,10 @@ import {
   system,
   timeline,
   tool,
-  type AgentContext,
   type AgentFn,
 } from "agentick";
 import { defineLanguageModelAdapter } from "@agentick/model";
-import type { DispatchInput, LifecycleToolEnd } from "@agentick/spec";
+import type { DispatchInput, LifecycleToolEnd, TreeHandlerCtx } from "@agentick/spec";
 
 export interface Observed {
   readonly log: string[];
@@ -84,7 +83,7 @@ export const observedTools = (observed: Observed) => ({
 });
 
 export const recordToolEnd =
-  (observed: Observed, ctx: AgentContext) => (call: LifecycleToolEnd) => {
+  (observed: Observed) => (call: LifecycleToolEnd, ctx: TreeHandlerCtx) => {
     observed.log.push(`tool-end:${call.name}:${call.outcome}`);
     if (call.name === "submit" && call.outcome === "succeeded") ctx.loop.stopAfterTick("submitted");
   };
@@ -94,7 +93,7 @@ export const unconfirmedDelete = (call: DispatchInput) =>
 
 export function functionObserver(observed: Observed): AgentFn {
   const { submit, deleteAccount } = observedTools(observed);
-  return (ctx) => [
+  return () => [
     system("Answer, then call submit."),
     timeline(),
     tool(submit),
@@ -102,7 +101,7 @@ export function functionObserver(observed: Observed): AgentFn {
     onTickStart(() => {
       observed.log.push("tick-start");
     }),
-    onToolEnd(recordToolEnd(observed, ctx)),
+    onToolEnd(recordToolEnd(observed)),
     guardToolDispatch(unconfirmedDelete),
     onTickEnd(() => {
       observed.log.push("tick-end");

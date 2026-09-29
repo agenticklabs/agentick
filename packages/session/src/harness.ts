@@ -1243,7 +1243,6 @@ export class SessionHarness<P = unknown>
       mountId: this.mountId,
       compiler: this.compiler,
       loop: this.loop,
-      toolExecutor: this.toolExecutor,
     });
 
     // ADR 89 §4 (tree-side) — the in-path interceptor forwarder. Built once
@@ -3793,8 +3792,8 @@ export class SessionHarness<P = unknown>
         // execution via FiberRef `parentOpId` auto-threading. `undefined`
         // runtime → default → behavior-preserving (no-op tracer).
         //
-        // ADR 89 §4 — the `model:generate[_stream]` lifecycle forwarders
-        // ride THIS call as tier-4 call-scoped middleware (`withCall
+        // ADR 89 §4 — the `tool:dispatch` and `model:generate[_stream]`
+        // lifecycle forwarders ride THIS call as tier-4 call-scoped middleware (`withCall
         // Middleware`): the one-fiber spine threads them into every nested
         // `runOperation` the send touches, so the projection reaches
         // WHICHEVER model-executor instance runs a tick — including a
@@ -3805,7 +3804,7 @@ export class SessionHarness<P = unknown>
           runHarnessProtocol(
             withCallMiddleware(
               // ADR 89 §2 + §4 — two tier-4 seams ride each send: the §4
-              // `model:generate[_stream]` lifecycle forwarders (observe) AND
+              // `tool:dispatch` / `model:generate[_stream]` lifecycle forwarders AND
               // the §2 `session.model` interceptors (use/guard). Both reach
               // WHICHEVER executor runs a tick (per-tick `<Model>` swap OR a
               // `setModel` swap) via the one-fiber spine — the §2 interceptors

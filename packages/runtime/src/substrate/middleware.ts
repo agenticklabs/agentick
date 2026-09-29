@@ -102,7 +102,7 @@ const DETACHED_RUNNER: OperationRunnerView = {
  * `trace`/`metrics` are the shared off singletons, `run`/`runner` throw — so
  * the TYPE stays honest and misuse fails loudly rather than silently.
  */
-function detachedInterceptorCtx(rc: RuntimeContext): InterceptorCtx {
+export function detachedInterceptorCtx(rc: RuntimeContext): InterceptorCtx {
   return {
     ...rc,
     log: createLog(() => {}),

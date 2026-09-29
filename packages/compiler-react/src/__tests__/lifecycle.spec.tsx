@@ -3,11 +3,14 @@ import React, { useState } from "react";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { CompilerHarness } from "../harness/compiler-harness.js";
 import { fakeBridges } from "@agentick/compiler";
-import { useOnTickStart } from "../react/hooks/use-on-tick-start.js";
-import { useOnTickEnd } from "../react/hooks/use-on-tick-end.js";
-import { useOnExecutionStart } from "../react/hooks/use-on-execution-start.js";
-import { useOnExecutionEnd } from "../react/hooks/use-on-execution-end.js";
-import { useOnError } from "../react/hooks/use-on-error.js";
+import {
+  useOnError,
+  useOnExecutionEnd,
+  useOnExecutionStart,
+  useOnLifecycleCustom,
+  useOnTickEnd,
+  useOnTickStart,
+} from "../react/declarations.js";
 import { LifecycleDispatch } from "@agentick/compiler";
 import { flush } from "../testing/flush.js";
 
@@ -170,10 +173,10 @@ describe("LifecycleDispatch — dispatch + catch-up unit tests", () => {
     });
   });
 
-  it("custom kinds: registerCustom + dispatch invoke matching handlers", async () => {
+  it("custom kinds: register + dispatch invoke matching handlers", async () => {
     const store = new LifecycleDispatch();
     const seen: unknown[] = [];
-    store.registerCustom("app:demo:phase-x", (ev) => {
+    store.register("app:demo:phase-x", (ev) => {
       seen.push(ev);
     });
     await store.dispatch({ kind: "app:demo:phase-x", payload: 42 });
@@ -185,7 +188,7 @@ describe("LifecycleDispatch — dispatch + catch-up unit tests", () => {
     try {
       const store = new LifecycleDispatch();
       const seen: unknown[] = [];
-      const off = store.registerCustom("app:demo:phase-x", (ev) => {
+      const off = store.register("app:demo:phase-x", (ev) => {
         seen.push(ev);
       });
       await store.dispatch({ kind: "app:demo:phase-x" });
@@ -216,7 +219,7 @@ describe("LifecycleDispatch — dispatch + catch-up unit tests", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const store = new LifecycleDispatch();
-      store.registerCustom("app:handled:kind", () => {});
+      store.register("app:handled:kind", () => {});
       await store.dispatch({ kind: "app:handled:kind" });
       expect(warn).not.toHaveBeenCalled();
     } finally {
@@ -428,7 +431,6 @@ describe("Lifecycle hooks — integration through CompilerHarness", () => {
   });
 
   it("useOnLifecycleCustom fires for matching namespaced kinds", async () => {
-    const { useOnLifecycleCustom } = await import("../react/hooks/use-on-lifecycle-custom.js");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const harness = await makeHarness();

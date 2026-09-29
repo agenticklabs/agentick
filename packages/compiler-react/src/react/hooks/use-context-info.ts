@@ -56,8 +56,7 @@ import type {
   TokenEstimate,
   UsageStats,
 } from "@agentick/spec";
-import { useOnExecutionEnd } from "./use-on-execution-end.js";
-import { useOnTickEnd } from "./use-on-tick-end.js";
+import { useOnExecutionEnd, useOnTickEnd } from "../declarations.js";
 import { useAgentContext } from "./use-agent-context.js";
 
 export interface ContextInfo {

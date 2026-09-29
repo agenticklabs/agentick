@@ -32,30 +32,32 @@ export type {
   EnableReactDevToolsOutcome,
 } from "./react/devtools-bridge.js";
 
-// Bridge + lifecycle context — React Context wrappers over the bridges
-// and lifecycle dispatch from `@agentick/compiler`.
+// Bridge context — the React Context wrapper over the bridges from `@agentick/compiler`.
 export { BridgeContext, BridgeProvider, useBridges } from "./react/bridge-context.js";
 export type { BridgeProviderProps } from "./react/bridge-context.js";
-export {
-  LifecycleContext,
-  LifecycleProvider,
-  useLifecycleDispatch,
-} from "./react/lifecycle-context.js";
-export type { LifecycleProviderProps } from "./react/lifecycle-context.js";
-// Interceptor context — the PULL half of the ADR 89 §4 projection (the
-// per-mount registry the tree-side guard/transform hooks land in).
-export {
-  InterceptorContext,
-  InterceptorProvider,
-  useCommandInterceptorRegistry,
-} from "./react/interceptor-context.js";
-export type { InterceptorProviderProps } from "./react/interceptor-context.js";
 
 // React hooks
 export {
   useData,
   useLoopControl,
   useSessionInfo,
+  useContextInfo,
+  useRenderContext,
+  useAgentContext,
+  useActiveModel,
+  useResponseFormat,
+  useOnMount,
+  useOnUnmount,
+  useToolBridge,
+  useModelBridge,
+  useModelRegistration,
+} from "./react/hooks/index.js";
+export type { ContextInfo } from "./react/hooks/index.js";
+
+// Observers and interceptors: the `@agentick/compiler` builders as hooks and components.
+export {
+  hookFrom,
+  componentFrom,
   useOnTickStart,
   useOnTickEnd,
   useOnExecutionStart,
@@ -64,31 +66,36 @@ export {
   useOnToolEnd,
   useOnModelGenerateStart,
   useOnModelGenerateEnd,
-  useContextInfo,
-  useRenderContext,
-  useAgentContext,
-  useActiveModel,
-  useResponseFormat,
   useOnError,
-  useOnMount,
-  useOnUnmount,
   useOnLifecycleCustom,
-  useToolBridge,
-  useModelBridge,
-  useModelRegistration,
-  // Tree-side IN-PATH interceptors (ADR 89 §4)
-  useCommandInterceptor,
   useGuardToolDispatch,
   useTransformToolDispatch,
   useTransformModelInput,
-} from "./react/hooks/index.js";
-export type { ContextInfo } from "./react/hooks/index.js";
+  useCommandInterceptor,
+  OnTickStart,
+  OnTickEnd,
+  OnExecutionStart,
+  OnExecutionEnd,
+  OnToolStart,
+  OnToolEnd,
+  OnModelGenerateStart,
+  OnModelGenerateEnd,
+  OnError,
+  OnLifecycleCustom,
+  GuardToolDispatch,
+  TransformToolDispatch,
+  TransformModelInput,
+  CommandInterceptor,
+} from "./react/declarations.js";
 export type {
   GuardDecision,
   GuardFn,
   InterceptorInput,
   InterceptorOutput,
-} from "./react/hooks/index.js";
+  TransformFn,
+  TreeObserver,
+} from "@agentick/compiler";
+export type { TreeHandlerCtx } from "@agentick/spec";
 
 // createTool / <Tool>: React wrappers over @agentick/tool's createTool + mountTool
 export { createTool, Tool } from "./react/create-tool.js";

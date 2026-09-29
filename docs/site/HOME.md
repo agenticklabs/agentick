@@ -142,9 +142,9 @@ return (
 > React to tool calls, steps and errors from inside the tree.
 
 ```tsx
-useOnToolEnd((call) => {
+useOnToolEnd((call, ctx) => {
   if (call.name === "submit" && call.outcome === "succeeded") {
-    loop.stopAfterTick("done");
+    ctx.loop.stopAfterTick("done");
   }
 });
 ```

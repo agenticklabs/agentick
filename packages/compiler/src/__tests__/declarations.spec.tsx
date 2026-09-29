@@ -1,10 +1,23 @@
 /** @jsxImportSource @agentick/compiler */
 import { describe, expect, it, vi } from "vitest";
-import type { AgentContext, AgentNodes, LifecycleEvent } from "@agentick/spec";
+import type {
+  AgentContext,
+  AgentNodes,
+  LifecycleCustom,
+  LifecycleEvent,
+  TreeHandlerCtx,
+} from "@agentick/spec";
+import { detachedInterceptorCtx } from "@agentick/runtime";
 
 import { component } from "../component.js";
-import { GuardToolDispatch, OnToolEnd, System } from "../components.js";
-import { guardToolDispatch, onTickStart, onToolEnd, transformModelInput } from "../declarations.js";
+import { componentFrom, GuardToolDispatch, OnToolEnd, System } from "../components.js";
+import {
+  defineObserver,
+  guardToolDispatch,
+  onTickStart,
+  onToolEnd,
+  transformModelInput,
+} from "../declarations.js";
 import { functionCompiler, type FunctionCompilerHarness } from "../function/function-compiler.js";
 import { system } from "../nodes.js";
 import { fakeBridges } from "../testing/fake-bridges.js";
@@ -39,10 +52,11 @@ async function mounted(root: (ctx: AgentContext) => AgentNodes, bridges = fakeBr
         mountId: "m1",
         sessionId: "s1",
       }),
-    dispatch: (event: LifecycleEvent) =>
+    dispatch: (event: LifecycleEvent, ctx = detachedInterceptorCtx({ sessionId: "s1" })) =>
       compiler.dispatchLifecycle({
         mountId: "m1",
         event,
+        ctx,
       }),
     interceptors: (command: string) =>
       compiler.collectTreeInterceptors({
@@ -151,6 +165,43 @@ describe("declared observers and interceptors", () => {
 
     await mount.compiler.unmount({ mountId: "m1" });
     expect(mount.interceptors("tool:dispatch")).toEqual([]);
+  });
+
+  it("an observer's ctx is the agent context at event time, merged with the operation's", async () => {
+    const bridges = fakeBridges();
+    const seen: TreeHandlerCtx[] = [];
+    const mount = await mounted(() => onToolEnd((_call, ctx) => void seen.push(ctx)), bridges);
+    await mount.render();
+
+    await mount.dispatch(toolEnd, detachedInterceptorCtx({ sessionId: "s1", tickId: "t1" }));
+    expect(seen[0]?.loop).toBe(bridges.loop);
+    expect(seen[0]?.tickId).toBe("t1");
+    expect(typeof seen[0]?.log).toBe("function");
+  });
+
+  it("an extension's custom kind gets a builder and a JSX component the same way", async () => {
+    interface PhaseChanged extends LifecycleCustom {
+      readonly kind: "app:ext:phase";
+      readonly phase: string;
+    }
+    const onPhaseChanged = defineObserver<PhaseChanged>("app:ext:phase");
+    const OnPhaseChanged = componentFrom(onPhaseChanged);
+    const phases: string[] = [];
+    const mount = await mounted(() => (
+      <>
+        {onPhaseChanged((event) => void phases.push(`fn:${event.phase}`))}
+        <OnPhaseChanged
+          handler={(event, ctx) => void phases.push(`jsx:${event.phase}:${ctx.tickId}`)}
+        />
+      </>
+    ));
+    await mount.render();
+
+    await mount.dispatch(
+      { kind: "app:ext:phase", phase: "review" },
+      detachedInterceptorCtx({ tickId: "t1" }),
+    );
+    expect(phases).toEqual(["fn:review", "jsx:review:t1"]);
   });
 
   it("ctx.loop is the loop bridge", async () => {

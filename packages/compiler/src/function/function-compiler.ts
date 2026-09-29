@@ -47,10 +47,7 @@ export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> 
       root: functionRoot(input.mountId, input.element),
       props: input.rootInput ?? {},
       positions: new PositionTable(),
-      declarations: new DeclarationTable({
-        lifecycle: mount.lifecycle,
-        interceptors: mount.commandInterceptors,
-      }),
+      declarations: new DeclarationTable(mount.targets),
     };
   }
 

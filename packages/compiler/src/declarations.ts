@@ -1,4 +1,4 @@
-import type { AsyncMiddleware, CommandRegistry } from "@agentick/runtime";
+import type { CommandRegistry } from "@agentick/runtime";
 import type {
   AgentDeferred,
   DispatchInput,
@@ -7,6 +7,7 @@ import type {
   LanguageModelInput,
   LifecycleCustom,
   LifecycleError,
+  LifecycleEvent,
   LifecycleExecutionEnd,
   LifecycleExecutionStart,
   LifecycleModelGenerateEnd,
@@ -15,24 +16,30 @@ import type {
   LifecycleTickStart,
   LifecycleToolEnd,
   LifecycleToolStart,
+  OperationCtx,
+  TreeHandlerCtx,
   Unsubscribe,
 } from "@agentick/spec";
 import { deferred } from "@agentick/spec";
 
 import type { CommandInterceptorRegistry } from "./command-interceptor-registry.js";
-import type { LifecycleDispatch, LifecycleHandlerKind } from "./lifecycle-dispatch.js";
+import type { LifecycleDispatch } from "./lifecycle-dispatch.js";
 import {
   interceptorCommandTag,
   treeInterceptor,
+  type AnyTreeInterceptorFn,
   type GuardFn,
-  type InterceptorInput,
-  type InterceptorOutput,
+  type TransformFn,
+  type TreeInterceptorFn,
   type TreeInterceptorKind,
 } from "./tree-interceptors.js";
 
+/** Where a mount's declarations register, and how their handlers get `ctx`. */
 export interface DeclarationTargets {
   readonly lifecycle: LifecycleDispatch;
   readonly interceptors: CommandInterceptorRegistry;
+  /** The mount's agent context as of now, merged with `operation`. */
+  handlerCtx(operation: OperationCtx): TreeHandlerCtx;
 }
 
 type AnyHandler = (...args: never[]) => unknown;
@@ -47,74 +54,74 @@ export interface Declaration {
 
 const DECLARATION: unique symbol = Symbol.for("agentick.declaration");
 
+/** The node a declaration builder returns: exempt from placement, collected by position. */
+export interface DeclarationNode extends AgentDeferred {
+  readonly [DECLARATION]: Declaration;
+}
+
 export function declarationOf(node: unknown): Declaration | undefined {
   return typeof node === "object" && node !== null && DECLARATION in node
-    ? (node as { [DECLARATION]: Declaration })[DECLARATION]
+    ? (node as DeclarationNode)[DECLARATION]
     : undefined;
 }
 
-function declare(name: string, declaration: Declaration): AgentDeferred {
+function declare(name: string, declaration: Declaration): DeclarationNode {
   return Object.assign(
     deferred(name, () => null),
     { [DECLARATION]: declaration },
   );
 }
 
-type Observer<E> = (event: E) => void | Promise<void>;
+export type TreeObserver<E> = (event: E, ctx: TreeHandlerCtx) => void | Promise<void>;
 
-function observer<E>(name: string, kind: LifecycleHandlerKind) {
-  return (handler: Observer<E>): AgentDeferred =>
-    declare(name, {
+/**
+ * The builder for observers of `kind`: a framework kind, or a namespaced
+ * `LifecycleCustom` kind an extension dispatches. `hookFrom` / `componentFrom`
+ * turn it into a React hook and a component.
+ */
+export function defineObserver<E extends LifecycleEvent>(
+  kind: E["kind"],
+): (handler: TreeObserver<E>) => DeclarationNode {
+  return (handler) =>
+    declare(`on:${kind}`, {
       signature: `lifecycle:${kind}`,
       handler,
-      attach: ({ lifecycle }, latest) =>
-        lifecycle.register(kind, (event) => (latest() as Observer<typeof event>)(event)),
+      attach: ({ lifecycle, handlerCtx }, latest) =>
+        lifecycle.register(kind, (event, operation) =>
+          (latest() as TreeObserver<LifecycleEvent>)(event, handlerCtx(operation)),
+        ),
     });
 }
 
-export const onTickStart = observer<LifecycleTickStart>("onTickStart", "tick-start");
-export const onTickEnd = observer<LifecycleTickEnd>("onTickEnd", "tick-end");
-export const onExecutionStart = observer<LifecycleExecutionStart>(
-  "onExecutionStart",
-  "execution-start",
-);
-export const onExecutionEnd = observer<LifecycleExecutionEnd>("onExecutionEnd", "execution-end");
-export const onToolStart = observer<LifecycleToolStart>("onToolStart", "tool-start");
-export const onToolEnd = observer<LifecycleToolEnd>("onToolEnd", "tool-end");
-export const onModelGenerateStart = observer<LifecycleModelGenerateStart>(
-  "onModelGenerateStart",
-  "model-generate-start",
-);
-export const onModelGenerateEnd = observer<LifecycleModelGenerateEnd>(
-  "onModelGenerateEnd",
-  "model-generate-end",
-);
-export const onError = observer<LifecycleError>("onError", "error");
+export const onTickStart = defineObserver<LifecycleTickStart>("tick-start");
+export const onTickEnd = defineObserver<LifecycleTickEnd>("tick-end");
+export const onExecutionStart = defineObserver<LifecycleExecutionStart>("execution-start");
+export const onExecutionEnd = defineObserver<LifecycleExecutionEnd>("execution-end");
+export const onToolStart = defineObserver<LifecycleToolStart>("tool-start");
+export const onToolEnd = defineObserver<LifecycleToolEnd>("tool-end");
+export const onModelGenerateStart =
+  defineObserver<LifecycleModelGenerateStart>("model-generate-start");
+export const onModelGenerateEnd = defineObserver<LifecycleModelGenerateEnd>("model-generate-end");
+export const onError = defineObserver<LifecycleError>("error");
 
-export function onLifecycleCustom(kind: string, handler: Observer<LifecycleCustom>): AgentDeferred {
-  return declare("onLifecycleCustom", {
-    signature: `custom:${kind}`,
-    handler,
-    attach: ({ lifecycle }, latest) =>
-      lifecycle.registerCustom(kind, (event) =>
-        (latest() as Observer<LifecycleCustom>)(event as LifecycleCustom),
-      ),
-  });
+export function onLifecycleCustom(
+  kind: string,
+  handler: TreeObserver<LifecycleCustom>,
+): DeclarationNode {
+  return defineObserver<LifecycleCustom>(kind)(handler);
 }
-
-type AnyInterceptorFn = GuardFn<unknown, unknown> | AsyncMiddleware<unknown, unknown>;
 
 function interceptorOn(
   name: string,
   commandNames: readonly string[],
   kind: TreeInterceptorKind,
-  handler: AnyInterceptorFn,
-): AgentDeferred {
+  handler: AnyTreeInterceptorFn,
+): DeclarationNode {
   return declare(name, {
     signature: `${kind}:${commandNames.join(",")}`,
     handler,
-    attach: ({ interceptors }, latest) => {
-      const middleware = treeInterceptor(kind, latest as () => AnyInterceptorFn);
+    attach: ({ interceptors, handlerCtx }, latest) => {
+      const middleware = treeInterceptor(kind, latest as () => AnyTreeInterceptorFn, handlerCtx);
       const releases = commandNames.map((commandName) =>
         interceptors.register(interceptorCommandTag(commandName), middleware),
       );
@@ -125,32 +132,18 @@ function interceptorOn(
   });
 }
 
-/** A `guard` on `commandName`: admits, vetoes, defers or replaces the op from render state. */
-export function commandInterceptor<K extends keyof CommandRegistry & string>(
-  commandName: K,
-  kind: "guard",
-  decide: GuardFn<InterceptorInput<K>, InterceptorOutput<K>>,
-): AgentDeferred;
-/** A `transform` on `commandName`: in-path middleware around the op body. */
-export function commandInterceptor<K extends keyof CommandRegistry & string>(
-  commandName: K,
-  kind: "transform",
-  fn: AsyncMiddleware<InterceptorInput<K>, InterceptorOutput<K>>,
-): AgentDeferred;
-export function commandInterceptor(
-  commandName: string & {},
-  kind: TreeInterceptorKind,
-  fn: AnyInterceptorFn,
-): AgentDeferred;
-export function commandInterceptor(
-  commandName: string,
-  kind: TreeInterceptorKind,
-  fn: AnyInterceptorFn,
-): AgentDeferred {
-  return interceptorOn("commandInterceptor", [commandName], kind, fn);
+/**
+ * A `guard` (admit, veto, defer or replace the op) or `transform` (middleware
+ * around the op body) on `commandName`, typed from its `CommandRegistry` row.
+ */
+export function commandInterceptor<
+  K extends (keyof CommandRegistry & string) | (string & {}),
+  T extends TreeInterceptorKind,
+>(commandName: K, kind: T, handler: TreeInterceptorFn<K, T>): DeclarationNode {
+  return interceptorOn("commandInterceptor", [commandName], kind, handler as AnyTreeInterceptorFn);
 }
 
-export function guardToolDispatch(decide: GuardFn<DispatchInput, DispatchResult>): AgentDeferred {
+export function guardToolDispatch(decide: GuardFn<DispatchInput, DispatchResult>): DeclarationNode {
   return interceptorOn(
     "guardToolDispatch",
     ["tool:dispatch"],
@@ -160,25 +153,25 @@ export function guardToolDispatch(decide: GuardFn<DispatchInput, DispatchResult>
 }
 
 export function transformToolDispatch(
-  fn: AsyncMiddleware<DispatchInput, DispatchResult>,
-): AgentDeferred {
+  fn: TransformFn<DispatchInput, DispatchResult>,
+): DeclarationNode {
   return interceptorOn(
     "transformToolDispatch",
     ["tool:dispatch"],
     "transform",
-    fn as AsyncMiddleware<unknown, unknown>,
+    fn as TransformFn<unknown, unknown>,
   );
 }
 
 /** Both model-call commands: the streaming and the non-streaming tick. */
 export function transformModelInput(
-  fn: AsyncMiddleware<ExecuteInput<LanguageModelInput>, unknown>,
-): AgentDeferred {
+  fn: TransformFn<ExecuteInput<LanguageModelInput>, unknown>,
+): DeclarationNode {
   return interceptorOn(
     "transformModelInput",
     ["model:generate", "model:generate_stream"],
     "transform",
-    fn as AsyncMiddleware<unknown, unknown>,
+    fn as TransformFn<unknown, unknown>,
   );
 }
 

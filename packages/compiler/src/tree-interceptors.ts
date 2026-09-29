@@ -1,23 +1,24 @@
-import { Effect } from "effect";
 import {
   deriveHookNames,
-  getContext,
   liftMiddleware,
   signalFromVerdict,
   tagInterceptor,
-  type AsyncMiddleware,
   type CommandRegistry,
-  type RuntimeContext,
 } from "@agentick/runtime";
-import type { HandlerVerdict, Middleware } from "@agentick/spec";
-import { isThenable } from "@agentick/utils";
+import type { HandlerVerdict, Middleware, OperationCtx, TreeHandlerCtx } from "@agentick/spec";
 
 /** The input type of the `CommandRegistry` row for `K` (`unknown` if none). */
-export type InterceptorInput<K extends keyof CommandRegistry & string> =
-  CommandRegistry[K] extends { input: infer I } ? I : unknown;
+export type InterceptorInput<K extends string> = K extends keyof CommandRegistry
+  ? CommandRegistry[K] extends { input: infer I }
+    ? I
+    : unknown
+  : unknown;
 /** The output type of the `CommandRegistry` row for `K` (`unknown` if none). */
-export type InterceptorOutput<K extends keyof CommandRegistry & string> =
-  CommandRegistry[K] extends { output: infer O } ? O : unknown;
+export type InterceptorOutput<K extends string> = K extends keyof CommandRegistry
+  ? CommandRegistry[K] extends { output: infer O }
+    ? O
+    : unknown
+  : unknown;
 
 /**
  * What a tree `guard` returns: `"proceed"` / `void` admits, `"veto"` denies
@@ -35,12 +36,25 @@ export type GuardDecision<R> =
 
 export type GuardFn<I, R> = (
   input: I,
-  ctx: RuntimeContext,
+  ctx: TreeHandlerCtx,
 ) => GuardDecision<R> | Promise<GuardDecision<R>>;
+
+/** A tree `transform`: in-path middleware around the op body. */
+export type TransformFn<I, R> = (
+  input: I,
+  next: (input: I) => Promise<R>,
+  ctx: TreeHandlerCtx,
+) => Promise<R>;
 
 export type TreeInterceptorKind = "guard" | "transform";
 
+/** The handler a tree interceptor of kind `T` on command `K` takes. */
+export type TreeInterceptorFn<K extends string, T extends TreeInterceptorKind> = T extends "guard"
+  ? GuardFn<InterceptorInput<K>, InterceptorOutput<K>>
+  : TransformFn<InterceptorInput<K>, InterceptorOutput<K>>;
+
 type AnyMiddleware = Middleware<unknown, unknown, unknown>;
+export type AnyTreeInterceptorFn = GuardFn<unknown, unknown> | TransformFn<unknown, unknown>;
 
 /** The op tag (`ctx.op`) a command carries at dispatch: what the registry is keyed by. */
 export function interceptorCommandTag(commandName: string): string {
@@ -50,32 +64,26 @@ export function interceptorCommandTag(commandName: string): string {
 /** An in-path interceptor that calls `latest()` at dispatch, so it always runs the freshest closure. */
 export function treeInterceptor(
   kind: TreeInterceptorKind,
-  latest: () => GuardFn<unknown, unknown> | AsyncMiddleware<unknown, unknown>,
+  latest: () => AnyTreeInterceptorFn,
+  handlerCtx: (operation: OperationCtx) => TreeHandlerCtx,
 ): AnyMiddleware {
-  return kind === "guard"
-    ? guardMiddleware(latest as () => GuardFn<unknown, unknown>)
-    : transformMiddleware(latest as () => AsyncMiddleware<unknown, unknown>);
-}
-
-function guardMiddleware(latest: () => GuardFn<unknown, unknown>): AnyMiddleware {
-  const middleware: AnyMiddleware = (input, next) =>
-    Effect.gen(function* () {
-      const ctx = yield* getContext;
-      const raw = latest()(input, ctx);
-      const decision = isThenable(raw)
-        ? ((yield* Effect.promise(() => raw)) as GuardDecision<unknown>)
-        : (raw as GuardDecision<unknown>);
-      const verdict = toVerdict(decision);
-      if (verdict.kind === "proceed") return yield* next(input);
-      return yield* Effect.fail(signalFromVerdict(verdict));
-    });
-  return tagInterceptor("guard", middleware);
-}
-
-function transformMiddleware(latest: () => AsyncMiddleware<unknown, unknown>): AnyMiddleware {
+  if (kind === "transform") {
+    return tagInterceptor(
+      "transform",
+      liftMiddleware<unknown, unknown>((input, next, ctx) =>
+        (latest() as TransformFn<unknown, unknown>)(input, next, handlerCtx(ctx)),
+      ),
+    );
+  }
   return tagInterceptor(
-    "transform",
-    liftMiddleware<unknown, unknown>((input, next, ctx) => latest()(input, next, ctx)),
+    "guard",
+    liftMiddleware<unknown, unknown>(async (input, next, ctx) => {
+      const verdict = toVerdict(
+        await (latest() as GuardFn<unknown, unknown>)(input, handlerCtx(ctx)),
+      );
+      if (verdict.kind === "proceed") return next(input);
+      throw signalFromVerdict(verdict);
+    }),
   );
 }
 

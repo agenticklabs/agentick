@@ -158,20 +158,27 @@ export type { FakeBridgesOptions } from "./testing/fake-bridges.js";
 
 // Lifecycle dispatch — the per-mount projection half behind useOn* hooks and on* declarations
 export { LifecycleDispatch } from "./lifecycle-dispatch.js";
-export type { LifecycleHandlerKind } from "./lifecycle-dispatch.js";
+export type {
+  LifecycleEventOf,
+  LifecycleHandler,
+  LifecycleHandlerKind,
+} from "./lifecycle-dispatch.js";
 export { CommandInterceptorRegistry } from "./command-interceptor-registry.js";
 export {
   interceptorCommandTag,
-  treeInterceptor,
   type GuardDecision,
   type GuardFn,
   type InterceptorInput,
   type InterceptorOutput,
+  type TransformFn,
+  type TreeInterceptorFn,
   type TreeInterceptorKind,
 } from "./tree-interceptors.js";
 export {
   commandInterceptor,
   DeclarationTable,
+  declarationOf,
+  defineObserver,
   guardToolDispatch,
   onError,
   onExecutionEnd,
@@ -186,7 +193,9 @@ export {
   transformModelInput,
   transformToolDispatch,
   type Declaration,
+  type DeclarationNode,
   type DeclarationTargets,
+  type TreeObserver,
 } from "./declarations.js";
 
 // Callback-style factory
@@ -230,6 +239,7 @@ export {
 export {
   Assistant,
   CommandInterceptor,
+  componentFrom,
   GuardToolDispatch,
   Grounding,
   Message,

@@ -22,6 +22,7 @@ import { describe, expect, it } from "vitest";
 
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
+import { waitFor } from "@agentick/utils/testing";
 import { ElicitationHarness } from "@agentick/elicitation";
 import { InMemoryHandlerResolver, ToolExecutorHarness } from "@agentick/tool-executor";
 import { LoopExecutorHarness } from "@agentick/loop-executor";
@@ -33,6 +34,7 @@ import {
   useBridges,
   useGuardToolDispatch,
   useOnToolEnd,
+  useOnToolStart,
   useTransformModelInput,
 } from "@agentick/compiler-react";
 import type { ExecutionTarget, LifecycleToolEnd, ProtocolEvent } from "@agentick/spec";
@@ -528,17 +530,93 @@ describe("tree-side guard/transform interceptors — end to end (ADR 89 §4)", (
     await bundle.tools.close();
   });
 
+  it.each([
+    ["veto", "veto", "vetoed"],
+    ["defer", "defer", "deferred"],
+    [
+      "replace",
+      { replace: { toolCallId: "tc1", name: "echo", content: [blocks.text("stub")] } },
+      "replaced",
+    ],
+  ] as const)(
+    "a tree guard's %s verdict ends the call %s, after a tool-start",
+    async (_label, verdict, outcome) => {
+      const stack = await mkStack(`verdict-${Math.random()}`);
+      const seen: string[] = [];
+      function Agent(): React.ReactElement {
+        useOnToolStart((call) => void seen.push(`start:${call.name}`));
+        useOnToolEnd((call) => void seen.push(`end:${call.name}:${call.outcome}`));
+        useGuardToolDispatch(() => verdict);
+        return React.createElement(System, null, "g");
+      }
+      const bundle = await mkSession(
+        stack,
+        `verdict-${Math.random()}`,
+        React.createElement(Agent),
+        toolThenReplyExec(),
+      );
+      const handle = await bundle.session.send({
+        messages: [{ role: "user", content: "hi" }],
+        tools: [echoTool],
+      });
+      await handle.result.catch(() => undefined);
+      await waitFor(() => seen.length === 2);
+
+      expect(seen).toEqual(["start:echo", `end:echo:${outcome}`]);
+      expect(bundle.echoRuns()).toBe(0);
+      await bundle.session.close();
+      await bundle.tools.close();
+    },
+  );
+
+  it("observers and guards receive the event-time agent context merged with the operation's", async () => {
+    const stack = await mkStack(`ctx-${Math.random()}`);
+    const seen: Record<string, unknown> = {};
+    function Agent(): React.ReactElement {
+      const [mode] = useKnob("mode", "review");
+      useGuardToolDispatch((_call, ctx) => {
+        seen.guardOp = ctx.op;
+        seen.guardKnob = ctx.knob("mode", "review");
+        seen.guardLoop = typeof ctx.loop.stopAfterTick;
+        return "proceed";
+      });
+      useOnToolEnd((_call, ctx) => {
+        seen.observerSession = ctx.sessionId;
+        seen.observerLog = typeof ctx.log;
+        seen.observerTools = ctx.tools.map((t) => t.name);
+      });
+      return React.createElement(System, null, mode);
+    }
+    const sessionId = `ctx-${Math.random()}`;
+    const bundle = await mkSession(
+      stack,
+      sessionId,
+      React.createElement(Agent),
+      toolThenReplyExec(),
+    );
+    const handle = await bundle.session.send({
+      messages: [{ role: "user", content: "hi" }],
+      tools: [echoTool],
+    });
+    await handle.result;
+    await waitFor(() => seen.observerSession !== undefined);
+
+    expect(seen).toEqual({
+      guardOp: "ToolDispatch",
+      guardKnob: "review",
+      guardLoop: "function",
+      observerSession: sessionId,
+      observerLog: "function",
+      observerTools: ["echo"],
+    });
+    await bundle.session.close();
+    await bundle.tools.close();
+  });
+
   it("REGRESSION: an observe hook (useOnToolEnd) is unaffected by a coexisting guard", async () => {
     const stack = await mkStack(`regress-${Math.random()}`);
     const toolEnds: LifecycleToolEnd[] = [];
     function Agent(): React.ReactElement {
-      // An observe hook AND a proceeding guard on the same command. The observe
-      // rides the tier-2 lifecycle forwarder; the guard is the tier-4 tree
-      // interceptor. On a PROCEEDing guard the tool runs and the observe fires
-      // exactly as before — the interceptor system leaves observe untouched.
-      // (A tier-4 VETO short-circuits BEFORE the inner tier-2 observe by
-      // design — the denied op never reaches the observe; the bus/journal is
-      // the cross-process record of a vetoed terminal, per the ADR-89 split.)
       useOnToolEnd((e) => void toolEnds.push(e));
       useGuardToolDispatch(() => "proceed");
       return React.createElement(System, null, "r");

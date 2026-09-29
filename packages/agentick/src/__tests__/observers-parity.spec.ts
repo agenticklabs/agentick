@@ -53,11 +53,39 @@ describe("declared observers and interceptors in three forms", () => {
       ),
     };
 
-    expect(forms.fn.log).toEqual(["tick-start", "tool-end:submit:succeeded", "tick-end"]);
+    expect(forms.fn.log).toEqual([
+      "tick-start",
+      "tool-end:delete_account:vetoed",
+      "tool-end:submit:succeeded",
+      "tick-end",
+    ]);
     expect(forms.jsx.log).toEqual(forms.fn.log);
     expect(forms.react.log).toEqual(forms.fn.log);
     for (const form of Object.values(forms)) expect(form.deletes).toBe(0);
     for (const run of Object.values(runs)) expect(run.modelCalls).toBe(1);
+  });
+
+  it("an app guard's veto ends the call vetoed for tree observers in every compiler", async () => {
+    const forms = {
+      fn: { log: [], deletes: 0 } as Observed,
+      jsx: { log: [], deletes: 0 } as Observed,
+      react: { log: [], deletes: 0 } as Observed,
+    };
+    const guards = {
+      toolDispatch: (call: { readonly name: string }) =>
+        call.name === "submit" ? { kind: "veto" as const } : { kind: "proceed" as const },
+    };
+    await sendOnce((model) => createApp(functionObserver(forms.fn), { model, guards }) as never);
+    await sendOnce((model) => createApp(jsxObserver(forms.jsx), { model, guards }) as never);
+    await sendOnce(
+      (model) => createReactApp(reactObserver(forms.react), { model, guards }) as never,
+    );
+
+    for (const form of Object.values(forms)) {
+      expect(form.log).toContain("tool-end:submit:vetoed");
+      expect(form.log).toContain("tool-end:delete_account:vetoed");
+      expect(form.log.filter((entry) => entry.includes(":failed"))).toEqual([]);
+    }
   });
 
   it("a guard declared from render state vetoes, then admits once the state changes", async () => {

@@ -2,7 +2,6 @@ import {
   System,
   Timeline,
   Tool,
-  useAgentContext,
   useGuardToolDispatch,
   useOnTickEnd,
   useOnTickStart,
@@ -14,9 +13,8 @@ import { observedTools, recordToolEnd, unconfirmedDelete, type Observed } from "
 export function reactObserver(observed: Observed) {
   const { submit, deleteAccount } = observedTools(observed);
   function Agent() {
-    const ctx = useAgentContext();
     useOnTickStart(() => void observed.log.push("tick-start"));
-    useOnToolEnd(recordToolEnd(observed, ctx));
+    useOnToolEnd(recordToolEnd(observed));
     useGuardToolDispatch(unconfirmedDelete);
     useOnTickEnd(() => void observed.log.push("tick-end"));
     return (

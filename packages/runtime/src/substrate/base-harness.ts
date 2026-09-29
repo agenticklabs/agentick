@@ -202,6 +202,7 @@ export {
   MiddlewareChain,
   composeMiddleware,
   liftMiddleware,
+  detachedInterceptorCtx,
   scopeToCommand,
   hooksToMiddlewares,
   guardsToMiddlewares,

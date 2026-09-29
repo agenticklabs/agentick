@@ -276,7 +276,9 @@ Two projections into a mount, pointing in opposite directions.
 import { LifecycleDispatch } from "@agentick/compiler";
 
 const dispatch = new LifecycleDispatch();
-const off = dispatch.register("tick-start", (event) => console.log("tick", event.tickId));
+const off = dispatch.register("tick-start", (event, operation) =>
+  console.log("tick", event.tickId),
+);
 
 await dispatch.dispatch({ kind: "tick-start", tickId: "t_1", executionId: "e_1" });
 
@@ -284,7 +286,7 @@ await dispatch.dispatch({ kind: "tick-start", tickId: "t_1", executionId: "e_1" 
 const offLate = dispatch.register("tick-start", (event) => console.log("catch-up", event.tickId));
 ```
 
-The active event is remembered until tick-end and replayed once per new handler. `execution-start` works the same way. Custom kinds via `registerCustom` get **no** catch-up — replay semantics there are the application's call.
+The active event is remembered until tick-end and replayed once per new handler. `execution-start` works the same way. Any other kind is a namespaced `LifecycleCustom` kind and gets **no** catch-up — replay semantics there are the application's call. A handler's second argument is the `OperationCtx` the session projected the event from (`dispatch(event, ctx)`; a detached one when absent).
 
 A handler that throws is caught, logged with its kind, and skipped. It has to be: the tick-start and tick-end forwarders are awaited inside the tick cascade, so a propagated throw would abort the tick, and the rest are fire-and-forget, so one would float as an unhandled rejection.
 
@@ -292,29 +294,47 @@ A handler that throws is caught, logged with its kind, and skipped. It has to be
 
 ### Declared observers and interceptors
 
-Function roots and agentick JSX declare what React registers with hooks. Each builder returns a capability node (exempt from placement, like `tool()`); `ctx.loop` is the loop bridge.
+Function roots and agentick JSX declare what React registers with hooks. Each builder returns a capability node (exempt from placement, like `tool()`). Every handler is `(event, ctx)`: `ctx` is a `TreeHandlerCtx`, the agent context assembled when the event fires (`loop`, `state`, `knob`, `history`, `model`, `tools`, …) merged flat with the operation's runtime facets (`op`, `sessionId`, `tickId`, `log`, `trace`, `metrics`, `run`). A member both define throws.
 
 ```ts
-import { component, guardToolDispatch, onToolEnd, system, timeline, tool } from "agentick";
+import { guardToolDispatch, onToolEnd, system, timeline, tool } from "agentick";
 
-const Agent = component((_props, ctx) => [
+const Agent = () => [
   system("Answer, then call submit."),
   timeline(),
   tool(Submit),
-  onToolEnd((call) => {
+  onToolEnd((call, ctx) => {
     if (call.name === "submit" && call.outcome === "succeeded") ctx.loop.stopAfterTick("done");
   }),
-  guardToolDispatch((call) =>
+  guardToolDispatch((call, ctx) =>
     call.name === "delete_account" && !ctx.state("confirmed", false) ? "veto" : "proceed",
   ),
-]);
+];
 ```
 
 ```tsx
 /** @jsxImportSource agentick */
-<OnToolEnd handler={(call) => …} />
-<GuardToolDispatch handler={(call) => …} />
+<OnToolEnd handler={(call, ctx) => …} />
+<GuardToolDispatch handler={(call, ctx) => …} />
 ```
+
+A guard verdict at any tier (app, session or tree) ends the call's `tool-end` with outcome `vetoed`, `deferred` or `replaced`, never `failed`; the call's `tool-start` has already fired.
+
+An extension that dispatches its own `LifecycleCustom` kind gets all three forms from one builder:
+
+```ts
+import { componentFrom, defineObserver } from "@agentick/compiler";
+
+interface PhaseChanged extends LifecycleCustom {
+  readonly kind: "app:review:phase";
+  readonly phase: string;
+}
+
+export const onPhaseChanged = defineObserver<PhaseChanged>("app:review:phase");
+export const OnPhaseChanged = componentFrom(onPhaseChanged);
+```
+
+The React forms come from the same builder: `hookFrom(onPhaseChanged)` and `componentFrom(onPhaseChanged)` from `@agentick/compiler-react`.
 
 | Builder / component                                           | React twin                      |
 | ------------------------------------------------------------- | ------------------------------- |
@@ -372,8 +392,10 @@ Individual contributors are exported alongside their props types: `sectionContri
 | `InMemoryModelBridge`                              | Reference per-tick model registry.                        |
 | `LifecycleDispatch` / `LifecycleHandlerKind`       | Per-mount lifecycle fan-out with tick/execution catch-up. |
 | `CommandInterceptorRegistry`                       | Per-mount interceptor storage, keyed by op tag.           |
-| `treeInterceptor` / `interceptorCommandTag`        | A ref-fresh guard/transform middleware and its op tag.    |
-| `DeclarationTable`                                 | A mount's declarations, reconciled per compile.           |
+| `interceptorCommandTag`                            | The op tag (`ctx.op`) a command's interceptors key on.    |
+| `defineObserver(kind)`                             | The builder for observers of a (custom) lifecycle kind.   |
+| `componentFrom(builder)`                           | A builder's agentick JSX component.                       |
+| `DeclarationTable` / `DeclarationTargets`          | A mount's declarations, reconciled per compile.           |
 
 ### `@agentick/compiler/testing`
 
@@ -411,7 +433,7 @@ The doubles are typed against the protocol interfaces, so a protocol change brea
 
 ## Verified by
 
-- `src/__tests__/declarations.spec.tsx` — one registration per position across a thousand renders, the latest closure runs, a conditional branch observes only while it renders, a failed render registers nothing, mid-tick catch-up, the JSX components, release on unmount, `ctx.loop`. Cross-compiler parity: `packages/agentick/src/__tests__/observers-parity.spec.ts`.
+- `src/__tests__/declarations.spec.tsx` — one registration per position across a thousand renders, the latest closure runs, a conditional branch observes only while it renders, a failed render registers nothing, mid-tick catch-up, the JSX components, release on unmount, `ctx.loop`, the event-time handler `ctx`, and an extension's custom kind through `defineObserver` + `componentFrom`. `function-compiler.spec.ts` pins the operation-member collision. Cross-compiler parity: `packages/agentick/src/__tests__/observers-parity.spec.ts`.
 
 - `src/__tests__/define-compiler.spec.ts` — the factory marker and shape, command delegation across mount → renderTree → unmount, the reject-versus-no-op defaults for every optional callback, `compiler:command:*` envelope emission on the supplied bus, and dep-less construction: `defineCompiler(handlers)` with no substrate mounts on its own local journal/bus/inbox, and two dep-less calls get distinct scopes. Its minimum-required input fixtures run through strict `tsc`, so a protocol change that adds a required field fails to compile here.
 - `src/__tests__/contributors.spec.ts` — the full `collect` path (walker → contributors → fold) asserting that props reach the spec value: `<tool>` forwarding `aliases`, `providerOptions`, and `annotations.executedBy`; id, description, and exposure defaulting with child text folded into the description; `provider-tool` folding onto `declarations.providerTools`; the model generation knobs; `mcp`, `resource`, and `output` field forwarding; and the drifted-prop regressions on `csv`, `custom`, and the media blocks.

@@ -60,12 +60,17 @@ export {
   TransformToolDispatch,
   TransformModelInput,
   CommandInterceptor,
+  defineObserver,
+  componentFrom,
   type AgentComponent,
   type ComponentFactory,
   type GuardDecision,
   type GuardFn,
   type ModelOptions,
+  type TransformFn,
+  type TreeObserver,
 } from "@agentick/compiler";
+export type { TreeHandlerCtx } from "@agentick/spec";
 export { timeline, Timeline, defineTimeline, compactEntries } from "@agentick/timeline";
 export { knobs, Knobs } from "@agentick/knobs";
 export { resources, Resources } from "@agentick/resources";
