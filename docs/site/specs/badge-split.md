@@ -1,4 +1,4 @@
-# Badge split (proposal, awaiting Ryan)
+# Badge split (approved by Ryan, 2026-09-29)
 
 Today "Preview" means two different things, so working features look unfinished:
 
