@@ -243,11 +243,12 @@ The resolved model is the only model anything sees for that step.
 
 **See `packages/compiler-react/README.md` for the complete JSX reference.**
 
-`createTool` has one name and two forms. From `agentick` (`@agentick/tool`) it is the
+`createTool` has one name and three forms. From `agentick` (`@agentick/tool`) it is the
 core definition: `tool(Weather)` in a function root, `<Weather />` in agentick JSX,
 `<Tool definition={Weather} />` in React, `createApp({ tools })`, MCP servers. From
 `agentick/react` (`@agentick/compiler-react`) it adds `use()` and mounts as `<Weather />`
-in React. The browser-side factory is `createClientTool`.
+in React. From `agentick/client` it is a tool the browser runs: `handler(input, ctx)` with the
+client `ctx`.
 
 Patterns (todos, artifacts, memory) are **state parallel to the timeline**, built from primitives.
 
@@ -443,4 +444,4 @@ cross-package utilities: `waitFor`, `waitForStable`, `isEqual`, `mergeLayered`,
 | Gateway / transports     | `packages/gateway/src/`, `packages/transport*/src/` |
 | Client                   | `packages/client*/src/`                             |
 | Tests                    | `packages/*/src/**/*.spec.ts`                       |
-| Canonical example        | `example/v2-real/`                                  |
+| Examples                 | public repo `agenticklabs/agentick` → `examples/`   |
