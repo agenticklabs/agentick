@@ -1,19 +1,6 @@
 /**
- * ADR 66 — the built-in sandbox tools resolve their harness from
- * `ctx.sandbox` (the app-scoped `SandboxBridge`, dispatch-resolved by
- * the executor) rather than the render-captured `use` bag.
- *
- * These tests call the tool handlers directly with a fabricated `ctx`
- * carrying a stub bridge, proving:
- *   - present  → the handler resolves `<Sandbox id="primary">` from the
- *                bridge and invokes it,
- *   - sole     → falls back to the only registered sandbox when no
- *                "primary" exists,
- *   - absent   → guards cleanly (`ctx.sandbox` undefined) with the
- *                "no sandbox available in scope" message.
- *
- * `useSandbox()` (the React hook) is unchanged and still covered by
- * `component.spec.tsx` for render-time use.
+ * The sandbox tools resolve their harness from `ctx.sandbox` at dispatch;
+ * handlers are called directly with a stub bridge, no compiler involved.
  */
 
 import { describe, expect, it } from "vitest";
@@ -21,8 +8,8 @@ import type { ContentBlock, ToolHandlerCtx } from "@agentick/spec";
 import type { NoDeps, TypedToolHandler } from "@agentick/tool";
 import * as blocks from "@agentick/spec/blocks";
 
-import type { SandboxBridge, SandboxRegistration } from "../../bridge.js";
-import type { SandboxHarness } from "../../harness.js";
+import type { SandboxBridge, SandboxRegistration } from "../bridge.js";
+import type { SandboxHarness } from "../harness.js";
 import { Bash, EditFile, ReadFile, WriteFile } from "../tools.js";
 
 /**

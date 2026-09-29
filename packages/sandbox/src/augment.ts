@@ -15,7 +15,7 @@
  * `bridges.sandbox` — the session-scoped registry, dispatch-resolved from
  * the live bridge rather than captured at render through the JSX `use:`
  * bag. A tool handler resolves the active `SandboxHarness` from it
- * (`ctx.sandbox.get("primary")`); see `react/tools.tsx`. `useSandbox()`
+ * (`activeSandbox(ctx.sandbox)`); see `tools.ts`. `useSandbox()`
  * (the React hook) remains for component/render use — it reads the
  * tree-nearest harness from Context.
  */
@@ -43,12 +43,9 @@ declare module "@agentick/spec" {
 
   interface ToolHandlerCtxExtensions {
     /**
-     * The session-scoped `SandboxBridge`. Present iff `withSandbox()`
-     * is installed; `undefined` otherwise, so handlers MUST guard
-     * (`ctx.sandbox?`). Resolve the active harness from it — the built-in
-     * tools use `ctx.sandbox.get("primary")` (the default `<Sandbox>` id).
-     * Same value as `useBridges().sandbox`, resolved at dispatch from the
-     * live bridge rather than captured at render.
+     * The session-scoped `SandboxBridge` — the same value as
+     * `useBridges().sandbox`, resolved at dispatch. Handlers guard
+     * (`ctx.sandbox?`) and pick a harness with `activeSandbox(ctx.sandbox)`.
      */
     readonly sandbox?: SandboxBridge;
   }
@@ -65,7 +62,9 @@ declare module "@agentick/spec" {
 
 // ADR 93 — the RUNTIME half of the slot registration: `sandbox` is a
 // namespace-config key the app forwards, minted through this package's own
-// `withSandbox`, without the app importing this package.
+// `withSandbox`, without the app importing this package. Omitted, it installs a
+// provider-less bridge, so a `<Sandbox provider>` in the tree needs no config.
 registerNamespaceSlot("sandbox", {
   toExtension: (value) => withSandbox(value as SandboxDefinition),
+  defaultValue: {},
 });

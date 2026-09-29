@@ -7,7 +7,7 @@ import { Knobs, useKnob } from "@agentick/knobs/react";
 import type { KnobsHarness } from "@agentick/knobs";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
-import { Sandbox, useSandbox, withSandbox } from "@agentick/sandbox/react";
+import { Sandbox, useSandbox } from "@agentick/sandbox/react";
 import { fakeSandboxProvider } from "@agentick/sandbox/testing";
 import {
   logEventName,
@@ -205,15 +205,11 @@ describe("tool binding at the adopter's entry point", () => {
       );
     }
     const held = gate();
-    const app = await appWith(
-      <SandboxedAgent />,
-      [
-        callTool("tc-1", "shell", { command: "whoami" }, held.opened),
-        callTool("tc-2", "shell", { command: "whoami" }),
-        reply(),
-      ],
-      { extensions: [withSandbox()] },
-    );
+    const app = await appWith(<SandboxedAgent />, [
+      callTool("tc-1", "shell", { command: "whoami" }, held.opened),
+      callTool("tc-2", "shell", { command: "whoami" }),
+      reply(),
+    ]);
     const a = await app.createSession({ sessionId: "xa", initialProps: { label: "xa" } });
     const b = await app.createSession({ sessionId: "xb", initialProps: { label: "xb" } });
 
@@ -242,7 +238,6 @@ describe("tool binding at the adopter's entry point", () => {
         callTool("tc-2", "shell_eu", { command: "whoami" }),
         reply(),
       ],
-      { extensions: [withSandbox()] },
     );
     const session = await app.createSession({ sessionId: "geo" });
     await (

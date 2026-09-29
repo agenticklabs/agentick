@@ -10,39 +10,58 @@ That split is the whole design. Isolation is an OS problem, so it lives behind t
 npm install @agentick/sandbox @agentick/sandbox-local
 ```
 
-You need two packages: this one and a provider. Subpaths: `/react` (component + hook + tools), `/files` (`file://` resource resolvers), `/testing` (provider conformance suite + in-memory fake).
+You need two packages: this one and a provider. Subpaths: `/react` (component, hook, React form of the tools), `/files` (`file://` resource resolvers), `/testing` (provider conformance suite + in-memory fake).
 
 ## Quick start
 
 The slot form spins one jailed workspace per session — the import chooses the placement:
 
-```tsx
-import { createApp } from "@agentick/app/react";
+```ts
+import { createApp, system, timeline, tool } from "agentick";
+import { Bash, EditFile, ReadFile, WriteFile } from "@agentick/sandbox";
 import { defineSandbox } from "@agentick/sandbox-local";
-import { Bash, EditFile, ReadFile, WriteFile } from "@agentick/sandbox/react";
 
-const app = await createApp(<Agent />, {
-  model,
-  sandbox: defineSandbox({
-    allow: { read: ["/workspace/**"], exec: { allow: ["git *", "npm test"] } },
-  }),
-});
-
-function Agent() {
-  return (
-    <>
-      <Bash />
-      <ReadFile />
-      <WriteFile />
-      <EditFile />
-    </>
-  );
-}
+const app = await createApp(
+  () => [
+    system("You are a careful engineer."),
+    timeline(),
+    tool(Bash),
+    tool(ReadFile),
+    tool(WriteFile),
+    tool(EditFile),
+  ],
+  {
+    model,
+    sandbox: defineSandbox({
+      allow: { read: ["/workspace/**"], exec: { allow: ["git *", "npm test"] } },
+    }),
+  },
+);
 ```
 
-The four built-in tools reach the session's `"primary"` sandbox through `ctx.sandbox` — no `<Sandbox>` JSX required. Mount `<Sandbox provider={…}>` only when you need a second, differently-configured sandbox in the same tree.
+The four tools are core definitions: `tool(Bash)` in a function root, `<Bash />` in agentick JSX. `@agentick/sandbox/react` exports the React form of the same definitions, and `<Sandbox>` spins a sandbox from the tree with no app config:
 
-`withSandbox` is session-scoped: it builds the registry on the session's substrate at install time — which is what lets sandbox operations journal into the same store as everything else and show up in `app.events({ surface: "sandbox" })` — and, given a `provider`, spins the `"primary"` sandbox and tears it down on session close. `defineSandbox({ … })` is the declarative arm the `sandbox` slot resolves; `extensions: [withSandbox({ … })]` is the dynamic escape hatch.
+```tsx
+import { createApp, System, Timeline } from "agentick/react";
+import { Bash, EditFile, ReadFile, Sandbox, WriteFile } from "@agentick/sandbox/react";
+import { localProvider } from "@agentick/sandbox-local";
+
+const app = await createApp(
+  <Sandbox provider={localProvider()} allow={{ exec: { allow: ["npm test"] } }}>
+    <System>You are a careful engineer.</System>
+    <Timeline />
+    <Bash />
+    <ReadFile />
+    <WriteFile />
+    <EditFile />
+  </Sandbox>,
+  { model },
+);
+```
+
+The tools reach the session's `"primary"` sandbox through `ctx.sandbox` at dispatch, whichever form declared it.
+
+`withSandbox` is session-scoped: it builds the registry on the session's substrate at install time — which is what lets sandbox operations journal into the same store as everything else and show up in `app.events({ surface: "sandbox" })` — and, given a `provider`, spins the `"primary"` sandbox and tears it down on session close. Importing this package installs it in every session; `defineSandbox({ … })` is the declarative arm the `sandbox` slot resolves, and `extensions: [withSandbox({ … })]` is the dynamic escape hatch.
 
 ## Security boundary
 
@@ -128,7 +147,7 @@ export const Typecheck = createTool({
 });
 ```
 
-`ctx.sandbox` is `undefined` when `withSandbox()` isn't installed, so guard it. It carries the same registry as `useBridges().sandbox`; reading it at dispatch rather than capturing it at render means it always reflects current state. The built-ins target `"primary"` — the default `<Sandbox>` id — and fall back to the sole registered sandbox when exactly one exists; with several non-primary sandboxes they report an error rather than guess, and you route explicitly by id.
+`ctx.sandbox` is `undefined` when no sandbox package is loaded, so guard it. It carries the same registry as `useBridges().sandbox`; reading it at dispatch rather than capturing it at render means it always reflects current state. The built-ins target `"primary"` — the default `<Sandbox>` id — and fall back to the sole registered sandbox when exactly one exists; with several non-primary sandboxes they report an error rather than guess, and you route explicitly by id.
 
 `useSandbox()` is the other door: a React hook returning the tree-nearest harness instance, or `null`. Reserve it for genuinely **tree-positional** selection — "the sandbox this subtree is under" — captured through a tool's `use:` slot. Anything session-scoped belongs on `ctx.sandbox`.
 
@@ -310,24 +329,25 @@ Anything a provider needs is importable from the package root — the constructi
 
 ### `@agentick/sandbox`
 
-| Export                                      | Purpose                                                                                                                                                                                            |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineSandbox(config?)`                    | The `sandbox`-slot definition. `provider` + the flat create shape; the import from a provider package bakes `provider`.                                                                            |
-| `withSandbox(definition?)`                  | Session extension the slot mints; builds the registry on the session substrate and spins `"primary"` when a `provider` is set. The dynamic escape hatch.                                           |
-| `SandboxDefinition`                         | The `defineSandbox` / `withSandbox` config type: `provider`, `id`, `allow`, `workspace`, `mounts`, `mountAllow`, `env`, `limits`, `setup`, permission-timeout knobs.                               |
-| `SandboxHarness`                            | Wraps one handle: eight commands, the approval gate, ACL snapshots.                                                                                                                                |
-| `SandboxProvider` / `SandboxHandle`         | What a provider implements and what `create()` returns.                                                                                                                                            |
-| `SandboxSpawnRequest` / `SandboxProcess`    | The capability-tiered live-process surface: argv in, four streams out.                                                                                                                             |
-| `SandboxPlacement`                          | The borrow-only view — workspace + `spawn`, no lifecycle. `harness.placement`.                                                                                                                     |
-| `activeSandbox(bridge, id?)`                | The sandbox a consumer means by default: primary, else the sole one, else `undefined`.                                                                                                             |
-| `SandboxCreateOptions`                      | `workspace`, `mounts`, `mountAllow`, `allow`, `env`, `limits`, `setup`.                                                                                                                            |
-| `SandboxBridge` / `inMemorySandboxBridge()` | The registry interface, and an unwired one for tests.                                                                                                                                              |
-| `applyEdits(source, edits)` / `EditError`   | The pure edit transform and its diagnostic error.                                                                                                                                                  |
-| `matchRequest` / `matchDomain`              | Pure egress matcher: first match wins, default-deny, `*.domain` wildcards.                                                                                                                         |
-| `SessionACL` / `matchesACLPattern`          | Learned allow/deny state and the glob / `regex:` matcher behind it.                                                                                                                                |
-| `SandboxError` and subclasses               | `SandboxPermissionDeniedError`, `SandboxUnsupportedError`, `SandboxExecError`, `SandboxIoError`, `SandboxMountError`, `SandboxEscapeError`, `SandboxResourceLimitError`, `SandboxConnectionError`. |
-| `SandboxSnapshot` / `SandboxIntent`         | The hibernate seam — declared, not yet wired (see gaps).                                                                                                                                           |
-| Wire types (re-exported)                    | `SandboxExec*`, `SandboxEdit*`, mount inputs, `SandboxPermissions`, `NetworkRule`, `ProxiedRequest`.                                                                                               |
+| Export                                         | Purpose                                                                                                                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineSandbox(config?)`                       | The `sandbox`-slot definition. `provider` + the flat create shape; the import from a provider package bakes `provider`.                                                                            |
+| `withSandbox(definition?)`                     | Session extension the slot mints; builds the registry on the session substrate and spins `"primary"` when a `provider` is set. The dynamic escape hatch.                                           |
+| `SandboxDefinition`                            | The `defineSandbox` / `withSandbox` config type: `provider`, `id`, `allow`, `workspace`, `mounts`, `mountAllow`, `env`, `limits`, `setup`, permission-timeout knobs.                               |
+| `SandboxHarness`                               | Wraps one handle: eight commands, the approval gate, ACL snapshots.                                                                                                                                |
+| `SandboxProvider` / `SandboxHandle`            | What a provider implements and what `create()` returns.                                                                                                                                            |
+| `SandboxSpawnRequest` / `SandboxProcess`       | The capability-tiered live-process surface: argv in, four streams out.                                                                                                                             |
+| `SandboxPlacement`                             | The borrow-only view — workspace + `spawn`, no lifecycle. `harness.placement`.                                                                                                                     |
+| `activeSandbox(bridge, id?)`                   | The sandbox a consumer means by default: primary, else the sole one, else `undefined`.                                                                                                             |
+| `Bash` / `ReadFile` / `WriteFile` / `EditFile` | The model-facing tools as core definitions: `tool(Bash)`, `<Bash />` in agentick JSX.                                                                                                              |
+| `SandboxCreateOptions`                         | `workspace`, `mounts`, `mountAllow`, `allow`, `env`, `limits`, `setup`.                                                                                                                            |
+| `SandboxBridge` / `inMemorySandboxBridge()`    | The registry interface, and an unwired one for tests.                                                                                                                                              |
+| `applyEdits(source, edits)` / `EditError`      | The pure edit transform and its diagnostic error.                                                                                                                                                  |
+| `matchRequest` / `matchDomain`                 | Pure egress matcher: first match wins, default-deny, `*.domain` wildcards.                                                                                                                         |
+| `SessionACL` / `matchesACLPattern`             | Learned allow/deny state and the glob / `regex:` matcher behind it.                                                                                                                                |
+| `SandboxError` and subclasses                  | `SandboxPermissionDeniedError`, `SandboxUnsupportedError`, `SandboxExecError`, `SandboxIoError`, `SandboxMountError`, `SandboxEscapeError`, `SandboxResourceLimitError`, `SandboxConnectionError`. |
+| `SandboxSnapshot` / `SandboxIntent`            | The hibernate seam — declared, not yet wired (see gaps).                                                                                                                                           |
+| Wire types (re-exported)                       | `SandboxExec*`, `SandboxEdit*`, mount inputs, `SandboxPermissions`, `NetworkRule`, `ProxiedRequest`.                                                                                               |
 
 ### A harness instance
 
@@ -346,11 +366,11 @@ Addressable command names: `sandbox:exec`, `sandbox:read-file`, `sandbox:write-f
 
 ### `@agentick/sandbox/react`
 
-| Export                                         | Purpose                                                |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| `<Sandbox>`                                    | Materializes a sandbox and provides it to descendants. |
-| `useSandbox()`                                 | Tree-nearest harness instance, or `null`.              |
-| `Bash` / `ReadFile` / `WriteFile` / `EditFile` | The built-in tools; mount as `<Bash />` etc.           |
+| Export                                         | Purpose                                                              |
+| ---------------------------------------------- | -------------------------------------------------------------------- |
+| `<Sandbox>`                                    | Spins a sandbox and provides it to descendants; needs no app config. |
+| `useSandbox()`                                 | Tree-nearest harness instance, or `null`.                            |
+| `Bash` / `ReadFile` / `WriteFile` / `EditFile` | The React form of the core tools: `<Bash />`.                        |
 
 `<Sandbox>` props: `provider` (required) · `id` (default `"primary"`) · `workspace`, `mounts`, `allow`, `env`, `limits` · `onPermissionTimeout`, `permissionTimeoutMs`.
 
@@ -396,9 +416,10 @@ Addressable command names: `sandbox:exec`, `sandbox:read-file`, `sandbox:write-f
 - `src/__tests__/edit.spec.ts` — `applyEdits` across all three matching strategies and every mode, overlap rejection, CRLF, smart line deletion, and `EditError` diagnostics.
 - `src/__tests__/harness.spec.ts` — `editFile` through the harness (indent-adjusted and range modes); `exec` streaming onto the `delta` phase; static ACL including exec deny-over-allow; session-learned ACL snapshot round-trip; the elicitation gate across allow / deny / session-pattern / timeout; dynamic mounts against the `mountAllow` ceiling and capability-tiered `SandboxUnsupportedError`.
 - `src/__tests__/net.spec.ts` — `matchDomain` wildcards, first-match-wins ordering, default-deny, per-field predicates.
-- `src/react/__tests__/tools.spec.ts` — exactly four model-facing tools, and no mount tool among them.
-- `src/react/__tests__/tools-ctx-sandbox.spec.ts` — handlers resolving from `ctx.sandbox`: primary, sole-sandbox fallback, absent-bridge guard, multi-sandbox ambiguity.
+- `src/__tests__/tools.spec.ts` — exactly four model-facing tools, and no mount tool among them.
+- `src/__tests__/tools-ctx-sandbox.spec.ts` — handlers resolving from `ctx.sandbox`: primary, sole-sandbox fallback, absent-bridge guard, multi-sandbox ambiguity.
 - `src/react/__tests__/component.spec.tsx` — `<Sandbox>` and `useSandbox()` against the real compiler.
+- `packages/app/src/__tests__/sandbox-namespace.spec.tsx` — `tool(Bash)` reaching the slot's sandbox, `<Bash />` sending the same model request, `<Sandbox>` with no app config.
 - `src/files/__tests__/file-resolver.spec.ts` — text round-trip through the sandbox, binary degrade, `fsFileResolver` text and base64 blob, root containment, routing through a real resources harness.
 - `src/testing/conformance.ts` — the provider contract itself, including the capability-tiered `spawn`: a live `/bin/sh` driven over its control channel mid-run, or an honest `undefined` / `SandboxUnsupportedError` from a provider that has no such surface.
 - Provider-side behavior is certified by `runSandboxProviderConformance` in each provider package.

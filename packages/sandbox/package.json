@@ -116,9 +116,6 @@
     "react": {
       "optional": true
     },
-    "zod": {
-      "optional": true
-    },
     "vitest": {
       "optional": true
     }

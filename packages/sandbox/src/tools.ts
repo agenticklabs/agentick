@@ -1,34 +1,20 @@
 /**
- * Pre-built tool components for sandbox operations.
- *
- * Each tool wraps a single harness command. The handler resolves the
- * active `SandboxHarness` from `ctx.sandbox` — the app-scoped
- * `SandboxBridge` dispatch-resolved by the tool executor —
- * rather than capturing it at render through the JSX `use:` bag. It is
- * a thin adapter that invokes the harness and formats the result as
- * `ContentBlock[]` for the model.
- *
- * `ctx.sandbox` is the SAME bridge as `useBridges().sandbox`; the
- * built-in tools target the default `<Sandbox id="primary">` (falling
- * back to the sole sandbox when exactly one is registered). Adopters
- * who need cross-section routing among multiple sandboxes compose their
- * own tools and query the bridge by id (`ctx.sandbox?.get(id)`), or use
- * `useSandbox()` + a render-time `use:` capture for genuinely
- * tree-positional selection.
+ * The model-facing sandbox tools. Each handler resolves its harness at
+ * dispatch from `ctx.sandbox` via {@link activeSandbox}: the `"primary"`
+ * sandbox, else the sole registered one.
  */
 
 import { z } from "zod";
-import { createTool } from "@agentick/compiler-react";
+import { createTool } from "@agentick/tool";
 import type { ContentBlock } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
-import "../augment.js";
-import { activeSandbox } from "../bridge.js";
+import "./augment.js";
+import { activeSandbox } from "./bridge.js";
 
-/**
- * `<Bash />` — execute a shell command in the in-scope sandbox.
- * Returns stdout (or stderr on non-zero exit) as a text block.
- */
+const NO_SANDBOX = [blocks.text("Error: no sandbox available in scope")];
+
+/** Returns stdout, or stderr prefixed with the exit code on failure. */
 export const Bash = createTool({
   name: "bash",
   description: "Execute a shell command in the sandbox",
@@ -39,9 +25,7 @@ export const Bash = createTool({
   }),
   async handler({ command, cwd, timeoutMs }, { ctx }): Promise<readonly ContentBlock[]> {
     const sandbox = activeSandbox(ctx.sandbox);
-    if (!sandbox) {
-      return [blocks.text("Error: no sandbox available in scope")];
-    }
+    if (!sandbox) return NO_SANDBOX;
     const result = await sandbox.exec({
       command,
       ...(cwd !== undefined ? { cwd } : {}),
@@ -54,9 +38,6 @@ export const Bash = createTool({
   },
 });
 
-/**
- * `<ReadFile />` — read a file from the sandbox workspace.
- */
 export const ReadFile = createTool({
   name: "read_file",
   description: "Read a file from the sandbox workspace",
@@ -65,17 +46,12 @@ export const ReadFile = createTool({
   }),
   async handler({ path }, { ctx }): Promise<readonly ContentBlock[]> {
     const sandbox = activeSandbox(ctx.sandbox);
-    if (!sandbox) {
-      return [blocks.text("Error: no sandbox available in scope")];
-    }
+    if (!sandbox) return NO_SANDBOX;
     const content = await sandbox.readFile({ path });
     return [blocks.text(content)];
   },
 });
 
-/**
- * `<WriteFile />` — write a file to the sandbox workspace. Atomic.
- */
 export const WriteFile = createTool({
   name: "write_file",
   description: "Write a file to the sandbox workspace",
@@ -85,25 +61,14 @@ export const WriteFile = createTool({
   }),
   async handler({ path, content }, { ctx }): Promise<readonly ContentBlock[]> {
     const sandbox = activeSandbox(ctx.sandbox);
-    if (!sandbox) {
-      return [blocks.text("Error: no sandbox available in scope")];
-    }
+    if (!sandbox) return NO_SANDBOX;
     await sandbox.writeFile({ path, content });
     return [blocks.text(`Wrote ${content.length} bytes to ${path}`)];
   },
 });
 
-/**
- * `<EditFile />` — apply surgical edits to a file. Carries the full v1
- * mode set (replace / delete / insert before|after|start|end / range),
- * mode detected by field presence. All edits resolve against the
- * original content and apply atomically.
- *
- * TODO: structured `confirmationPreview: { type: "diff" }` UX is
- * deferred — the tool-executor confirmation seam surfaces the pending
- * input but has no diff-preview slot yet. ACL-elicitation covers the
- * approval path in the meantime.
- */
+// TODO(sandbox-diff-preview): `confirmationPreview: { type: "diff" }` once the
+// tool-executor confirmation seam has a diff-preview slot.
 export const EditFile = createTool({
   name: "edit_file",
   description: `Apply surgical text edits to a file. Supports replace, delete, insert, and range operations.
@@ -162,9 +127,7 @@ MATCHING:
   }),
   async handler({ path, edits }, { ctx }): Promise<readonly ContentBlock[]> {
     const sandbox = activeSandbox(ctx.sandbox);
-    if (!sandbox) {
-      return [blocks.text("Error: no sandbox available in scope")];
-    }
+    if (!sandbox) return NO_SANDBOX;
     const result = await sandbox.editFile({ path, edits });
     const summary = result.changes
       .map((c) => `line ${c.line}: -${c.removed}/+${c.added}`)

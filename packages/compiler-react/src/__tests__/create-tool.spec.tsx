@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { createTool as createCoreTool } from "@agentick/tool";
 import { fakeToolHandlerCtx } from "@agentick/tool/testing";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
@@ -96,6 +97,23 @@ describe("createTool", () => {
     expect(declared?.name).toBe("tagged");
     expect(declared?.handlerRef).not.toBe(Tagged.declaration.handlerRef);
     expect(await call(entries.get(declared!.handlerRef!)!.handler)).toBe("alpha");
+  });
+
+  it("given a core definition, mounts that same definition as a component", async () => {
+    const Core = createCoreTool({
+      name: "echo",
+      description: "Echo.",
+      handler: () => "echoed",
+    });
+    const Echo = createTool(Core);
+    expect(Echo.declaration).toBe(Core.declaration);
+    expect(Echo.handler).toBe(Core.handler);
+
+    const { bridge, entries } = spyToolBridge();
+    const { tree } = await (await mountTree(<Echo />, bridge)).render();
+    const declared = tree.declarations?.tools?.[0];
+    expect(declared?.name).toBe("echo");
+    expect(await call(entries.get(declared!.handlerRef!)!.handler)).toBe("echoed");
   });
 
   it("props override description for that mount only", async () => {

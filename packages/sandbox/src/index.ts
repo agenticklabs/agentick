@@ -9,7 +9,7 @@
  * `@agentick/model-openai → @agentick/model`.
  *
  * This entry is REACT-FREE. React bindings (`<Sandbox>`, `useSandbox`,
- * the pre-built tool components) ship from `@agentick/sandbox/react`.
+ * the React form of the tools) ship from `@agentick/sandbox/react`.
  * The provider conformance suite + the in-memory fake ship from
  * `@agentick/sandbox/testing`.
  *
@@ -93,3 +93,4 @@ export * from "./errors.js";
 
 export { withSandbox, EXTENSION_NAME } from "./extension.js";
 export { defineSandbox, type SandboxDefinition } from "./definition.js";
+export { Bash, ReadFile, WriteFile, EditFile } from "./tools.js";

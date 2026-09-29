@@ -1,12 +1,4 @@
-/**
- * Model-facing tool surface (ADR 59).
- *
- * The agent gets exactly four tools + bash. Mounting a host directory
- * is a privilege boundary the model must NOT cross — `add-mount` /
- * `remove-mount` / `list-mounts` are harness commands (programmatic /
- * dispatch), never model tools. This test is the guard: if someone adds
- * a mount tool to the model surface, it fails.
- */
+/** Mounting a host directory is a harness command, never a model tool. */
 
 import { describe, expect, it } from "vitest";
 

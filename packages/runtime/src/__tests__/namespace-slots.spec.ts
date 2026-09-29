@@ -104,3 +104,18 @@ describe("namespace slots — the installer arm (ADR 93 D3)", () => {
     expect(namespaceSlotExtensions({ __ext_keep__: {} })).toEqual(["kept"]);
   });
 });
+
+// Last: a defaulted slot is present in every later projection of this module-level registry.
+describe("namespace slots — the default arm", () => {
+  it("an omitted slot takes its defaultValue; an adopter value wins", () => {
+    registerNamespaceSlot("__ext_default__", {
+      toExtension: (v) => ({ installed: v }),
+      defaultValue: { spun: false },
+    });
+    expect(namespaceSlotExtensions({})).toContainEqual({ installed: { spun: false } });
+    expect(namespaceSlotExtensions({ __ext_default__: { spun: true } })).toContainEqual({
+      installed: { spun: true },
+    });
+    expect(collectNamespaceSlots({}).__ext_default__).toEqual({ spun: false });
+  });
+});

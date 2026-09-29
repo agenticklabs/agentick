@@ -63,11 +63,13 @@ export type NamespaceSlotToExtension = (value: unknown) => unknown;
  */
 export type NamespaceSlotAppScope = () => (slotValue: unknown) => unknown;
 
-/** A registered slot: its name plus the optional installer / app-scope arms. */
+/** A registered slot: its name plus the optional installer / app-scope / default arms. */
 interface NamespaceSlot {
   readonly name: string;
   readonly toExtension?: NamespaceSlotToExtension;
   readonly appScope?: NamespaceSlotAppScope;
+  /** The value an omitted slot takes: importing the package installs it with this. */
+  readonly defaultValue?: unknown;
 }
 
 /** Registered top-level namespace-config slots, keyed by name, in registration order. */
@@ -94,6 +96,7 @@ export function registerNamespaceSlot(
   options?: {
     readonly toExtension?: NamespaceSlotToExtension;
     readonly appScope?: NamespaceSlotAppScope;
+    readonly defaultValue?: unknown;
   },
 ): void {
   const existing = slots.get(name);
@@ -105,6 +108,7 @@ export function registerNamespaceSlot(
     ...omitUndefined({
       toExtension: options?.toExtension ?? existing?.toExtension,
       appScope: options?.appScope ?? existing?.appScope,
+      defaultValue: options?.defaultValue ?? existing?.defaultValue,
     }),
   });
 }
@@ -130,8 +134,8 @@ export function collectNamespaceSlots(
   appScopes: Readonly<Record<string, (slotValue: unknown) => unknown>> = {},
 ): Readonly<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
-  for (const name of slots.keys()) {
-    const value = options[name];
+  for (const [name, slot] of slots) {
+    const value = options[name] ?? slot.defaultValue;
     const fold = appScopes[name];
     if (fold !== undefined) out[name] = fold(value);
     else if (value !== undefined) out[name] = value;
@@ -189,7 +193,7 @@ export function namespaceSlotExtensions(
   const out: unknown[] = [];
   for (const slot of slots.values()) {
     if (slot.toExtension === undefined) continue;
-    const value = options[slot.name];
+    const value = options[slot.name] ?? slot.defaultValue;
     if (value === undefined) continue;
     out.push(slot.toExtension(value));
   }

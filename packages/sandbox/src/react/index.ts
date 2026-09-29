@@ -21,5 +21,4 @@ export { defineSandbox, type SandboxDefinition } from "../definition.js";
 export { inMemorySandboxBridge, type SandboxBridge, type SandboxRegistration } from "../bridge.js";
 export { SandboxHarness, type SandboxStatus } from "../harness.js";
 
-// Pre-built tool components
 export { Bash, ReadFile, WriteFile, EditFile } from "./tools.js";

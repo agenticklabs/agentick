@@ -15,9 +15,25 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../react.js";
+import { createApp as createFunctionApp } from "../create-app.js";
+import { system } from "@agentick/compiler";
+import { System } from "@agentick/compiler-react";
+import { FakeLanguageModelExecutor } from "@agentick/model-executor";
+import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { defineSandbox } from "@agentick/sandbox-local";
-import type { SandboxBridge } from "@agentick/sandbox";
-import type { ContentBlock, SessionExtension, ToolHandler } from "@agentick/spec";
+import { Bash, defineSandbox as defineAnySandbox, type SandboxBridge } from "@agentick/sandbox";
+import { Bash as ReactBash, Sandbox } from "@agentick/sandbox/react";
+import { fakeSandboxProvider } from "@agentick/sandbox/testing";
+import type {
+  ContentBlock,
+  ExecutionTarget,
+  SessionExtension,
+  SessionHarnessProtocol,
+  ToolHandler,
+} from "@agentick/spec";
+import { timeline } from "@agentick/timeline";
+import { Timeline } from "@agentick/timeline/react";
+import { tool } from "@agentick/tool";
 import { jsonSchema, toRegistration } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
@@ -97,13 +113,139 @@ describe("createApp({ sandbox }) — the adopter entry point", () => {
     await app.close();
   });
 
-  it("an omitted slot installs nothing — no phantom namespace", async () => {
+  it("an omitted slot installs the bridge and spins no sandbox", async () => {
     const app = await createApp(React.createElement(Agent), {});
     const session = await app.createSession({ sessionId: "s-sandbox-absent" });
 
-    expect(bridgeOf(session)).toBeUndefined();
+    expect(bridgeOf(session)?.list()).toEqual([]);
 
     await session.close();
+    await app.close();
+  });
+});
+
+const target: ExecutionTarget = {
+  kind: "language-model",
+  provider: "mock",
+  modelId: "mock-v1",
+  capabilities: {
+    supportsTools: true,
+    supportsStreaming: true,
+  },
+};
+
+const bashThenReply = [
+  {
+    result: {
+      specVersion: "2026-05-08" as const,
+      output: [blocks.toolUse("tc-1", "bash", { command: "whoami" })],
+      stopReason: "tool_use" as const,
+      toolCalls: [
+        {
+          id: "tc-1",
+          name: "bash",
+          input: { command: "whoami" },
+        },
+      ],
+    },
+  },
+  {
+    result: {
+      specVersion: "2026-05-08" as const,
+      output: [blocks.text("done")],
+      stopReason: "end" as const,
+    },
+  },
+];
+
+async function scriptedModel() {
+  const journal = new MemoryJournal();
+  const bus = new LocalEventBus();
+  const inbox = new LocalInbox();
+  const modelExecutor = new FakeLanguageModelExecutor("sandbox-tools", journal, bus, inbox, {
+    scripted: bashThenReply,
+  });
+  await modelExecutor.ready;
+  return {
+    modelExecutor,
+    target,
+    journal,
+    bus,
+    inbox,
+  };
+}
+
+const jail = (label: string) =>
+  fakeSandboxProvider({
+    execHandler: () => ({ stdout: `in ${label}` }),
+  });
+
+async function bashResult(session: SessionHarnessProtocol): Promise<string> {
+  await (
+    await session.send({
+      messages: [
+        {
+          role: "user",
+          content: "go",
+        },
+      ],
+    })
+  ).result;
+  const results = session.timeline
+    .read()
+    .entries.flatMap((entry) => (entry.kind === "message" ? entry.message.content : []))
+    .filter((block) => block.type === "tool_result");
+  return JSON.stringify(results);
+}
+
+describe("the sandbox tools in every compiler", () => {
+  it("tool(Bash) in a function root runs in the slot's sandbox via ctx.sandbox", async () => {
+    const app = await createFunctionApp(() => [system("coder"), timeline(), tool(Bash)], {
+      ...(await scriptedModel()),
+      sandbox: defineAnySandbox({
+        provider: jail("slot"),
+        allow: permissive,
+      }),
+    });
+    const session = await app.createSession();
+
+    expect(await bashResult(session)).toContain("in slot");
+    await app.close();
+  });
+
+  it("<Bash /> in React sends the same model request as tool(Bash)", async () => {
+    const fn = await createFunctionApp(
+      () => [system("coder"), timeline(), tool(Bash)],
+      await scriptedModel(),
+    );
+    const react = await createApp(
+      <>
+        <System>coder</System>
+        <Timeline />
+        <ReactBash />
+      </>,
+      await scriptedModel(),
+    );
+    const [fnSession, reactSession] = await Promise.all([
+      fn.createSession(),
+      react.createSession(),
+    ]);
+
+    expect((await reactSession.dryRun()).input).toEqual((await fnSession.dryRun()).input);
+    await Promise.all([fn.close(), react.close()]);
+  });
+
+  it("<Sandbox provider> needs no app config", async () => {
+    const app = await createApp(
+      <Sandbox provider={jail("tree")} allow={permissive}>
+        <Timeline />
+        <ReactBash />
+      </Sandbox>,
+      await scriptedModel(),
+    );
+    const session = await app.createSession();
+
+    expect(await bashResult(session)).toContain("in tree");
     await app.close();
   });
 });

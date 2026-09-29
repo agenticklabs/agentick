@@ -1,21 +1,7 @@
 /**
- * `<Sandbox>` — React component that materializes a sandbox via the
- * extension's `SandboxBridge`.
- *
- * Renders nothing visible. On mount:
- *   1. Pulls the `SandboxBridge` from `useBridges().sandbox` (must be
- *      installed via `withSandbox()`).
- *   2. Calls `bridge.createHarness(...)` via the compiler's `useData`
- *      blocking primitive — the bridge constructs the harness using
- *      the app's shared substrate, so events flow into `app.events()`.
- *   3. Provides the harness to descendants via React Context.
- *
- * On unmount: `useOnUnmount` runs the harness's `destroy()` command,
- * tearing down the provider's resources and unregistering from the
- * bridge.
- *
- * Multiple `<Sandbox>` instances are fine — each gets a unique id and
- * its own harness, registered with the bridge for cross-tree access.
+ * `<Sandbox provider>` — spins a sandbox for the lifetime of its mount and
+ * provides it to descendants (`useSandbox()`). The session's `SandboxBridge`
+ * is installed whenever this package is imported, so no app config is needed.
  */
 
 import * as React from "react";
@@ -59,8 +45,7 @@ export function Sandbox(props: SandboxProps): React.ReactElement {
 
   if (!sandboxBridge) {
     throw new Error(
-      "<Sandbox> requires the sandbox extension. " +
-        "Add `withSandbox()` to `AppHarnessOptions.extensions`.",
+      "<Sandbox> requires `bridges.sandbox`; the session installed no sandbox bridge.",
     );
   }
   if (!elicitation) {

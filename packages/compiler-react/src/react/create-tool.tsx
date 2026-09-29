@@ -41,14 +41,17 @@ function useMountedTool<TInput, TDeps extends ToolDeps>(
   return React.createElement("tool", declaration);
 }
 
+/** Given a core definition, returns the React form of that same definition. */
 export function createTool<TInput = unknown, TDeps extends ToolDeps = NoDeps>(
-  spec: ReactToolSpec<TInput, TDeps>,
+  source: ReactToolSpec<TInput, TDeps> | ToolDefinition<TInput, TDeps>,
 ): ToolComponent<TInput, TDeps> {
-  const { use, ...core } = spec;
-  const definition = createCoreTool<TInput, TDeps>(core);
+  const { definition, use } =
+    "declaration" in source
+      ? { definition: source, use: undefined }
+      : { definition: createCoreTool<TInput, TDeps>(source), use: source.use };
   const Component = (props: ToolOverrides<TInput>) =>
     useMountedTool(definition, use?.() ?? (NO_DEPS as TDeps), props);
-  Component.displayName = `Tool(${spec.name})`;
+  Component.displayName = `Tool(${definition.declaration.name})`;
   return Object.assign(Component, definition);
 }
 
