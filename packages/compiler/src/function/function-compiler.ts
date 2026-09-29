@@ -25,6 +25,7 @@ import {
   type CompilerMount,
   type HostRender,
 } from "../harness/base-compiler-harness.js";
+import { DeclarationTable } from "../declarations.js";
 import { isReactElement, materialize, PositionTable, REACT_ELEMENT_FIX } from "../materialize.js";
 
 export type FunctionCompilerOptions = Omit<
@@ -36,6 +37,7 @@ interface FunctionMount extends CompilerMount {
   root: AgentFn;
   readonly props: unknown;
   readonly positions: PositionTable;
+  readonly declarations: DeclarationTable;
 }
 
 export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> {
@@ -45,13 +47,17 @@ export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> 
       root: functionRoot(input.mountId, input.element),
       props: input.rootInput ?? {},
       positions: new PositionTable(),
+      declarations: new DeclarationTable({
+        lifecycle: mount.lifecycle,
+        interceptors: mount.commandInterceptors,
+      }),
     };
   }
 
   protected async renderHost(state: FunctionMount, ctx: AgentContext): Promise<HostRender> {
     try {
       const nodes = await state.root(ctx, state.props);
-      const { roots, diagnostics, touched } = materialize(
+      const { roots, diagnostics, touched, declarations } = materialize(
         nodes,
         ctx,
         state.positions,
@@ -62,7 +68,10 @@ export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> 
         roots,
         diagnostics,
         iterations: 1,
-        commit: () => state.positions.commit(touched),
+        commit: () => {
+          state.positions.commit(touched);
+          state.declarations.commit(declarations);
+        },
       };
     } catch (cause) {
       throw cause instanceof RenderFailed ? cause : new RenderFailed({ cause });
@@ -75,6 +84,7 @@ export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> 
 
   protected release(state: FunctionMount): void {
     state.positions.releaseAll();
+    state.declarations.releaseAll();
   }
 }
 

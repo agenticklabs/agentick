@@ -14,15 +14,19 @@ import {
 } from "@agentick/runtime";
 import type {
   AgentContext,
+  CollectTreeInterceptorsInput,
   CompilerFx,
   CompilerInboxMessage,
   CompilerProtocol,
+  DispatchLifecycleInput,
   EventBus,
   FormatterRef,
   HookBridges,
+  LifecycleProjectionTarget,
   MessageEnvelope,
   MessageHandlerError,
   MessageInbox,
+  Middleware,
   MountInput,
   MountResult,
   Operation,
@@ -37,6 +41,7 @@ import type {
   RenderedTree,
   RerenderInput,
   SubstrateError,
+  TreeInterceptionSource,
   UnmountInput,
 } from "@agentick/spec";
 import {
@@ -56,6 +61,8 @@ import {
 import { omitUndefined } from "@agentick/utils";
 
 import { assembleAgentContext } from "../agent-context.js";
+import { CommandInterceptorRegistry } from "../command-interceptor-registry.js";
+import { LifecycleDispatch } from "../lifecycle-dispatch.js";
 import { collect } from "../collect/collect.js";
 import type { Contributor } from "../collect/contributor.js";
 import { ContributorRegistry } from "../collect/registry.js";
@@ -76,6 +83,10 @@ export interface CompilerMount {
   readonly bridges: HookBridges;
   readonly rootScope: HostScope;
   renderContext: RenderContext;
+  /** The tree's lifecycle observers, fed by the session's projection. */
+  readonly lifecycle: LifecycleDispatch;
+  /** The tree's in-path interceptors, pulled per op by the session. */
+  readonly commandInterceptors: CommandInterceptorRegistry;
 }
 
 /** One render of a compiler's host tree, ready to compile. */
@@ -100,7 +111,7 @@ export interface BaseCompilerHarnessOptions extends Pick<
 
 export abstract class BaseCompilerHarness<M extends CompilerMount>
   extends BaseHarness<"compiler">
-  implements CompilerProtocol
+  implements CompilerProtocol, LifecycleProjectionTarget, TreeInterceptionSource
 {
   private readonly mounts = new Map<string, M>();
   /**
@@ -232,6 +243,8 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
     try {
       this.release(state);
     } finally {
+      state.lifecycle.clear();
+      state.commandInterceptors.clear();
       this.mounts.delete(input.mountId);
       this.mountGen.set(input.mountId, (this.mountGen.get(input.mountId) ?? 0) + 1);
     }
@@ -239,6 +252,19 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
 
   protected tryMountState(mountId: string): M | undefined {
     return this.mounts.get(mountId);
+  }
+
+  async dispatchLifecycle(input: DispatchLifecycleInput): Promise<void> {
+    const state = this.tryMountState(input.mountId);
+    if (!state) throw new NotMounted({ mountId: input.mountId });
+    await state.lifecycle.dispatch(input.event);
+  }
+
+  /** Pulled per operation, so an unmounted tree's registrations never fire. */
+  collectTreeInterceptors(
+    input: CollectTreeInterceptorsInput,
+  ): readonly Middleware<unknown, unknown, unknown>[] {
+    return this.tryMountState(input.mountId)?.commandInterceptors.collect(input.command) ?? [];
   }
 
   // Hand-built ops, not declared commands: renderTree/renderToString resolve
@@ -284,6 +310,8 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
         path: [`mount:${input.mountId}`],
       }),
       renderContext,
+      lifecycle: new LifecycleDispatch(),
+      commandInterceptors: new CommandInterceptorRegistry(),
     };
     const state = this.createMount(
       mount,

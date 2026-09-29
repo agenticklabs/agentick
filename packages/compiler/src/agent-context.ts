@@ -12,6 +12,7 @@ export function assembleAgentContext(
 ): AgentContext {
   const ctx: Record<string, unknown> = {
     session: bridges.session,
+    loop: bridges.loop,
     model: renderContext.activeModel,
     contextInfo: renderContext.contextInfo,
     responseFormat: renderContext.responseFormat,

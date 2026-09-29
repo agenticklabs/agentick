@@ -19,7 +19,7 @@ Ratified 2026-09-28. Every capability is a compiler-agnostic framework primitive
 
 Where a compiler's idiom can do more than the core, the compiler package exports an **override**: a wrapper over the core primitive that adds the idiom, never a parallel implementation. Example: React's `createTool()` wraps the core `createTool()` and returns a value that is both a component (`<Weather/>`) and a tool (`Weather.handler(...)`, `Weather.declaration`); props on the component override the definition's defaults; `<Tool name inputSchema handler/>` is sugar over React's `createTool()`.
 
-What already follows it: lifecycle hooks (`useOnToolEnd` registers on `LifecycleDispatch` from `@agentick/compiler`); gates (`gate()` / `stopOnTools` descriptors, `useGate` wraps them); model generation config (the contributor lives in `@agentick/compiler`).
+What already follows it: lifecycle hooks and interceptors (`useOnToolEnd` and the `onToolEnd` declaration both register on `LifecycleDispatch` from `@agentick/compiler`; guards share `treeInterceptor`); gates (`gate()` / `stopOnTools` descriptors, `useGate` wraps them); model generation config (the contributor lives in `@agentick/compiler`).
 
 What breaks it: A-18 and A-19 below.
 

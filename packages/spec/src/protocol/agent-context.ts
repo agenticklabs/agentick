@@ -6,12 +6,13 @@
  * {@link AgentContextContributor} on their bridge.
  */
 
-import type { HookBridges, SessionBridge } from "./hook-bridges.js";
+import type { HookBridges, LoopBridge, SessionBridge } from "./hook-bridges.js";
 import type { RenderContext } from "./render-context.js";
 import type { ToolInfo } from "./tool-executor.js";
 
 export interface AgentContext {
   readonly session: SessionBridge;
+  readonly loop: LoopBridge;
   readonly model: RenderContext["activeModel"];
   readonly contextInfo: RenderContext["contextInfo"];
   readonly responseFormat: RenderContext["responseFormat"];

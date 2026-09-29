@@ -416,6 +416,8 @@ function StopOnSubmit() {
 }
 ```
 
+Function roots and agentick JSX have the same observers as declarations (`onToolEnd(fn)`, `<OnToolEnd handler>`, `ctx.loop`); see [@agentick/compiler](../compiler#declared-observers-and-interceptors).
+
 ## Participating in the run
 
 The other half. Where the observers above only watch, these register real interceptors on the framework's commands, so a component can **veto, defer, or replace** an operation, or **reshape** its input — from its current render state.

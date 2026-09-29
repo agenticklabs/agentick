@@ -290,6 +290,43 @@ A handler that throws is caught, logged with its kind, and skipped. It has to be
 
 `CommandInterceptorRegistry` is the **pull** half, and it's storage only. Components register real `Middleware` keyed by op tag (`"ToolDispatch"`); the session queries `collect(command)` at every operation and composes the result around the op body. Because it's a pull issued per operation, a mid-execution mount or unmount is reflected on the next operation with no stale registration. Ordering and composition live in the session — this class holds values and hands back registration-order snapshots.
 
+### Declared observers and interceptors
+
+Function roots and agentick JSX declare what React registers with hooks. Each builder returns a capability node (exempt from placement, like `tool()`); `ctx.loop` is the loop bridge.
+
+```ts
+import { component, guardToolDispatch, onToolEnd, system, timeline, tool } from "agentick";
+
+const Agent = component((_props, ctx) => [
+  system("Answer, then call submit."),
+  timeline(),
+  tool(Submit),
+  onToolEnd((call) => {
+    if (call.name === "submit" && call.outcome === "succeeded") ctx.loop.stopAfterTick("done");
+  }),
+  guardToolDispatch((call) =>
+    call.name === "delete_account" && !ctx.state("confirmed", false) ? "veto" : "proceed",
+  ),
+]);
+```
+
+```tsx
+/** @jsxImportSource agentick */
+<OnToolEnd handler={(call) => …} />
+<GuardToolDispatch handler={(call) => …} />
+```
+
+| Builder / component                                           | React twin                      |
+| ------------------------------------------------------------- | ------------------------------- |
+| `onTickStart` … `onError` / `<OnTickStart>` … `<OnError>`     | `useOnTickStart` … `useOnError` |
+| `onLifecycleCustom(kind, fn)` / `<OnLifecycleCustom>`         | `useOnLifecycleCustom`          |
+| `guardToolDispatch` / `<GuardToolDispatch>`                   | `useGuardToolDispatch`          |
+| `transformToolDispatch` / `<TransformToolDispatch>`           | `useTransformToolDispatch`      |
+| `transformModelInput` / `<TransformModelInput>`               | `useTransformModelInput`        |
+| `commandInterceptor(name, kind, fn)` / `<CommandInterceptor>` | `useCommandInterceptor`         |
+
+A declaration is identified by its structural position in the returned nodes. A render that keeps the position swaps in the new closure; one that drops it (a conditional branch going false) unregisters it; a render that throws changes nothing. Catch-up and error isolation are `LifecycleDispatch`'s, exactly as for the React hooks.
+
 ## Prompt-cache stability
 
 The compiler's output _is_ the model input, so byte-stability across ticks is a billing concern. **A static tree must compile to byte-identical input on every tick.** Provider prompt caches key on an exact prefix match, and any drift in the cached prefix silently busts it and re-bills the full prompt.
@@ -335,6 +372,8 @@ Individual contributors are exported alongside their props types: `sectionContri
 | `InMemoryModelBridge`                              | Reference per-tick model registry.                        |
 | `LifecycleDispatch` / `LifecycleHandlerKind`       | Per-mount lifecycle fan-out with tick/execution catch-up. |
 | `CommandInterceptorRegistry`                       | Per-mount interceptor storage, keyed by op tag.           |
+| `treeInterceptor` / `interceptorCommandTag`        | A ref-fresh guard/transform middleware and its op tag.    |
+| `DeclarationTable`                                 | A mount's declarations, reconciled per compile.           |
 
 ### `@agentick/compiler/testing`
 
@@ -371,6 +410,8 @@ The doubles are typed against the protocol interfaces, so a protocol change brea
 - **`<format>` validates leniently.** A missing or malformed `formatter` prop passes through with the parent scope and produces no diagnostic, so the mistake is silent.
 
 ## Verified by
+
+- `src/__tests__/declarations.spec.tsx` — one registration per position across a thousand renders, the latest closure runs, a conditional branch observes only while it renders, a failed render registers nothing, mid-tick catch-up, the JSX components, release on unmount, `ctx.loop`. Cross-compiler parity: `packages/agentick/src/__tests__/observers-parity.spec.ts`.
 
 - `src/__tests__/define-compiler.spec.ts` — the factory marker and shape, command delegation across mount → renderTree → unmount, the reject-versus-no-op defaults for every optional callback, `compiler:command:*` envelope emission on the supplied bus, and dep-less construction: `defineCompiler(handlers)` with no substrate mounts on its own local journal/bus/inbox, and two dep-less calls get distinct scopes. Its minimum-required input fixtures run through strict `tsc`, so a protocol change that adds a required field fails to compile here.
 - `src/__tests__/contributors.spec.ts` — the full `collect` path (walker → contributors → fold) asserting that props reach the spec value: `<tool>` forwarding `aliases`, `providerOptions`, and `annotations.executedBy`; id, description, and exposure defaulting with child text folded into the description; `provider-tool` folding onto `declarations.providerTools`; the model generation knobs; `mcp`, `resource`, and `output` field forwarding; and the drifted-prop regressions on `csv`, `custom`, and the media blocks.

@@ -13,6 +13,7 @@ import type {
 } from "@agentick/spec";
 import { AGENT_NODE, MissingNodeKey } from "@agentick/spec";
 
+import { declarationOf, type Declaration } from "./declarations.js";
 import type { HostScope } from "./host/host-context.js";
 import {
   createElementInstance,
@@ -26,6 +27,8 @@ export interface Materialized {
   readonly diagnostics: readonly ReconcileDiagnostic[];
   /** Keys of the deferred nodes this render resolved. */
   readonly touched: ReadonlySet<string>;
+  /** Observers and interceptors, by structural position. */
+  readonly declarations: ReadonlyMap<string, Declaration>;
 }
 
 const REACT_ELEMENT_TYPES = new Set([
@@ -42,6 +45,7 @@ export function materialize(
 ): Materialized {
   const diagnostics: ReconcileDiagnostic[] = [];
   const touched = new Set<string>();
+  const declarations = new Map<string, Declaration>();
   const roots: HostInstance[] = [];
   positions.discardPending();
 
@@ -54,10 +58,10 @@ export function materialize(
     parent.children.push(child);
   };
 
-  const visit = (node: unknown, parent: ElementInstance | null): void => {
+  const visit = (node: unknown, parent: ElementInstance | null, path: string): void => {
     if (node === null || node === undefined || node === false || node === "") return;
     if (Array.isArray(node)) {
-      for (const child of node) visit(child, parent);
+      node.forEach((child, index) => visit(child, parent, `${path}.${index}`));
       return;
     }
     if (typeof node === "string" || typeof node === "number") {
@@ -74,23 +78,33 @@ export function materialize(
       };
       const instance = createElementInstance(element.type, element.props, scope, { idPrefix });
       append(instance, parent);
-      for (const child of element.children) visit(child, instance);
+      visit(element.children, instance, `${path}/${element.type}`);
+      return;
+    }
+    const declaration = declarationOf(node);
+    if (declaration !== undefined) {
+      declarations.set(path, declaration);
       return;
     }
     if (kind === "deferred") {
       const deferred = node as AgentDeferred;
       if (deferred.key !== undefined) touched.add(deferred.key);
-      visit(deferred.resolve(ctx, positions.position(deferred)), parent);
+      visit(
+        deferred.resolve(ctx, positions.position(deferred)),
+        parent,
+        `${path}/${deferred.key ?? deferred.name}`,
+      );
       return;
     }
     diagnostics.push(invalidNode(node));
   };
 
-  visit(nodes, null);
+  visit(nodes, null, "");
   return {
     roots,
     diagnostics,
     touched,
+    declarations,
   };
 }
 

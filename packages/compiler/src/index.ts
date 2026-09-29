@@ -156,10 +156,38 @@ export {
 } from "./testing/fake-bridges.js";
 export type { FakeBridgesOptions } from "./testing/fake-bridges.js";
 
-// Lifecycle dispatch — the per-mount projection half used by useOnX hooks
+// Lifecycle dispatch — the per-mount projection half behind useOn* hooks and on* declarations
 export { LifecycleDispatch } from "./lifecycle-dispatch.js";
 export type { LifecycleHandlerKind } from "./lifecycle-dispatch.js";
 export { CommandInterceptorRegistry } from "./command-interceptor-registry.js";
+export {
+  interceptorCommandTag,
+  treeInterceptor,
+  type GuardDecision,
+  type GuardFn,
+  type InterceptorInput,
+  type InterceptorOutput,
+  type TreeInterceptorKind,
+} from "./tree-interceptors.js";
+export {
+  commandInterceptor,
+  DeclarationTable,
+  guardToolDispatch,
+  onError,
+  onExecutionEnd,
+  onExecutionStart,
+  onLifecycleCustom,
+  onModelGenerateEnd,
+  onModelGenerateStart,
+  onTickEnd,
+  onTickStart,
+  onToolEnd,
+  onToolStart,
+  transformModelInput,
+  transformToolDispatch,
+  type Declaration,
+  type DeclarationTargets,
+} from "./declarations.js";
 
 // Callback-style factory
 export { defineCompiler, type DefineCompilerInput } from "./define-compiler.js";
@@ -199,4 +227,26 @@ export {
   user,
   type ModelOptions,
 } from "./nodes.js";
-export { Assistant, Grounding, Message, Model, Section, System, User } from "./components.js";
+export {
+  Assistant,
+  CommandInterceptor,
+  GuardToolDispatch,
+  Grounding,
+  Message,
+  Model,
+  OnError,
+  OnExecutionEnd,
+  OnExecutionStart,
+  OnLifecycleCustom,
+  OnModelGenerateEnd,
+  OnModelGenerateStart,
+  OnTickEnd,
+  OnTickStart,
+  OnToolEnd,
+  OnToolStart,
+  Section,
+  System,
+  TransformModelInput,
+  TransformToolDispatch,
+  User,
+} from "./components.js";

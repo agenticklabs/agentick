@@ -2,29 +2,21 @@
  * `CompilerHarness` — the React compiler. The shared pipeline (op plumbing,
  * context assembly, collect, formatting) is `BaseCompilerHarness`; this adds
  * the fiber root, render-until-stable over `useData`, the context providers,
- * error-boundary and Suspense diagnostics, and the tree's lifecycle hooks and
- * interceptors.
+ * and error-boundary and Suspense diagnostics.
  */
 
 import React, { type ReactNode } from "react";
 import type {
   AgentContext,
-  CollectTreeInterceptorsInput,
-  DispatchLifecycleInput,
-  LifecycleProjectionTarget,
-  Middleware,
   MountInput,
   ReconcileDiagnostic,
   RenderTreeInput,
-  TreeInterceptionSource,
 } from "@agentick/spec";
-import { NotMounted, RenderFailed, UnsupportedRoot } from "@agentick/spec";
+import { RenderFailed, UnsupportedRoot } from "@agentick/spec";
 import {
   BaseCompilerHarness,
-  CommandInterceptorRegistry,
   createContainer,
   InMemoryDataBridge,
-  LifecycleDispatch,
   type BaseCompilerHarnessOptions,
   type CompilerContainer,
   type CompilerMount,
@@ -45,9 +37,6 @@ interface ReactMount extends CompilerMount {
   readonly container: CompilerContainer;
   readonly compiler: Compiler;
   readonly root: FiberRoot;
-  readonly lifecycle: LifecycleDispatch;
-  /** The tree's in-path interceptors, pulled per op by the session. */
-  readonly commandInterceptors: CommandInterceptorRegistry;
   /** First non-Promise render error of the current iteration. */
   renderError: unknown;
   /** An in-tree error boundary caught an error; consumed when the diagnostic is emitted. */
@@ -60,8 +49,6 @@ export type CompilerHarnessOptions = BaseCompilerHarnessOptions;
 /** Cap on render-until-stable iterations; beyond it a `useData` chain is not settling. */
 const DEFAULT_MAX_ITERATIONS = 10;
 
-const EMPTY_INTERCEPTORS: readonly Middleware<unknown, unknown, unknown>[] = Object.freeze([]);
-
 const ERROR_BOUNDARY_ACTIVE: ReconcileDiagnostic = {
   severity: "info",
   code: "error-boundary-active",
@@ -69,10 +56,7 @@ const ERROR_BOUNDARY_ACTIVE: ReconcileDiagnostic = {
     "An in-tree <ErrorBoundary> caught a render error and rendered its fallback. The fallback content appears in the IR.",
 };
 
-export class CompilerHarness
-  extends BaseCompilerHarness<ReactMount>
-  implements LifecycleProjectionTarget, TreeInterceptionSource
-{
+export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
   protected createMount(mount: CompilerMount, input: MountInput, ctx: AgentContext): ReactMount {
     const container = createContainer({
       mountId: mount.mountId,
@@ -83,8 +67,6 @@ export class CompilerHarness
       element: reactRoot(mount.mountId, input.element, input.rootInput),
       ctx,
       container,
-      lifecycle: new LifecycleDispatch(),
-      commandInterceptors: new CommandInterceptorRegistry(),
       renderError: null,
       errorBoundaryFired: false,
       suspenseWarned: false,
@@ -193,28 +175,7 @@ export class CompilerHarness
     } catch {
       // best-effort cleanup
     }
-    state.lifecycle.clear();
-    state.commandInterceptors.clear();
     state.container.children.length = 0;
-  }
-
-  /** `LifecycleProjectionTarget`: route one projected event to this mount's `useOn*` handlers. */
-  async dispatchLifecycle(input: DispatchLifecycleInput): Promise<void> {
-    const state = this.tryMountState(input.mountId);
-    if (!state) throw new NotMounted({ mountId: input.mountId });
-    await state.lifecycle.dispatch(input.event);
-  }
-
-  /**
-   * `TreeInterceptionSource`: the tree's interceptors for one op,
-   * pulled per operation, so an unmounted tree's registrations never fire.
-   */
-  collectTreeInterceptors(
-    input: CollectTreeInterceptorsInput,
-  ): readonly Middleware<unknown, unknown, unknown>[] {
-    const state = this.tryMountState(input.mountId);
-    if (!state) return EMPTY_INTERCEPTORS;
-    return state.commandInterceptors.collect(input.command);
   }
 
   /**
