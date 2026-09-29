@@ -1,6 +1,6 @@
 # Home page copy
 
-Draft for review, 2026-09-28. Layout notes are in _italics_. Status tags in `[brackets]` are for review only and come from `INVENTORY.md`; on the live page, Preview and Planned items carry their badge. Every code block becomes a real file in the examples package before launch.
+Draft for review, 2026-09-28. Layout notes are in _italics_. Status tags in `[brackets]` are for review only and come from `INVENTORY.md`; on the live page, Shipped\* and Planned items carry their badge. Every code block becomes a real file in the examples package before launch.
 
 Voice: precise, no narrative adjectives, no superlatives. Let the code carry the appeal.
 
@@ -119,7 +119,7 @@ _Three cards in a row, stacked on mobile. Each: a short heading, one sentence, a
 }
 ```
 
-**Card 2: State changes the next step.** `[Preview: F-12]`
+**Card 2: State changes the next step.** `[Shipped\*: F-12]`
 
 > The tree re-renders before every model call. Give the model a knob and it can change its own instructions.
 
@@ -179,19 +179,19 @@ _A grid of capability tiles: two columns on desktop, one on mobile. Each tile is
 
 **Heading:** What a harness needs, as components.
 
-| Tile                     | Sentence                                                                                                                                         | Status  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| Tools                    | Typed functions the model can call, mounted where they apply.                                                                                    | Shipped |
-| Conversation             | History is in context by default. Trim, summarize or reshape it with `<Timeline>`.                                                               | Shipped |
-| Asking the user          | Stop mid-run to confirm, choose or fill a form, then continue with the answer.                                                                   | Shipped |
-| Background tasks         | Start long work from a tool, report progress, wake the model when it's done.                                                                     | Shipped |
-| MCP                      | Connect any MCP server, or serve your own tools as one.                                                                                          | Preview |
-| Sandbox and code         | Shell and file access in an OS jail; model-written programs with time and memory budgets.                                                        | Preview |
-| Branching and sub-agents | Fork a conversation, reply in a thread, hand work to another agent.                                                                              | Shipped |
-| Interceptors             | Allow, block or rewrite any operation: a tool call, a model request, a message.                                                                  | Shipped |
-| Structured output        | Ask for a typed result and get it validated, on every provider.                                                                                  | Shipped |
-| Evals                    | Test behaviour across models with repeated trials and pass@k.                                                                                    | Shipped |
-| Storage                  | Every piece of state sits behind a store protocol. In memory by default; implement the protocol for your database and run its conformance suite. | Preview |
+| Tile                     | Sentence                                                                                                                                         | Status    |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| Tools                    | Typed functions the model can call, mounted where they apply.                                                                                    | Shipped   |
+| Conversation             | History is in context by default. Trim, summarize or reshape it with `<Timeline>`.                                                               | Shipped   |
+| Asking the user          | Stop mid-run to confirm, choose or fill a form, then continue with the answer.                                                                   | Shipped   |
+| Background tasks         | Start long work from a tool, report progress, wake the model when it's done.                                                                     | Shipped   |
+| MCP                      | Connect any MCP server, or serve your own tools as one.                                                                                          | Shipped\* |
+| Sandbox and code         | Shell and file access in an OS jail; model-written programs with time and memory budgets.                                                        | Shipped\* |
+| Branching and sub-agents | Fork a conversation, reply in a thread, hand work to another agent.                                                                              | Shipped   |
+| Interceptors             | Allow, block or rewrite any operation: a tool call, a model request, a message.                                                                  | Shipped   |
+| Structured output        | Ask for a typed result and get it validated, on every provider.                                                                                  | Shipped   |
+| Evals                    | Test behaviour across models with repeated trials and pass@k.                                                                                    | Shipped   |
+| Storage                  | Every piece of state sits behind a store protocol. In memory by default; implement the protocol for your database and run its conformance suite. | Shipped\* |
 
 _Review note: the budget contract has `timeMs`, `memoryMb` and `outputBytes`; which runtimes enforce `memoryMb` isn't verified yet (`secureExec` leaves output uncapped). Confirm per runtime before printing "memory"._
 
@@ -205,7 +205,7 @@ _A compiler-tabs block: React (`examples/coding-agent/src/react/coder.tsx`, read
 
 **Above:** Shell and file tools inside a jail, with the person approving anything outside the allow list.
 
-**React tab:** `[Preview: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
+**React tab:** `[Shipped\*: tree-scoped <Sandbox>]` `<Sandbox provider={localProvider()} allow={…}>` wrapping `<System>` and `<Bash />`, `<ReadFile />`, `<WriteFile />`, `<EditFile />`; `createApp(<Coder />, { model, extensions: [withSandbox()] })`. Without `withSandbox()` (or a `sandbox:` option) the first send fails: "<Sandbox> requires the sandbox extension".
 
 **Function tab:** the same agent on the function compiler, with the `sandbox` option and the four tools, once that compiler lands. The earlier "Without JSX" tab (`createElement(System, …)` plus `sandbox:` and `tools:`) is retired: the function compiler replaces it.
 
@@ -225,7 +225,7 @@ _Split: a small diagram on the left (the gateway in the centre; browser, termina
 
 > The gateway hosts your apps and answers on HTTP, WebSocket and Unix sockets, and connectors turn a source such as Telegram or SMS into sessions. Every request carries who is calling, and your authorizer decides what they can do.
 
-**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway`, `allow`, HTTP and WebSocket transports from `agentick/server`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: allow({ sessions: "own" })`, and an inline `defineConnector` fed by a webhook emitter. `[Preview: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
+**Code:** `examples/gateway/src/gateway.tsx` in the public repo: `createGateway`, `allow`, HTTP and WebSocket transports from `agentick/server`, two apps (`support`, `travel`), HTTP + WebSocket + Unix socket server transports, a static-token `authSource`, `authorizer: allow({ sessions: "own" })`, and an inline `defineConnector` fed by a webhook emitter. `[Shipped\*: the transports row. Connectors, authentication and authorizer helpers Shipped.]`
 
 **Diagram:** Browser (`useChat` over HTTP) `[Planned: F-03]` · Terminal (Unix socket) · Telegram (a connector you write; no packaged Telegram connector) · Another service (HTTP or WebSocket).
 
@@ -265,7 +265,7 @@ _One line of provider names as text. No logos until each provider has a live smo
 
 **Body:** Anthropic, OpenAI and Google natively, plus every provider the Vercel AI SDK supports. Switch per app, per session, or per part of the tree.
 
-`[Preview: provider claims are stub-verified only.]`
+`[Shipped\*: provider claims are stub-verified only.]`
 
 ---
 
