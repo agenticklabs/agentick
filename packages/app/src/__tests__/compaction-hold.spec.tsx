@@ -73,7 +73,7 @@ describe("a send waits for a compaction fold (S1)", () => {
       await sending
     ).result;
 
-    const request = requestText(model.seenParams());
+    const request = requestText(model.requests().at(-1));
     expect(request).toContain("SUMMARY");
     expect(request).toContain("NEXT");
     expect(request).not.toContain("OLD-ONE");
@@ -105,7 +105,7 @@ describe("a send waits for a compaction fold (S1)", () => {
     await (
       await sending
     ).result;
-    expect(requestText(model.seenParams())).not.toContain("OLD-ONE");
+    expect(requestText(model.requests().at(-1))).not.toContain("OLD-ONE");
     await app.closeApp();
   });
 
@@ -132,7 +132,7 @@ describe("a send waits for a compaction fold (S1)", () => {
     await first.result;
     await waitFor(() => model.calls() === 2 && session.status === "idle");
 
-    const request = requestText(model.seenParams());
+    const request = requestText(model.requests().at(-1));
     expect(request).toContain("SUMMARY");
     expect(request).toContain("NEXT");
     expect(request).not.toContain("OLD-ONE");

@@ -37,54 +37,11 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "../react.js";
-import type {
-  AdapterDelta,
-  ExecuteInput,
-  LanguageModelExecutionResult,
-  LanguageModelInput,
-  LanguageModelTarget,
-  ProtocolEvent,
-} from "@agentick/spec";
-import * as blocks from "@agentick/spec/blocks";
-import type { LanguageModelAdapter, StreamAccumulatorView } from "@agentick/model";
+import type { ProtocolEvent } from "@agentick/spec";
+import { scriptedAdapter } from "@agentick/model/testing";
 
 const Agent = (): React.ReactElement =>
   React.createElement("message", { role: "system" }, "you are a test");
-
-const TARGET: LanguageModelTarget = {
-  kind: "language-model",
-  provider: "stub",
-  modelId: "stub-v1",
-  capabilities: { supportsStreaming: true },
-};
-
-function stubAdapter(): LanguageModelAdapter<{ text: string }, { raw: string }, unknown> {
-  return {
-    provider: "stub",
-    target: TARGET,
-    prepareRequest: (input: ExecuteInput<LanguageModelInput>) => ({
-      model: input.target.modelId ?? "stub-v1",
-    }),
-    send: async () => ({ text: "ok" }),
-    openStream: async function* () {
-      yield { raw: "o" };
-      yield { raw: "k" };
-    },
-    mapChunk: (chunk, accum: StreamAccumulatorView): readonly AdapterDelta[] => [
-      ...(accum.textByBlock.has(0)
-        ? []
-        : ([{ type: "content-start", blockIndex: 0, blockType: "text" }] as const)),
-      { type: "content-delta", blockIndex: 0, delta: chunk.raw },
-    ],
-    reconstructRaw: (accum: StreamAccumulatorView) => ({ text: accum.totalText() }),
-    normalize: (raw): LanguageModelExecutionResult => ({
-      specVersion: "2026-05-08",
-      output: [blocks.text(raw.text)],
-      stopReason: "end",
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-    }),
-  };
-}
 
 /**
  * Operations that legitimately have NO tick.
@@ -110,7 +67,7 @@ const TICKLESS = new Set([
 /** Drive one send and collect every envelope, in publish order. */
 async function collectEnvelopes(): Promise<readonly ProtocolEvent[]> {
   const seen: ProtocolEvent[] = [];
-  const app = await createApp(React.createElement(Agent), { model: stubAdapter() });
+  const app = await createApp(React.createElement(Agent), { model: scriptedAdapter("ok") });
   const pump = (async () => {
     for await (const event of app.events()) seen.push(event);
   })();

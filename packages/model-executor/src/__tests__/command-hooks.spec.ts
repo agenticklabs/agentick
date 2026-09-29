@@ -17,62 +17,26 @@
 import { describe, expect, it } from "vitest";
 
 import type {
-  AdapterDelta,
   ExecuteInput,
   ExecutionTarget,
-  LanguageModelExecutionResult,
   LanguageModelInput,
   ProjectInput,
   RenderedTree,
 } from "@agentick/spec";
-import * as blocks from "@agentick/spec/blocks";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 
 import { LanguageModelExecutor } from "../language-model-executor.js";
-import type { LanguageModelAdapter, StreamAccumulatorView } from "@agentick/model";
-
-interface StubRaw {
-  readonly text: string;
-}
+import { scriptedAdapter } from "@agentick/model/testing";
 
 const TARGET: ExecutionTarget = { kind: "language-model", provider: "stub", modelId: "stub-v1" };
 
-function stubAdapter(): LanguageModelAdapter<StubRaw, never> {
-  return {
-    provider: "stub",
-    target: TARGET,
-    streamByDefault: false,
-    prepareRequest(): unknown {
-      return {};
-    },
-    send(): Promise<StubRaw> {
-      return Promise.resolve({ text: "ok" });
-    },
-    async *openStream(): AsyncIterable<never> {},
-    mapChunk(): readonly AdapterDelta[] {
-      return [];
-    },
-    reconstructRaw(_accum: StreamAccumulatorView): StubRaw {
-      return { text: "ok" };
-    },
-    normalize(raw: StubRaw): LanguageModelExecutionResult {
-      return {
-        specVersion: "2026-05-08",
-        output: [blocks.text(raw.text)],
-        stopReason: "end",
-        usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-      };
-    },
-  };
-}
-
-async function makeExecutor(): Promise<LanguageModelExecutor<StubRaw, never>> {
-  const exec = new LanguageModelExecutor<StubRaw, never>(
+async function makeExecutor() {
+  const exec = new LanguageModelExecutor(
     "exec-hooks",
     new MemoryJournal(),
     new LocalEventBus(),
     new LocalInbox(),
-    { adapter: stubAdapter() },
+    { adapter: scriptedAdapter("ok") },
   );
   await exec.ready;
   return exec;

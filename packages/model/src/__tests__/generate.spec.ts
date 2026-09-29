@@ -7,18 +7,12 @@ import { describe, expect, it } from "vitest";
 
 import { generate, generateStream } from "../generate.js";
 import { scriptedAdapter } from "../testing/index.js";
-import type { LanguageModelAdapter } from "../language-model-adapter.js";
 import * as blocks from "@agentick/spec/blocks";
-
-interface ScriptedRaw {
-  readonly text: string;
-}
-type ScriptedChunk = string;
 
 describe("generate()", () => {
   it("runs buildParams → call → normalize and returns the result", async () => {
     const result = await generate({
-      model: scriptedAdapter(["hello ", "world"].join(""), { chunks: ["hello ", "world"] }),
+      model: scriptedAdapter([{ text: ["hello ", "world"] }]),
       messages: [{ role: "user", content: [blocks.text("hi")] }],
     });
     expect(result.output[0]).toMatchObject(blocks.text("hello world"));
@@ -26,10 +20,10 @@ describe("generate()", () => {
   });
 
   it("applies postProcessForNormalize when the adapter declares it", async () => {
-    const adapter = scriptedAdapter(["raw"].join(""), { chunks: ["raw"] });
-    const withPost: LanguageModelAdapter<ScriptedRaw, ScriptedChunk> = {
+    const adapter = scriptedAdapter("raw");
+    const withPost: typeof adapter = {
       ...adapter,
-      postProcessForNormalize: (raw) => ({ text: raw.text.toUpperCase() }),
+      postProcessForNormalize: (raw) => ({ ...raw, text: raw.text.toUpperCase() }),
     };
     const result = await generate({
       model: withPost,
@@ -42,7 +36,7 @@ describe("generate()", () => {
 describe("generateStream()", () => {
   it("yields the canonical delta vocabulary and resolves the result", async () => {
     const handle = generateStream({
-      model: scriptedAdapter(["hel", "lo"].join(""), { chunks: ["hel", "lo"] }),
+      model: scriptedAdapter([{ text: ["hel", "lo"] }]),
       messages: [{ role: "user", content: [blocks.text("hi")] }],
     });
     const types: string[] = [];
@@ -66,10 +60,7 @@ describe("generateStream()", () => {
 
   it("runs the adapter's transform pipeline (think tags → reasoning)", async () => {
     const handle = generateStream({
-      model: scriptedAdapter(["<think>plan</think>", "answer"].join(""), {
-        chunks: ["<think>plan</think>", "answer"],
-        thinkTags: true,
-      }),
+      model: scriptedAdapter([{ text: ["<think>plan</think>", "answer"] }], { thinkTags: true }),
       messages: [{ role: "user", content: [blocks.text("hi")] }],
     });
     let reasoning = "";
@@ -83,9 +74,8 @@ describe("generateStream()", () => {
   });
 
   it("rejects the result when the provider stream throws", async () => {
-    const adapter = scriptedAdapter(["x"].join(""), { chunks: ["x"] });
-    const failing: LanguageModelAdapter<ScriptedRaw, ScriptedChunk> = {
-      ...adapter,
+    const failing = {
+      ...scriptedAdapter("x"),
       openStream: () => {
         throw new Error("provider down");
       },

@@ -579,16 +579,38 @@ Types: `LanguageModelAdapter`, `LanguageModelAdapterDefinition`, `StreamAccumula
 
 ### `@agentick/model/testing`
 
-| Export                     | Purpose                                                                                                |
-| -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `scriptedAdapter(text, ?)` | Scripted adapter double — chunk scripting, failure scripting, `calls()` / `seenParams()` introspection |
+A string answers every call. An array is a script, one step per model call:
 
 ```ts
 import { scriptedAdapter } from "@agentick/model/testing";
 
-const flaky = scriptedAdapter("done", { failures: 2 }); // two 429s, then success
-const secondary = scriptedAdapter("done", { provider: "backup", tagOutput: true });
+const model = scriptedAdapter([
+  { toolCalls: [{ name: "book_trip", input: { city: "Lisbon" } }] },
+  "Your Lisbon trip is booked.",
+]);
+const result = await (await session.send({ messages })).result;
+
+result.toolResults[0].content; // [{ type: "text", text: "Booked Lisbon." }]
+model.requests()[1].messages; // …the tool_result the loop fed back
 ```
+
+| Step                                            | The model call                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------- |
+| `"text"`                                        | Replies with the text                                                 |
+| `{ text: ["Lis", "bon"] }`                      | Streams one delta per chunk                                           |
+| `{ text?, toolCalls: [{ name, input?, id? }] }` | Calls tools (`stopReason: "tool_use"`); ids default `call_<step>_<n>` |
+| `{ …, delayMs: 40 }`                            | Pauses before each chunk                                              |
+| `{ …, holdOpen: true }`                         | Stays open after its chunks until aborted                             |
+
+A call past the last step throws `ScriptExhaustedError` (`repeatLast: true` answers with the last step instead). `calls()` counts provider starts; `requests()` is every `LanguageModelInput` sent.
+
+| Option               | Effect                                                               |
+| -------------------- | -------------------------------------------------------------------- |
+| `stream: true`       | `execute()` streams, as `stream: true` does on the provider adapters |
+| `failures`, `cause`  | The first N starts throw (default a 429); consume no step            |
+| `provider`, `target` | Identity and capabilities                                            |
+| `tagOutput`          | Prefixes the text with `${provider}:` (failover tests)               |
+| `thinkTags`          | Wires `thinkTagTransform()`                                          |
 
 Spread-override any hook for a behavior-specific variant: `{ ...scriptedAdapter("x"), openStream: () => { throw boom; } }`.
 

@@ -8,6 +8,10 @@
 
 export {
   scriptedAdapter,
+  ScriptExhaustedError,
   type ScriptedAdapter,
   type ScriptedAdapterOptions,
+  type ScriptedReply,
+  type ScriptedStep,
+  type ScriptedToolCall,
 } from "./scripted-adapter.js";

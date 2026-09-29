@@ -342,7 +342,7 @@ function Agent() {
 
 ### A29. Test doubles
 
-- `scriptedAdapter(text, opts?)` from `@agentick/model/testing` (`model/src/testing/scripted-adapter.ts`) — one-liner; `.seenParams()`, `.calls()`. `FakeLanguageModelExecutor` from `@agentick/model-executor` — needs journal + bus + inbox (substrate leak). Both used across app tests.
+- `scriptedAdapter(text | steps, opts?)` from `@agentick/model/testing` (`model/src/testing/scripted-adapter.ts`) — one-liner; steps script text, chunks and tool calls; `.requests()`, `.calls()`. `FakeLanguageModelExecutor` from `@agentick/model-executor` — needs journal + bus + inbox (substrate leak). Both used across app tests.
 - **SHIPPED.**
 
 ### A30. `openSession`

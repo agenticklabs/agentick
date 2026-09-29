@@ -42,7 +42,7 @@ describe("generateObject", () => {
     });
     expect(object).toEqual({ name: "Ada", age: 36 });
     expect(result.usage?.totalTokens).toBe(2);
-    const params = adapter.seenParams() as {
+    const params = adapter.requests()[0] as unknown as {
       parameters: { responseFormat: { type: string; name: string; schema: unknown } };
     };
     expect(params.parameters.responseFormat.type).toBe("json_schema");
@@ -53,7 +53,7 @@ describe("generateObject", () => {
     const raw = { type: "object", properties: { ok: { type: "boolean" } } };
     const adapter = scriptedAdapter('{"ok":true}');
     await generateObject({ model: adapter, schema: jsonSchema(raw), messages: MESSAGES });
-    const params = adapter.seenParams() as {
+    const params = adapter.requests()[0] as unknown as {
       parameters: { responseFormat: { schema: unknown } };
     };
     expect(params.parameters.responseFormat.schema).toEqual(raw);

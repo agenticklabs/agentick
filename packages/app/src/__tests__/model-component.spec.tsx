@@ -19,7 +19,6 @@ import { spyTelemetrySink } from "@agentick/runtime/testing";
 import type {
   AppHarnessProtocol,
   ExecutionTarget,
-  LanguageModelInput,
   ModelSource,
   ProtocolEvent,
   RegisteredModel,
@@ -130,7 +129,7 @@ function collectLogs(app: AppHarnessProtocol) {
   };
 }
 
-const messageCount = (a: ScriptedAdapter) => (a.seenParams() as LanguageModelInput).messages.length;
+const messageCount = (a: ScriptedAdapter) => a.requests().at(-1)!.messages.length;
 
 describe("<Model> — the tree declares the step's model", () => {
   it("a tree-declared <Model> answers on an app created with no model", async () => {
@@ -190,7 +189,7 @@ describe("<Model> — the tree declares the step's model", () => {
     const appModel = adapter("app");
     const app = await createApp(<Agent />, { model: appModel });
     expect(await reply(app)).toBe("app");
-    expect((appModel.seenParams() as LanguageModelInput).parameters).toMatchObject({
+    expect(appModel.requests().at(-1)!.parameters).toMatchObject({
       temperature: 0,
       maxOutputTokens: 64,
     });
@@ -372,7 +371,7 @@ describe("<Model> — the model is state", () => {
     const session = await app.createSession();
     const dry = await session.dryRun();
     expect(dry.request).toBeDefined();
-    expect(tree.seenParams()).toBe(dry.request);
+    expect(tree.requests().at(-1)).toBe(dry.request);
     const reflection = await (session as unknown as SessionHarness).reflect({
       instructions: "title this",
     });
@@ -491,7 +490,7 @@ describe("model:resolve — interceptors reach every model", () => {
     await (await session.send({ messages: hi, output: schema })).result.catch(() => undefined);
 
     expect(plain.calls()).toBe(0);
-    const sent = cached.seenParams() as LanguageModelInput;
+    const sent = cached.requests().at(-1)!;
     expect(JSON.stringify(sent.messages)).toContain("300000");
     expect(sent.tools?.map((t) => t.name)).toContain("submit_result");
     await app.closeApp();

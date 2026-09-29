@@ -15,45 +15,19 @@
 import { describe, expect, it } from "vitest";
 
 import type {
-  AdapterDelta,
   ExecuteInput,
   ExecutionTarget,
-  LanguageModelExecutionResult,
   LanguageModelInput,
   ProjectInput,
   RenderedTree,
 } from "@agentick/spec";
-import * as blocks from "@agentick/spec/blocks";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { spyTelemetryProvider } from "@agentick/runtime/testing";
 
 import { LanguageModelExecutor } from "../language-model-executor.js";
-import type { LanguageModelAdapter, StreamAccumulatorView } from "@agentick/model";
-
-interface StubRaw {
-  readonly text: string;
-}
+import { scriptedAdapter } from "@agentick/model/testing";
 
 const TARGET: ExecutionTarget = { kind: "language-model", provider: "stub", modelId: "stub-v1" };
-
-function stubAdapter(): LanguageModelAdapter<StubRaw, never> {
-  return {
-    provider: "stub",
-    target: TARGET,
-    streamByDefault: false,
-    prepareRequest: () => ({}),
-    send: () => Promise.resolve({ text: "ok" }),
-    async *openStream(): AsyncIterable<never> {},
-    mapChunk: () => [] as readonly AdapterDelta[],
-    reconstructRaw: (_accum: StreamAccumulatorView): StubRaw => ({ text: "ok" }),
-    normalize: (raw: StubRaw): LanguageModelExecutionResult => ({
-      specVersion: "2026-05-08",
-      output: [blocks.text(raw.text)],
-      stopReason: "end",
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-    }),
-  };
-}
 
 const emptyTree = (): RenderedTree => ({ specVersion: "2026-05-08", context: { entries: [] } });
 const projectInput = (): ProjectInput => ({ compiled: emptyTree(), target: TARGET, tools: [] });
@@ -65,12 +39,12 @@ const executeInput = (targetInput: LanguageModelInput): ExecuteInput<LanguageMod
 describe("LanguageModelExecutor — spine telemetry parity (adoptTelemetry)", () => {
   it("an interceptor on model:generate emits ctx.metrics reaching the meter with { app, op }", async () => {
     const spy = spyTelemetryProvider();
-    const exec = new LanguageModelExecutor<StubRaw, never>(
+    const exec = new LanguageModelExecutor(
       "exec-parity",
       new MemoryJournal(),
       new LocalEventBus(),
       new LocalInbox(),
-      { adapter: stubAdapter() },
+      { adapter: scriptedAdapter("ok") },
     );
     await exec.ready;
 
@@ -99,12 +73,12 @@ describe("LanguageModelExecutor — spine telemetry parity (adoptTelemetry)", ()
   });
 
   it("spanAttributes stamps GenAI model identity on the model-call ops (ADR 78 identity seam)", async () => {
-    const exec = new LanguageModelExecutor<StubRaw, never>(
+    const exec = new LanguageModelExecutor(
       "exec-span-attrs",
       new MemoryJournal(),
       new LocalEventBus(),
       new LocalInbox(),
-      { adapter: stubAdapter() },
+      { adapter: scriptedAdapter("ok") },
     );
     await exec.ready;
 

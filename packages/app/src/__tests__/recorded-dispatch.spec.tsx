@@ -52,7 +52,7 @@ describe("a recorded dispatch (Q2)", () => {
     await (
       await session.send({ messages: [{ role: "user", content: "and?" }] })
     ).result;
-    expect(JSON.stringify(model.seenParams())).toContain("JOB-113 is active");
+    expect(JSON.stringify(model.requests().at(-1))).toContain("JOB-113 is active");
     await app.closeApp();
   });
 

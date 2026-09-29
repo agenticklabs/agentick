@@ -42,52 +42,10 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "../react.js";
 import { defineToolExecutor } from "@agentick/tool-executor";
-import type {
-  AdapterDelta,
-  ExecuteInput,
-  LanguageModelExecutionResult,
-  LanguageModelInput,
-  LanguageModelTarget,
-} from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import type { LanguageModelAdapter, StreamAccumulatorView } from "@agentick/model";
+import { scriptedAdapter } from "@agentick/model/testing";
 
 const Agent = (): React.ReactElement => React.createElement("message", { role: "user" }, "hello");
-
-const TARGET: LanguageModelTarget = {
-  kind: "language-model",
-  provider: "stub",
-  modelId: "stub-v1",
-};
-
-/** A streaming adapter, so `model:generate_stream` and its nested provider call both run. */
-function stubAdapter(): LanguageModelAdapter<{ text: string }, { raw: string }, unknown> {
-  return {
-    provider: "stub",
-    target: TARGET,
-    prepareRequest: (input: ExecuteInput<LanguageModelInput>) => ({
-      model: input.target.modelId ?? "stub-v1",
-    }),
-    send: async () => ({ text: "ok" }),
-    openStream: async function* () {
-      yield { raw: "o" };
-      yield { raw: "k" };
-    },
-    mapChunk: (chunk, accum: StreamAccumulatorView): readonly AdapterDelta[] => [
-      ...(accum.textByBlock.has(0)
-        ? []
-        : ([{ type: "content-start", blockIndex: 0, blockType: "text" }] as const)),
-      { type: "content-delta", blockIndex: 0, delta: chunk.raw },
-    ],
-    reconstructRaw: (accum: StreamAccumulatorView) => ({ text: accum.totalText() }),
-    normalize: (raw): LanguageModelExecutionResult => ({
-      specVersion: "2026-05-08",
-      output: [blocks.text(raw.text)],
-      stopReason: "end",
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
-    }),
-  };
-}
 
 /** Record of which declared hooks actually ran. */
 interface Fired {
@@ -105,7 +63,7 @@ async function driveWithDeclarativeHooks(): Promise<Fired> {
   };
 
   const app = await createApp(React.createElement(Agent), {
-    model: stubAdapter(),
+    model: scriptedAdapter("ok"),
     // A FACTORY-built tool executor. `ExecutorFactoryDeps` used to carry no
     // interceptor fields, so anything on the factory path received no app hooks
     // at all — and nothing asserted otherwise, which is how the model half of
