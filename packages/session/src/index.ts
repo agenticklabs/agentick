@@ -49,5 +49,7 @@ export {
   type VerbatimViolation,
 } from "./round-trip-recorder.js";
 
+export { withChannelEmit, type ChannelEmit } from "./channel-emit.js";
+
 // The delegation capability group (ADR 66 slot `ctx.delegation`): tools + the ctx factory.
 export * from "./tools/delegation/index.js";

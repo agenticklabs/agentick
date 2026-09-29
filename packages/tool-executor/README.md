@@ -202,7 +202,7 @@ const handler: ToolHandler = async (input, { ctx, use }) => {
   ctx.sessionId; // work-path identity, derived from the dispatching crossing
   ctx.responseFormat; // the output shape THIS send is bound to, when it carried one
   await ctx.state?.set("last", input); // the session store useSessionState reads
-  ctx.emit({ name: "session:channel:my_channel", payload: input });
+  await ctx.emit?.("my_channel", input); // session.channel("my_channel") subscribers and wire clients receive it
 
   // Out-of-band diagnostics + liveness. Each emits ONE bus event, fire-and-forget.
   ctx.log("info", { step: "started" }, "my-tool");
@@ -891,7 +891,7 @@ The reference implementation is additionally driven through the shared `runToolE
 | `TOOL_CALL_CHANNEL` / `..._FQN` / `..._REQUEST_SCHEMA`               | The client-tool wire contract                                             |
 | `PRECEDENCE_RANK` / `precedenceOf` / `bindingKey` / `sameBindingKey` | The precedence ladder, as data (from `./registry.js`)                     |
 
-Types: `ToolExecutorHarnessOptions`, `HandlerResolver`, `HandlerEntry`, `HandlerChannelSeed`, `ToolHandler`, `ToolHandlerCtx`, `Validator`, `ValidatorResult`, `PendingToolCall`, `ToolCallRequestPayload`, `ToolCallResponse`, `ToolCallSnapshotFrame`. The handler and validator types live in [@agentick/spec](../spec) so the authoring layer consumes them without depending on this runtime package; they are re-exported here.
+Types: `ToolExecutorHarnessOptions`, `HandlerResolver`, `HandlerEntry`, `ToolHandler`, `ToolHandlerCtx`, `Validator`, `ValidatorResult`, `PendingToolCall`, `ToolCallRequestPayload`, `ToolCallResponse`, `ToolCallSnapshotFrame`. The handler and validator types live in [@agentick/spec](../spec) so the authoring layer consumes them without depending on this runtime package; they are re-exported here.
 
 ### Construction options
 
@@ -903,7 +903,6 @@ Types: `ToolExecutorHarnessOptions`, `HandlerResolver`, `HandlerEntry`, `Handler
 | `initialTools`                                      | Registered synchronously, before the inbox accepts traffic |
 | `defaultTimeoutMs` / `defaultConfirmationTimeoutMs` | Fallback wait bounds                                       |
 | `ctxProviders`                                      | `ctx.<slot>` resolvers, called per dispatch                |
-| `channelPublisher`                                  | Routes `ctx.emit(seed)` to the session channel bus         |
 | `telemetryProvider` / `defaultMetricLabels`         | Light `ctx.trace` / `ctx.metrics`                          |
 | `inheritedInterceptors` / `interceptorParent`       | Fold ancestor guards, middleware, and hooks onto dispatch  |
 

@@ -887,9 +887,6 @@ export class McpServerHarness
           // Absent (the admission ctx, minted before the crossing declares
           // itself) ⇒ a signal that never aborts.
           signal: overrides?.signal ?? NEVER_ABORTS,
-          emit: () => {
-            /* no-op for MCP-server ctx — sessions own channel emit */
-          },
           // The callable progress surface. The raw call door takes an
           // explicit token (the spelling that echoes the client's
           // `_meta.progressToken` back under the id it correlates on);
@@ -1280,9 +1277,6 @@ export class McpServerHarness
         // pre-gate / instructions resolution run before the SDK sees one),
         // so there is no caller cancellation to carry.
         signal: NEVER_ABORTS,
-        emit: () => {
-          /* no-op — no channel behind an off-connection crossing */
-        },
         // No progress token before the SDK sees the request — frames go
         // nowhere, but the surface keeps its shape so handler code that reaches
         // for `.begin()` does not have to branch on which ctx it got.

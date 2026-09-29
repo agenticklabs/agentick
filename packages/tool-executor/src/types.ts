@@ -9,12 +9,11 @@
  *
  * Genuinely runtime-only types — `HandlerEntry`, `HandlerResolver`,
  * `ToolExecutorHarnessOptions` — stay here. They reference runtime
- * impls (the resolver class, the channel publisher) and have no
+ * impls (the resolver class) and have no
  * business being in the spec.
  */
 
 import type {
-  ChannelPublisher,
   ElicitationHarnessProtocol,
   Resources,
   TasksHarnessProtocol,
@@ -28,7 +27,6 @@ import type { BaseHarness, Middleware, TelemetryProvider } from "@agentick/runti
 
 // Re-export the moved types so existing import paths keep working.
 export type {
-  HandlerChannelSeed,
   ToolHandler,
   ToolHandlerCtx,
   ToolHandlerResult,
@@ -86,12 +84,6 @@ export interface ToolExecutorHarnessOptions {
    * `DispatchInput.timeoutMs` and `tool.annotations.timeout`.
    */
   readonly defaultTimeoutMs?: number;
-
-  /**
-   * Optional channel publisher. When set, `ctx.emit(seed)` calls from
-   * tool handlers route through this publisher.
-   */
-  readonly channelPublisher?: ChannelPublisher;
 
   /**
    * Default confirmation-wait timeout (milliseconds) applied when a

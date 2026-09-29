@@ -53,7 +53,6 @@ export {
 export type {
   HandlerEntry,
   HandlerResolver,
-  HandlerChannelSeed,
   ToolExecutorHarnessOptions,
   ToolHandler,
   ToolHandlerCtx,

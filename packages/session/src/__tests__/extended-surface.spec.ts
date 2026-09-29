@@ -329,10 +329,21 @@ describe("SessionHarness — knob handle", () => {
 
     let pings = 0;
     const unsub = k.subscribe(() => pings++);
-    k.set(0.7);
+    await k.set(0.7);
     expect(k.get()).toBe(0.7);
     expect(pings).toBeGreaterThan(0);
     unsub();
+    await session.close();
+  });
+
+  it("set rejects the caller when the write is vetoed", async () => {
+    const { session } = await mkSession();
+    session.guard((_input, ctx) =>
+      ctx.op === "KnobsSet" ? { kind: "veto", reason: "frozen" } : undefined,
+    );
+
+    await expect(session.knob<number>("temperature").set(0.7)).rejects.toThrow(/vetoed/);
+    expect(session.knob("temperature").get()).toBe(undefined);
     await session.close();
   });
 });

@@ -1495,7 +1495,7 @@ export interface ChannelEventMeta {
 export interface KnobHandle<T = unknown> {
   readonly name: string;
   get(): T;
-  set(value: T): void;
+  set(value: T): Promise<void>;
   subscribe(listener: () => void): () => void;
 }
 

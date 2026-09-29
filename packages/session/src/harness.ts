@@ -3147,21 +3147,7 @@ export class SessionHarness<P = unknown>
     return {
       name,
       get: () => bridge.get(name) as T,
-      // Fire-and-forget the async Operation; callers using this
-      // sync surface expect "queue the mutation, move on."
-      //
-      // The rejection MUST be marked handled, not merely `void`ed: `set`'s
-      // failure channel is `SubstrateError` (a guard veto, a middleware
-      // failure, a store write failure all land there), and an un-handled
-      // rejection from a fire-and-forget promise nobody can await takes the
-      // process down. Swallowing is the contract of a SYNC setter — it has no
-      // channel to report on. An adopter who needs the outcome awaits
-      // `session.bridges.knobs.set(...)` directly instead of this handle.
-      // TODO(phase-3): route the swallowed cause to the harness log surface
-      // (`emitLog`) so a rejected knob write is at least observable.
-      set: (value: T) => {
-        void bridge.set({ id: name, value: value as string | number | boolean }).catch(() => {});
-      },
+      set: (value: T) => bridge.set({ id: name, value: value as string | number | boolean }),
       subscribe: (listener) => bridge.subscribe(name, listener),
     };
   }

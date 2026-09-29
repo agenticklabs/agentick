@@ -31,11 +31,13 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 - **Compiler warnings reach `console.warn`** in development (once per session per code and key). Route them with `onDiagnostic` if the logs should go elsewhere.
 
 - **Compiler warning text changed; codes did not.** `MID_STREAM_SYSTEM` and the other placement warnings name the concept ("a system message") instead of `<System>`. `grounding-placement.spec.tsx:175` asserts codes only, so it is unaffected.
+- **`ctx.emit` publishes now.** `notify_user` (`libs/ernesto-v2/src/apps/ernesto/tools/notify-user.ts`, `TODO(ctx-emit)`) drops its `AppExtension` and the `getSession` lookup for `await ctx.emit!(NOTICE_CHANNEL, frame)`; the signature is `emit(channel, payload, metadata?)`, not the old seed object.
 
 ### Also changed, no Knowify call sites found (grep, 2026-09-29)
 
 - `skills.run` composes one user-role message (skill body + args) instead of system + user. Ernesto has no server-side `skills.run` call today; if one is added and needs system authority, override `withSkills({ composeRun })`.
 - The tool executor option `ctxExtensions` is `ctxProviders`; extensions contribute handler `ctx` slots with `installer.provideToolCtx(slot, resolve)`.
+- `session.knob(name).set(v)` returns a Promise that rejects on a veto or store failure (it used to swallow both).
 - `withState()` is deleted; `ctx.state` is installed by default.
 - State and knobs verbs take both shapes: `set({ key, value })` or `set(key, value)` (knobs: `id`), likewise `update` / `delete`, on `session.state`, `session.knobs`, `ctx.state` and the client handles. Existing calls keep working; no migration required.
 - `<Sandbox>` needs no `withSandbox()`; sandbox tools (`Bash`, …) are core definitions from `@agentick/sandbox`. A duplicate sandbox id throws `SandboxAlreadyExistsError`.

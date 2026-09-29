@@ -21,22 +21,6 @@ import type { ToolResultInput } from "./tool-result.js";
 import type { Progress, ProgressToken } from "./signals.js";
 
 // ============================================================================
-// Channel emit seed
-// ============================================================================
-
-/**
- * Subset of {@link import("../protocol/channels.js").ChannelEvent} the
- * tool handler context emits. The session harness materializes the
- * full envelope from this seed; the tool executor doesn't own session
- * sequencing.
- */
-export interface HandlerChannelSeed {
-  readonly name: `session:channel:${string}`;
-  readonly payload: unknown;
-  readonly metadata?: Readonly<Record<string, unknown>>;
-}
-
-// ============================================================================
 // Tool handler context
 // ============================================================================
 
@@ -71,9 +55,6 @@ export type CtxProviders = Readonly<Record<string, () => unknown>>;
  *
  * - `signal`: the dispatch's `AbortSignal`. Composes the harness-internal
  *   abort + the caller-supplied `DispatchInput.signal`.
- * - `emit(seed)`: surface a session channel event seed. The tool
- *   executor doesn't sequence channels — the session harness wires
- *   this through to the bus on its end.
  * - `elicitation`: the session's `ElicitationHarnessProtocol`. Use to
  *   ask the user for input mid-handler (`ctx.elicitation.elicit(...)`).
  *   Substrate primitive present on every session — direct access
@@ -105,7 +86,6 @@ export interface ToolHandlerCtx
   // (ADR 91) — no longer re-declared flat here.
   readonly toolCallId: string;
   readonly signal: AbortSignal;
-  emit(seed: HandlerChannelSeed): void;
 
   // NOTE: `log` + `trace` + `metrics` are inherited from the
   // {@link Observability} facet (ADR 64/78); `run` + `runner` from the

@@ -30,7 +30,6 @@ import { BaseHarness, type RequestError, type TelemetryRuntime } from "@agentick
 import type {
   AbortInput,
   ToolSteerInput,
-  ChannelPublisher,
   ChannelSnapshotProvider,
   ContentBlock,
   DispatchContext,
@@ -113,7 +112,6 @@ import { fromStandardSchema } from "./validator.js";
 import type {
   HandlerEntry,
   HandlerResolver,
-  HandlerChannelSeed,
   ToolExecutorHarnessOptions,
   ToolHandlerCtx,
   Validator,
@@ -176,7 +174,6 @@ export class ToolExecutorHarness
   private readonly defaultTimeoutMs?: number;
   private readonly defaultConfirmationTimeoutMs?: number;
   private readonly dispatchPolicy: ToolDispatchPolicy;
-  private readonly channelPublisher?: ChannelPublisher;
   private readonly elicitation: ElicitationHarnessProtocol;
   private readonly tasks: TasksHarnessProtocol | undefined;
   private readonly resources: Resources | undefined;
@@ -230,7 +227,6 @@ export class ToolExecutorHarness
     this.defaultTimeoutMs = options.defaultTimeoutMs;
     this.defaultConfirmationTimeoutMs = options.defaultConfirmationTimeoutMs;
     this.dispatchPolicy = options.dispatchPolicy ?? speakOnlyForNonOwners;
-    this.channelPublisher = options.channelPublisher;
     this.elicitation = options.elicitation;
     this.tasks = options.tasks;
     this.resources = options.resources;
@@ -971,9 +967,7 @@ export class ToolExecutorHarness
       // (server) handler consumes it below. Client-handled dispatch never
       // invokes a handler, but the ctx is cheap and the predicate path is
       // shared.
-      const channelEmits: HandlerChannelSeed[] = [];
-      const publisher = this.channelPublisher;
-      // Parent opId for channel emits (`ctx.emit`). Read from the ambient
+      // Parent opId for progress signals. Read from the ambient
       // RuntimeContext `runOperation` established for THIS command so the
       // causality edge points at the dispatch operation's real opId
       // (command-manufactured ULID) rather than a hand-reconstructed
@@ -1091,29 +1085,6 @@ export class ToolExecutorHarness
           // readable content by URI (`ctx.resource.read(uri)`); the
           // AppHarness wired the single per-session ResourcesHarness here.
           ...omitUndefined({ resource: this.resources }),
-          emit: (seed: HandlerChannelSeed): void => {
-            // Always retain seeds for observability tests / inspection;
-            // route to the publisher when one is wired.
-            channelEmits.push(seed);
-            if (publisher) {
-              const channel = seed.name.replace(/^session:channel:/, "");
-              Effect.runFork(
-                publisher.publish({
-                  channel,
-                  payload: seed.payload,
-                  ...omitUndefined({ metadata: seed.metadata }),
-                  parentOpId: opIdForCausality,
-                  scope: {
-                    ...omitUndefined({
-                      sessionId: input.context.sessionId,
-                      executionId: input.context.executionId,
-                      tickId: input.context.tickId,
-                    }),
-                  },
-                }),
-              );
-            }
-          },
           // ADR 64/78/19/83 — the Observability (`log`/`trace`/`metrics`) + Ops
           // (`run`/`runner`) facets ride in via the `deriveContext` facets arg
           // above (lazy getters). `log` emits
@@ -1634,7 +1605,6 @@ export class ToolExecutorHarness
       if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
       callerSignal?.removeEventListener("abort", onCallerAbort);
       this.inFlight.delete(input.toolCallId);
-      void channelEmits;
 
       if (Exit.isSuccess(exit)) {
         const normalized = exit.value;

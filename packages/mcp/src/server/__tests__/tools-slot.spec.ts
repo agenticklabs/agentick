@@ -198,7 +198,6 @@ function fakeCtx(): McpRequestContext {
     signal: new AbortController().signal,
     task: "auto",
     transport: "mcp",
-    emit: () => {},
     log: createLog(() => {}),
     progress: createProgress(() => {}, "tc:test"),
     trace: (_n, fn) =>

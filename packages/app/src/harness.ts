@@ -82,6 +82,7 @@ import {
 import {
   SessionHarness,
   InMemorySessionStore,
+  withChannelEmit,
   withDelegation,
   type SessionHarnessOptions,
 } from "@agentick/session";
@@ -1627,6 +1628,7 @@ export class AppHarness<P = unknown, R = unknown>
         }),
       ),
       withDelegation(options.agents),
+      withChannelEmit(),
     ];
     const slotExtensions = [
       ...(namespaceSlotExtensions(options as never) as readonly Extension[]),
