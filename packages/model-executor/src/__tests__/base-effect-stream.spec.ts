@@ -43,9 +43,10 @@ interface StubChunk {
   readonly model?: string;
 }
 
+/** `holdAfter`: the provider stream parks after that many chunks until the signal aborts. */
 function stubAdapter(
   chunks: readonly StubChunk[],
-  delayMs = 0,
+  holdAfter?: number,
 ): LanguageModelAdapter<StubRaw, StubChunk> {
   return {
     provider: "stub",
@@ -68,21 +69,8 @@ function stubAdapter(
       _request: unknown,
       signal: AbortSignal | undefined,
     ): AsyncIterable<StubChunk> {
-      for (const c of chunks) {
-        if (signal?.aborted) throw new Error("aborted");
-        if (delayMs > 0) {
-          await new Promise<void>((res, rej) => {
-            const t = setTimeout(res, delayMs);
-            signal?.addEventListener(
-              "abort",
-              () => {
-                clearTimeout(t);
-                rej(new Error("aborted"));
-              },
-              { once: true },
-            );
-          });
-        }
+      for (const [index, c] of chunks.entries()) {
+        if (index === holdAfter) await untilAborted(signal);
         yield c;
       }
     },
@@ -117,12 +105,19 @@ function stubAdapter(
   };
 }
 
-async function makeStub(chunks: readonly StubChunk[], delayMs = 0) {
+function untilAborted(signal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    if (signal?.aborted) return reject(new Error("aborted"));
+    signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+}
+
+async function makeStub(chunks: readonly StubChunk[], holdAfter?: number) {
   const journal = new MemoryJournal();
   const bus = new LocalEventBus();
   const inbox = new LocalInbox();
   const exec = new LanguageModelExecutor("exec-stub", journal, bus, inbox, {
-    adapter: stubAdapter(chunks, delayMs),
+    adapter: stubAdapter(chunks, holdAfter),
   });
   await exec.ready;
   return { exec, journal, bus, inbox };
@@ -258,17 +253,17 @@ describe("BaseLanguageModelExecutor — Effect.Stream pipeline", () => {
   });
 
   it("abort() interrupts the stream fiber and terminates the iterator", async () => {
-    // Slow producer (10ms per chunk); abort after a few deltas.
     const chunks: StubChunk[] = Array.from({ length: 50 }, () => ({ text: "x" }));
-    const { exec } = await makeStub(chunks, 10);
+    const { exec } = await makeStub(chunks, 3);
     const input = await exec.project(mkInput());
     const stream = exec.executeStream({ targetInput: input, target: mkInput().target });
 
-    const deltas: AdapterDelta[] = [];
-    setTimeout(() => stream.abort("user-canceled"), 25);
+    const contentDeltas: AdapterDelta[] = [];
     try {
       for await (const d of stream) {
-        deltas.push(d);
+        if (d.type !== "content-delta") continue;
+        contentDeltas.push(d);
+        if (contentDeltas.length === 3) void stream.abort("user-canceled");
       }
     } catch {
       // .result will reject; iterator just terminates.
@@ -278,13 +273,12 @@ describe("BaseLanguageModelExecutor — Effect.Stream pipeline", () => {
     } catch {
       /* expected */
     }
-    expect(deltas.length).toBeGreaterThan(0);
-    expect(deltas.length).toBeLessThan(50);
+    expect(contentDeltas).toHaveLength(3);
   });
 
   it("iterator return() interrupts the producer fiber", async () => {
     const chunks: StubChunk[] = Array.from({ length: 50 }, () => ({ text: "x" }));
-    const { exec } = await makeStub(chunks, 10);
+    const { exec } = await makeStub(chunks, 3);
     const input = await exec.project(mkInput());
     const stream = exec.executeStream({ targetInput: input, target: mkInput().target });
 
@@ -365,13 +359,14 @@ describe("executeStream iterator failure contract (#182, Option A)", () => {
   });
 
   it("abort clean-terminates the iterator (cancellation is an outcome, not an error)", async () => {
-    const { exec } = await makeStub([{ text: "a" }, { text: "b" }, { text: "c" }], 30);
+    const { exec } = await makeStub([{ text: "a" }, { text: "b" }, { text: "c" }], 1);
     const projected = await exec.project(mkInput());
     const stream = exec.executeStream({ targetInput: projected, target: mkInput().target });
-    setTimeout(() => void stream.abort("test"), 20);
     let thrown: unknown;
     try {
-      for await (const d of stream) void d;
+      for await (const d of stream) {
+        if (d.type === "content-delta") void stream.abort("test");
+      }
     } catch (cause) {
       thrown = cause;
     }

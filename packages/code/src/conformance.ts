@@ -64,7 +64,8 @@ export interface CodeSourceVocabulary {
   /** Writes `text` to `stream` and returns `done`. */
   writes(stream: CodeStream, text: string): string;
   /**
-   * Runs until the execution's signal aborts, and nothing else ends it.
+   * Calls binding `started`, then runs until the execution's signal aborts, and
+   * nothing else ends it; a program that outlives its abort calls `sentinel`.
    * REQUIRED — honoring abort is not a declared capability but a floor: a
    * runtime that cannot stop a program cannot enforce `timeMs` either.
    */
@@ -284,19 +285,25 @@ export function runCodeConformance(probe: CodeConformanceProbe): void {
       // program is given a binding it reaches only if it kept going, and the
       // suite fails if that binding was ever called.
       let ranToCompletion = false;
+      let programStarted!: () => void;
+      const started = new Promise<void>((resolve) => {
+        programStarted = resolve;
+      });
       const running = harness.execute({
         source: source.blocks(),
         signal: controller.signal,
         bindings: {
+          started: async () => {
+            programStarted();
+            return null;
+          },
           sentinel: async () => {
             ranToCompletion = true;
             return null;
           },
         },
       });
-      // Let the provider actually start, so this is a MID-FLIGHT abort rather
-      // than the pre-check.
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await started;
       const abortedAt = Date.now();
       controller.abort("cancelled by conformance");
 
@@ -306,6 +313,28 @@ export function runCodeConformance(probe: CodeConformanceProbe): void {
       expect(Date.now() - abortedAt).toBeLessThan(2_000);
       expect(ranToCompletion).toBe(false);
       await close();
+    });
+
+    it("an abort in the same turn as the provider's execute is heard, not lost in its startup", async () => {
+      const runtime = await probe.makeRuntime();
+      let ranToCompletion = false;
+      const context = await runtime.createContext({
+        bindings: {
+          started: async () => null,
+          sentinel: async () => {
+            ranToCompletion = true;
+            return null;
+          },
+        },
+      });
+      const controller = new AbortController();
+      const running = context.execute(source.blocks(), { signal: controller.signal });
+      controller.abort("cancelled by conformance");
+
+      await expect(running).rejects.toBeDefined();
+      expect(ranToCompletion).toBe(false);
+      await context.dispose();
+      await runtime.dispose();
     });
 
     it("the REQUESTED envelope names bindings without carrying their values", async () => {

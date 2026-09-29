@@ -152,7 +152,7 @@ export class IsolateContext implements CodeRuntimeContext {
   async execute(source: string, options?: CodeExecuteOptions): Promise<CodeExecuteResult> {
     if (this.dead !== undefined) throw new Error(`${this.providerName}: ${this.dead}`);
     const signal = options?.signal;
-    if (signal?.aborted === true) throw abortError(signal);
+    throwIfAborted(signal);
 
     const compiled = await this.compile(source);
     const run: InFlight = { startedAt: Date.now(), out: [], err: [] };
@@ -174,6 +174,8 @@ export class IsolateContext implements CodeRuntimeContext {
         abortCause = abortError(signal!);
         this.terminate("the isolate was terminated by an abort");
       };
+      // An abort during the compile awaits above fired before this listener existed.
+      throwIfAborted(signal);
       signal?.addEventListener("abort", onAbort, { once: true });
 
       try {
@@ -279,6 +281,10 @@ function isTimeout(cause: unknown): boolean {
 
 function isMemoryLimit(cause: unknown): boolean {
   return cause instanceof Error && /memory limit/i.test(cause.message);
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted === true) throw abortError(signal);
 }
 
 function abortError(signal: AbortSignal): Error {

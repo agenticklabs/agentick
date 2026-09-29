@@ -1,3 +1,4 @@
+/** @jsxRuntime automatic */
 /**
  * `<Sandbox provider>` — spins a sandbox for the lifetime of its mount and
  * provides it to descendants (`useSandbox()`). The session's `SandboxBridge`

@@ -1052,6 +1052,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
 
         const harness = this;
         const externalSignal = input.signal;
+        const streamClosed = new AbortController();
 
         // Build the data stream — pure deltas, no side-effects yet.
         const chunkStream: Stream.Stream<AdapterDelta, ExecuteErrorChannel> = Stream.unwrap(
@@ -1060,14 +1061,14 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
               const merged = mergeSignals(externalSignal, fiberSignal);
               // External controller too — abort() API path.
               const finalSignal = mergeSignals(controller.signal, merged);
-              const iter = await this.openStream(request, finalSignal);
-              return iter;
+              return this.openStream(request, mergeSignals(streamClosed.signal, finalSignal));
             },
             catch: (cause): ExecuteErrorChannel => this.mapProviderError(cause),
           }).pipe(
             Effect.map((iter) =>
-              Stream.fromAsyncIterable<TChunk, ExecuteErrorChannel>(iter, (cause) =>
-                this.mapProviderError(cause),
+              Stream.fromAsyncIterable<TChunk, ExecuteErrorChannel>(
+                abortOnReturn(iter, streamClosed),
+                (cause) => this.mapProviderError(cause),
               ),
             ),
           ),
@@ -1349,6 +1350,25 @@ export function mergeSignals(caller: AbortSignal | undefined, internal: AbortSig
   caller.addEventListener("abort", onCaller, { once: true });
   internal.addEventListener("abort", onInternal, { once: true });
   return ctrl.signal;
+}
+
+/**
+ * An interrupted stream calls the provider iterator's `return()`, which queues behind
+ * a parked `next()`; aborting first releases that read instead of waiting for a chunk.
+ */
+function abortOnReturn<T>(iterable: AsyncIterable<T>, closed: AbortController): AsyncIterable<T> {
+  return {
+    [Symbol.asyncIterator]: () => {
+      const iterator = iterable[Symbol.asyncIterator]();
+      return {
+        next: () => iterator.next(),
+        return: async (value?: unknown) => {
+          closed.abort("stream closed");
+          return (await iterator.return?.(value)) ?? { done: true, value: undefined };
+        },
+      };
+    },
+  };
 }
 
 /**

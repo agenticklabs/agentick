@@ -36,7 +36,7 @@ export const hostCodeSource: CodeSourceVocabulary = {
     `process.${stream}.write(${literal(text)}); return "done";`,
   // The sentinel binding is reachable only by a program that outlived its
   // abort, which is what the suite is watching for.
-  blocks: () => `await new Promise(() => {}); return await sentinel({});`,
+  blocks: () => `await started({}); await new Promise(() => {}); return await sentinel({});`,
   exceeds: (budget: CodeBudgetKey, limit: number) => {
     switch (budget) {
       case "timeMs":

@@ -13,6 +13,7 @@ import type { LanguageModelTarget, RenderedTree } from "@agentick/spec";
 import { jsonSchema } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
+import { waitFor } from "@agentick/utils/testing";
 
 import { FakeLanguageModelExecutor } from "../fake-language-model-executor.js";
 
@@ -196,7 +197,7 @@ describe("FakeLanguageModelExecutor — holdBeforeDelta", () => {
       for await (const d of stream) if (d.type === "content-delta") seen.push(d.delta);
     })();
 
-    await new Promise((r) => setTimeout(r, 30));
+    await waitFor(() => seen.length === 2);
     expect(seen).toEqual(["a", "b"]);
 
     release();

@@ -272,7 +272,7 @@ const readmeProbe: CodeConformanceProbe = {
     swapsBinding: (name) => `try { ${name} = null } catch {} return await ${name}({})`,
     writes: (stream, text) =>
       `console.${stream === "stdout" ? "log" : "error"}(${JSON.stringify(text)}); return "done"`,
-    blocks: () => `await new Promise(() => {})`,
+    blocks: () => `await started({}); await new Promise(() => {}); await sentinel({})`,
     exceeds: (budget, limit) => (budget === "timeMs" ? `await sleep(${limit * 2})` : `…`),
   },
 };

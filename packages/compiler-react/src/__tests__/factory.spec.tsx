@@ -15,6 +15,7 @@ import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { fakeBridges } from "@agentick/compiler";
 import { isCompilerFactory, type ProtocolEvent } from "@agentick/spec";
+import { waitFor } from "@agentick/utils/testing";
 
 import { reactCompiler } from "../factory.js";
 
@@ -60,12 +61,11 @@ describe("reactCompiler", () => {
     await new Promise((r) => setImmediate(r));
 
     await mount(compiler, "m_shared");
-    await new Promise((r) => setTimeout(r, 20));
-    await Effect.runPromise(Fiber.interrupt(fiber));
 
     // The point of the deps form: the compiler's envelopes land on the
     // PARENT's bus, not a private one.
-    expect(events.some((e) => e.name === "compiler:command:mount")).toBe(true);
+    await waitFor(() => events.some((e) => e.name === "compiler:command:mount"));
+    await Effect.runPromise(Fiber.interrupt(fiber));
   });
 
   it("constructs with NO deps — the local-substrate fallback works end to end", async () => {

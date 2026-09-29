@@ -20,7 +20,12 @@ export const fakeCodeSource: CodeSourceVocabulary = {
   swapsBinding: (name) => fakeProgram({ op: "swap", binding: name }, { op: "return-last" }),
   writes: (stream: CodeStream, text: string) =>
     fakeProgram({ op: "print", stream, text }, { op: "return", value: "done" }),
-  blocks: () => fakeProgram({ op: "block" }),
+  blocks: () =>
+    fakeProgram(
+      { op: "call", binding: "started", input: {} },
+      { op: "block" },
+      { op: "call", binding: "sentinel", input: {} },
+    ),
   exceeds: (budget: CodeBudgetKey, limit: number) =>
     budget === "outputBytes"
       ? // BOTH streams: the ceiling is combined, and a program that only ever
