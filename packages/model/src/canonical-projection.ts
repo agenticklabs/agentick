@@ -124,7 +124,7 @@ export function buildMessages(tree: RenderedTree): ReadonlyArray<LanguageModelMe
   // Two accumulators, one pass. `system` has no position at the wire — two
   // of three providers take it as a separate request parameter — so system
   // entries merge, in tree order, into one leading message. Everything else
-  // keeps its index. A `<System>` that is not leading is a COMPILE
+  // keeps its index. A system entry that is not leading is a COMPILE
   // diagnostic (`MID_STREAM_SYSTEM`); the projection still has one path,
   // because inventing a second one would mean inventing a mid-stream system
   // position no provider has.

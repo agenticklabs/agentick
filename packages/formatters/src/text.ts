@@ -39,7 +39,7 @@ function formatNode(node: SemanticNode): string {
       return child;
     case "table": {
       const rows = (node.children ?? [])
-        .map((r) => (r.children ?? []).map(formatNode).join("\t"))
+        .map((r) => (r.children ?? []).map(formatNode).join(" | "))
         .join("\n");
       return `${rows}\n\n`;
     }

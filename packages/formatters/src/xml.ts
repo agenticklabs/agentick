@@ -161,7 +161,9 @@ function formatNode(node: SemanticNode, render: RenderIsland): XmlNode[] {
           children.map((row) =>
             element(
               "tr",
-              (row.children ?? []).map((cell) => element("td", formatNode(cell, render))),
+              (row.children ?? []).map((cell) =>
+                element(cell.props?.header === true ? "th" : "td", formatNode(cell, render)),
+              ),
             ),
           ),
         ),

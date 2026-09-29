@@ -66,18 +66,16 @@ export interface CollectResult {
 }
 
 /**
- * The old `<Section>rules</Section><Timeline />` shape no longer produces a
- * system prompt — a tree with no `<System>` sends no system instructions.
- * The fix is one wrapper, so the diagnostic names it. A migration hint, not
- * a compatibility shim: nothing is folded back.
+ * A leading section with no system message sends no system instructions.
+ * A migration hint, not a compatibility shim: nothing is folded back.
  */
 const BARE_LEADING_SECTION: FormatDiagnostic = {
   severity: "warning",
   code: "SECTION_WITHOUT_SYSTEM",
   message:
-    "A <Section> before any message compiles to a `grounding` message at that position, " +
-    "NOT to the system prompt. If these are system instructions, wrap it in <System>. " +
-    "(The container decides role; position decides order.)",
+    "A section before any message compiles to a grounding message at that position, " +
+    "NOT to the system prompt. If these are system instructions, put the section inside " +
+    "a system message. (The container decides role; position decides order.)",
 };
 
 /**
@@ -93,17 +91,13 @@ function sectionRoleInMessage(role: string): FormatDiagnostic {
     severity: "warning",
     code: "SECTION_ROLE_IN_MESSAGE",
     message:
-      `<Section role="${role}"> is nested inside a message, where the container already ` +
-      "decides the role — the prop is ignored. It applies only to a free-standing section, " +
-      `whose anonymous message it names. To emit a ${role} message, write <Message ` +
-      `role="${role}"> around this section instead.`,
+      `A section with role "${role}" is nested inside a message, where the container ` +
+      "already decides the role — the role is ignored. It applies only to a free-standing " +
+      `section, whose anonymous message it names. To emit a ${role} message, put this ` +
+      `section inside a message with role "${role}" instead.`,
   };
 }
 
-/**
- * Never mid-stream system. Enforced at compile time rather than by silently
- * hoisting the message to the front.
- */
 const duplicateToolName = (name: string): FormatDiagnostic => ({
   severity: "error",
   code: "DUPLICATE_TOOL_NAME",
@@ -120,7 +114,7 @@ const multipleModelDeclarations = (
   severity: "warning",
   code: "MULTIPLE_MODEL_DECLARATIONS",
   message:
-    `Two <Model model> render in one step (${first.join("/") || "root"} and ` +
+    `Two model declarations render in one step (${first.join("/") || "root"} and ` +
     `${last.join("/") || "root"}); the last in tree order answers.`,
   metadata: {
     first,
@@ -138,14 +132,18 @@ const duplicatePlacement = (id: string, key: string): FormatDiagnostic => ({
   },
 });
 
+/**
+ * Never mid-stream system. Enforced at compile time rather than by silently
+ * hoisting the message to the front.
+ */
 const MID_STREAM_SYSTEM: FormatDiagnostic = {
   severity: "warning",
   code: "MID_STREAM_SYSTEM",
   message:
-    "A <System> message appears at or after the first non-system message. System " +
-    "instructions have no mid-conversation position: leading <System> messages merge " +
-    "into the provider's system parameter, and this one will be merged with them out of " +
-    "tree order. Move it to the top, or use <Grounding> for mid-stream context.",
+    "A system message appears at or after the first non-system message. System " +
+    "instructions have no mid-conversation position: every system message merges into " +
+    "the provider's system parameter, so this one lands there out of tree order. Move it " +
+    "before the conversation, or make it a grounding message for mid-stream context.",
 };
 
 /**

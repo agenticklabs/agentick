@@ -33,8 +33,8 @@ const FIXTURE: SemanticContentBlock[] = [
   ),
   semantic(
     s("table", [
-      s("row", [s("cell", [t("h1")]), s("cell", [t("h2")])]),
-      s("row", [s("cell", [t("1")]), s("cell", [t("2")])]),
+      s("table-row", [s("table-cell", [t("h1")]), s("table-cell", [t("h2")])]),
+      s("table-row", [s("table-cell", [t("1")]), s("table-cell", [t("2")])]),
     ]),
   ),
   semantic(s("blockquote", [t("quoted")])),

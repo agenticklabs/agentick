@@ -1,48 +1,32 @@
 /**
- * `defaultComposeRun` — the framework's default `skills.run` composition.
+ * `defaultComposeRun` — the framework's default `skills.run` composition: one
+ * `user`-role message carrying the skill body, a framing line, and the
+ * serialized `args` (or an args-free instruction).
  *
- * A skill run is a `session.send` primed with the skill's content. The default
- * composition is two messages:
+ * User role, not system: a run lands after the conversation, and a system
+ * message there has no position at the wire — it would merge into the system
+ * parameter for every later request, rewriting the cached prefix.
  *
- *   1. a `system`-role message carrying the skill body + a short framing line
- *      (v2 has no structural `system` field — a `messages` entry with
- *      `role: "system"` is the path);
- *   2. a `user`-role message carrying the serialized `args` (JSON) or, when no
- *      args were supplied, an args-free instruction to proceed.
- *
- * `output` / `maxTicks` / `signal` pass straight through to the send; the
- * structured-output machinery lives on the send path, not here.
- *
- * This is the DEFAULT — the `withSkills({ composeRun })` seam is the truth. An
- * adopter override fully owns composition (a different framing, tool
- * restriction once C2 lands, few-shot priming, …).
+ * The `withSkills({ composeRun })` seam is the truth; an override fully owns
+ * composition.
  */
 
-import type { SendInput, SendMessageInput, Skill } from "@agentick/spec";
+import type { SendInput, Skill } from "@agentick/spec";
 import type { SkillRunOptions } from "./handle.js";
 
-/** Args-free run instruction — the user turn that drives generation when a
- *  skill takes no arguments (the skill body in the system message is the task). */
-const ARGS_FREE_INSTRUCTION = "Follow the skill above and produce the result.";
+const ARGS_FREE_INSTRUCTION = "It takes no arguments. Follow it and produce the result.";
 
 export function defaultComposeRun(skill: Skill, opts: SkillRunOptions): SendInput {
-  const framing = `You are running the "${skill.name}" skill. Follow its instructions to complete the task.`;
-  const messages: SendMessageInput[] = [
-    { role: "system", content: `${skill.content}\n\n${framing}` },
-    {
-      role: "user",
-      content: opts.args !== undefined ? JSON.stringify(opts.args, null, 2) : ARGS_FREE_INSTRUCTION,
-    },
-  ];
-  // C2 — thread the skill's tool allowlist into the send's per-execution
-  // RESTRICTION seam (`SendInput.allowedTools`). When present, only these
-  // canonical tool names reach the MODEL for this run; dispatch-door tools are
-  // unaffected. The skill record is the ONLY source in C2 (no `opts`-level
-  // override). Populated from Agent Skills `allowed-tools` frontmatter by the
-  // filesystem hydrators (`hydrateFromDirectory` / `hydrateFromFile` /
-  // `hydrateFromMarkdownFiles`).
+  const task =
+    opts.args !== undefined
+      ? `Arguments:\n${JSON.stringify(opts.args, null, 2)}`
+      : ARGS_FREE_INSTRUCTION;
+  const content = `Run the "${skill.name}" skill:\n\n${skill.content}\n\n${task}`;
+  // C2 — the skill's tool allowlist is the send's per-execution restriction:
+  // only these tools reach the MODEL for this run; dispatch-door tools are
+  // unaffected. Populated from Agent Skills `allowed-tools` frontmatter.
   return {
-    messages,
+    messages: [{ role: "user", content }],
     ...(skill.allowedTools !== undefined ? { allowedTools: skill.allowedTools } : {}),
     ...(opts.output !== undefined ? { output: opts.output } : {}),
     ...(opts.maxTicks !== undefined ? { maxTicks: opts.maxTicks } : {}),

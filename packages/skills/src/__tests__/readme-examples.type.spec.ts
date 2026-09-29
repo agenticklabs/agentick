@@ -93,8 +93,10 @@ defineSkills({
 withSkills({
   composeRun: (skill, opts) => ({
     messages: [
-      { role: "system", content: `# ${skill.name}\n\n${skill.content}` },
-      { role: "user", content: JSON.stringify(opts.args ?? {}) },
+      {
+        role: "user",
+        content: `# ${skill.name}\n\n${skill.content}\n\n${JSON.stringify(opts.args ?? {})}`,
+      },
     ],
     ...(skill.allowedTools ? { allowedTools: skill.allowedTools } : {}),
   }),

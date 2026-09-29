@@ -59,6 +59,9 @@ export type SemanticType =
   | "keyboard"
   | "variable"
   | "list-item"
+  // A `table`'s children are `table-row`s; a row's are `table-cell`s (`props.header` for `<th>`)
+  | "table-row"
+  | "table-cell"
   // Custom / pre-formatted
   | "custom"
   | "preformatted"

@@ -1,9 +1,8 @@
 /**
  * `MessageSource` augmentation — the `skill` provenance slot.
  *
- * `skills.run` composes a send from a skill's content: a system message carrying
- * the skill body and a user message carrying the args. Both enter the timeline as
- * an ordinary turn, so without a stamp a chat projection has to render the entire
+ * `skills.run` composes a send from a skill's content: a user message carrying
+ * the skill body and the args. It enters the timeline as an ordinary turn, so without a stamp a chat projection has to render the entire
  * skill document as if the human typed it. The stamp is what lets the projection
  * collapse it to "ran the `refund_flow` skill" and lets an audit ask which
  * revision of the document drove the turn.

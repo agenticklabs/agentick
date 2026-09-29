@@ -5,7 +5,7 @@
  * — canned answers) recording the composed `SendInput` and returning a scripted
  * handle. No session, no compiler, no model. They pin the harness's own logic:
  *
- *   - default composition (system-role skill body + user-role serialized args)
+ *   - default composition (one user-role message: skill body + serialized args)
  *   - the `composeRun` seam override
  *   - handle pass-through (the run IS a send — one grammar; `data`/`response`
  *     arrive via `handle.result`, streaming via `handle.events()`)
@@ -98,7 +98,7 @@ async function mkHarness(options: SkillsHarnessOptions = {}): Promise<SkillsHarn
 }
 
 describe("skills.run — default composition", () => {
-  it("system message carries the skill content; user message carries serialized args", async () => {
+  it("one user message carries the skill content and the serialized args", async () => {
     const h = await mkHarness();
     await h.register({
       name: "review",
@@ -112,12 +112,10 @@ describe("skills.run — default composition", () => {
 
     expect(captured).toHaveLength(1);
     const msgs = captured[0]!.messages!;
-    expect(msgs[0]!.role).toBe("system");
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]!.role).toBe("user");
     expect(msgs[0]!.content).toContain("SKILL BODY HERE");
-    expect(msgs[1]!.role).toBe("user");
-    // Serialized args (JSON) ride the user turn.
-    expect(msgs[1]!.content).toContain("diff-123");
-    expect(msgs[1]!.content).toBe(JSON.stringify({ change: "diff-123" }, null, 2));
+    expect(msgs[0]!.content).toContain(JSON.stringify({ change: "diff-123" }, null, 2));
     await h.close();
   });
 
@@ -130,8 +128,8 @@ describe("skills.run — default composition", () => {
     await h.run("greet");
 
     const msgs = captured[0]!.messages!;
-    expect(msgs[1]!.role).toBe("user");
-    expect(msgs[1]!.content).not.toContain("{");
+    expect(msgs[0]!.role).toBe("user");
+    expect(msgs[0]!.content).not.toContain("{");
     await h.close();
   });
 
@@ -177,7 +175,7 @@ describe("skills.run — composeRun seam", () => {
     expect(msgs).toHaveLength(1);
     expect(msgs[0]!.role).toBe("user");
     expect(msgs[0]!.content).toBe('custom:custom:{"a":1}');
-    // The default system-with-skill-body message is absent — the seam is the truth.
+    // The default skill-body message is absent — the seam is the truth.
     expect(
       msgs.some((m) => typeof m.content === "string" && m.content.includes("IGNORED BODY")),
     ).toBe(false);
@@ -356,7 +354,7 @@ describe("skills.run — materialization provenance", () => {
     await h.run("s", { args: { x: 1 } });
 
     const messages = captured[0]!.messages!;
-    expect(messages).toHaveLength(2); // default composition: system body + user args
+    expect(messages).toHaveLength(1); // default composition: one user message
     for (const m of messages) {
       expect(skillSourceOf(m)).toMatchObject({ name: "s", version: "3" });
       // Every message on ONE run carries THAT run's op — one operation, one id.

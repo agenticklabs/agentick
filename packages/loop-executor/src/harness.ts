@@ -1897,7 +1897,8 @@ const unstableModelDiagnostic: ReconcileDiagnostic = {
   code: "MODEL_RESOLUTION_UNSTABLE",
   message:
     "The tree declared a different model after re-rendering with the resolved one; " +
-    "the step runs the resolved model. Derive <Model model> from state, not from useActiveModel.",
+    "the step runs the resolved model. Derive the tree's model declaration from state, " +
+    "not from the resolved model.",
 };
 
 function sameToolNames(a: readonly ToolInfo[], b: readonly ToolInfo[]): boolean {

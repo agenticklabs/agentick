@@ -173,7 +173,7 @@ export interface SkillsDefinition<
   /**
    * The `skills.run` composition seam: maps a resolved skill + run options to
    * the `SendInput` the runner executes. Defaults to `defaultComposeRun`
-   * (system-role skill message + user-role args message) — a generous default,
+   * (one user-role message: the skill body + the args) — a generous default,
    * but this seam is the truth.
    */
   readonly composeRun?: SkillRunCompose;

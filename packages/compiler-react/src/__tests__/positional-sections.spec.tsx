@@ -490,7 +490,7 @@ describe("diagnostics", () => {
     );
     expect(diag).toBeDefined();
     // The migration is mechanical, so the diagnostic performs it in prose.
-    expect(diag?.message).toContain("wrap it in <System>");
+    expect(diag?.message).toContain("put the section inside a system message");
     // A hint, NOT a shim: the section still compiles to grounding at its
     // position. Nothing is folded back into the system prompt.
     expect(entries(tree)[0]?.role).toBe("grounding");
@@ -529,7 +529,7 @@ describe("diagnostics", () => {
       (d) => d.code === "SECTION_ROLE_IN_MESSAGE",
     );
     expect(diag).toBeDefined();
-    expect(diag?.message).toContain('<Message role="assistant">');
+    expect(diag?.message).toContain('inside a message with role "assistant"');
     // The section's CONTENT still lands where it belongs; only the role prop
     // is refused.
     expect(entries(tree)[0]?.role).toBe("user");

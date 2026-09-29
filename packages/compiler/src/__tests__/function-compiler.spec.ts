@@ -223,7 +223,7 @@ describe("placement", () => {
         severity: "warning",
         code: "UNPLACED_CONTENT",
         message:
-          "3 timeline items are not placed. Place it: `timeline()` in a function root, `<Timeline />` in React.",
+          "3 timeline items are not placed. Place it: `timeline()` in a function root, `<Timeline />` in JSX.",
         metadata: {
           key: "timeline",
           count: 3,

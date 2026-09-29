@@ -81,7 +81,7 @@ export interface SkillsRunInput<T = unknown> extends SkillRunOptions<T> {
 /**
  * The run-composition seam (`withSkills({ composeRun })`). Maps a resolved
  * skill + run options to the `SendInput` the runner executes. The framework
- * ships a default (system-role skill message + user-role args message); this
+ * ships a default (one user-role message: the skill body + the args); this
  * seam is the truth — an adopter override fully owns composition.
  */
 export type SkillRunCompose = (skill: Skill, opts: SkillRunOptions) => SendInput;
@@ -125,8 +125,8 @@ export interface SkillsHandle {
 
   /**
    * Run a skill. Sugar composing existing
-   * primitives: `require(name)` → compose a `SendInput` (default: system-role
-   * skill content + user-role serialized args) → `session.send` → project the
+   * primitives: `require(name)` → compose a `SendInput` (default: one user-role
+   * message with the skill content + serialized args) → `session.send` → project the
    * skill run IS a send — one grammar. The skill is guidance; the MODEL
    * executes. With `opts.output`, the run rides the structured-output path and
    * returns typed, validated `data`.
@@ -139,7 +139,7 @@ export interface SkillsHandle {
    * with no bound runner (constructed outside a session): `SkillRunnerUnbound`.
    *
    * The run's messages persist to the timeline as ordinary history (the
-   * skill's system message + the args, the assistant turn, any tool calls) —
+   * skill message, the assistant turn, any tool calls) —
    * inline runs are conversation work by design.
    */
   run<T = unknown>(name: string, opts?: SkillRunOptions<T>): Promise<SessionExecutionHandle<T>>;

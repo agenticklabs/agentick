@@ -640,7 +640,7 @@ Implemented by `TimelineHarness`, `ResourcesHarness`, `KnobsHarness`, and the `{
 
 | Code                  | Severity                | Where             | Message                                                                                                                                  |
 | --------------------- | ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `UNPLACED_CONTENT`    | warning                 | `compileHostTree` | the source's sentence + "Place it: `<builder>()` in a function root, `<Component />` in React."; metadata `{ key, count }`               |
+| `UNPLACED_CONTENT`    | warning                 | `compileHostTree` | the source's sentence + "Place it: `<builder>()` in a function root, `<Component />` in JSX."; metadata `{ key, count }`                 |
 | `DUPLICATE_PLACEMENT` | error                   | `collect` fold    | "Entry `<id>` is placed twice under `<key>`; the second is dropped." Tracked per key by entry `id`; entries without an id aren't checked |
 | `INVALID_NODE`        | error                   | `materialize`     | §3.2                                                                                                                                     |
 | `MissingNodeKey`      | thrown → `RenderFailed` | `PositionTable`   | "`<name>` uses its position and needs a key: `<name>({ key, … })`."                                                                      |

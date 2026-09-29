@@ -147,6 +147,31 @@ export function collectSemanticChildren(
   return out;
 }
 
+function tableContributor(): Contributor {
+  const table = makeSemanticContributor("table", { semantic: "table" });
+  return {
+    type: "table",
+    contribute(instance: ElementInstance, ctx: CollectContext): readonly IRFragment[] {
+      return table
+        .contribute(instance, ctx)
+        .map((frag) =>
+          frag.kind === "semantic-node"
+            ? { ...frag, node: { ...frag.node, children: rowsOf(frag.node.children) } }
+            : frag,
+        );
+    },
+  };
+}
+
+/** A table's rows, lifted out of `<thead>`/`<tbody>`; each row keeps only its cells. */
+function rowsOf(nodes: readonly SemanticNode[] = []): SemanticNode[] {
+  return nodes.flatMap((node) =>
+    node.semantic === "table-row"
+      ? [{ ...node, children: (node.children ?? []).filter((c) => c.semantic === "table-cell") }]
+      : rowsOf(node.children),
+  );
+}
+
 /** The node form of a custom content block — same tag, attrs and content. */
 export function customNode(block: CustomContentBlock): SemanticNode {
   return {
@@ -235,17 +260,15 @@ export function semanticHtmlContributors(): readonly Contributor[] {
     makeSemanticContributor("li", { semantic: "list-item" }),
 
     // Tables
-    makeSemanticContributor("table", { semantic: "table" }),
-    // `<tr>` / `<td>` / `<th>` carry no semantic of their own — they're
-    // structural children of `<table>`. We model them as generic
-    // semantic nodes carrying their tag so the formatter can render
-    // them correctly. (The table formatter expects children to be rows
-    // of cells.)
-    makeSemanticContributor("thead", { semantic: "custom", propsMapper: () => ({ tag: "thead" }) }),
-    makeSemanticContributor("tbody", { semantic: "custom", propsMapper: () => ({ tag: "tbody" }) }),
-    makeSemanticContributor("tr", { semantic: "custom", propsMapper: () => ({ tag: "tr" }) }),
-    makeSemanticContributor("td", { semantic: "custom", propsMapper: () => ({ tag: "td" }) }),
-    makeSemanticContributor("th", { semantic: "custom", propsMapper: () => ({ tag: "th" }) }),
+    tableContributor(),
+    makeSemanticContributor("thead", { semantic: "block" }),
+    makeSemanticContributor("tbody", { semantic: "block" }),
+    makeSemanticContributor("tr", { semantic: "table-row" }),
+    makeSemanticContributor("td", { semantic: "table-cell" }),
+    makeSemanticContributor("th", {
+      semantic: "table-cell",
+      propsMapper: () => ({ header: true }),
+    }),
 
     // Lowercase media tags — semantic inline forms. Capitalized
     // `<Image>` / `<Audio>` / `<Video>` produce native ContentBlocks via

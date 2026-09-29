@@ -116,14 +116,14 @@ describe("placement", () => {
         severity: "warning",
         code: "UNPLACED_CONTENT",
         message:
-          "3 timeline items unplaced. Place it: `timeline()` in a function root, `<Timeline />` in React.",
+          "3 timeline items unplaced. Place it: `timeline()` in a function root, `<Timeline />` in JSX.",
         metadata: { key: "timeline", count: 3 },
       },
       {
         severity: "warning",
         code: "UNPLACED_CONTENT",
         message:
-          "1 knobs items unplaced. Place it: `knobs()` in a function root, `<Knobs />` in React.",
+          "1 knobs items unplaced. Place it: `knobs()` in a function root, `<Knobs />` in JSX.",
         metadata: { key: "knobs", count: 1 },
       },
     ]);

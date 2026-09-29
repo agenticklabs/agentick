@@ -19,7 +19,7 @@ export function unplacedContent(
     diagnostics.push({
       severity: "warning",
       code: "UNPLACED_CONTENT",
-      message: `${unplaced.message} Place it: \`${key}()\` in a function root, \`<${key[0]!.toUpperCase()}${key.slice(1)} />\` in React.`,
+      message: `${unplaced.message} Place it: \`${key}()\` in a function root, \`<${key[0]!.toUpperCase()}${key.slice(1)} />\` in JSX.`,
       metadata: {
         key,
         count: unplaced.count,

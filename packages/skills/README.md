@@ -107,7 +107,7 @@ review.response; // the assistant's prose from the same turn
 review.stopReason; // "output_delivered" | "end" | …
 ```
 
-The mechanics, in full: resolve the skill, compose a `SendInput` — by default a system message carrying the body plus a user message carrying the serialized `args` — and send it. There is no projection layer; the handle passes through untouched. With `output` set, the send rides the structured-output path and `handle.result` resolves a validated value; without it, `data` is absent and you get prose.
+The mechanics, in full: resolve the skill, compose a `SendInput` — by default one user message carrying the body and the serialized `args` (user, not system: a system message after the conversation would merge into the system prompt and rewrite the cached prefix) — and send it. There is no projection layer; the handle passes through untouched. With `output` set, the send rides the structured-output path and `handle.result` resolves a validated value; without it, `data` is absent and you get prose.
 
 **Options:** `args`, `output`, `maxTicks`, `signal`, `isolate`.
 
@@ -134,8 +134,10 @@ An isolated run executes on a throwaway worker branched off the current session 
 withSkills({
   composeRun: (skill, opts) => ({
     messages: [
-      { role: "system", content: `# ${skill.name}\n\n${skill.content}` },
-      { role: "user", content: JSON.stringify(opts.args ?? {}) },
+      {
+        role: "user",
+        content: `# ${skill.name}\n\n${skill.content}\n\n${JSON.stringify(opts.args ?? {})}`,
+      },
     ],
     ...(skill.allowedTools ? { allowedTools: skill.allowedTools } : {}),
   }),
