@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Effect, ManagedRuntime } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { NOOP_METRICS, OFF_TRACE, deriveObservability } from "../substrate/observability.js";
 import { spyTelemetryProvider } from "../testing/spy-telemetry-provider.js";
 

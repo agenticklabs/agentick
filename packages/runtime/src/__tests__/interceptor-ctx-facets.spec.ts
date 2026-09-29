@@ -11,7 +11,7 @@
  * `InterceptorCtx` the operation runner builds.
  */
 
-import { Effect, ManagedRuntime } from "effect";
+import { Effect, Layer, ManagedRuntime } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { BaseHarness, LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";

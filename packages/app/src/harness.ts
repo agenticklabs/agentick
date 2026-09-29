@@ -1468,6 +1468,9 @@ export class AppHarness<P = unknown, R = unknown>
     // `{…}` form.
     this.appName = options.name;
     const telemetry = normalizeTelemetry(options.telemetry);
+    // TODO(host-door-enrichment): these ride sends only (tier 4), so a host-door op
+    // (`session.tools.dispatch`, `session.state.set`) exports without `<ns>.app.name`,
+    // `<ns>.function.id` or the adopter's `attributes`.
     this.telemetryMiddleware = telemetry.enabled
       ? buildTelemetryInterceptors(this.telemetryNamespace, {
           ...(this.appName !== undefined ? { appName: this.appName } : {}),
@@ -1675,7 +1678,9 @@ export class AppHarness<P = unknown, R = unknown>
     // wired (enrichment-on-no-export still lights `ctx.trace` on the captured
     // op runtime — a no-op tracer annotates but does not export). OFF → no
     // provider (the tool executor takes the shared off-path singletons).
-    this.telemetryProvider = n.enabled ? omitUndefined({ meter: built.meter }) : undefined;
+    this.telemetryProvider = n.enabled
+      ? omitUndefined({ meter: built.meter, tracer: built.tracer })
+      : undefined;
     // ADR 64/78 — late-bind the resolved provider into the APP-SHARED SPINE
     // harnesses (loop / model executor / compiler). They were constructed in
     // the app ctor, BEFORE this async switch resolved, so they missed the

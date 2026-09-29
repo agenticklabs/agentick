@@ -21,7 +21,7 @@
  * including env-driven OTLP autodiscovery.
  */
 
-import { Layer, ManagedRuntime } from "effect";
+import { Effect, Layer, ManagedRuntime, type Tracer } from "effect";
 import * as NodeSdk from "@effect/opentelemetry/NodeSdk";
 import { MeterProvider } from "@opentelemetry/sdk-metrics";
 import { resourceFromAttributes } from "@opentelemetry/resources";
@@ -150,6 +150,8 @@ export function createTelemetry(
 export interface BuiltTelemetryExport {
   /** The tracer runtime (explicit `layer` + span-processor Layer). Undefined → no span export. */
   readonly runtime?: ManagedRuntime.ManagedRuntime<never, never>;
+  /** The tracer {@link runtime} provides — what harness ops record on, on any door. */
+  readonly tracer?: Tracer.Tracer;
   /** The metrics sink over the shared OTel `MeterProvider`. Undefined → no metric export. */
   readonly meter?: MetricSink;
   /**
@@ -283,7 +285,10 @@ export async function buildTelemetryExport(n: NormalizedTelemetry): Promise<Buil
   }
 
   const result: BuiltTelemetryExport = {};
-  if (runtime !== undefined) (result as { runtime?: unknown }).runtime = runtime;
+  if (runtime !== undefined) {
+    (result as { runtime?: unknown }).runtime = runtime;
+    (result as { tracer?: unknown }).tracer = await runtime.runPromise(Effect.tracer);
+  }
   if (meter !== undefined) (result as { meter?: unknown }).meter = meter;
   if (releaseMeter !== undefined)
     (result as { releaseMeter?: unknown }).releaseMeter = releaseMeter;

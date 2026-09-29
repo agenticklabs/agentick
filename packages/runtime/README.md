@@ -593,7 +593,7 @@ The attribute bag is an open record at every seam, so a new dimension is a new k
 
 There is no `installer.installTelemetry(...)` — deliberately. A harness OWNS its ops' identity, so an install-time registration would put that fact in the wrong place and be exactly as forgettable as the override it replaced. An extension that installs a harness has two obligations instead, and everything else is automatic:
 
-1. **Thread the cascade.** Spread `inheritedFrom(installer)` into your harness's construction options. Skip it and your ops run OUTSIDE the app's interceptor cascade — `app.guard()`, `app.hook()`, and every telemetry middleware silently never see them. This is the one that bites.
+1. **Thread the cascade.** Spread `inheritedFrom(installer)` into your harness's construction options. Skip it and your ops run OUTSIDE the app's interceptor cascade — `app.guard()`, `app.hook()`, and every telemetry middleware silently never see them, and ops called from outside a send export no spans. This is the one that bites.
 
    ```ts
    new MyHarness(id, journal, bus, inbox, { ...config, ...inheritedFrom(installer) });
@@ -631,6 +631,8 @@ void telemetry;
 ```
 
 A sink is just a bag of standard OTel objects, so a raw literal is a valid one: `{ spanProcessor: new BatchSpanProcessor(exporter) }`, or `metricReader` for the metrics half — `createTelemetry` concatenates processors and readers across every sink you pass. Sampling, filtering, and batching stay expressed as the OTel objects you already know; the framework wraps nothing around them. An Effect `layer` is accepted as the substrate-native escape hatch and composes additively. [@agentick/telemetry-otlp](../telemetry-otlp) ships `otlpSink()` for the common case, and env-driven autodiscovery fires only when `OTEL_EXPORTER_OTLP_ENDPOINT` is explicitly set — a deliberate divergence from the SDK's silent-localhost default.
+
+Spans export on every door. `session.tools.dispatch(...)` or `session.state.set(...)` called from host code records the same op span, with the same `ctx.trace` children, as the model's call inside a send: each harness records on its provider's tracer, else its construction parent's. The per-send enrichment keys (`agentick.app.name`, `agentick.function.id`, your `attributes`) do not yet reach host-door spans.
 
 ## API
 
@@ -692,12 +694,12 @@ Key types: `Middleware` · `AsyncMiddleware` · `InterceptorKind` · `CommandReg
 
 ### `@agentick/runtime/testing`
 
-| Export                                | Purpose                                                                      |
-| ------------------------------------- | ---------------------------------------------------------------------------- |
-| `stubInbox(options?)`                 | Canned replies keyed by type or address, with `asks` / `sends` recorded      |
-| `spyTelemetryProvider()`              | Recording tracer Layer + `MetricSink`; asserts spans (with parent) + metrics |
-| `spyTelemetrySink()`                  | Recording OTel `SpanProcessor` + `MetricReader` — the full export path       |
-| `deriveTestContext(parent?, facets?)` | A branded ctx for tests; `ctx.run` throws until you wire a runner            |
+| Export                                | Purpose                                                                 |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| `stubInbox(options?)`                 | Canned replies keyed by type or address, with `asks` / `sends` recorded |
+| `spyTelemetryProvider()`              | Recording tracer + `MetricSink`; asserts spans (with parent) + metrics  |
+| `spyTelemetrySink()`                  | Recording OTel `SpanProcessor` + `MetricReader` — the full export path  |
+| `deriveTestContext(parent?, facets?)` | A branded ctx for tests; `ctx.run` throws until you wire a runner       |
 
 The **fakes** are the production in-memory implementations themselves — import `LocalInbox` / `LocalEventBus` / `MemoryJournal` from the package root for real routing and real semantics. This subpath is the stub/spy tier.
 

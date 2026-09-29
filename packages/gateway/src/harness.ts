@@ -802,7 +802,9 @@ export class GatewayHarness<R = unknown>
     // captured op runtime). OFF → no provider (the facets take the shared
     // off-path singletons). The `meter` (when present) is the SHARED, memoized
     // instance hosted apps also resolve — no double-bind.
-    this.telemetryProvider = n.enabled ? omitUndefined({ meter: built.meter }) : undefined;
+    this.telemetryProvider = n.enabled
+      ? omitUndefined({ meter: built.meter, tracer: built.tracer })
+      : undefined;
   }
 
   /**

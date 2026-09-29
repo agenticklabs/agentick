@@ -23,7 +23,7 @@
  * executionId, tickId, opId, parentOpId, correlationId via `getContext`.
  */
 
-import { Effect, Fiber, Runtime } from "effect";
+import { Effect, Fiber, Runtime, type Tracer } from "effect";
 import { omitUndefined, isThenable } from "@agentick/utils";
 import type {
   AfterHook,
@@ -559,6 +559,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * and the app-identity label together via {@link adoptTelemetry}.
    */
   protected defaultMetricLabels: Readonly<Record<string, string>> | undefined;
+  /** The construction parent whose tracer this harness's ops fall back to. */
+  private readonly telemetryParent: BaseHarness<EventSurface, unknown> | undefined;
   /**
    * The parent scope's inherited interceptor layer
    * as a LIVE holder — no longer a frozen array. Seeded at construction from the
@@ -1128,6 +1130,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
     this.telemetryNamespace = options.telemetryNamespace ?? "agentick";
     this.telemetryProvider = options.telemetryProvider;
     this.defaultMetricLabels = options.defaultMetricLabels;
+    this.telemetryParent = options.interceptorParent;
     // ADR 83 §4 — LIVE interceptor inheritance. Pull-seed the inherited layer
     // from the parent's construction-time snapshot, THEN register as a live
     // child of the parent. Both are synchronous here, so no interceptor can be
@@ -1216,6 +1219,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
       policy: this.policy,
       interceptors: () => [...this.inherited.snapshot(), ...this.middleware.snapshot()],
       spanAttributes: (op) => this.spanAttributes(op),
+      tracer: () => this.operationTracer(),
       buildInterceptorCtx: (ctxScope, scope, runtime) =>
         this.buildInterceptorCtx(ctxScope, scope, runtime),
     });
@@ -1287,6 +1291,11 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   ): void {
     this.telemetryProvider = provider;
     if (defaultLabels !== undefined) this.defaultMetricLabels = defaultLabels;
+  }
+
+  /** The tracer this harness's ops record on: its own provider's, else its construction parent's. */
+  private operationTracer(): Tracer.Tracer | undefined {
+    return this.telemetryProvider?.tracer ?? this.telemetryParent?.operationTracer();
   }
 
   /**

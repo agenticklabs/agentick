@@ -228,6 +228,12 @@ export interface OperationRunnerDeps {
     op: Operation<unknown, unknown, unknown>,
   ) => Readonly<Record<string, unknown>>;
   /**
+   * The adopter's tracer, read per op. Present ⇒ every op span (and every
+   * `ctx.trace` span under it) records on it whichever runtime runs the op, so
+   * a host-door call exports the same tree a send does.
+   */
+  readonly tracer?: () => Tracer.Tracer | undefined;
+  /**
    * Build the facet-decorated {@link InterceptorCtx} handed to this op's
    * interceptor cascade — the harness owns it because the
    * facets need harness-level deps (`emitLog`, the telemetry provider, the
@@ -274,6 +280,7 @@ class OperationRunnerImpl implements OperationRunner {
     scope: EventScope,
     runtime: Runtime.Runtime<never>,
   ) => InterceptorCtx;
+  private readonly tracer: () => Tracer.Tracer | undefined;
 
   constructor(deps: OperationRunnerDeps) {
     this.surface = deps.surface;
@@ -285,6 +292,7 @@ class OperationRunnerImpl implements OperationRunner {
     this.interceptors = deps.interceptors;
     this.spanAttributesFn = deps.spanAttributes;
     this.buildInterceptorCtx = deps.buildInterceptorCtx;
+    this.tracer = deps.tracer ?? (() => undefined);
   }
 
   // ──────── the heavy path ────────
@@ -453,8 +461,13 @@ class OperationRunnerImpl implements OperationRunner {
     // keeps the function objects of that Error's frames alive with it — the
     // op input, the session, everything in scope — for as long as the span is
     // referenced. The trace was only ever read onto failed spans.
-    return (eff) =>
-      eff.pipe(Effect.withSpan(op.name, { attributes, ...remote, captureStackTrace: false }));
+    const tracer = this.tracer();
+    return (eff) => {
+      const spanned = eff.pipe(
+        Effect.withSpan(op.name, { attributes, ...remote, captureStackTrace: false }),
+      );
+      return tracer === undefined ? spanned : Effect.withTracer(spanned, tracer);
+    };
   }
 
   // ──────── event helpers (shared heavy + light path) ────────

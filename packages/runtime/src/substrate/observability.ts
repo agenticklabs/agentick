@@ -63,7 +63,6 @@ import { NOOP_METRICS, NOOP_SPAN, OFF_TRACE, createLog } from "@agentick/spec";
 // module — Effect, bus, journal). Re-exported to keep runtime's public API.
 export { NOOP_METRICS, NOOP_SPAN, OFF_TRACE } from "@agentick/spec";
 import type { Log, LogLevel, MetricLabels, Metrics, Observability, Span } from "@agentick/spec";
-import type { TelemetryLayer } from "@agentick/spec";
 
 // ============================================================================
 // Log trace-id stamping
@@ -127,19 +126,18 @@ export interface MetricSink {
 
 /**
  * A telemetry provider — the pluggable sink bundle the app wires under its
- * `telemetry` switch. Both halves optional: a `tracer` Layer (Effect's
- * tracer, where `Effect.withSpan` spans EXPORT) and/or a {@link MetricSink}
- * meter. `{}` is a valid provider (enrichment on, no export). The app
- * merges multiple span processors / metric readers into ONE provider at
- * construction time (span processors concat, metric readers concat).
+ * `telemetry` switch. Both halves optional: the Effect `tracer` (where
+ * `Effect.withSpan` spans EXPORT) and/or a {@link MetricSink} meter. `{}` is a
+ * valid provider (enrichment on, no export). The app merges multiple span
+ * processors / metric readers into ONE provider at construction time (span
+ * processors concat, metric readers concat).
  */
 export interface TelemetryProvider {
   /**
-   * The Effect tracer runtime Layer (exporter wiring) — the same value the
-   * `telemetry` switch's {@link TelemetryLayer} form accepts. When present,
-   * operation spans AND `ctx.trace` child spans export to it.
+   * The resolved Effect tracer of the app's telemetry runtime. When present,
+   * operation spans AND `ctx.trace` child spans export to it, on every door.
    */
-  readonly tracer?: TelemetryLayer;
+  readonly tracer?: Tracer.Tracer;
   /** The metrics sink. When present, `ctx.metrics.*` emit to it. */
   readonly meter?: MetricSink;
 }
