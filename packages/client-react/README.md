@@ -1,15 +1,9 @@
 # @agentick/client-react
 
-**The client was designed store-first, so React needs almost nothing.** Every
-session sub-handle — `session.timeline`, `session.knobs`, `session.tasks`,
-`session.elicitations` — already satisfies the `useSyncExternalStore` contract:
-`subscribe(cb)` takes a zero-argument callback and fires on change, `list()` reads
-the current snapshot.
-
-That is the bet, and this package is the receipt for it. Two hooks, each one line
-of implementation, no hook per capability and no provider to mount. A binding this
-thin only works if the store contract holds all the way down — which is why the
-one thing this README insists on is referential stability.
+**React UI hooks for the agentick wire client.** The logic lives in framework-agnostic
+stores: the chat store in [@agentick/client](../client) (`createChat`) and every session
+sub-handle (`session.timeline`, `session.knobs`, `session.tasks`, …). Each hook here is a
+`useSyncExternalStore` over one of them, plus the React lifetime around it.
 
 > [!IMPORTANT]
 > This is the **browser** binding for the wire client.
@@ -23,43 +17,106 @@ one thing this README insists on is referential stability.
 npm install @agentick/client-react @agentick/client react
 ```
 
-`react` (>= 18) is a **peer** dependency — `useSyncExternalStore` ships in React 18. There is no `react-dom` dependency: these are hooks, not components.
+`react` (>= 19) is a **peer** dependency.
 
 ## Quick start
 
 ```tsx
-import { useHandle } from "@agentick/client-react";
-import type { SessionHandle } from "@agentick/spec";
+"use client";
+import { AgentickProvider, useChat } from "@agentick/client-react";
+import { http } from "@agentick/transport-http/client";
 
-export function Conversation({ session }: { session: SessionHandle }) {
-  const entries = useHandle(session.timeline); // readonly TimelineEntry[]
-  const knobs = useHandle(session.knobs); // readonly WireKnobDescriptor[]
+export function Providers({ children }: { children: React.ReactNode }) {
+  return <AgentickProvider transport={http({ url: "/api/agentick" })}>{children}</AgentickProvider>;
+}
+
+export function Chat({ threadId }: { threadId?: string }) {
+  const chat = useChat({ app: "travel", sessionId: threadId });
+  const running = chat.status === "submitted" || chat.status === "streaming";
 
   return (
-    <>
-      <ul>
-        {entries.map((e) =>
-          e.kind === "message" ? <li key={e.message.id}>{e.message.role}</li> : null,
-        )}
-      </ul>
-      {knobs.map((k) => (
-        <label key={k.id}>
-          {k.id}
-          <input
-            value={String(k.value)}
-            onChange={(ev) => void session.knobs.set(k.id, ev.target.value)}
-          />
-        </label>
+    <main>
+      {chat.messages.map((message) => (
+        <article key={message.key} data-status={message.status}>
+          <b>{message.role}</b> {message.text}
+          {message.parts.map((part) =>
+            part.type === "tool-call" && part.approval ? (
+              <button key={part.callId} onClick={() => part.approval!.approve()}>
+                Allow {part.label ?? part.name}
+              </button>
+            ) : null,
+          )}
+        </article>
       ))}
-    </>
+      {chat.error && <p role="alert">{chat.error.message}</p>}
+      {running ? (
+        <button onClick={chat.stop}>Stop</button>
+      ) : (
+        <button onClick={() => chat.send("Plan a weekend in Lisbon")}>Send</button>
+      )}
+    </main>
   );
 }
 ```
 
-Reads come through the hook; writes go straight to the handle's verb. There is no
-dispatch layer in between, because the server is the only writer of record — a
-`set` issues its wire command and the new value arrives back through the same fold
-the hook is already subscribed to.
+## `<AgentickProvider>`
+
+Owns one client per provider. Pass a `transport` and the provider creates the client,
+connects it, and closes it on unmount. Pass a `client` (or a promise of one) and the
+caller keeps ownership: the provider neither connects nor closes it.
+
+```tsx
+<AgentickProvider transport={websocket({ url: "wss://example.com/agentick" })} options={{ telemetry }}>
+```
+
+StrictMode's development double-mount neither reconnects nor closes: the close waits a
+macrotask, and the re-run effect cancels it. Hooks receive the client only after the
+provider has started the dial, so no store subscribes on a client that never connected.
+
+`useClient()` returns the provider's `Client`, or `undefined` until `createClient`
+resolves.
+
+## `useChat(options)`
+
+The chat store for one session. `options` are `createChat`'s (`app`, `sessionId`,
+`onBusy`, `fanIn`, `include`) plus two lifetimes the hook manages:
+
+| Option    | Effect                                                                    |
+| --------- | ------------------------------------------------------------------------- |
+| `tools`   | Browser tools registered while mounted. Compared by identity: hoist them. |
+| `confirm` | A `ConfirmPolicy` for tool confirmations, installed while mounted.        |
+
+It returns the store's `ChatState` — `messages`, `streaming`, `status`, `error`, `asks`,
+`openExecutions`, `history` — with `send`, `stop`, `loadOlder` and `clearError`.
+Approvals ride the parts (`part.approval.approve()` / `deny()`); pending asks are in
+`asks`.
+
+- Omit `sessionId` and the hook mints one per component instance; `chat.sessionId`
+  reports it.
+- Notifications coalesce per animation frame (`schedule: animationFrame`).
+- The store is shared per `(client, sessionId)` and reference-counted. The hook takes a
+  reference on mount and gives it back a macrotask after unmount, so StrictMode's
+  double-mount keeps one store. Unmounting releases; it never ends the session.
+- Before the store is held (the first render), the result is an empty `connecting`
+  state. The actions throw until then; effects declared after `useChat` may call them.
+
+## `useSession({ app, sessionId? })`
+
+The `SessionHandle`, or `undefined` until the client exists. The session is opened or
+created on the client's first handshake and on every handshake after, never eagerly.
+
+```tsx
+const session = useSession({ app: "travel", sessionId: chat.sessionId });
+```
+
+## `useValue(source)`
+
+The current value of a `ChannelView` (`session.status`, any `channelView`) or a
+`Snapshottable` store (a `Chat`).
+
+```tsx
+const status = useValue(session.status); // SessionStatus | undefined
+```
 
 ## `useHandle(handle)`
 
@@ -157,9 +214,19 @@ If you write your own handle, certify it with `runClientHandleConformance` from
 
 | Export                   | Signature                                                                  |
 | ------------------------ | -------------------------------------------------------------------------- |
+| `AgentickProvider`       | `({ transport, options? } \| { client }) & { children }`                   |
+| `useClient`              | `() => Client \| undefined`                                                |
+| `useChat`                | `(options: UseChatOptions) => UseChatResult`                               |
+| `useSession`             | `({ app, sessionId? }) => SessionHandle \| undefined`                      |
+| `useValue`               | `<T>(source: ValueSource<T>) => T`                                         |
 | `useHandle`              | `<T>(handle: ClientHandle & Enumerable<T>) => readonly T[]`                |
 | `useView`                | `<T, O>(handle: ViewCapableHandle<T, O>, opts?: O, deps?) => readonly T[]` |
 | `ViewCapableHandle<T,O>` | Type: `{ view(opts?: O): FilteredView<T> }` — what `useView` accepts       |
+
+The chat types a UI renders with are re-exported from `@agentick/client`: `ChatState`,
+`ChatMessage`, `ChatPart`, `ToolCallPart`, `ToolCallState`, `ToolApproval`,
+`ToolCallResult`, `ChatRun`, `RunEnd`, `TurnTick`, `SpawnedChild`, `ChatStatus`,
+`ChatError`, `ChatDraft`, `ChatTurn`, `ChatSendInput`.
 
 ## Patterns
 
@@ -198,9 +265,13 @@ fights you for it.
 - **No single-item hook.** `useHandle` returns the reactive list. A reactive
   `useItem(handle, id)` isn't shipped — call `handle.get(id)` (non-reactive) or
   derive from the list. It lands when several real consumers want it.
-- **No `useSend`.** Driving an execution's event stream into React state — with
-  the frame batching a token stream needs — is yours to write today. The
-  ergonomics haven't settled enough to bless one shape.
+- **No `useConnection`.** The spec's `{ state, readiness }` hook for a connection
+  banner is not shipped; read `useClient()?.readiness` and `onReadinessChange`.
+- **`useValue` takes two shapes.** `ChannelView` reads with `get()`, stores with
+  `snapshot()`; the rename that makes them one contract (DX-LEDGER A-14) is pending.
+- **One `useSession` per session id.** The open-or-create declaration is keyed by the
+  id: with two mounted for one id, the later one owns it, and unmounting that one
+  withdraws it while the other is still mounted.
 - **StrictMode double-mount.** `useView` mints in `useMemo` and closes in the
   effect cleanup keyed to the view. That is correct for normal mount, unmount, and
   dep change. Under React StrictMode's development-only double-invoke, a discarded
@@ -212,6 +283,14 @@ fights you for it.
   one shape.
 
 ## Verified by
+
+- `src/__tests__/use-chat.spec.tsx` — over the in-process transport with a scripted
+  model: the optimistic message renders `pending` while the send is held, the reply
+  streams, and one assistant message remains, its streamed key equal to its committed
+  key, with no duplicate key in any render; `stop()` aborts its run and the sibling's
+  succeeds; under StrictMode the hook holds one store, and unmount releases it; the
+  provider creates one connected client under StrictMode and closes it on unmount;
+  `useValue(session.status)` follows the session to `idle`.
 
 - `src/__tests__/use-handle.spec.tsx` — renders the current snapshot and
   re-renders on change; a stable `list()` produces exactly one render per change

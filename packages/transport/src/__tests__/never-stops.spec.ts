@@ -82,7 +82,7 @@ class ProbeTransport extends BaseClientTransport {
     }
     this.markWireUp();
     this.setState("open");
-    this.resubscribeAfterReconnect();
+    this.activateSubscriptions();
     return Promise.resolve();
   }
 
@@ -492,6 +492,49 @@ describe("SubscriptionStream.opened", () => {
     });
     await expect(refused.opened).rejects.toMatchObject({ kind: "rpc" });
     await t.close();
+  });
+});
+
+describe("a subscription opened before the wire is up", () => {
+  it("goes out when the first connect opens the wire, and opens on its acknowledgement", async () => {
+    const t = new ProbeTransport();
+    t.behavior = "succeed";
+    const sub = t.subscribe({ kind: "session", id: "s1" });
+    expect(t.subscribeCount()).toBe(0);
+
+    await t.connect();
+    expect(t.subscribeCount()).toBe(1);
+    expect(t.lastSubscriptionId()).toBe(sub.subscriptionId);
+    t.deliver({
+      jsonrpc: "2.0",
+      id: t.lastSubscribeId(),
+      result: { subscriptionId: sub.subscriptionId },
+    });
+    await expect(sub.opened).resolves.toBeUndefined();
+    await t.close();
+  });
+
+  it("goes out when a reconnect opens the wire", async () => {
+    const t = new ProbeTransport();
+    t.behavior = "succeed";
+    await t.connect();
+    t.drop();
+    expect(t.state).toBe("reconnecting");
+    t.subscribe({ kind: "session", id: "s1" });
+    expect(t.subscribeCount()).toBe(0);
+
+    await waitFor(() => t.subscribeCount() === 1, { description: "sent on reopen" });
+    await t.close();
+  });
+
+  it("fails on a closed transport, which no open will follow", async () => {
+    const t = new ProbeTransport();
+    t.behavior = "succeed";
+    await t.connect();
+    await t.close();
+
+    const sub = t.subscribe({ kind: "session", id: "s1" });
+    await expect(sub.opened).rejects.toMatchObject({ kind: "connection" });
   });
 });
 

@@ -51,7 +51,6 @@ class Droppable extends InProcessTransport implements DroppableInProcessTranspor
     this.explicitClose = false;
     await super.openConnection();
     this.markWireUp();
-    this.resubscribeAfterReconnect();
   }
 
   protected override async closeConnection(): Promise<void> {

@@ -518,6 +518,52 @@ importers:
         specifier: ^4.0.18
         version: 4.0.18(@opentelemetry/api@1.9.0)(@types/node@25.0.9)(happy-dom@17.6.3)(jiti@2.6.1)(msw@2.14.6(@types/node@25.0.9)(typescript@5.9.3))(tsx@4.21.0)(yaml@2.8.4)
 
+  packages/client-angular:
+    dependencies:
+      '@agentick/client':
+        specifier: workspace:*
+        version: link:../client
+      '@agentick/spec':
+        specifier: workspace:*
+        version: link:../spec
+    devDependencies:
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@agentick/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      '@agentick/model-executor':
+        specifier: workspace:*
+        version: link:../model-executor
+      '@agentick/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@agentick/transport-in-process':
+        specifier: workspace:*
+        version: link:../transport-in-process
+      '@agentick/utils':
+        specifier: workspace:*
+        version: link:../utils
+      '@angular/common':
+        specifier: ^20.3.24
+        version: 20.3.32(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/compiler':
+        specifier: ^20.3.24
+        version: 20.3.32
+      '@angular/core':
+        specifier: ^20.3.24
+        version: 20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2)
+      '@angular/platform-browser':
+        specifier: ^20.3.24
+        version: 20.3.32(@angular/common@20.3.32(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))
+      happy-dom:
+        specifier: ^17.6.3
+        version: 17.6.3
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+
   packages/client-core:
     dependencies:
       '@agentick/pubsub':
@@ -570,16 +616,37 @@ importers:
 
   packages/client-react:
     dependencies:
+      '@agentick/client':
+        specifier: workspace:*
+        version: link:../client
       '@agentick/client-core':
         specifier: workspace:*
         version: link:../client-core
+      '@agentick/utils':
+        specifier: workspace:*
+        version: link:../utils
     devDependencies:
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@agentick/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      '@agentick/model-executor':
+        specifier: workspace:*
+        version: link:../model-executor
+      '@agentick/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@agentick/spec':
         specifier: workspace:*
         version: link:../spec
       '@agentick/tasks':
         specifier: workspace:*
         version: link:../tasks
+      '@agentick/transport-in-process':
+        specifier: workspace:*
+        version: link:../transport-in-process
       '@testing-library/dom':
         specifier: ^10.4.1
         version: 10.4.1
@@ -2489,6 +2556,41 @@ packages:
   '@algolia/requester-node-http@5.48.0':
     resolution: {integrity: sha512-ZgxV2+5qt3NLeUYBTsi6PLyHcENQWC0iFppFZekHSEDA2wcLdTUjnaJzimTEULHIvJuLRCkUs4JABdhuJktEag==}
     engines: {node: '>= 14.0.0'}
+
+  '@angular/common@20.3.32':
+    resolution: {integrity: sha512-8ma8TJUYLDyg/V/8NrODLG2ZUrtJSHD9xjfXFo/u3+liZ/e8l9a5TD2hM9yExhbL2hvk6S4KReLuKL+t4AdXgw==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/core': 20.3.32
+      rxjs: ^6.5.3 || ^7.4.0
+
+  '@angular/compiler@20.3.32':
+    resolution: {integrity: sha512-6BWY9fU6jlQZ/wW/JpwuYx91hEeBoV5h7pD4SIx0//4p8hyPeB2boVYuxWyc25qbN0n6mqe7MzlfLb3N6U5DZQ==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+
+  '@angular/core@20.3.32':
+    resolution: {integrity: sha512-UaHa8ZEbsUZRFLs89aGkzzSI9DFrAmkPtE0e3Ce+q+NaWjy7UvAoRGL5f9GzHLOsczmuRJ15JESBil7dt6T/oQ==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/compiler': 20.3.32
+      rxjs: ^6.5.3 || ^7.4.0
+      zone.js: ~0.15.0
+    peerDependenciesMeta:
+      '@angular/compiler':
+        optional: true
+      zone.js:
+        optional: true
+
+  '@angular/platform-browser@20.3.32':
+    resolution: {integrity: sha512-WMQJL43/RuE7qDSOzZG8Rv6OFIVtByU9dx2gPeAFq0kwDbBCY48Tyuestgfi2KWgonaOnfMl5OL+9gytE+EShg==}
+    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
+    peerDependencies:
+      '@angular/animations': 20.3.32
+      '@angular/common': 20.3.32
+      '@angular/core': 20.3.32
+    peerDependenciesMeta:
+      '@angular/animations':
+        optional: true
 
   '@anthropic-ai/sdk@0.124.0':
     resolution: {integrity: sha512-cN5O8i9UVxHeOQAzj/XjshWXG8KiibJDw9OGpH2Z/eR3n/RBxdoLxDJOcfqAJWvjaMDFfHTBADU04hWRJVkDyA==}
@@ -5740,6 +5842,9 @@ packages:
     resolution: {integrity: sha512-nLTrUKm2UyiL7rlhapu/Zl45FwNgkZGaCpZbIHajDYgwlJCOzLSk+cIPAnsEqV955GjILJnKbdQC1nVPz+gAYQ==}
     engines: {node: '>= 18'}
 
+  rxjs@7.8.2:
+    resolution: {integrity: sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==}
+
   safe-buffer@5.2.1:
     resolution: {integrity: sha512-rp3So07KcdmmKbGvgaNxQSJr7bGVSVk5S9Eq1F+ppbRo70+YeaDxkw5Dd8NPN+GD6bjnYm2VuPuCXmpuYvmCXQ==}
 
@@ -6423,6 +6528,29 @@ snapshots:
   '@algolia/requester-node-http@5.48.0':
     dependencies:
       '@algolia/client-common': 5.48.0
+
+  '@angular/common@20.3.32(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))(rxjs@7.8.2)':
+    dependencies:
+      '@angular/core': 20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2)
+      rxjs: 7.8.2
+      tslib: 2.8.1
+
+  '@angular/compiler@20.3.32':
+    dependencies:
+      tslib: 2.8.1
+
+  '@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2)':
+    dependencies:
+      rxjs: 7.8.2
+      tslib: 2.8.1
+    optionalDependencies:
+      '@angular/compiler': 20.3.32
+
+  '@angular/platform-browser@20.3.32(@angular/common@20.3.32(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))':
+    dependencies:
+      '@angular/common': 20.3.32(@angular/core@20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@angular/core': 20.3.32(@angular/compiler@20.3.32)(rxjs@7.8.2)
+      tslib: 2.8.1
 
   '@anthropic-ai/sdk@0.124.0(zod@4.3.6)':
     dependencies:
@@ -9730,6 +9858,10 @@ snapshots:
       path-to-regexp: 8.3.0
     transitivePeerDependencies:
       - supports-color
+
+  rxjs@7.8.2:
+    dependencies:
+      tslib: 2.8.1
 
   safe-buffer@5.2.1: {}
 

@@ -1,7 +1,7 @@
 {
   "name": "@agentick/client-react",
   "version": "1.0.0-next.218",
-  "description": "React binding for the agentick wire client. `useHandle(handle)` + `useView(handle, opts)` — thin `useSyncExternalStore` veneers over the framework-agnostic ClientHandle / FilteredView store contract. The BROWSER binding for the wire client (not the server-side JSX surface — that is @agentick/compiler-react).",
+  "description": "React UI hooks for the agentick wire client: `<AgentickProvider>`, `useChat` over the `@agentick/client` chat store, `useSession`, and `useHandle` / `useView` / `useValue` — thin `useSyncExternalStore` bindings over framework-agnostic stores. The BROWSER binding for the wire client (not the server-side JSX surface — that is @agentick/compiler-react).",
   "keywords": [
     "agent",
     "agentick",
@@ -51,11 +51,18 @@
     "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
   },
   "dependencies": {
-    "@agentick/client-core": "workspace:*"
+    "@agentick/client": "workspace:*",
+    "@agentick/client-core": "workspace:*",
+    "@agentick/utils": "workspace:*"
   },
   "devDependencies": {
+    "@agentick/compiler": "workspace:*",
+    "@agentick/gateway": "workspace:*",
+    "@agentick/model-executor": "workspace:*",
+    "@agentick/runtime": "workspace:*",
     "@agentick/spec": "workspace:*",
     "@agentick/tasks": "workspace:*",
+    "@agentick/transport-in-process": "workspace:*",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
     "@types/react": "^19.2.5",

@@ -1,26 +1,34 @@
 /**
- * `@agentick/client-react` — React bindings for the agentick wire client.
+ * `@agentick/client-react` — React UI hooks for the agentick wire client.
  *
- * The client is headless-first: every sub-handle (`session.knobs`,
- * `session.timeline`, …) is a framework-agnostic `useSyncExternalStore` store by
- * construction (the zero-arg `subscribe` + snapshot `list`). So the React surface
- * is TWO one-liners, not a hook per handle:
+ * `<AgentickProvider>` owns one client; `useChat` binds the `@agentick/client` chat
+ * store; `useHandle`, `useView` and `useValue` bind any client handle. Each hook is a
+ * `useSyncExternalStore` over a store that already carries the logic.
  *
- *   - {@link useHandle} — subscribe to ANY handle's enumerable state.
- *   - {@link useView} — mint + lifecycle-manage a handle's filtered view.
- *
- * ```tsx
- * import { useHandle, useView } from "@agentick/client-react";
- *
- * const knobs = useHandle(session.knobs);        // readonly WireKnobDescriptor[]
- * const entries = useHandle(session.timeline);   // readonly TimelineEntry[]
- * const modelOnly = useView(session.timeline, { filter: (e) => e.visibility === "model" });
- * ```
- *
- * This is the BROWSER binding for the wire client — NOT the server-side JSX
- * surface (`@agentick/compiler-react` / `BridgeProvider`), which compiles
- * JSX to IR. Different React, different direction.
+ * This is the BROWSER binding, not the server-side JSX surface (`@agentick/compiler-react`).
  */
 
+export { AgentickProvider, useClient, type AgentickProviderProps } from "./provider.js";
+export { useChat, type UseChatOptions, type UseChatResult } from "./use-chat.js";
 export { useHandle } from "./use-handle.js";
+export { useSession, type UseSessionOptions } from "./use-session.js";
+export { useValue, type ValueSource } from "./use-value.js";
 export { useView, type ViewCapableHandle } from "./use-view.js";
+export type {
+  ChatDraft,
+  ChatError,
+  ChatMessage,
+  ChatPart,
+  ChatRun,
+  ChatSendInput,
+  ChatState,
+  ChatStatus,
+  ChatTurn,
+  RunEnd,
+  SpawnedChild,
+  ToolApproval,
+  ToolCallPart,
+  ToolCallResult,
+  ToolCallState,
+  TurnTick,
+} from "@agentick/client";

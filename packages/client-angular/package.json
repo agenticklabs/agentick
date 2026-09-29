@@ -1,0 +1,76 @@
+{
+  "name": "@agentick/client-angular",
+  "version": "1.0.0-next.218",
+  "description": "Angular binding for the agentick chat store: provideAgentick, injectChat, injectValue and fromHandle, signals over @agentick/client.",
+  "keywords": [
+    "agent",
+    "agentick",
+    "ai",
+    "angular",
+    "client",
+    "signals"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/client-angular"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo.build"
+  ],
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "dependencies": {
+    "@agentick/client": "workspace:*",
+    "@agentick/spec": "workspace:*"
+  },
+  "devDependencies": {
+    "@agentick/compiler": "workspace:*",
+    "@agentick/gateway": "workspace:*",
+    "@agentick/model-executor": "workspace:*",
+    "@agentick/runtime": "workspace:*",
+    "@agentick/transport-in-process": "workspace:*",
+    "@agentick/utils": "workspace:*",
+    "@angular/common": "^20.3.24",
+    "@angular/compiler": "^20.3.24",
+    "@angular/core": "^20.3.24",
+    "@angular/platform-browser": "^20.3.24",
+    "happy-dom": "^17.6.3",
+    "rxjs": "^7.8.2"
+  },
+  "peerDependencies": {
+    "@angular/core": "^20.0.0"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

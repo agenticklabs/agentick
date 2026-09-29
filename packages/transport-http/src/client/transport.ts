@@ -91,7 +91,7 @@ class HttpTransport extends BaseClientTransport {
     await this.openNotificationStream();
     this.markWireUp();
     this.setState("open");
-    this.resubscribeAfterReconnect();
+    this.activateSubscriptions();
   }
 
   protected async closeConnection(): Promise<void> {

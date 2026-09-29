@@ -225,6 +225,7 @@ export class InProcessTransport extends BaseClientTransport implements MediaTran
       : new HandlerRoute(this.handler!, toClient, this.onNotification);
     this.route = route;
     this.setState("open");
+    this.activateSubscriptions();
   }
 
   protected async closeConnection(): Promise<void> {

@@ -147,7 +147,7 @@ class UnixSocketTransport extends BaseClientTransport {
         this.markWireUp();
         this.decoder = new NdjsonDecoder(this.decoderOptions);
         this.setState("open");
-        this.resubscribeAfterReconnect();
+        this.activateSubscriptions();
         resolve();
       });
 

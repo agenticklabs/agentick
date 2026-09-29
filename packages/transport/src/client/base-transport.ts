@@ -63,18 +63,19 @@ function describeState(state: ClientState): string {
 }
 
 /**
- * Active subscription bookkeeping. Subclasses with reconnect support
- * (WS) iterate `activeSubscriptions` to re-subscribe with each
- * subscription's `lastCursor`.
+ * Active subscription bookkeeping. Every open of the wire sends each entry
+ * from its `lastCursor` — see {@link BaseClientTransport.activateSubscriptions}.
  */
 export interface ActiveSubscription {
   readonly stream: MultiplexedStream<EventFrame>;
   readonly scope: SubscriptionScope;
   readonly query?: EventQuery;
   lastCursor?: Cursor;
+  /** Settles the stream's `opened`: on the first adoption, or with the error that ends it. */
+  readonly settleOpened: (error?: Error) => void;
   /**
    * When the CURRENT resubscribe campaign began, and how many attempts it has
-   * spent. Both reset on every reconnect — see {@link resubscribeAfterReconnect}
+   * spent. Both reset on every open — see {@link BaseClientTransport.activateSubscriptions}
    * and `ReconnectPolicy.resubscribeGraceMs`.
    */
   resubscribeStartedAt?: number;
@@ -512,14 +513,25 @@ export abstract class BaseClientTransport implements ClientTransport {
         }
       }
     });
-    this.subscriptionStreams.set(subscriptionId, stream);
-    this.activeSubscriptions.set(subscriptionId, { stream, scope, query, lastCursor: fromCursor });
-
     let settleOpened!: (error?: Error) => void;
     const opened = new Promise<void>((resolve, reject) => {
       settleOpened = (error) => (error === undefined ? resolve() : reject(error));
     });
     opened.catch(() => undefined);
+    this.subscriptionStreams.set(subscriptionId, stream);
+    this.activeSubscriptions.set(subscriptionId, {
+      stream,
+      scope,
+      query,
+      lastCursor: fromCursor,
+      settleOpened,
+    });
+
+    // A wire that is not up YET — before the first connect, mid-dial, mid-reconnect —
+    // holds the subscription for the open that sends every registered one.
+    if (this.currentState !== "open" && !this.isTerminal()) {
+      return Object.assign(stream, { subscriptionId, opened });
+    }
     this.dispatchSubscribeFrame(
       { subscriptionId, scope, query, fromCursor },
       (error) => {
@@ -766,7 +778,7 @@ export abstract class BaseClientTransport implements ClientTransport {
   protected handleConnectionDrop(cause?: TransportError): void {
     this.stopKeepalive();
     // Nothing can be resubscribed on a wire that is gone; the reconnect owns
-    // recovery, and `resubscribeAfterReconnect` starts a fresh campaign on the
+    // recovery, and `activateSubscriptions` starts a fresh campaign on the
     // way back.
     this.cancelResubscribeRetries();
 
@@ -994,12 +1006,16 @@ export abstract class BaseClientTransport implements ClientTransport {
     }
   }
 
+  private isTerminal(): boolean {
+    return this.currentState === "closed" || isClientStateFailed(this.currentState);
+  }
+
   /**
-   * Subclasses with reconnect (e.g., WebSocket) call this after the
-   * connection re-opens. Re-subscribes every still-open subscription
-   * from its last-seen cursor.
+   * Subclasses call this every time the wire opens, the first time included.
+   * Sends every registered subscription from its last-seen cursor: those that
+   * outlived a drop, and those opened while the wire was not up yet.
    */
-  protected resubscribeAfterReconnect(): void {
+  protected activateSubscriptions(): void {
     if (this.activeSubscriptions.size === 0) return;
     // The id survives the reconnect: it was the client's to begin with, so the
     // new wire re-opens the SAME subscription and both registries stay as they
@@ -1026,6 +1042,7 @@ export abstract class BaseClientTransport implements ClientTransport {
       this.dispatchSubscribeFrame(
         { subscriptionId, scope: sub.scope, query: sub.query, fromCursor: sub.lastCursor },
         (error) => this.onResubscribeFailed(subscriptionId, sub, error),
+        () => sub.settleOpened(),
       );
     } catch (err) {
       this.onResubscribeFailed(subscriptionId, sub, toTransportError(err));
@@ -1075,6 +1092,7 @@ export abstract class BaseClientTransport implements ClientTransport {
     this.clearResubscribeTimer(subscriptionId);
     this.activeSubscriptions.delete(subscriptionId);
     this.subscriptionStreams.delete(subscriptionId);
+    sub.settleOpened(error);
     void sub.stream.end(error);
   }
 

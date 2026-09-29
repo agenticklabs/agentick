@@ -33,6 +33,7 @@ versioning:
     # v2 line (packages/*) — every publishable package; on the "next" lane.
     - - "@agentick/app"
       - "@agentick/client"
+      - "@agentick/client-angular"
       - "@agentick/client-core"
       - "@agentick/client-extensions"
       - "@agentick/client-react"
@@ -103,6 +104,7 @@ versioning:
   lanes:
     "@agentick/app": next
     "@agentick/client": next
+    "@agentick/client-angular": next
     "@agentick/client-core": next
     "@agentick/client-extensions": next
     "@agentick/client-react": next

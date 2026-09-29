@@ -176,7 +176,7 @@ class WebSocketTransport extends BaseClientTransport {
         if (!isCurrent()) return;
         this.markWireUp();
         this.setState("open");
-        this.resubscribeAfterReconnect();
+        this.activateSubscriptions();
         resolve();
       });
 
