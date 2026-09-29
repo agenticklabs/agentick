@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import "@angular/compiler";
 
-import { createChat, type ChatState, type Client } from "@agentick/client";
+import { createChat, createClient, type ChatState, type Client } from "@agentick/client";
 import { fakeCompiler } from "@agentick/compiler/testing";
 import { createGateway } from "@agentick/gateway";
 import { FakeLanguageModelExecutor, type MockScriptedRun } from "@agentick/model-executor";
@@ -92,7 +92,10 @@ async function gatewayWith(scripted: readonly MockScriptedRun[]) {
 }
 
 async function providedClient(scripted: readonly MockScriptedRun[]): Promise<Client> {
-  const gateway = await gatewayWith(scripted);
+  return clientOf(await gatewayWith(scripted));
+}
+
+async function clientOf(gateway: Awaited<ReturnType<typeof gatewayWith>>): Promise<Client> {
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
@@ -142,6 +145,40 @@ describe("provideAgentick", () => {
 });
 
 describe("injectChat", () => {
+  it("pages history by pageSize messages, reporting anchor and done", async () => {
+    const gateway = await gatewayWith([streamed(["1"]), streamed(["2"]), streamed(["3"])]);
+    const writer = await createClient({ transport: inProcessTransport({ gateway }) });
+    await writer.connect();
+    cleanups.push(() => writer.close());
+    const written = createChat(writer, { app: "travel", sessionId: "session:paged" });
+    const off = written.subscribe(() => undefined);
+    for (const text of ["one", "two", "three"]) await written.send(text).result;
+    off();
+    written.release();
+
+    await clientOf(gateway);
+    const chat = bindChat(() => ({ app: "travel", sessionId: "session:paged", pageSize: 2 }));
+    const texts = () => chat.messages().map((message) => message.text);
+    await waitFor(() => chat.history().status === "live", { description: "first page" });
+    expect(texts()).toEqual(["three", "3"]);
+    expect(chat.history()).toEqual({
+      status: "live",
+      done: false,
+      loadingOlder: false,
+      anchor: undefined,
+    });
+
+    const first = chat.messages()[0]!.key;
+    await chat.loadOlder();
+    await waitFor(() => texts().length === 4, { description: "second page" });
+    expect(texts()).toEqual(["two", "2", "three", "3"]);
+    expect(chat.history().anchor).toBe(first);
+
+    await chat.loadOlder();
+    await waitFor(() => chat.history().done, { description: "log start" });
+    expect(texts()).toEqual(["one", "1", "two", "2", "three", "3"]);
+  });
+
   it("streams a reply over the in-process transport into one assistant message", async () => {
     await providedClient([streamed(["Hel", "lo ", "there"])]);
     const chat = bindChat(() => ({ app: "travel" }));

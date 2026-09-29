@@ -89,7 +89,8 @@ reject it; usability is `client.readiness`, which `injectConnection()` exposes.
 Injection context only. Returns signals over one `createChat` store:
 `state`, `messages`, `status`, `error`, `asks`, `history`, and `chat` (the store
 itself, for `useTools`, `confirm`, `session`). Methods: `send`, `stop`, `loadOlder`,
-`clearError`.
+`clearError`. `history()` carries `status`, `loadingOlder`, `done` and `anchor` for
+scroll-back, paged by the `pageSize` option (see [`@agentick/client`](../client#scroll-back)).
 
 - Notifications are coalesced to one per animation frame (`schedule: animationFrame`,
   microtask where there is no frame). Pass `schedule` to override.

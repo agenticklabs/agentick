@@ -15,11 +15,13 @@ import {
 import { generateId, isEqual, omitUndefined } from "@agentick/utils";
 import type { ClientToolCallHandle, ConfirmPolicy, Tool } from "@agentick/tool-executor/client";
 
+import { reveal, type HistoryWindow } from "./history-window.js";
 import { openExecutionsOf, toChatMessages } from "./messages.js";
 import { createRunFold, type RunFold } from "./run-fold.js";
 import type {
   Chat,
   ChatError,
+  ChatHistory,
   ChatMessage,
   ChatOptions,
   ChatSendInput,
@@ -53,6 +55,9 @@ export const animationFrame: NotifySchedule = (flush) => {
 };
 
 type ChatSource = SessionHandle | Client;
+
+const DEFAULT_PAGE_SIZE = 20;
+const ENTRIES_READ_PER_MESSAGE = 4;
 
 const isClient = (source: ChatSource): source is Client =>
   typeof (source as Client).whenReady === "function";
@@ -119,6 +124,7 @@ function buildChat(
   releaseReference: () => boolean,
 ): Chat {
   const schedule = options.schedule ?? microtask;
+  const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
   const listeners = new Set<() => void>();
   const turns = new Set<LocalTurn>();
   const folds = new Map<string, RunFold>();
@@ -128,7 +134,11 @@ function buildChat(
   let resolved: Resolved | undefined;
   let error: ChatError | undefined;
   let loadingOlder = false;
-  let doneOverride = false;
+  let shown: HistoryWindow = { floor: undefined, more: pageSize };
+  let firstPage: "pending" | "failed" | "placed" = "pending";
+  let readLogHead = false;
+  let anchor: string | undefined;
+  let paging: Promise<void> | undefined;
   let runningExecution: string | undefined;
   let cancelFlush: (() => void) | undefined;
   let teardown: (() => void) | undefined;
@@ -201,7 +211,7 @@ function buildChat(
     error: undefined,
     asks: [],
     openExecutions: new Set(),
-    history: { status: "idle", done: false, loadingOlder: false },
+    history: { status: "idle", done: false, loadingOlder: false, anchor: undefined },
   };
 
   function invalidate(): void {
@@ -243,44 +253,62 @@ function buildChat(
 
     const asks: readonly ClientElicitationHandle[] =
       teardown === undefined ? [] : session!.elicitations.list();
-    const handled = new Set([...toolSets].flatMap((set) => set.map((tool) => tool.name)));
-    const unansweredCalls: readonly ClientToolCallHandle[] =
-      teardown === undefined
-        ? []
-        : session!.clientToolCalls.list().filter((call) => !handled.has(call.name));
-
-    const messages = reuse(
-      state.messages,
-      toChatMessages(
-        entries,
-        {
-          runs: [...folds.values()].map((fold) => fold.snapshot()),
-          pending: [...pending.values()],
-          asks,
-          unansweredCalls,
-        },
-        { include: options.include },
-      ),
-    );
+    const all = compose(entries, asks);
+    const logHead = teardown !== undefined && atLogHead(session!);
+    const { start } = reveal(all, shown, logHead);
+    const messages = reuse(state.messages, start === 0 ? all : all.slice(start));
     const openExecutions = new Set(openExecutionsOf(entries));
     for (const [executionId, fold] of folds) if (!fold.settled) openExecutions.add(executionId);
 
     const hydration = teardown === undefined ? "idle" : session!.timeline.hydration.status;
+    if (hydration === "live" && firstPage === "pending" && paging === undefined) {
+      queueMicrotask(() => void loadOlder());
+    }
     const next: ChatState = {
       sessionId,
       messages,
       streaming: [...messages].reverse().find((message) => message.status === "streaming"),
-      status: statusOf(teardown === undefined ? undefined : session!.status.get(), messages),
+      status: statusOf(teardown === undefined ? undefined : session!.status.get(), all),
       error,
       asks,
       openExecutions,
       history: {
-        status: hydration,
-        done: doneOverride || (teardown !== undefined && session!.timeline.done),
+        status: historyStatus(hydration),
+        done: logHead && start === 0,
         loadingOlder,
+        anchor,
       },
     };
     return sameState(next, state) ? state : next;
+  }
+
+  function compose(
+    entries: readonly TimelineEntry[],
+    asks: readonly ClientElicitationHandle[],
+  ): readonly ChatMessage[] {
+    const handled = new Set([...toolSets].flatMap((set) => set.map((tool) => tool.name)));
+    const unansweredCalls: readonly ClientToolCallHandle[] =
+      teardown === undefined
+        ? []
+        : resolved!.session.clientToolCalls.list().filter((call) => !handled.has(call.name));
+    return toChatMessages(
+      entries,
+      {
+        runs: [...folds.values()].map((fold) => fold.snapshot()),
+        pending: [...pending.values()],
+        asks,
+        unansweredCalls,
+      },
+      { include: options.include },
+    );
+  }
+
+  const atLogHead = (session: SessionHandle): boolean => readLogHead || session.timeline.done;
+
+  function historyStatus(hydration: ChatHistory["status"]): ChatHistory["status"] {
+    if (hydration !== "live") return hydration;
+    if (firstPage === "placed") return "live";
+    return firstPage === "failed" ? "failed" : "loading";
   }
 
   function statusOf(
@@ -474,20 +502,50 @@ function buildChat(
     }
   };
 
-  const loadOlder = async (limit?: number): Promise<void> => {
+  const loadOlder = (limit?: number): Promise<void> => {
+    paging ??= readHistory(firstPage === "placed" ? (limit ?? pageSize) : undefined).finally(() => {
+      paging = undefined;
+    });
+    return paging;
+  };
+
+  /** Reads entry pages until `more` messages (the first page when absent) are revealed or the log starts. */
+  async function readHistory(more: number | undefined): Promise<void> {
     const { session } = await resolution;
-    loadingOlder = true;
+    const messagesNow = () =>
+      compose(session.timeline.list(), teardown === undefined ? [] : session.elicitations.list());
+    if (more !== undefined) {
+      shown = { floor: shown.floor, more };
+      anchor = state.messages[0]?.key;
+      loadingOlder = true;
+    } else {
+      firstPage = "pending";
+    }
+    if (error?.kind === "history") error = undefined;
     invalidate();
+    let failed = false;
     try {
-      const page = await session.timeline.loadOlder(limit);
-      if (page.done) doneOverride = true;
+      for (;;) {
+        const { needed } = reveal(messagesNow(), shown, atLogHead(session));
+        if (needed === 0) break;
+        const read = await session.timeline.loadOlder(needed * ENTRIES_READ_PER_MESSAGE);
+        if (read.done) readLogHead = true;
+        if (read.entries.length === 0) break;
+      }
     } catch (cause) {
+      failed = true;
       error = chatError("history", cause);
     } finally {
+      if (more !== undefined || !failed) {
+        const messages = messagesNow();
+        const { start } = reveal(messages, shown, atLogHead(session));
+        shown = { floor: messages[start]?.key ?? null, more: 0 };
+      }
+      if (more === undefined) firstPage = failed ? "failed" : "placed";
       loadingOlder = false;
       invalidate();
     }
-  };
+  }
 
   const publishTools = (): void => {
     const union = [...toolSets].flat();

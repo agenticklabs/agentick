@@ -137,7 +137,7 @@ describe("createChat store", () => {
     vi.stubGlobal("requestAnimationFrame", (callback: () => void) => frames.push(callback));
     vi.stubGlobal("cancelAnimationFrame", () => undefined);
     const fake = fakeSession();
-    const chat = createChat(fake.session, { schedule: animationFrame });
+    const chat = createChat(fake.session, { schedule: animationFrame, pageSize: 50 });
     let notified = 0;
     chat.subscribe(() => (notified += 1));
     await waitFor(() => fake.subscriptions.timeline === 1, { description: "subscribed" });
@@ -152,15 +152,29 @@ describe("createChat store", () => {
     chat.release();
   });
 
-  it("a failed history page leaves done unchanged", async () => {
-    const fake = fakeSession({ loadOlder: () => Promise.reject(new Error("denied")) });
+  it("a failed first page reports failed, leaves done unset, and a retry places it", async () => {
+    let fail = true;
+    const fake = fakeSession({
+      loadOlder: () =>
+        fail ? Promise.reject(new Error("denied")) : Promise.resolve({ entries: [], done: true }),
+    });
     const chat = createChat(fake.session);
     chat.subscribe(() => undefined);
-    await chat.loadOlder(10);
     await waitFor(() => chat.snapshot().error?.kind === "history", {
       description: "history error",
     });
-    expect(chat.snapshot().history).toEqual({ status: "live", done: false, loadingOlder: false });
+    expect(chat.snapshot().history).toEqual({
+      status: "failed",
+      done: false,
+      loadingOlder: false,
+      anchor: undefined,
+    });
+
+    fail = false;
+    await chat.loadOlder();
+    await waitFor(() => chat.snapshot().history.status === "live", { description: "placed" });
+    expect(chat.snapshot().history.done).toBe(true);
+    expect(chat.snapshot().error).toBeUndefined();
     chat.release();
   });
 

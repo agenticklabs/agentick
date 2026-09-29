@@ -79,7 +79,7 @@ resolves.
 ## `useChat(options)`
 
 The chat store for one session. `options` are `createChat`'s (`app`, `sessionId`,
-`onBusy`, `fanIn`, `include`) plus two lifetimes the hook manages:
+`onBusy`, `fanIn`, `include`, `pageSize`) plus two lifetimes the hook manages:
 
 | Option    | Effect                                                                    |
 | --------- | ------------------------------------------------------------------------- |
@@ -88,6 +88,8 @@ The chat store for one session. `options` are `createChat`'s (`app`, `sessionId`
 
 It returns the store's `ChatState` — `messages`, `streaming`, `status`, `error`, `asks`,
 `openExecutions`, `history` — with `send`, `stop`, `loadOlder` and `clearError`.
+`history` carries `status`, `loadingOlder`, `done` and `anchor` for scroll-back (see
+[`@agentick/client`](../client#scroll-back)).
 Approvals ride the parts (`part.approval.approve()` / `deny()`); pending asks are in
 `asks`.
 

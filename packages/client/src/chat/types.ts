@@ -32,6 +32,8 @@ export interface ChatOptions {
   readonly schedule?: NotifySchedule;
   /** Which committed entries become messages. Default `defaultInclude`. */
   readonly include?: (entry: MessageTimelineEntry) => boolean;
+  /** Messages the first load shows and `loadOlder()` adds. Default 20. */
+  readonly pageSize?: number;
 }
 
 /** Book `flush` to run later; return its cancel. */
@@ -43,6 +45,7 @@ export interface Chat extends ClientHandle, Snapshottable<ChatState> {
   readonly session: Promise<SessionHandle>;
   send(input: string | ChatSendInput): ChatTurn;
   stop(): Promise<void>;
+  /** Reveal `limit` (default `pageSize`) more messages above the oldest shown. A call while a page loads joins it. */
   loadOlder(limit?: number): Promise<void>;
   clearError(): void;
   useTools(tools: readonly Tool[]): Unsubscribe;
@@ -80,9 +83,11 @@ export interface ChatState {
 
 export interface ChatHistory {
   readonly status: "idle" | "loading" | "live" | "failed";
-  /** The log's beginning has been reached. A failed page never sets it. */
+  /** Every message down to the log's beginning is shown. A failed page never sets it. */
   readonly done: boolean;
   readonly loadingOlder: boolean;
+  /** The key that was first when the latest `loadOlder` began: hold it in place to keep the scroll position. */
+  readonly anchor: string | undefined;
 }
 
 export type ChatStatus =

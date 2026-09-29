@@ -246,6 +246,70 @@ describe("chat store, end to end over the in-process transport", () => {
     }
   });
 
+  it("pages history by message over a real log: whole runs, pageSize pages, done at the start", async () => {
+    const toolTurn = (index: number): MockScriptedRun => ({
+      result: {
+        specVersion: "2026-05-08",
+        output: [{ type: "tool_use", toolUseId: `call-${index}`, name: "lookup", input: {} }],
+        toolCalls: [{ id: `call-${index}`, name: "lookup", input: {} }],
+        stopReason: "tool_use",
+      },
+    });
+    const turns = 11;
+    const { client, gateway } = await stack([
+      ...Array.from({ length: turns }, (_, index) => [
+        toolTurn(index),
+        streamed([`answer ${index}`]),
+      ]).flat(),
+      streamed(["last"]),
+    ]);
+    const lookup = createTool<Record<string, never>>({
+      name: "lookup",
+      description: "Look something up",
+      inputSchema: jsonSchema<Record<string, never>>({ type: "object", properties: {} }),
+      handler: () => "found",
+    });
+    const writer = createChat(client, { app: "travel" });
+    record(writer);
+    writer.useTools([lookup]);
+    await waitFor(() => writer.snapshot().status === "ready", { description: "ready" });
+    for (let index = 0; index < turns; index += 1) await writer.send(`ask ${index}`).result;
+    await writer.send("finally").result;
+
+    const reader = await createClient({ transport: droppableInProcessTransport({ gateway }) });
+    await reader.connect();
+    cleanups.push(() => reader.close());
+    const chat = createChat(reader, { app: "travel", sessionId: writer.sessionId, pageSize: 3 });
+    const snapshots = record(chat);
+    await waitFor(() => chat.snapshot().history.status === "live", { description: "first page" });
+    const hydratedHead = (await chat.session).timeline.list()[0];
+    expect(hydratedHead?.kind === "message" && hydratedHead.message.metadata?.["tickIndex"]).toBe(
+      2,
+    );
+    expect(chat.snapshot().messages.map((message) => message.text)).toEqual([
+      "answer 10",
+      "finally",
+      "last",
+    ]);
+
+    await chat.loadOlder();
+    await waitFor(() => chat.snapshot().messages.length === 6, { description: "second page" });
+    expect(chat.snapshot().history.done).toBe(false);
+
+    while (!chat.snapshot().history.done) await chat.loadOlder();
+    const final = chat.snapshot();
+    expect(final.messages).toHaveLength(turns * 2 + 2);
+    expect(final.messages[0]?.text).toBe("ask 0");
+    expect(assistant(final)[1]?.run?.ticks.map((tick) => tick.index)).toEqual([1, 2]);
+    for (const snapshot of snapshots) {
+      const keys = keysOf(snapshot);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const message of assistant(snapshot)) {
+        expect(message.run?.ticks[0]?.index).toBe(1);
+      }
+    }
+  });
+
   it("stop aborts only its own run", async () => {
     const gateA = deferred();
     const gateB = deferred();

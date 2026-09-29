@@ -145,7 +145,7 @@ export interface TimelineHandle extends ClientHandle, Enumerable<TimelineEntry> 
    * it at the HEAD of the window. The first call reads the log's last `limit`
    * entries; each later call walks down by the previous page's `nextToSeq`.
    * Resolves `{ entries, done }`, and is a no-op once `done` (the log's head).
-   * Omitting `limit` reads everything older in one page.
+   * `limit` defaults to the `hydrate` page (50).
    */
   loadOlder(limit?: number): Promise<LoadOlderResult>;
   /**
@@ -179,6 +179,7 @@ export function timelineHandle(
 ): TimelineHandle {
   const view = timelineView(client, sessionId, options);
   const pageSize = options?.hydrate === false ? undefined : (options?.hydrate ?? DEFAULT_HYDRATE);
+  const olderPage = pageSize ?? DEFAULT_HYDRATE;
 
   let toSeq: number | undefined;
   let done = false;
@@ -321,12 +322,13 @@ export function timelineHandle(
           limit: options?.limit,
         }),
       })) ?? { entries: [] },
-    loadOlder: async (limit) => {
+    loadOlder: async (limit = olderPage) => {
       await hydrating;
       if (done) return { entries: [], done: true };
       const res = await client.transport.request("timeline/history", {
         sessionId,
-        ...omitUndefined({ toSeq, limit }),
+        ...omitUndefined({ toSeq }),
+        limit,
       });
       const page = res?.entries?.map((e) => e.entry) ?? [];
       toSeq = res?.nextToSeq;

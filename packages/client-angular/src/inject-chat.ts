@@ -50,6 +50,7 @@ const UNBOUND: ChatState = {
     status: "idle",
     done: false,
     loadingOlder: false,
+    anchor: undefined,
   },
 };
 

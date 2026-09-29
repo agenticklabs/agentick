@@ -127,6 +127,21 @@ describe("timelineHandle", () => {
     expect(captured.params![0]).toEqual({ sessionId: "s1", limit: 10 });
   });
 
+  it("loadOlder() with no limit reads one hydrate page, not the whole log", async () => {
+    const captured: { params?: unknown[]; methods?: string[] } = { params: [], methods: [] };
+    const handle = timelineHandle(fakeClient({ entries: [], nextToSeq: 3 }, captured), "s1", {
+      hydrate: 7,
+    });
+    await handle.loadOlder();
+    expect(captured.params![0]).toEqual({ sessionId: "s1", limit: 7 });
+
+    const unhydrated = timelineHandle(fakeClient({ entries: [] }, captured), "s2", {
+      hydrate: false,
+    });
+    await unhydrated.loadOlder();
+    expect(captured.params![1]).toEqual({ sessionId: "s2", limit: 50 });
+  });
+
   it("loadOlder() walks BACKWARD by toSeq — page 2 lands above page 1", async () => {
     const captured: { params?: unknown[] } = { params: [] };
     // Two pages of a 4-entry log, newest first: [c,d] then [a,b], then the head.

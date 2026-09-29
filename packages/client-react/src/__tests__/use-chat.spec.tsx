@@ -76,6 +76,10 @@ afterEach(async () => {
 });
 
 async function gatewayTransport(scripted: readonly MockScriptedRun[]): Promise<ClientTransport> {
+  return droppableInProcessTransport({ gateway: await gatewayWith(scripted) });
+}
+
+async function gatewayWith(scripted: readonly MockScriptedRun[]) {
   const executor = new FakeLanguageModelExecutor(
     "use-chat",
     new MemoryJournal(),
@@ -92,7 +96,7 @@ async function gatewayTransport(scripted: readonly MockScriptedRun[]): Promise<C
     compiler: fakeCompiler(),
   });
   teardowns.push(() => gateway.close());
-  return droppableInProcessTransport({ gateway });
+  return gateway;
 }
 
 /** The client promise itself: `createChat` keys its stores by the source's identity. */
@@ -105,10 +109,16 @@ async function connectedClient(): Promise<{ pending: Promise<Client> }> {
 }
 
 /** Renders `useChat` and records every result it rendered with. */
-function Chat(props: { sessionId?: string; renders: UseChatResult[]; label?: string }) {
+function Chat(props: {
+  sessionId?: string;
+  pageSize?: number;
+  renders: UseChatResult[];
+  label?: string;
+}) {
   const chat = useChat({
     app: "travel",
     sessionId: props.sessionId,
+    pageSize: props.pageSize,
   });
   props.renders.push(chat);
   const label = props.label ?? "chat";
@@ -133,6 +143,43 @@ const last = (renders: readonly UseChatResult[]): UseChatResult => renders.at(-1
 const assistants = (result: UseChatResult) => result.messages.filter((m) => m.role === "assistant");
 
 describe("useChat over the in-process transport", () => {
+  it("pages history by pageSize messages, reporting anchor and done", async () => {
+    const gateway = await gatewayWith([streamed(["1"]), streamed(["2"]), streamed(["3"])]);
+    const writer = await createClient({ transport: droppableInProcessTransport({ gateway }) });
+    await writer.connect();
+    teardowns.push(() => writer.close());
+    const written = createChat(writer, { app: "travel", sessionId: "session:paged" });
+    const off = written.subscribe(() => undefined);
+    for (const text of ["one", "two", "three"]) await written.send(text).result;
+    off();
+    written.release();
+
+    const renders: UseChatResult[] = [];
+    render(
+      <AgentickProvider transport={droppableInProcessTransport({ gateway })}>
+        <Chat sessionId="session:paged" pageSize={2} renders={renders} />
+      </AgentickProvider>,
+    );
+    const texts = () => last(renders).messages.map((message) => message.text);
+    await waitFor(() => expect(last(renders).history.status).toBe("live"));
+    expect(texts()).toEqual(["three", "3"]);
+    expect(last(renders).history).toEqual({
+      status: "live",
+      done: false,
+      loadingOlder: false,
+      anchor: undefined,
+    });
+
+    const first = last(renders).messages[0]!.key;
+    await act(() => last(renders).loadOlder());
+    await waitFor(() => expect(texts()).toEqual(["two", "2", "three", "3"]));
+    expect(last(renders).history.anchor).toBe(first);
+
+    await act(() => last(renders).loadOlder());
+    await waitFor(() => expect(last(renders).history.done).toBe(true));
+    expect(texts()).toEqual(["one", "1", "two", "2", "three", "3"]);
+  });
+
   it("shows the optimistic message at once, streams the reply, and ends with one assistant message", async () => {
     const sendGate = deferred();
     const streamGate = deferred();

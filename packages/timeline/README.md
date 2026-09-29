@@ -728,7 +728,7 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 | `timelineView(...)`                            | The headless fold the handle is built on                       |
 | `TimelineHistoryInput` / `TimelineHistoryPage` | The read's request + page shapes (types)                       |
 
-`session.timeline`: `list()` · `get(id)` · `subscribe(fn)` · `seed`/`prepend`/`append`/`clear` (local window) · `history({ fromSeq?, toSeq?, limit? })` (one granted page, no splice) · `loadOlder(limit?)` (tail-anchored scroll-back) · `view({ filter })` · `close()`.
+`session.timeline`: `list()` · `get(id)` · `subscribe(fn)` · `seed`/`prepend`/`append`/`clear` (local window) · `history({ fromSeq?, toSeq?, limit? })` (one granted page, no splice) · `loadOlder(limit?)` (tail-anchored scroll-back; `limit` defaults to the `hydrate` page, 50) · `view({ filter })` · `close()`.
 
 ### `@agentick/timeline/testing`
 

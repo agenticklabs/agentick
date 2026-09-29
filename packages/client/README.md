@@ -223,6 +223,40 @@ chat.release();
 - **Pure selectors** for adopters whose own model is the truth: `toChatMessages`,
   `segments`, `executionGraph`, `openExecutionsOf`, `deriveLabel`.
 
+### Scroll-back
+
+History pages are measured in messages. The first load shows the last `pageSize`
+(default 20); each `loadOlder()` adds `pageSize` more above, or `loadOlder(n)` adds `n`.
+
+```ts
+const chat = createChat(client, { app: "travel", pageSize: 30 });
+
+// the top sentinel came into view
+const { history } = chat.snapshot();
+if (!history.done && !history.loadingOlder) await chat.loadOlder();
+
+// after the next render: put history.anchor back where it was
+const { anchor } = chat.snapshot().history;
+```
+
+| `history`      | Meaning                                                                               |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `status`       | `loading` until the first page is placed, then `live`; `failed` if it could not load. |
+| `loadingOlder` | A `loadOlder` page is in flight. A second call joins it.                              |
+| `done`         | Every message down to the log's start is shown.                                       |
+| `anchor`       | The key that was first when the latest page began. Keep it in place to hold scroll.   |
+
+- **A page never splits a run.** When a page starts partway through a run, that run
+  stays hidden and the store reads further back, so it appears once, whole, under its
+  `executionId#1` key. It never grows at the top.
+- **Reads are bounded.** Entries are read in chunks of four per missing message. A
+  page stops when it has its messages, the log's start is reached, or a read returns
+  nothing.
+- **A failed page** sets `error.kind === "history"` and leaves `done` unset. Call
+  `loadOlder()` again to retry; a failed first page reports `status: "failed"`.
+- The store reveals what the timeline already holds before reading. The handle
+  hydrates the last 50 entries, so small pages cost no read.
+
 ## Bundle or core
 
 | Package                                 | What                                                                    |
@@ -290,8 +324,8 @@ server, reachable through `session.timeline.loadOlder()`.
   `elicitations`, `clientToolCalls`) are live.
 - **`retry()` is not shipped.** It waits on a test that a message-less send re-runs
   the turn (DECISIONS use-chat Q5).
-- **Hydration size is the timeline handle's** (50 entries); the chat has no option
-  of its own for it.
+- **The first read is the timeline handle's** (50 entries). `pageSize` decides what is
+  shown and when to read further, not the size of that first read.
 - **No bundle-level integration coverage.** The tests here prove the slots
   register and self-assemble; each slot's behavior is proven in its own package,
   and no test drives several of them against one live gateway at once.
@@ -302,7 +336,11 @@ server, reachable through `session.timeline.loadOlder()`.
   droppable in-process transport: streaming then commit with no duplicate key,
   `submitted` until the first part, reconnect mid-stream, a refused send withdrawn,
   optimistic dedupe across a history page, stop scoped to its own run, browser
-  tools.
+  tools, and scroll-back over a real log whose hydrated page starts mid-run.
+- `src/chat/__tests__/history-paging.spec.ts` — `pageSize` on the first load and
+  `loadOlder`, message-counted pages across tool-heavy runs, the partial head run
+  withheld then landing whole, a failed page and its retry, `done` at the log's start,
+  `anchor`, and a concurrent `loadOlder` joining the page in flight.
 - `src/chat/__tests__/{run-fold,committed-fold,tool-call-part,execution-graph,open-executions,create-chat}.spec.ts`
   — the folds and the store's lifecycle, notification and status rules.
 

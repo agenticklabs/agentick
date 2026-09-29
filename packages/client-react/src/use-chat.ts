@@ -89,6 +89,7 @@ function openingState(sessionId: string): ChatState {
       status: "idle",
       done: false,
       loadingOlder: false,
+      anchor: undefined,
     },
   };
 }
