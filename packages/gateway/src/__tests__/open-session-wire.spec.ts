@@ -10,18 +10,25 @@
  * never mounts anything at all.
  */
 
+import { Effect, Option, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { CompilerHarness } from "@agentick/compiler-react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import {
+  ChannelReservedError,
   SessionNotFoundError,
   ErrorCode,
   SPEC_VERSION,
+  sessionPersistEventQuery,
+  sessionStatusEventQuery,
   WireRpcError,
   type CreateSessionInput,
+  type EventEnvelope,
   type ExecutionTarget,
+  type ProtocolEvent,
+  type SessionPersistFrame,
   type SessionEntry,
   type SessionHarnessProtocol,
   type WireExtensionContext,
@@ -31,7 +38,9 @@ import * as blocks from "@agentick/spec/blocks";
 import { allow } from "../authorizers.js";
 import { createDynamicCommandResolver } from "../dynamic-commands.js";
 import { GatewayHarness } from "../harness.js";
+import { appWireExtension } from "../wire/app-extension.js";
 import { sessionWireExtension } from "../wire/session-extension.js";
+import { subscriptionsWireExtension } from "../wire/subscriptions-extension.js";
 import { fakeWireCtx } from "./fake-wire-ctx.js";
 
 const NULL_ROOT = null as unknown;
@@ -118,7 +127,7 @@ async function gatewayRig(appIds: readonly string[] = ["solo"]) {
     return s;
   };
 
-  return { gateway, inbox, ops, app, evicted, ctx: fakeWireCtx(gateway) };
+  return { gateway, bus, inbox, ops, app, evicted, ctx: fakeWireCtx(gateway) };
 }
 
 describe("session/send — open with create", () => {
@@ -320,5 +329,245 @@ describe("session/set_client_tools — open WITHOUT create", () => {
     await expect(
       setClientTools({ sessionId: "never-existed", declarations: [] } as never, ctx),
     ).rejects.toThrow(SessionNotFoundError);
+  });
+});
+
+describe("app/create_session — open-or-create, durable on the first turn", () => {
+  const createSession = appWireExtension.methods["app/create_session"]!;
+  const setClientTools = sessionWireExtension.methods["session/set_client_tools"]!;
+  const navigate = { name: "navigate_to", description: "go", inputSchema: { type: "object" } };
+  const clientTools = (live: unknown) =>
+    (
+      live as { toolExecutor: { tools: { list(): readonly { name: string }[] } } }
+    ).toolExecutor.tools
+      .list()
+      .filter((t) => t.name === "navigate_to");
+
+  it("a fresh id is live with no durable record, and takes client tools before its first turn", async () => {
+    const { gateway, app, ctx } = await gatewayRig();
+
+    const opened = await createSession({ appId: "solo", sessionId: "fresh" } as never, ctx);
+    const declared = await setClientTools(
+      { sessionId: "fresh", declarations: [navigate] } as never,
+      ctx,
+    );
+
+    expect(opened).toEqual({ sessionId: "fresh", status: "idle" });
+    expect(declared).toEqual({ count: 1 });
+    expect(clientTools(app().getSession("fresh"))).toHaveLength(1);
+    expect(await app().getSessionRecord("fresh")).toBeUndefined();
+
+    await (
+      await app()
+        .getSession("fresh")!
+        .send({ messages: [{ role: "user", content: "hi" }] })
+    ).result;
+    expect(await app().getSessionRecord("fresh")).toBeDefined();
+    await gateway.close();
+  });
+
+  it("the first turn's persist frame carries the written record as its result", async () => {
+    const { gateway, bus, app, ctx } = await gatewayRig();
+    const frame = Effect.runPromise(
+      Stream.runHead(bus.subscribe(sessionPersistEventQuery()) as Stream.Stream<ProtocolEvent>),
+    );
+
+    await createSession({ appId: "solo", sessionId: "persisted" } as never, ctx);
+    await (
+      await app()
+        .getSession("persisted")!
+        .send({ messages: [{ role: "user", content: "hi" }] })
+    ).result;
+
+    const payload = Option.getOrThrow(await frame).payload as SessionPersistFrame;
+    expect(payload.result).toMatchObject({ id: "persisted", appId: app().id });
+    await gateway.close();
+  });
+
+  it("each handshake reopens the same session and re-declares its client tools without duplicating them", async () => {
+    const { gateway, app, ops, ctx } = await gatewayRig();
+
+    for (let handshake = 0; handshake < 2; handshake++) {
+      await createSession({ appId: "solo", sessionId: "reopened" } as never, ctx);
+      await setClientTools({ sessionId: "reopened", declarations: [navigate] } as never, ctx);
+    }
+
+    expect(ops).toEqual(["create:reopened", "create:reopened"]);
+    expect(clientTools(app().getSession("reopened"))).toHaveLength(1);
+    await gateway.close();
+  });
+});
+
+describe("session/dispatch — record", () => {
+  it("forwards record: true to the session's dispatch", async () => {
+    const { gateway, ctx } = await gatewayRig();
+    const calls: unknown[] = [];
+    const session = {
+      tools: {
+        dispatch: async (...args: unknown[]) => {
+          calls.push(args);
+          return [];
+        },
+      },
+    };
+
+    await dispatch(
+      { sessionId: "s", tool: "lookup", input: { job: 1 }, record: true } as never,
+      {
+        ...ctx,
+        session,
+      } as never,
+    );
+    await dispatch(
+      { sessionId: "s", tool: "lookup", input: { job: 1 } } as never,
+      {
+        ...ctx,
+        session,
+      } as never,
+    );
+
+    expect(calls).toEqual([
+      ["lookup", { job: 1 }, { record: true }],
+      ["lookup", { job: 1 }, undefined],
+    ]);
+    await gateway.close();
+  });
+});
+
+describe("session/publish", () => {
+  const publish = sessionWireExtension.methods["session/publish"]!;
+
+  it("a published payload reaches the session channel's subscribers with the client as its origin", async () => {
+    const { gateway, app, ctx } = await gatewayRig();
+    const session = await app().createSession({ sessionId: "bridge" });
+    const heard: unknown[] = [];
+    session.channel("mcp-app").subscribe((payload, meta) => heard.push({ payload, meta }));
+
+    await publish(
+      { sessionId: "bridge", channel: "mcp-app", payload: { size: 3 } } as never,
+      {
+        ...ctx,
+        clientId: "tab-7",
+      } as never,
+    );
+
+    expect(heard).toMatchObject([
+      {
+        payload: { size: 3 },
+        meta: { metadata: { origin: { kind: "client", clientId: "tab-7" } } },
+      },
+    ]);
+    await gateway.close();
+  });
+
+  it("a client publishing on a framework channel is refused and nothing reaches it", async () => {
+    const { gateway, app, ctx } = await gatewayRig();
+    const session = await app().createSession({ sessionId: "spoof" });
+    const heard: unknown[] = [];
+    session.channel("status").subscribe((payload) => heard.push(payload));
+
+    const err = await publish(
+      { sessionId: "spoof", channel: "status", payload: { status: "idle" } } as never,
+      ctx,
+    ).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ChannelReservedError);
+    expect((err as ChannelReservedError).channel).toBe("status");
+    expect(heard).toEqual([]);
+    await gateway.close();
+  });
+
+  it("a session that is not live is refused", async () => {
+    const { gateway, ctx } = await gatewayRig();
+
+    const err = await publish(
+      { sessionId: "ghost", channel: "mcp-app", payload: {} } as never,
+      ctx,
+    ).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(SessionNotFoundError);
+    await gateway.close();
+  });
+});
+
+describe("sub/subscribe — the status channel of a session that is not live", () => {
+  const subscribe = subscriptionsWireExtension.methods["sub/subscribe"]!;
+
+  function capture(ctx: WireExtensionContext) {
+    const frames: EventEnvelope[] = [];
+    const wire = {
+      ...ctx.wire,
+      registerSubscription: (id: string) => ({
+        id,
+        publish: (envelope: EventEnvelope) => frames.push(envelope),
+        close: () => {},
+      }),
+    };
+    return { frames, ctx: { ...ctx, wire } as unknown as WireExtensionContext };
+  }
+
+  it("opens with the durable record's status, enqueued before the subscribe answers", async () => {
+    const { gateway, evicted, ctx } = await gatewayRig();
+    await evicted("cold-status");
+    const { frames, ctx: capturing } = capture(ctx);
+
+    await subscribe(
+      {
+        subscriptionId: "sub-1",
+        scope: { kind: "session", id: "cold-status" },
+        query: sessionStatusEventQuery(),
+      } as never,
+      capturing,
+    );
+
+    expect(frames[0]).toMatchObject({
+      name: "session:channel:status",
+      scope: { sessionId: "cold-status" },
+      payload: { sessionId: "cold-status", status: "hibernated" },
+    });
+    await gateway.close();
+  });
+
+  it("an id with no record opens with nothing", async () => {
+    const { gateway, ctx } = await gatewayRig();
+    const { frames, ctx: capturing } = capture(ctx);
+
+    await subscribe(
+      {
+        subscriptionId: "sub-2",
+        scope: { kind: "session", id: "never-was" },
+        query: sessionStatusEventQuery(),
+      } as never,
+      capturing,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(frames).toEqual([]);
+    await gateway.close();
+  });
+});
+
+describe("session/abort — executionId", () => {
+  const abort = sessionWireExtension.methods["session/abort"]!;
+
+  it("threads executionId to the session's compare-and-abort", async () => {
+    const { gateway, ctx } = await gatewayRig();
+    const calls: unknown[] = [];
+    const session = { abort: async (...args: unknown[]) => void calls.push(args) };
+
+    await abort(
+      { sessionId: "s", reason: "stop", executionId: "exec:1" } as never,
+      {
+        ...ctx,
+        session,
+      } as never,
+    );
+    await abort({ sessionId: "s", reason: "stop" } as never, { ...ctx, session } as never);
+
+    expect(calls).toEqual([
+      ["stop", { executionId: "exec:1" }],
+      ["stop", undefined],
+    ]);
+    await gateway.close();
   });
 });

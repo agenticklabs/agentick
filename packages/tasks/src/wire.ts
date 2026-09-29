@@ -3,7 +3,7 @@
  * WRITE command over the Agentick client↔gateway wire.
  *
  * Write half of the tasks resource (CQRS command). The client's read half is
- * the wired `task-status` channel (`taskStatusView` / `session.tasks`); the
+ * the wired `task-status` channel (`session.tasks`); the
  * write is a `tasks/cancel` RPC whose effect returns as a `cancelled` delta on
  * that channel and re-folds the view. No response payload carries state — state
  * flows one way, through the channel. Mirror of `knobsWireExtension`.

@@ -149,6 +149,7 @@ function stubToolExecutor(): ToolExecutorProtocol {
     },
     dispatch: (input) => Effect.runPromise(dispatchFx(input)),
     abort: async () => undefined,
+    steer: async () => undefined,
     replaceCompilerTools: async () => undefined,
     removeBoundTools: async () => 0,
     compileForTick: async () => [],

@@ -50,6 +50,7 @@ function pushStream(): PushStream {
 
   const stream: PushStream = {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     get isClosed() {
       return closed;
     },

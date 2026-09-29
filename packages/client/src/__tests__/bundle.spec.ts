@@ -16,6 +16,7 @@ import { makeSessionHandle, registeredSessionHandleExtensions } from "../index.j
 function neverStream(): SubscriptionStream {
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     [Symbol.asyncIterator](): AsyncIterator<EventFrame> {
       return { next: () => new Promise<IteratorResult<EventFrame>>(() => {}) };
     },

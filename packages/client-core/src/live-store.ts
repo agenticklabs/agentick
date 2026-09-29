@@ -37,6 +37,8 @@ export interface LiveStore<T, F> extends ChannelView<T, F> {
    * `close()`.
    */
   set(next: T, frame?: F): void;
+  /** The feed opened: `loading` becomes `live` and the STATE feed fires once, even with no frame folded. */
+  markOpened(): void;
   /** `true` once {@link ChannelView.close} ran — a fold loop checks this to stop. */
   readonly closed: boolean;
 }
@@ -51,6 +53,16 @@ export function liveStore<T, F>(initial: T, onClose?: () => void): LiveStore<T, 
   let status: ChannelView<T, F>["status"] = "loading";
   const stateListeners = new Set<(state: T) => void>();
   const frameListeners = new Set<(frame: F) => void>();
+
+  const notifyState = (): void => {
+    for (const l of [...stateListeners]) {
+      try {
+        l(state);
+      } catch {
+        /* isolate */
+      }
+    }
+  };
 
   return {
     get: (): T => state,
@@ -87,13 +99,12 @@ export function liveStore<T, F>(initial: T, onClose?: () => void): LiveStore<T, 
           }
         }
       }
-      for (const l of [...stateListeners]) {
-        try {
-          l(state);
-        } catch {
-          /* isolate */
-        }
-      }
+      notifyState();
+    },
+    markOpened(): void {
+      if (closed || status !== "loading") return;
+      status = "live";
+      notifyState();
     },
     close(): void {
       if (closed) return;

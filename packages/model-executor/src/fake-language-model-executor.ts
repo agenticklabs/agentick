@@ -152,6 +152,8 @@ export interface MockScriptedRun {
    * abort during the hold still cancels.
    */
   readonly holdUntil?: Promise<void>;
+  /** Park the stream before delta `index` until `until` resolves: a turn paused mid-stream. */
+  readonly holdBeforeDelta?: { readonly index: number; readonly until: Promise<void> };
 }
 
 export interface FakeLanguageModelExecutorOptions {
@@ -571,7 +573,11 @@ export class FakeLanguageModelExecutor
         if (sink !== null) {
           const scriptedDeltas: ReadonlyArray<AdapterDelta> =
             next?.deltas ?? defaultDeltasFor(scriptedResult);
-          for (const delta of scriptedDeltas) {
+          for (const [index, delta] of scriptedDeltas.entries()) {
+            if (next?.holdBeforeDelta?.index === index) {
+              const { until } = next.holdBeforeDelta;
+              yield* Effect.promise(() => until);
+            }
             // Raw chunk hook path (fake's chunk currency = the AdapterDelta).
             yield* rawSink(delta);
             yield* sink(delta);

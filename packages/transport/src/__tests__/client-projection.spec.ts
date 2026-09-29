@@ -142,6 +142,33 @@ describe("projectClientNotification — notification paths", () => {
     ).toBe(true);
   });
 
+  it("notifications/subscription/event — bounds a recorded dispatch's result inside its user_action", () => {
+    const recorded = blocks.userAction("dispatch", {
+      target: "lookup",
+      details: { input: { job: 113 }, content: [blocks.text(big())] },
+    });
+    const params = {
+      subscriptionId: "s1",
+      cursor: { value: 1 },
+      envelope: {
+        name: TIMELINE_APPEND_EVENT_NAME,
+        phase: "requested",
+        payload: {
+          entries: [{ kind: "message", message: { id: "e1", role: "event", content: [recorded] } }],
+        },
+      },
+    };
+    const projected = projectClientNotification(
+      "notifications/subscription/event",
+      params,
+      bounder,
+    );
+    const path = ["envelope", "payload", "entries", 0, "message", "content", 0] as const;
+    expect(markerOf(at(projected, ...path, "details", "content", 0))?.truncated).toBe(true);
+    expect(at(projected, ...path, "details", "input")).toEqual({ job: 113 });
+    expect(recorded.details!.content).toEqual([blocks.text(big())]);
+  });
+
   it("subscription event that is NOT a timeline append passes through", () => {
     const params = {
       subscriptionId: "s1",

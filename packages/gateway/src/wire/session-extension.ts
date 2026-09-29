@@ -9,7 +9,9 @@
  * access needed.
  */
 
+import { isReservedChannel } from "@agentick/runtime";
 import {
+  ChannelReservedError,
   defineWireExtension,
   findSession,
   findSessionOwner,
@@ -297,10 +299,22 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
     },
     // Remounts like `session/send` does, and for the same reason: dispatching a
     // tool is work asked of the session, not an observation of it.
-    "session/dispatch": async ({ sessionId, tool, input }, ctx) => {
+    "session/dispatch": async ({ sessionId, tool, input, record }, ctx) => {
       const sess = ctx.session ?? (await openSession(ctx, sessionId)).session;
-      const content = await sess.tools.dispatch(tool, input as Record<string, unknown>);
+      const content = await sess.tools.dispatch(
+        tool,
+        input as Record<string, unknown>,
+        record === true ? { record } : undefined,
+      );
       return { content };
+    },
+    "session/publish": async ({ sessionId, channel, payload }, ctx) => {
+      if (isReservedChannel(channel)) throw new ChannelReservedError({ channel });
+      const sess = ctx.session ?? findSession(ctx, sessionId);
+      await sess
+        .channel(channel)
+        .publish(payload, { origin: { kind: "client", ...pick(ctx, ["clientId"]) } });
+      return null;
     },
     "session/list_tools": async ({ sessionId, exposure, cursor }, ctx) => {
       // Dedicated wire read behind the client `ToolsClientHandle` enumeration
@@ -323,7 +337,7 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
       // catalog lookup until the next turn stamps its provenance.
       return (ctx.session ?? findSession(ctx, sessionId)).modelInfo() ?? null;
     },
-    "session/abort": async ({ sessionId, reason, cascade }, ctx) => {
+    "session/abort": async ({ sessionId, reason, cascade, executionId }, ctx) => {
       // The STANDALONE cancellation verb — reaches a session by id, with no
       // in-flight RPC to correlate against. (`notifications/cancelled` is the
       // other cancellation path: it aborts the execution behind a specific
@@ -342,7 +356,8 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
       // (principal descends the spawn tree), so the same-principal check the
       // dispatch gate already made on `sessionId` covers every session reached.
       const sess = ctx.session ?? findSession(ctx, sessionId);
-      await sess.abort(reason, cascade === true ? { cascade: true } : undefined);
+      const options = omitUndefined({ cascade: cascade === true ? true : undefined, executionId });
+      await sess.abort(reason, Object.keys(options).length > 0 ? options : undefined);
       return null;
     },
     // Through the OWNING APP, not `sess.close()`: closing the harness directly

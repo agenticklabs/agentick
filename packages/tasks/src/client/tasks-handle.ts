@@ -1,105 +1,152 @@
 /**
  * `tasksHandle` — the client-side tasks resource handle, on the unified
- * `ClientHandle` contract.
+ * `ClientHandle` contract, over a session and everything it spawned.
  *
- * Nouns + verbs over one session's tasks:
  *   - CORE — `subscribe(cb)` (the zero-arg store contract) + `close()`.
- *   - {@link Enumerable} — `list()` returns the current {@link TaskInfo}s
- *     (reflecting the opening `task-status` snapshot, so a client that connects
- *     mid-run sees the existing tasks — the live-only fix), `get(taskId)` looks
- *     one up by id.
+ *   - {@link Enumerable} — `list()` / `get(taskId)` over {@link TaskView}s: each
+ *     task's latest {@link TaskInfo}, the session that owns it, and its folded
+ *     progress.
  *   - WRITE — `cancel(taskId, reason?)` over `tasks/cancel`.
  *
- * Read is a keyed latest-wins fold over the `task-status` channel: the opening
- * snapshot seeds the whole set; each live delta is one task's current
- * {@link TaskInfo}. `list()` materializes the current set on every folded frame,
- * so its reference is stable between changes (the `useSyncExternalStore`
- * contract). Per north-star Q3 (RESOLVED), tasks completes as core + Enumerable
- * + `cancel` — no Streamable profile (a handle is nouns+verbs, not a stream you
- * drink from).
+ * Both channels ride `{ kind: "session-tree" }`, because the agent that parks a
+ * task is often a sub-agent whose channels are scoped to itself. A tree
+ * subscription opens with one `task-status` snapshot per live member, so
+ * snapshots MERGE rather than replace; the channel never retracts a task, so a
+ * re-snapshot contradicts nobody. `task-progress` frames fold with
+ * {@link foldProgress} keyed by `taskId`, which drops a frame that goes
+ * backwards or rewrites an established total.
  *
- * `cancel` is fire-and-observe: it issues `tasks/cancel` and resolves once the
- * gateway accepts it; the cancellation lands on the view as a `cancelled`
- * `task-status` delta (CQRS — no local hand-patch, state flows through the
- * channel only). `subscribe(cb)` wraps the internal fold's state feed and
- * invokes `cb` with NO arguments (the frame-tap survives only inside the fold).
+ * `cancel` is fire-and-observe: the `cancelled` transition returns as a
+ * `task-status` delta (CQRS — no local hand-patch).
  *
  * @verifiedBy packages/tasks/src/client/__tests__/tasks-handle.spec.ts
+ * @verifiedBy packages/tasks/src/client/__tests__/tasks-tree.spec.ts
  * @verifiedBy packages/tasks/src/client/__tests__/tasks-handle.conformance.spec.ts
  */
 
-import { channelView, type ClientHandle, type Enumerable } from "@agentick/client-core";
-import type { ClientTransport, SubscriptionScope, TaskInfo, Unsubscribe } from "@agentick/spec";
+import {
+  foldProgress,
+  liveStore,
+  type ClientHandle,
+  type Enumerable,
+  type ProgressState,
+  type ProgressStates,
+} from "@agentick/client-core";
+import type {
+  ClientTransport,
+  EventFrame,
+  ProgressUpdate,
+  SubscriptionScope,
+  TaskInfo,
+  Unsubscribe,
+} from "@agentick/spec";
+import { channelEventName, channelEventQuery } from "@agentick/spec";
 
-import { TASK_STATUS_CHANNEL, type TaskStatusFrame } from "../channel.js";
+import { TASK_PROGRESS_CHANNEL, TASK_STATUS_CHANNEL, type TaskStatusFrame } from "../channel.js";
 
 /** Command client: the read (`subscribe`) surface PLUS `request` for the write. */
 export interface TasksCommandClient {
   readonly transport: Pick<ClientTransport, "subscribe" | "request">;
 }
 
-/**
- * The tasks resource handle: the {@link Enumerable} task view (`list` / `get`) +
- * the store-contract `subscribe` + the `cancel` write command. A plain
- * structural shape (floors, not ceilings) — it MAY carry more.
- */
-export interface TasksHandle extends ClientHandle, Enumerable<TaskInfo> {
-  /** The current tasks as a bounded snapshot — includes pre-connection tasks. */
-  list(): readonly TaskInfo[];
-  /** Look one task up by `taskId`; `undefined` when absent. */
-  get(taskId: string): TaskInfo | undefined;
+/** One task as the client sees it: its latest state, its owner, its progress. */
+export interface TaskView extends TaskInfo {
+  /** The session that owns the task — the root or one of its descendants. */
+  readonly sessionId: string;
+  readonly progress: ProgressState | undefined;
+}
+
+/** A `task-progress` frame: the work function's `onProgress` payload plus its task. */
+export interface TaskProgressFrame extends ProgressUpdate {
+  readonly taskId: string;
+}
+
+export interface TasksHandle extends ClientHandle, Enumerable<TaskView> {
+  /** Every task in the session tree, including those running before you connected. */
+  list(): readonly TaskView[];
+  get(taskId: string): TaskView | undefined;
   /**
-   * Cancel a running task. Issues `tasks/cancel` and resolves once the gateway
-   * accepts it; the `cancelled` transition returns on the view as a
-   * `task-status` delta (CQRS — no local hand-patch).
+   * Cancel a running task. Resolves once the gateway accepts it; the
+   * `cancelled` transition returns on the view as a `task-status` delta.
    */
   cancel(taskId: string, reason?: string): Promise<void>;
-  /** Tear down the underlying `task-status` subscription. */
+  /** Tear down both channel subscriptions. */
   close(): void;
 }
 
-/** Materialized fold state: the current tasks keyed by id, plus the derived
- * `list()`/`get()` snapshot (ref-stable per frame). */
 interface TasksFold {
-  readonly byId: ReadonlyMap<string, TaskInfo>;
-  readonly list: readonly TaskInfo[];
+  readonly owned: ReadonlyMap<string, { readonly info: TaskInfo; readonly sessionId: string }>;
+  readonly progress: ProgressStates;
+  readonly list: readonly TaskView[];
+  readonly byId: ReadonlyMap<string, TaskView>;
 }
 
-function materialize(byId: ReadonlyMap<string, TaskInfo>): TasksFold {
-  return { byId, list: [...byId.values()] };
+function materialize(owned: TasksFold["owned"], progress: ProgressStates): TasksFold {
+  const list = [...owned.values()].map(
+    ({ info, sessionId }): TaskView => ({
+      ...info,
+      sessionId,
+      progress: progress.get(info.taskId),
+    }),
+  );
+  return { owned, progress, list, byId: new Map(list.map((task) => [task.taskId, task])) };
 }
 
-const EMPTY: TasksFold = materialize(new Map());
+const STATUS_EVENT = channelEventName(TASK_STATUS_CHANNEL);
+const PROGRESS_EVENT = channelEventName(TASK_PROGRESS_CHANNEL);
 
-/**
- * A live read+write handle over `session`'s tasks. The read half opens with the
- * current task snapshot and folds `task-status` deltas; the write half issues
- * `tasks/cancel`.
- */
 export function tasksHandle(client: TasksCommandClient, sessionId: string): TasksHandle {
-  const scope: SubscriptionScope = { kind: "session", id: sessionId };
-  const view = channelView<TasksFold, TaskStatusFrame>(client, scope, TASK_STATUS_CHANNEL, {
-    initial: EMPTY,
-    reduce: (state, frame) => {
-      // Opening frame: the full current task set — seed the whole store. Only
-      // the snapshot arm carries `kind`; a live delta is a bare TaskInfo.
-      if ("kind" in frame) {
-        return materialize(new Map(frame.tasks.map((t) => [t.taskId, t])));
-      }
-      // Live delta: one task's current TaskInfo; fold by taskId (latest wins).
-      const byId = new Map(state.byId);
-      byId.set(frame.taskId, frame);
-      return materialize(byId);
-    },
+  const scope: SubscriptionScope = { kind: "session-tree", id: sessionId };
+  const subscriptions = [
+    client.transport.subscribe(scope, channelEventQuery(TASK_STATUS_CHANNEL)),
+    client.transport.subscribe(scope, channelEventQuery(TASK_PROGRESS_CHANNEL)),
+  ];
+  const store = liveStore<TasksFold, EventFrame>(materialize(new Map(), new Map()), () => {
+    for (const subscription of new Set(subscriptions)) void subscription.close();
   });
 
+  const foldStatus = (fold: TasksFold, frame: TaskStatusFrame, owner: string): TasksFold => {
+    const owned = new Map(fold.owned);
+    const tasks = "kind" in frame ? frame.tasks : [frame];
+    for (const info of tasks) {
+      owned.set(info.taskId, { info, sessionId: owned.get(info.taskId)?.sessionId ?? owner });
+    }
+    return materialize(owned, fold.progress);
+  };
+
+  const foldProgressFrame = (fold: TasksFold, frame: TaskProgressFrame): TasksFold => {
+    const { taskId, ...update } = frame;
+    const progress = foldProgress(fold.progress, { token: taskId, ...update });
+    return progress === fold.progress ? fold : materialize(fold.owned, progress);
+  };
+
+  const fold = (frame: EventFrame) => {
+    const { name, payload, scope: emitter } = frame.envelope;
+    if (payload === undefined || payload === null) return;
+    const current = store.get();
+    const next =
+      name === STATUS_EVENT
+        ? foldStatus(current, payload as TaskStatusFrame, emitter.sessionId ?? sessionId)
+        : name === PROGRESS_EVENT
+          ? foldProgressFrame(current, payload as TaskProgressFrame)
+          : current;
+    if (next !== current) store.set(next, frame);
+  };
+
+  for (const subscription of new Set(subscriptions)) {
+    void (async () => {
+      for await (const frame of subscription) {
+        if (store.closed) return;
+        fold(frame);
+      }
+    })().catch(() => store.close());
+  }
+
   return {
-    list: () => view.get().list,
-    get: (taskId) => view.get().byId.get(taskId),
-    // The store contract: fire on change, hand the callback NO arguments — the
-    // caller re-reads via list()/get(). The fold's state value is dropped here.
-    subscribe: (cb: () => void): Unsubscribe => view.subscribe(() => cb()),
-    close: () => view.close(),
+    list: () => store.get().list,
+    get: (taskId) => store.get().byId.get(taskId),
+    subscribe: (cb: () => void): Unsubscribe => store.subscribe(() => cb()),
+    close: () => store.close(),
     cancel: async (taskId, reason) => {
       await client.transport.request("tasks/cancel", {
         sessionId,

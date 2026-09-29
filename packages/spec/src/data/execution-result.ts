@@ -170,6 +170,10 @@ export type StopCause =
       readonly kind: "halted";
       /** Who asked, verbatim — e.g. `"gate:done"`. */
       readonly reason?: string;
+    }
+  | {
+      /** The process running the execution died; the boundary was written on reopen. */
+      readonly kind: "interrupted";
     };
 
 // ============================================================================

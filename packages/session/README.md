@@ -66,7 +66,10 @@ Each surface below is contributed by its own package and points at the same inst
 session.timeline.read().entries; // what the model will see next tick
 await session.knobs.set({ id: "verbosity", value: "terse" });
 await session.tools.dispatch("rename_file", { from: "a", to: "b" }); // no model involved
+await session.tools.dispatch("lookup_job", { id: 113 }, { record: true }); // …and the model reads it next turn
 ```
+
+`record: true` appends the call as an `event`-role entry holding one `user_action` block (`action: "dispatch"`, `target`, `details: { input, content }`): the result survives a reload, and the next turn sees what the user did.
 
 Optional installs contribute slots the same way — `session.prompts` ([prompts](../prompts)), `session.skills` ([skills](../skills)), `session.live` ([live](../live)) — so they are typed as optional and present only when their package is mounted.
 
@@ -132,12 +135,16 @@ same === handle; // true — the running execution absorbed the correction
 
 The steer lands at the next tick boundary — after that tick's tool results apply, before the next render — so `tool_use`/`tool_result` adjacency is never broken. On an idle session a steer is just a normal send.
 
+A steer into a tick parked on a tool confirmation would wait behind a question nobody is going to answer, so the session tells the tool executor (`toolExecutor.steer`) and the default `tool:confirm` answer denies the pending ask; the steer lands on the next tick beside the denial. A hook on `tool:confirm` can keep the ask parked ([tool-executor](../tool-executor)).
+
 `onBusy` names the other choice:
 
 ```ts
 // Wait for the session to fully quiesce, then run a FRESH execution.
 await session.send({ messages, onBusy: "queue" });
 ```
+
+A compaction fold that runs outside a turn (`session.timeline.compact()`, the `timeline:compact` verb) holds the session: a send under either mode waits for the summary to land, so its request carries the compacted projection. The status stays `idle` throughout. A threshold fold runs inside a turn, where a steer already drains after it.
 
 Unset, `onBusy` resolves per send shape: a send carrying structured output (`output` or `responseFormat`) defaults to `"queue"`, because a steer joins a turn whose ending is already committed and so has no final turn of its own to shape; every other send defaults to `"steer"`. An **explicit** `onBusy: "steer"` carrying structured output that actually joins is rejected with `SteerCannotCarryStructuredOutput` rather than silently dropping the directive.
 

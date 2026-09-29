@@ -137,6 +137,7 @@ export interface TimelineEndTurnInput {
    * everything downstream unable to explain itself.
    */
   readonly stopCause?: import("../data/execution-result.js").StopCause;
+  readonly stopReason?: import("../data/execution-result.js").LoopStopReason;
 }
 
 // ─── compact() ───

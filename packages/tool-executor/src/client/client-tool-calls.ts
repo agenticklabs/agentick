@@ -47,6 +47,7 @@ import {
 import { NOOP_METRICS, OFF_TRACE, createLog } from "@agentick/spec";
 import { reasonOf } from "@agentick/utils";
 import type {
+  ClientDeclarations,
   ClientRuntimeContext,
   ClientToolDeclaration,
   ClientTransport,
@@ -74,6 +75,8 @@ import {
  */
 export interface ClientToolCallsClient {
   readonly transport: Pick<ClientTransport, "subscribe" | "request">;
+  /** Present on a full client: the tool set is re-declared after every handshake. */
+  readonly declarations?: ClientDeclarations;
 }
 
 interface EnvelopeWithMetadata extends EventEnvelope {
@@ -346,20 +349,68 @@ export function clientToolCallsHandle(
     },
     confirm: (policy) => confirmClientTools(client, sessionId, policy),
     use: async (tools, opts) => {
-      await client.transport.request("session/set_client_tools", {
-        sessionId,
-        declarations: tools.map(toDeclaration),
-      });
-      return routeClientTools(
+      const runtime = runtimeOf(client);
+      const publish = async (): Promise<void> => {
+        await client.transport.request("session/set_client_tools", {
+          sessionId,
+          declarations: tools.map(toDeclaration),
+        });
+      };
+      const undeclare = await declareUntilReleased(client, sessionId, publish, runtime);
+      const stopRouting = routeClientTools(
         { onCall: (l) => (callListeners.add(l), () => void callListeners.delete(l)) },
         tools,
         selfId,
-        runtimeOf(client),
+        runtime,
         lifetime.signal,
         opts,
       );
+      return () => {
+        stopRouting();
+        undeclare();
+      };
     },
   };
+}
+
+/**
+ * Publish once and resolve with the first outcome; on a full client, keep
+ * re-publishing after every handshake until the returned release runs.
+ */
+async function declareUntilReleased(
+  client: ClientToolCallsClient,
+  sessionId: string,
+  publish: () => Promise<void>,
+  runtime: ClientRuntimeContext,
+): Promise<Unsubscribe> {
+  if (client.declarations === undefined) {
+    await publish();
+    return () => {};
+  }
+  let first: { resolve(): void; reject(error: unknown): void } | undefined;
+  const published = new Promise<void>((resolve, reject) => (first = { resolve, reject }));
+  const release = client.declarations.declare(
+    `client-tools:${sessionId}`,
+    async () => {
+      const waiting = first;
+      first = undefined;
+      if (waiting === undefined) return publish();
+      await publish().then(waiting.resolve, waiting.reject);
+    },
+    (error) =>
+      runtime.log.error({
+        msg: "client tools could not be re-declared after a handshake",
+        sessionId,
+        reason: reasonOf(error),
+      }),
+  );
+  try {
+    await published;
+  } catch (error) {
+    release();
+    throw error;
+  }
+  return release;
 }
 
 /** The client's runtime, or the off-path stand-in when built over a bare transport. */

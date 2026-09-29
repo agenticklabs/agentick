@@ -12,6 +12,7 @@
 import type { EventQuery } from "./events.js";
 import { channelEventQuery } from "./channels.js";
 import type { SessionStatus } from "../protocol/hook-bridges.js";
+import type { SessionRecord } from "../protocol/session-store.js";
 
 /** Channel name — `session:channel:status` once qualified. */
 export const SESSION_STATUS_CHANNEL = "status";
@@ -50,8 +51,8 @@ export interface SessionStatusFrame {
  * front), `{ kind: "app", id }` / `{ kind: "gateway" }` for a thread list that
  * holds no session handles at all.
  */
-export function sessionStatusEventQuery(): EventQuery {
-  return channelEventQuery(SESSION_STATUS_CHANNEL);
+export function sessionStatusEventQuery(): EventQuery<SessionStatusFrame> {
+  return channelEventQuery<SessionStatusFrame>(SESSION_STATUS_CHANNEL);
 }
 
 /**
@@ -63,6 +64,11 @@ export function sessionStatusEventQuery(): EventQuery {
  * records that are `internal` or anchored when the list is a conversation
  * projection.
  */
-export function sessionPersistEventQuery(): EventQuery {
+/** The payload of an event {@link sessionPersistEventQuery} selects: the op's terminal result, the written record. */
+export interface SessionPersistFrame {
+  readonly result: SessionRecord;
+}
+
+export function sessionPersistEventQuery(): EventQuery<SessionPersistFrame> {
   return { name: { exact: "session:command:persist" }, phase: "terminal" };
 }

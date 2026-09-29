@@ -87,7 +87,7 @@ export interface InProcessTransportOptions {
  * How an outbound frame reaches the server side. Two shapes: a real connection
  * context over a gateway, or the adopter's raw handler.
  */
-interface ServerRoute {
+export interface ServerRoute {
   /** Deliver one inbound frame; resolves with a response for requests. */
   deliver(frame: JsonRpcFrame): Promise<JsonRpcResponse | null>;
   /** Release whatever the server side holds for this connection. */
@@ -158,7 +158,7 @@ export function inProcessTransport(options: InProcessTransportOptions): ClientTr
   return new InProcessTransport(options);
 }
 
-class InProcessTransport extends BaseClientTransport implements MediaTransport {
+export class InProcessTransport extends BaseClientTransport implements MediaTransport {
   readonly id: string;
   readonly capabilities: TransportCapabilities;
 
@@ -168,7 +168,7 @@ class InProcessTransport extends BaseClientTransport implements MediaTransport {
   private readonly wireParity: boolean;
   private readonly media?: MediaTransport;
   /** The server side of the pair. Built at connect, released at close. */
-  private route: ServerRoute | null = null;
+  protected route: ServerRoute | null = null;
 
   constructor(options: InProcessTransportOptions) {
     super();
@@ -218,11 +218,12 @@ class InProcessTransport extends BaseClientTransport implements MediaTransport {
   protected async openConnection(): Promise<void> {
     this.setState("connecting");
     const toClient = (frame: JsonRpcFrame): void => {
-      this.routeFrame(this.maybeRoundtrip(frame));
+      if (this.route === route) this.routeFrame(this.maybeRoundtrip(frame));
     };
-    this.route = this.gateway
+    const route: ServerRoute = this.gateway
       ? new InProcessConnection(this.gateway, toClient)
       : new HandlerRoute(this.handler!, toClient, this.onNotification);
+    this.route = route;
     this.setState("open");
   }
 

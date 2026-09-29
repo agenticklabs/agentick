@@ -40,6 +40,7 @@ function pushStream(): PushStream {
   let n = 0;
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     emit(payload: unknown, correlationId: string): void {
       const f: EventFrame = {
         cursor: { value: ++n } as unknown as Cursor,

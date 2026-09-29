@@ -249,7 +249,9 @@ export type ProtocolEvent = EventEnvelope;
 /**
  * Subscriber filter.
  */
-export interface EventQuery {
+export interface EventQuery<T = unknown> {
+  /** Type-only: the payload the query selects. Never set. */
+  readonly __payload?: T;
   readonly surface?: EventSurface | readonly EventSurface[];
   readonly name?: NameQuery;
   readonly phase?: EventPhase | readonly EventPhase[];

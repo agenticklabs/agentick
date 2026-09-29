@@ -2133,9 +2133,15 @@ export class AppHarness<P = unknown, R = unknown>
   private async reconcileInterruption(sessionId: string): Promise<void> {
     const entry = this.registry.get(sessionId);
     const adopted = entry?.session.takeAdoptedRecord();
+    if (entry === undefined || adopted === undefined) return;
     // `running` ONLY, deliberately: `paused`, `input_required` and `hibernated`
     // are legitimate persisted waits, not crashes — do not "complete the matrix".
-    if (entry === undefined || adopted?.status !== "running") return;
+    if (adopted.status !== "running") {
+      if (adopted.interruptedExecutionId !== undefined) {
+        await closeInterruptedExecution(entry.session, adopted.interruptedExecutionId);
+      }
+      return;
+    }
     const crashedExecutionId = adopted.currentExecutionId;
     if (crashedExecutionId === undefined) return;
 
@@ -2159,7 +2165,10 @@ export class AppHarness<P = unknown, R = unknown>
     await entry.session.flushRecordWrites();
     const marked = markInterruptedRecord(adopted, crashedExecutionId);
     await this.sessionStore.put(marked, this.storeCtx());
-    if (this.onInterruptedExecution === undefined) return;
+    if (this.onInterruptedExecution === undefined) {
+      await closeInterruptedExecution(entry.session, crashedExecutionId);
+      return;
+    }
 
     // A THROWING policy rejects the open — deliberate and loud (§3.2), the same
     // posture as a rejected persist aborting an evict: swallowing an adopter bug
@@ -2172,7 +2181,10 @@ export class AppHarness<P = unknown, R = unknown>
       executionId: crashedExecutionId,
       attempt: marked.resumeAttempts ?? 1,
     });
-    if (decision !== "resume") return;
+    if (decision !== "resume") {
+      await closeInterruptedExecution(entry.session, crashedExecutionId);
+      return;
+    }
 
     // Acceptance only (execution-resume.md §3.4): `resumeExecution` resolves at
     // handle creation — the stripped send is running, announced through the
@@ -4227,6 +4239,19 @@ function resolveCompiler(
       "or a `CompilerFactory` (produced by `defineCompiler(...)` " +
       "or `reactCompiler(...)` etc.).",
   );
+}
+
+/** Write the boundary a killed process never wrote, so the execution reads closed. */
+async function closeInterruptedExecution<P>(
+  session: SessionHarnessProtocol<P>,
+  executionId: string,
+): Promise<void> {
+  if (session.timeline.executionCursor(executionId)?.boundary !== undefined) return;
+  await session.timeline.endTurn({
+    executionId,
+    outcome: "aborted",
+    stopCause: { kind: "interrupted" },
+  });
 }
 
 /**

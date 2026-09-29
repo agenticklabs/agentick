@@ -34,6 +34,7 @@ function pushStream(): SubscriptionStream & { emit(frame: KnobsStateFrame): void
   let n = 0;
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     emit(frame: KnobsStateFrame): void {
       const f: EventFrame = {
         cursor: { value: ++n } as Cursor,

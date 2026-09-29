@@ -477,6 +477,9 @@ importers:
       '@agentick/skills':
         specifier: workspace:*
         version: link:../skills
+      '@agentick/spec':
+        specifier: workspace:*
+        version: link:../spec
       '@agentick/state':
         specifier: workspace:*
         version: link:../state
@@ -489,10 +492,22 @@ importers:
       '@agentick/tool-executor':
         specifier: workspace:*
         version: link:../tool-executor
-    devDependencies:
-      '@agentick/spec':
+      '@agentick/utils':
         specifier: workspace:*
-        version: link:../spec
+        version: link:../utils
+    devDependencies:
+      '@agentick/compiler':
+        specifier: workspace:*
+        version: link:../compiler
+      '@agentick/gateway':
+        specifier: workspace:*
+        version: link:../gateway
+      '@agentick/model-executor':
+        specifier: workspace:*
+        version: link:../model-executor
+      '@agentick/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@agentick/transport-in-process':
         specifier: workspace:*
         version: link:../transport-in-process

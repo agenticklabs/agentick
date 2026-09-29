@@ -39,7 +39,7 @@ export function channelEventName(channel: string): string {
  *
  * @verifiedBy packages/spec/src/__tests__/channels.spec.ts
  */
-export function channelEventQuery(channel: string): EventQuery {
+export function channelEventQuery<T = unknown>(channel: string): EventQuery<T> {
   return { surface: CHANNEL_SURFACE, name: { exact: channelEventName(channel) } };
 }
 

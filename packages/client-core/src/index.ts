@@ -19,7 +19,12 @@ export { commandForMethod } from "./hook-keys.js";
 export { effectMiddleware, type EffectRequestMiddleware } from "./effect-middleware.js";
 export { clientRuntimeContext } from "./runtime-context.js";
 export { clientObservability, type ClientObservability } from "./observability.js";
-export { makeAppHandle, makeGatewayHandle, makeSessionHandle } from "./handles.js";
+export {
+  makeAppHandle,
+  makeGatewayHandle,
+  makeSessionHandle,
+  SessionAppMismatch,
+} from "./handles.js";
 export {
   onLog,
   onProgress,
@@ -67,6 +72,7 @@ export {
   type ClientHandle,
   type Enumerable,
   type Respondable,
+  type Snapshottable,
 } from "./handle-contract.js";
 export { polledView, type PolledView, type PolledViewConfig } from "./polled-view.js";
 export {
@@ -80,6 +86,7 @@ export {
 // from `listSessions()` labels its rows with this; re-exported here so a client
 // reaches it without a second import.
 export {
+  extractText,
   relation,
   type SessionFrom,
   type SessionFromInput,
@@ -91,6 +98,7 @@ export {
 export type {
   Client,
   ClientAuthSurface,
+  ClientDeclarations,
   ClientEvent,
   ClientEventFilter,
   ClientEventSurface,
@@ -104,15 +112,22 @@ export type {
   ClientRegistrars,
   ClientState,
   ClientTransport,
+  ContentBlock,
   EventFrame,
   LifecycleEventSpec,
   LifecycleHandlerFor,
+  MessageTimelineEntry,
+  OnBusy,
   ProgressStream,
   RequestInput,
   RequestMiddleware,
+  SendResult,
+  SessionHandle,
+  StreamEvent,
   SubscribeInput,
   SubscribeMiddleware,
   SubscriptionStream,
+  TimelineEntry,
   TransportCapabilities,
   TransportError,
 } from "@agentick/spec";

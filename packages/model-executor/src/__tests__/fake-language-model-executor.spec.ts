@@ -170,6 +170,41 @@ describe("FakeLanguageModelExecutor — run + streaming", () => {
   });
 });
 
+describe("FakeLanguageModelExecutor — holdBeforeDelta", () => {
+  it("parks a stream before the named delta until the hold releases", async () => {
+    let release!: () => void;
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { exec } = await makeExecutor({
+      scripted: {
+        result: { specVersion: "2026-05-08", output: [blocks.text("abc")], stopReason: "end" },
+        deltas: ["a", "b", "c"].map((delta) => ({
+          type: "content-delta" as const,
+          blockIndex: 0,
+          delta,
+        })),
+        holdBeforeDelta: { index: 2, until },
+      },
+    });
+    const seen: string[] = [];
+    const drained = (async () => {
+      const stream = exec.executeStream({
+        targetInput: { messages: [] },
+        target: mkTarget(),
+      });
+      for await (const d of stream) if (d.type === "content-delta") seen.push(d.delta);
+    })();
+
+    await new Promise((r) => setTimeout(r, 30));
+    expect(seen).toEqual(["a", "b"]);
+
+    release();
+    await drained;
+    expect(seen).toEqual(["a", "b", "c"]);
+  });
+});
+
 describe("FakeLanguageModelExecutor — abort", () => {
   it("subsequent run with the same executionId terminates as 'canceled'", async () => {
     const { exec } = await makeExecutor({

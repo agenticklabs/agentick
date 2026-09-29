@@ -233,6 +233,7 @@ export {
   SandboxResourceLimitError,
   SandboxUnsupportedError,
   SteerCannotCarryStructuredOutput,
+  ChannelReservedError,
   ResponseValidationError,
   DetachedTaskCannotElicitError,
   TaskHandlerRefRequiredError,

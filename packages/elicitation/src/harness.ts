@@ -37,6 +37,7 @@ import {
   generateId,
   type BaseHarnessOptions,
   type Middleware,
+  reserveChannel,
 } from "@agentick/runtime";
 import { reasonOf, omitUndefined } from "@agentick/utils";
 import type { RequestError } from "@agentick/runtime";
@@ -66,6 +67,8 @@ import {
   type ElicitationSnapshotFrame,
 } from "./channel.js";
 import type { ElicitRequestInboxPayload } from "./inbox-protocol.js";
+
+reserveChannel(ELICITATION_CHANNEL);
 
 // ============================================================================
 // Command lifecycle hooks (ADR 80/83) — typed CommandRegistry augmentation.

@@ -114,7 +114,8 @@ export interface GatewayHandle extends HandleSubscriptions {
     filter?: SessionFilter,
     page?: SessionPageRequest,
   ): Promise<GatewayListSessionsResult>;
-  events(query?: EventQuery, fromCursor?: Cursor): SubscriptionStream;
+  /** The payload type rides the query: `sessionStatusEventQuery()` yields `SessionStatusFrame` frames. */
+  events<T = unknown>(query?: EventQuery<T>, fromCursor?: Cursor): SubscriptionStream<T>;
   app(id: string): AppHandle;
 }
 
@@ -286,7 +287,18 @@ export interface SessionHandleBase extends ResourceHandle, HandleSubscriptions {
    */
   readonly status: ChannelView<SessionStatus | undefined, SessionStatusFrame>;
   send<P = unknown>(input: ClientSendInput<P>): ClientSessionExecutionHandle;
-  dispatch(tool: string, input: unknown): Promise<readonly ContentBlock[]>;
+  /**
+   * Emit `payload` on this session's `session:channel:<channel>`, stamped with
+   * the publishing client as its origin. Admission is the gateway authorizer's
+   * (scope `session:publish`).
+   */
+  publish(channel: string, payload: unknown): Promise<void>;
+  /** `record: true` appends the call and its result to the timeline as a `user_action` event. */
+  dispatch(
+    tool: string,
+    input: unknown,
+    opts?: { readonly record?: boolean },
+  ): Promise<readonly ContentBlock[]>;
   /**
    * Cancel the session's current execution. `{ cascade: true }` widens the
    * scope to its live spawn subtree — the same `SessionAbortOptions` the

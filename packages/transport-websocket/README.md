@@ -247,14 +247,14 @@ server.listen(8080);
 | `ReconnectPolicy` (type)           | Re-exported from the base plumbing |
 | `KeepalivePolicy` (type)           | Re-exported from the base plumbing |
 
-| Option              | Meaning                                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `url`               | `ws://` or `wss://` endpoint. Required                                                                                                                                |
-| `WebSocket`         | Constructor override. Defaults to `globalThis.WebSocket`                                                                                                              |
-| `extraSubprotocols` | Additional offers appended after `agentick-rpc-v1`                                                                                                                    |
-| `reconnect`         | `{ enabled, initialDelayMs, maxDelayMs, maxAttempts, dialTimeoutMs, resubscribeGraceMs }`. Full-jitter backoff, 100ms → 30s; 10s dial deadline; 30s resubscribe grace |
-| `keepalive`         | `{ enabled, intervalMs, timeoutMs }`. `ping` liveness probe, 30s interval / 10s deadline                                                                              |
-| `id`                | Stable transport id for logs. Defaults to `ws-<n>`                                                                                                                    |
+| Option              | Meaning                                                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url`               | `ws://` or `wss://` endpoint, or a function returning one (sync or async), called on **every dial** so a token in the URL stays fresh across reconnects. A function that throws fails that dial and the backoff retries it. Required |
+| `WebSocket`         | Constructor override. Defaults to `globalThis.WebSocket`                                                                                                                                                                             |
+| `extraSubprotocols` | Additional offers appended after `agentick-rpc-v1`                                                                                                                                                                                   |
+| `reconnect`         | `{ enabled, initialDelayMs, maxDelayMs, maxAttempts, dialTimeoutMs, resubscribeGraceMs }`. Full-jitter backoff, 100ms → 30s; 10s dial deadline; 30s resubscribe grace                                                                |
+| `keepalive`         | `{ enabled, intervalMs, timeoutMs }`. `ping` liveness probe, 30s interval / 10s deadline                                                                                                                                             |
+| `id`                | Stable transport id for logs. Defaults to `ws-<n>`                                                                                                                                                                                   |
 
 ### `@agentick/transport-websocket/server`
 

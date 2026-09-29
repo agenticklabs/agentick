@@ -283,6 +283,13 @@ export interface DispatchOptions {
    * blocks-only shape silently drops.
    */
   readonly envelope?: boolean;
+  /**
+   * Append the call to the session timeline as an `event`-role entry holding a
+   * `user_action` block (`action: "dispatch"`, `target`: the tool, `details`:
+   * `{ input, content }`), so the result survives a reload and the model reads
+   * what the user did. Honored by `session.tools`; off by default.
+   */
+  readonly record?: boolean;
 }
 
 /**
@@ -404,6 +411,11 @@ export interface ToolsHandle {
 export interface AbortInput {
   readonly toolCallId: string;
   readonly reason?: string;
+}
+
+/** A steer joined this execution: the default `tool:confirm` answer declines its parked asks. */
+export interface ToolSteerInput {
+  readonly executionId: string;
 }
 
 // ============================================================================
@@ -917,6 +929,13 @@ export interface ToolExecutorProtocol extends PromiseView<Omit<ToolExecutorFx, k
    * already produced side effects.
    */
   abort(input: AbortInput): Promise<void>;
+
+  /**
+   * A new message joined `executionId`. Confirmations parked in it whose
+   * `tool:confirm` input still has `declineOnSteer` resolve as denied, so the
+   * steer reaches the next tick instead of waiting behind an unanswered ask.
+   */
+  steer(input: ToolSteerInput): Promise<void>;
 
   /**
    * List currently-registered tool declarations, optionally filtered.

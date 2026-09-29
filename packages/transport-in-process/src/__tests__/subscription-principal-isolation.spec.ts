@@ -102,6 +102,7 @@ async function watchStatus(
   return {
     ...w,
     ids: () => w.seen.map((e) => (e.payload as SessionStatusFrame).sessionId),
+    statuses: () => w.seen.map((e) => (e.payload as SessionStatusFrame).status),
   };
 }
 
@@ -556,23 +557,42 @@ describe("a session subscription filters your own subtree instead of naming a se
     await gateway.close();
   });
 
-  it("is quiet on an EVICTED session and flows again when a send remounts it", async () => {
+  it("opens an EVICTED session with its record's status and flows again when a send remounts it", async () => {
     const { gateway, app } = await makeGateway(true, true, { maxActive: 1 });
     await send(gateway, ALICE, "paged");
     await app.createSession({ sessionId: "filler", principal: "alice" });
     expect(app.getSession("paged")).toBeUndefined();
 
     const alice = await watchStatus(gateway, ALICE, { kind: "session", id: "paged" });
-    // Observation does not remount, so there is nothing to hear yet.
     expect(app.getSession("paged")).toBeUndefined();
-    expect(alice.ids()).toEqual([]);
+    expect(alice.statuses()).toEqual(["hibernated"]);
 
     await send(gateway, ALICE, "paged");
 
     // The resume door puts it back on the SAME node — placement is a function
     // of the principal, not of when the session was built.
-    await waitFor(() => alice.ids().includes("paged"), { description: "the remounted frames" });
+    await waitFor(() => alice.statuses().length > 1, { description: "the remounted frames" });
+    expect(new Set(alice.ids())).toEqual(new Set(["paged"]));
 
+    await alice.close();
+    await gateway.close();
+  });
+
+  it("gives another principal nothing from an EVICTED session: no stored status and no remounted frames", async () => {
+    const { gateway, app } = await makeGateway(true, true, { maxActive: 1 });
+    await send(gateway, ALICE, "paged");
+    await app.createSession({ sessionId: "filler", principal: "alice" });
+    expect(app.getSession("paged")).toBeUndefined();
+
+    const bob = await watchStatus(gateway, BOB, { kind: "session", id: "paged" });
+    const alice = await watchStatus(gateway, ALICE, { kind: "session", id: "paged" });
+    expect(bob.ids()).toEqual([]);
+
+    await send(gateway, ALICE, "paged");
+    await waitFor(() => alice.statuses().length > 1, { description: "alice's remounted frames" });
+    expect(bob.ids()).toEqual([]);
+
+    await bob.close();
     await alice.close();
     await gateway.close();
   });

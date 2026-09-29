@@ -33,6 +33,7 @@ function fakeInternalClient(calls: Array<{ method: WireMethod; params: unknown }
     subscribe() {
       return {
         subscriptionId: "sub-1",
+        opened: Promise.resolve(),
         close: async () => {},
         async *[Symbol.asyncIterator]() {
           /* no frames */

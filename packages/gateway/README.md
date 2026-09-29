@@ -726,6 +726,12 @@ for await (const e of gateway.events({
 > [!IMPORTANT]
 > The payload is **connection shape, never credential material** — `failureClass`, `transportKind`, and optionally `connectionId`, `remoteAddress`, `reason`. No token, no `Authorization` header, no header bag. The rule that credentials never cross the wire extends to the audit trail, which is precisely where a leaked bearer would be most durable.
 
+**A session committed to the durable list** is `session:persist`'s terminal op event, selected by `sessionPersistEventQuery()`. Its payload is a `SessionPersistFrame`, `{ result: SessionRecord }`, the record the first turn wrote, so a thread list builds its row from the frame without reading the store back.
+
+## A client publishing into a session
+
+`session/publish { sessionId, channel, payload }` emits on the live session's `session:channel:<channel>`, the same channel `session.channel(name)` publishes and subscribes on the server. The metadata carries `origin: { kind: "client", clientId }`, so a subscriber can tell a client's frame from one the server wrote. A channel a framework harness publishes on (`status`, `elicitation`, `tool_call`, `task-status`, `task-progress`, `knobs-state`, and any an installed extension reserves with `reserveChannel` from `@agentick/runtime`) is refused with `ChannelReservedError`, so a frame there is always the harness's own. On application channels, admission is the authorizer's, under the derived scope `session:publish`.
+
 ## Telemetry
 
 The gateway takes the same strictly-opt-in `telemetry` switch as an app, and plays two roles with it:

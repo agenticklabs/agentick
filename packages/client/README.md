@@ -187,6 +187,42 @@ client's tools, so a tool absent from it is unregistered. `route` dispatches eac
 inbound call to your handler and relays the result; a handler that throws is
 answered with an error result, so a suspended call is never left hanging.
 
+## Chat
+
+`createChat` folds one session into what a chat UI renders: committed history, the
+streaming reply, your own message before the server has it, tool calls with their
+approvals, status and errors. Bind it with any reactivity primitive: `subscribe`
+fires with no arguments, `snapshot()` reads the current `ChatState`.
+
+```ts
+import { animationFrame, createChat, createClient } from "@agentick/client";
+
+const client = await createClient({ transport });
+void client.connect().catch(() => undefined);
+
+const chat = createChat(client, { app: "travel", schedule: animationFrame });
+const off = chat.subscribe(() => render(chat.snapshot().messages));
+chat.send("Find me a flight to Lisbon");
+// later
+off();
+chat.release();
+```
+
+- **One message per run.** The ticks of one execution between two user messages
+  render as one assistant message keyed `executionId#firstTick`. When a tick
+  commits it replaces the streamed tick in place, under the same key.
+- **Optimistic sends.** Your message shows as `pending` at once, keyed by its
+  `clientId`, and becomes `committed` under the same key. A send the server
+  refuses is withdrawn, and `error.draft` hands its content back.
+- **Reconnects.** The session is opened (not eagerly created) on first subscribe
+  and after every handshake, browser tools are re-declared, and missed commits are
+  read back. A reply whose stream died with the wire finishes from the timeline.
+- **Tool calls.** `part.state` is the dispatch outcome verbatim; `part.approval`
+  answers a confirmation; `part.narration` is present only when the server enabled
+  narration.
+- **Pure selectors** for adopters whose own model is the truth: `toChatMessages`,
+  `segments`, `executionGraph`, `openExecutionsOf`, `deriveLabel`.
+
 ## Bundle or core
 
 | Package                                 | What                                                                    |
@@ -252,11 +288,23 @@ server, reachable through `session.timeline.loadOlder()`.
   mutations. A change made by another client, or server-side, is not pushed —
   call `refresh()`. The fold-backed slots (`timeline`, `tasks`, `knobs`,
   `elicitations`, `clientToolCalls`) are live.
+- **`retry()` is not shipped.** It waits on a test that a message-less send re-runs
+  the turn (DECISIONS use-chat Q5).
+- **Hydration size is the timeline handle's** (50 entries); the chat has no option
+  of its own for it.
 - **No bundle-level integration coverage.** The tests here prove the slots
   register and self-assemble; each slot's behavior is proven in its own package,
   and no test drives several of them against one live gateway at once.
 
 ## Verified by
+
+- `src/chat/__tests__/chat-e2e.spec.ts` — the chat store over a real gateway and a
+  droppable in-process transport: streaming then commit with no duplicate key,
+  `submitted` until the first part, reconnect mid-stream, a refused send withdrawn,
+  optimistic dedupe across a history page, stop scoped to its own run, browser
+  tools.
+- `src/chat/__tests__/{run-fold,committed-fold,tool-call-part,execution-graph,open-executions,create-chat}.spec.ts`
+  — the folds and the store's lifecycle, notification and status rules.
 
 - `@agentick/transport-in-process/src/__tests__/model-info-e2e.spec.ts` —
   both model-info verbs over a real gateway and transport: the seed answer,

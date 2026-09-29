@@ -54,6 +54,7 @@ import {
 } from "@agentick/runtime";
 import type {
   AbortInput,
+  ToolSteerInput,
   ContentBlock,
   DispatchInput,
   DispatchOptions,
@@ -280,6 +281,11 @@ class CallbackToolExecutor extends BaseHarness<"tool"> implements ToolExecutorPr
         }),
       ),
     );
+  }
+
+  /** No confirmation flow here, so nothing is ever parked for a steer to decline. */
+  steer(_input: ToolSteerInput): Promise<void> {
+    return Promise.resolve();
   }
 
   /**

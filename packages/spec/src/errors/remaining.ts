@@ -556,6 +556,22 @@ export class SteerCannotCarryStructuredOutput extends AgentickError {
 }
 registerAgentickError("SteerCannotCarryStructuredOutput", SteerCannotCarryStructuredOutput);
 
+/** A client asked to publish on a channel a framework harness owns. */
+export class ChannelReservedError extends AgentickError {
+  readonly _tag = "ChannelReservedError" as const;
+  readonly channel: string;
+  constructor(args: { readonly channel: string; readonly cause?: unknown }) {
+    super(
+      `channel "${args.channel}" is reserved for the framework; clients publish on application channels`,
+      {
+        cause: args.cause,
+      },
+    );
+    this.channel = args.channel;
+  }
+}
+registerAgentickError("ChannelReservedError", ChannelReservedError);
+
 /**
  * Raised when a structured-output execution completed but its captured value
  * failed the retained `output` schema. The terminal

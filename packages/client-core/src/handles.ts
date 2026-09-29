@@ -22,6 +22,7 @@ import type {
   CreateSessionInput,
   EventQuery,
   ProgressEventPayload,
+  ProgressFrame,
   GatewayHandle,
   GatewayListAppsResult,
   HandleSubscriptions,
@@ -40,7 +41,7 @@ import type {
   WireMethod,
 } from "@agentick/spec";
 import type { Cursor } from "@agentick/spec";
-import { isProgressEventName } from "@agentick/spec";
+import { AgentickError, isProgressEventName, registerAgentickError } from "@agentick/spec";
 import {
   generateId,
   omitUndefined,
@@ -117,8 +118,12 @@ export function makeGatewayHandle(client: InternalClient): GatewayHandle {
         limit: page?.limit,
       });
     },
-    events(query, fromCursor) {
-      return client.transport.subscribe({ kind: "gateway" }, query, fromCursor);
+    events<T = unknown>(query?: EventQuery<T>, fromCursor?: Cursor): SubscriptionStream<T> {
+      return client.transport.subscribe(
+        { kind: "gateway" },
+        query,
+        fromCursor,
+      ) as SubscriptionStream<T>;
     },
     app(id: string): AppHandle {
       return makeAppHandle(client, id);
@@ -190,7 +195,7 @@ export function makeAppHandle(client: InternalClient, appId: string): AppHandle 
       return client.transport.subscribe({ kind: "app", id: appId }, query, fromCursor);
     },
     session(sessionId: string): SessionHandle {
-      return makeSessionHandle(client, sessionId);
+      return makeSessionHandle(client, sessionId, appId);
     },
   };
 }
@@ -240,10 +245,34 @@ async function branchFrom(
  * after its session is gone would be handed to the next caller asking for that
  * id, holding subscriptions to a session the server has already forgotten.
  */
-const openSessionHandles = new WeakMap<
-  InternalClient,
-  Map<string, { readonly handle: SessionHandle; readonly release: () => readonly unknown[] }>
->();
+interface OpenSessionHandle {
+  readonly handle: SessionHandle;
+  readonly release: () => readonly unknown[];
+  appId: string | undefined;
+}
+
+const openSessionHandles = new WeakMap<InternalClient, Map<string, OpenSessionHandle>>();
+
+/** One session id is one conversation in one app: a handle bound to an app refuses another. */
+export class SessionAppMismatch extends AgentickError {
+  readonly _tag = "SessionAppMismatch" as const;
+  readonly sessionId: string;
+  readonly boundAppId: string;
+  readonly requestedAppId: string;
+  constructor(args: {
+    readonly sessionId: string;
+    readonly boundAppId: string;
+    readonly requestedAppId: string;
+  }) {
+    super(
+      `session ${args.sessionId} is bound to app ${args.boundAppId}; it cannot be addressed through app ${args.requestedAppId}`,
+    );
+    this.sessionId = args.sessionId;
+    this.boundAppId = args.boundAppId;
+    this.requestedAppId = args.requestedAppId;
+  }
+}
+registerAgentickError("SessionAppMismatch", SessionAppMismatch);
 
 /**
  * Release the client-side handle for a session that ended from a door other than
@@ -258,13 +287,26 @@ function releaseSessionHandle(client: InternalClient, sessionId: string): void {
   entry.release();
 }
 
-export function makeSessionHandle(client: InternalClient, sessionId: string): SessionHandle {
-  const open =
-    openSessionHandles.get(client) ??
-    new Map<string, { handle: SessionHandle; release: () => readonly unknown[] }>();
+export function makeSessionHandle(
+  client: InternalClient,
+  sessionId: string,
+  appId?: string,
+): SessionHandle {
+  const open = openSessionHandles.get(client) ?? new Map<string, OpenSessionHandle>();
   openSessionHandles.set(client, open);
   const memoized = open.get(sessionId);
-  if (memoized !== undefined) return memoized.handle;
+  if (memoized !== undefined) {
+    if (appId !== undefined && memoized.appId !== undefined && memoized.appId !== appId) {
+      throw new SessionAppMismatch({
+        sessionId,
+        boundAppId: memoized.appId,
+        requestedAppId: appId,
+      });
+    }
+    memoized.appId ??= appId;
+    return memoized.handle;
+  }
+  const entry: { appId: string | undefined } = { appId };
   // Assigned right below the literal, once the sub-handle getters are installed;
   // `close()` reaches it through the closure rather than through `this`.
   let closeSubHandles: SessionSubHandleTeardown;
@@ -293,18 +335,22 @@ export function makeSessionHandle(client: InternalClient, sessionId: string): Se
       return (statusView ??= sessionStatusView(handleClient, sessionId));
     },
     send<P = unknown>(input: ClientSendInput<P>): ClientSessionExecutionHandle {
-      return createSessionExecutionHandle(client, sessionId, input);
+      return createSessionExecutionHandle(client, sessionId, entry.appId, input);
+    },
+    async publish(channel: string, payload: unknown): Promise<void> {
+      await client.request("session/publish", { sessionId, channel, payload });
     },
     modelInfo() {
       return client.request("session/model_info", {
         sessionId,
       }) as Promise<SessionModelInfoResult>;
     },
-    async dispatch(tool, input): Promise<readonly ContentBlock[]> {
+    async dispatch(tool, input, opts): Promise<readonly ContentBlock[]> {
       const result = await client.request("session/dispatch", {
         sessionId,
         tool,
         input,
+        ...(opts?.record !== undefined ? { record: opts.record } : {}),
       });
       return result.content;
     },
@@ -324,6 +370,7 @@ export function makeSessionHandle(client: InternalClient, sessionId: string): Se
         sessionId,
         reason,
         ...(opts?.cascade !== undefined ? { cascade: opts.cascade } : {}),
+        ...(opts?.executionId !== undefined ? { executionId: opts.executionId } : {}),
       });
     },
     async dryRun() {
@@ -385,7 +432,16 @@ export function makeSessionHandle(client: InternalClient, sessionId: string): Se
   // unknown namespaces fall through to synthesis. Cast to the mapped
   // `SessionHandle` — the runtime is a superset, the type is the guard.
   const wrapped = wrapSessionWireProxy(handle, client, sessionId);
-  open.set(sessionId, { handle: wrapped, release });
+  open.set(sessionId, {
+    handle: wrapped,
+    release,
+    get appId() {
+      return entry.appId;
+    },
+    set appId(value) {
+      entry.appId = value;
+    },
+  });
   return wrapped;
 }
 
@@ -475,51 +531,57 @@ function wrapSessionWireProxy(
 // ============================================================================
 
 /**
- * Issues `session/send` with a progress token, opens a `progress(token)`
- * stream on the transport, and stitches both into a single
- * `ClientSessionExecutionHandle` shape (`events()` + `.result` + abort).
+ * Issues `session/send` with a progress token and drains the progress stream
+ * into a per-handle buffer from the moment of the send, so `executionId` is
+ * known from the first event whether or not anyone iterates, and every
+ * `events()` call is an independent iterator over the same run.
  */
 function createSessionExecutionHandle<P>(
   client: InternalClient,
   sessionId: string,
+  appId: string | undefined,
   input: ClientSendInput<P>,
 ): ClientSessionExecutionHandle {
   const progressToken = `p-${client.id}-${nextProgressToken()}`;
-
   const progressStream = client.transport.progress(progressToken);
+  const cancel = new AbortController();
+  const signal =
+    input.signal === undefined ? cancel.signal : AbortSignal.any([input.signal, cancel.signal]);
 
   let status: ClientSessionExecutionHandle["status"] = "running";
   let executionId = "";
+  const run = recordRun(progressStream, (event) => {
+    if (executionId === "" && event.type !== "progress" && typeof event.executionId === "string") {
+      executionId = event.executionId;
+    }
+  });
 
   const resultPromise = client
-    .request("session/send", {
-      sessionId,
-      messages: input.messages as readonly SendMessageInput[] | undefined,
-      props: input.props,
-      metadata: input.metadata,
-      maxTicks: input.maxTicks,
-      stream: input.stream,
-      // 4b — busy-send behavior (steer/queue) rides the send params (JSON enum).
-      onBusy: input.onBusy,
-      // Telemetry rung 2 — per-call functionId + metadata (JSON-clean bag).
-      telemetry: input.telemetry,
-      // trail-response-format-send — the declarative `responseFormat`
-      // directive (wire-safe JSON). The client parses the returned
-      // `response` text against its own schema.
-      responseFormat: input.responseFormat,
-      // Widens the progress fan on THIS token to the turn's spawn tree.
-      // Omitted when not asked for, so the request body is byte-identical to
-      // the pre-fanIn one. See `ClientSendInput.fanIn`.
-      ...(input.fanIn !== undefined ? { fanIn: input.fanIn } : {}),
-      _meta: { progressToken },
-    })
+    .request(
+      "session/send",
+      {
+        sessionId,
+        ...(appId !== undefined ? { appId } : {}),
+        messages: input.messages as readonly SendMessageInput[] | undefined,
+        props: input.props,
+        metadata: input.metadata,
+        maxTicks: input.maxTicks,
+        stream: input.stream,
+        onBusy: input.onBusy,
+        telemetry: input.telemetry,
+        responseFormat: input.responseFormat,
+        ...(input.fanIn !== undefined ? { fanIn: input.fanIn } : {}),
+        _meta: { progressToken },
+      },
+      signal,
+    )
     .then((res) => {
       executionId = res.executionId;
       status = "completed";
       return res.result;
     })
     .catch((err) => {
-      status = "error";
+      if (status === "running") status = "error";
       throw err;
     });
 
@@ -531,89 +593,90 @@ function createSessionExecutionHandle<P>(
       return status;
     },
     result: resultPromise,
-    async abort(reason?: string) {
+    async abort() {
       status = "aborted";
-      await client.request("session/abort", { sessionId, reason });
-      await progressStream.close();
+      cancel.abort();
     },
-    // `events()` returns the event stream, backed by the progress
-    // stream. The handle is not itself iterable; `events()` is the one
-    // way to consume the stream — matching the server-side
-    // `SessionExecutionHandle`.
-    // The iterator now COMPLETES on its own: the gateway sends
-    // `notifications/progress/complete` once both progress fan-outs drain,
-    // and the transport ends this stream on it (which also reaps the token).
-    //
-    // TWO PRODUCERS, ONE UNION. The gateway multiplexes the execution-event
-    // fan-out (`envelope.name === "session:execution:event"`, payload already a
-    // `StreamEvent`) and ADR 64 progress SIGNALS (`<surface>:signal:progress`,
-    // payload a `ProgressEventPayload`) onto this one token. A signal is
-    // yielded as the `type: "progress"` variant of the union built from the
-    // payload plus the envelope's SCOPE — the emitter identity a consumer needs
-    // to attribute a descendant's frame under `fanIn`, which used to be
-    // discarded here. Execution events yield exactly what they always did.
-    //
-    // Discriminating on `type` rather than stamping the envelope's `name` is
-    // the design decision recorded on `ProgressStreamEvent`: six variants of
-    // this union already carry a `name` and it is the TOOL name, so a stamp
-    // would replace "which tool" with "which frame kind" on the most-consumed
-    // frames of the stream.
-    async *events(): AsyncGenerator<StreamEvent> {
-      for await (const frame of progressStream) {
-        const envelope = frame.envelope;
-        if (isProgressEventName(envelope.name)) {
-          const payload = envelope.payload as ProgressEventPayload;
-          // Deliberately NOT fed to the `executionId` learn-step below: a
-          // signal's scope names its EMITTER, and under `fanIn` that is a
-          // sub-agent's execution. Learning from it would advertise a
-          // descendant's execution as this handle's.
-          yield {
-            type: "progress",
-            token: payload.token,
-            progress: payload.progress,
-            ...omitUndefined({
-              total: payload.total,
-              message: payload.message,
-              sessionId: envelope.scope.sessionId,
-              executionId: envelope.scope.executionId,
-            }),
-          };
-          continue;
-        }
-        // The envelope's payload IS the StreamEvent — server already
-        // normalized it.
-        const event = envelope.payload as StreamEvent;
-        // Learn the execution's id from the FIRST event that names it. Every
-        // `StreamEventBase` carries `executionId`, and the send's own response does
-        // not arrive until the turn is OVER — so without this the handle advertised
-        // `executionId` as `""` for the entire life of the execution, which is
-        // precisely when a consumer needs it: to correlate the live turn against
-        // the committed entries arriving on the timeline. A UI doing that
-        // correlation saw every committed entry as "not mine" and rendered the turn
-        // twice — once from the stream, once from the timeline.
-        //
-        // CAVEAT, stated rather than hidden: this only advances the getter while
-        // someone is consuming `events()`. A caller that awaits `.result` alone
-        // still sees `""` until it resolves, exactly as before. Making the id known
-        // at `send()` time without a consumer means minting it client-side and
-        // passing it in the send params (the `clientId` pattern) — a change of
-        // id-minting authority, not a tweak. TODO(execution-id-at-send).
-        if (executionId === "" && typeof event?.executionId === "string") {
-          executionId = event.executionId;
-        }
-        yield event;
-      }
-    },
-    // The web-streams twin of `events()`, identical to the server handle:
-    // `readable()` bridges into `pipeThrough`/`tee`; `pipeTo` drains to a
-    // WritableStream with backpressure. Both draw from the same progress
-    // stream `events()` does — read a handle through one of them, not several.
+    events: run.events,
     readable(): ReadableStream<StreamEvent> {
       return readableFromAsyncIterable(this.events());
     },
     pipeTo(destination: WritableStream<StreamEvent>, options?: StreamPipeToOptions): Promise<void> {
       return pipeAsyncIterableTo(this.events(), destination, options);
     },
+  };
+}
+
+/**
+ * Drain a send's progress stream into a buffer and hand out replaying
+ * iterators. The gateway multiplexes execution events
+ * (`session:execution:event`) and ADR 64 progress signals onto one token; a
+ * signal becomes the `type: "progress"` member of the union, attributed by its
+ * envelope's scope.
+ */
+function recordRun(
+  stream: AsyncIterable<ProgressFrame>,
+  onEvent: (event: StreamEvent) => void,
+): { events(): AsyncGenerator<StreamEvent> } {
+  const buffer: StreamEvent[] = [];
+  let ended = false;
+  let failure: { readonly error: unknown } | undefined;
+  let wake: (() => void) | undefined;
+  let arrived = new Promise<void>((resolve) => (wake = resolve));
+  const signalArrival = (): void => {
+    const current = wake;
+    arrived = new Promise<void>((resolve) => (wake = resolve));
+    current?.();
+  };
+
+  void (async () => {
+    try {
+      for await (const frame of stream) {
+        const event = toStreamEvent(frame);
+        onEvent(event);
+        buffer.push(event);
+        signalArrival();
+      }
+    } catch (error) {
+      failure = { error };
+    } finally {
+      ended = true;
+      signalArrival();
+    }
+  })();
+
+  return {
+    async *events(): AsyncGenerator<StreamEvent> {
+      let index = 0;
+      while (true) {
+        if (index < buffer.length) {
+          yield buffer[index++]!;
+          continue;
+        }
+        if (ended) {
+          if (failure !== undefined) throw failure.error;
+          return;
+        }
+        await arrived;
+      }
+    },
+  };
+}
+
+function toStreamEvent(frame: ProgressFrame): StreamEvent {
+  const envelope = frame.envelope;
+  if (!isProgressEventName(envelope.name)) return envelope.payload as StreamEvent;
+  const payload = envelope.payload as ProgressEventPayload;
+  return {
+    type: "progress",
+    token: payload.token,
+    progress: payload.progress,
+    ...omitUndefined({
+      total: payload.total,
+      message: payload.message,
+      sessionId: envelope.scope.sessionId,
+      executionId: envelope.scope.executionId,
+    }),
   };
 }
 

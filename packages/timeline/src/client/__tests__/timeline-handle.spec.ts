@@ -32,6 +32,7 @@ const ids = (window: readonly TimelineEntry[]): string[] =>
 function neverStream(): SubscriptionStream {
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) }),
     async close(): Promise<void> {},
   };
@@ -57,7 +58,8 @@ function fakeClient(
 describe("timelineHandle", () => {
   it("seed() replaces the window; clear() empties it", () => {
     const spy = spyClientTransport();
-    const handle = timelineHandle(spy, "s1", { initial: [entry("old")] });
+    const handle = timelineHandle(spy, "s1");
+    handle.seed([entry("old")]);
 
     handle.seed([entry("a"), entry("b")]);
     expect(ids(handle.list())).toEqual(["a", "b"]);
@@ -69,7 +71,8 @@ describe("timelineHandle", () => {
 
   it("get(id) finds a message entry by message.id", () => {
     const spy = spyClientTransport();
-    const handle = timelineHandle(spy, "s1", { initial: [entry("a"), entry("b")] });
+    const handle = timelineHandle(spy, "s1");
+    handle.seed([entry("a"), entry("b")]);
     expect(handle.get("b")).toMatchObject({ message: { id: "b" } });
     expect(handle.get("nope")).toBeUndefined();
     spy.endStream();
@@ -80,8 +83,8 @@ describe("timelineHandle", () => {
     const handle = timelineHandle(
       fakeClient({ entries: [{ seq: 7, entry: entry("older") }], nextFromSeq: 8 }, captured),
       "s1",
-      { initial: [entry("live")] },
     );
+    handle.seed([entry("live")]);
 
     const page = await handle.history({ fromSeq: 4, limit: 25 });
     // The rows keep their `seq` — the cursor identity the caller pages by — and
@@ -111,8 +114,8 @@ describe("timelineHandle", () => {
     const handle = timelineHandle(
       fakeClient({ entries: [{ seq: 9, entry: entry("newest") }], nextToSeq: 8 }, captured),
       "s1",
-      { initial: [entry("live")] },
     );
+    handle.seed([entry("live")]);
 
     const first = await handle.loadOlder(10);
     expect(first.done).toBe(false);
@@ -152,7 +155,8 @@ describe("timelineHandle", () => {
         },
       },
     };
-    const handle = timelineHandle(client as never, "s1", { initial: [entry("live")] });
+    const handle = timelineHandle(client as never, "s1");
+    handle.seed([entry("live")]);
 
     const a = await handle.loadOlder(2);
     expect(a.done).toBe(false);
@@ -177,8 +181,8 @@ describe("timelineHandle", () => {
     const handle = timelineHandle(
       fakeClient({ entries: [{ seq: 4, entry: entry("older") }], nextToSeq: 3 }, captured),
       "s1",
-      { initial: [entry("live-1")] },
     );
+    handle.seed([entry("live-1")]);
     await handle.loadOlder(1);
     handle.append([entry("live-2")]); // the fold's next append
     expect(ids(handle.list())).toEqual(["older", "live-1", "live-2"]);

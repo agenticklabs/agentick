@@ -515,17 +515,27 @@ export abstract class BaseClientTransport implements ClientTransport {
     this.subscriptionStreams.set(subscriptionId, stream);
     this.activeSubscriptions.set(subscriptionId, { stream, scope, query, lastCursor: fromCursor });
 
-    this.dispatchSubscribeFrame({ subscriptionId, scope, query, fromCursor }, (error) => {
-      // A subscription the server never acknowledged receives nothing, ever.
-      // Ending the stream is what turns a permanent silent hang into an error
-      // the caller's `for await` can act on; dropping both registrations is
-      // what keeps a reconnect from reviving it.
-      this.subscriptionStreams.delete(subscriptionId);
-      this.activeSubscriptions.delete(subscriptionId);
-      void stream.end(error);
+    let settleOpened!: (error?: Error) => void;
+    const opened = new Promise<void>((resolve, reject) => {
+      settleOpened = (error) => (error === undefined ? resolve() : reject(error));
     });
+    opened.catch(() => undefined);
+    this.dispatchSubscribeFrame(
+      { subscriptionId, scope, query, fromCursor },
+      (error) => {
+        // A subscription the server never acknowledged receives nothing, ever.
+        // Ending the stream is what turns a permanent silent hang into an error
+        // the caller's `for await` can act on; dropping both registrations is
+        // what keeps a reconnect from reviving it.
+        this.subscriptionStreams.delete(subscriptionId);
+        this.activeSubscriptions.delete(subscriptionId);
+        settleOpened(error);
+        void stream.end(error);
+      },
+      () => settleOpened(),
+    );
 
-    return Object.assign(stream, { subscriptionId });
+    return Object.assign(stream, { subscriptionId, opened });
   }
 
   /**
@@ -555,6 +565,7 @@ export abstract class BaseClientTransport implements ClientTransport {
   private dispatchSubscribeFrame(
     params: SubscribeParams,
     onFailed: (error: TransportError & Error) => void,
+    onAdopted?: () => void,
   ): void {
     if (this.currentState !== "open") {
       onFailed(
@@ -577,7 +588,10 @@ export abstract class BaseClientTransport implements ClientTransport {
     this.pending.set(id, {
       resolve: (res: unknown) => {
         const echoed = (res as { subscriptionId?: string } | null | undefined)?.subscriptionId;
-        if (echoed === params.subscriptionId) return; // adopted — nothing to do
+        if (echoed === params.subscriptionId) {
+          onAdopted?.();
+          return;
+        }
         onFailed(
           transportError({
             kind: "protocol",

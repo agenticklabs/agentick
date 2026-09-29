@@ -15,6 +15,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { InMemorySessionStore } from "@agentick/session";
 import { MemoryTimelineStore } from "@agentick/timeline";
 import { stubStoreCtx } from "@agentick/store";
+import { waitFor } from "@agentick/utils/testing";
 import type {
   ExecutionTarget,
   InterruptedExecution,
@@ -366,6 +367,73 @@ describe("onInterruptedExecution — the create door (open-or-rehydrate)", () =>
     );
     expect(outcome).toContain("policy boom");
 
+    await app.closeApp();
+  });
+});
+
+describe("an interrupted execution left as history gets a boundary (S2)", () => {
+  const boundariesOf = (entries: readonly TimelineEntry[], executionId: string) =>
+    entries.filter((e) => e.kind === "boundary" && e.boundary.executionId === executionId);
+
+  it("a crashed execution reopened with the default policy gets an aborted boundary with an interrupted cause", async () => {
+    const store = new InMemorySessionStore();
+    const timelineStore = new MemoryTimelineStore();
+    await seed(store, "killed", { status: "running", currentExecutionId: "exec:k1" });
+    const app = await mkApp(store, undefined, timelineStore);
+
+    const session = await app.resumeSession("killed");
+
+    const [boundary] = boundariesOf(session!.timeline.read().entries, "exec:k1");
+    expect(boundary).toMatchObject({
+      kind: "boundary",
+      boundary: { executionId: "exec:k1", outcome: "aborted", stopCause: { kind: "interrupted" } },
+    });
+    await app.closeApp();
+    const durable = await timelineStore.read("killed:timeline", stubStoreCtx());
+    expect(boundariesOf(durable, "exec:k1")).toHaveLength(1);
+  });
+
+  it("reopening twice writes one boundary", async () => {
+    const store = new InMemorySessionStore();
+    const timelineStore = new MemoryTimelineStore();
+    await seed(store, "killed-twice", { status: "running", currentExecutionId: "exec:k2" });
+
+    const first = await mkApp(store, (_: InterruptedExecution) => "drop", timelineStore);
+    await first.resumeSession("killed-twice");
+    await first.closeApp();
+    const second = await mkApp(store, (_: InterruptedExecution) => "drop", timelineStore);
+    const session = await second.resumeSession("killed-twice");
+
+    expect(boundariesOf(session!.timeline.read().entries, "exec:k2")).toHaveLength(1);
+    await second.closeApp();
+  });
+
+  it("a record marked interrupted before boundaries were written gets one on reopen", async () => {
+    const store = new InMemorySessionStore();
+    const timelineStore = new MemoryTimelineStore();
+    await seed(store, "marked", { status: "idle", interruptedExecutionId: "exec:m1" });
+    const app = await mkApp(store, undefined, timelineStore);
+
+    const session = await app.resumeSession("marked");
+
+    expect(boundariesOf(session!.timeline.read().entries, "exec:m1")).toHaveLength(1);
+    await app.closeApp();
+  });
+
+  it("a resume decision writes no boundary for the re-driven execution", async () => {
+    const store = new InMemorySessionStore();
+    const timelineStore = new MemoryTimelineStore();
+    await seed(store, "redriven", { status: "running", currentExecutionId: "exec:r9" });
+    const app = await mkApp(store, (_: InterruptedExecution) => "resume", timelineStore);
+
+    const session = await app.resumeSession("redriven");
+    const written = await waitFor(() => {
+      const found = boundariesOf(session!.timeline.read().entries, "exec:r9");
+      return found.length > 0 && found;
+    });
+
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ boundary: { outcome: "succeeded" } });
     await app.closeApp();
   });
 });

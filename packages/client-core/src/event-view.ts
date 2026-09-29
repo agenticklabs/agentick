@@ -63,6 +63,10 @@ export function eventView<T, F>(
   // as a plain `ChannelView` — the imperative `set`/`closed` seams are internal
   // (used only by the fold loop below).
   const store = liveStore<T, F>(config.initial, () => stream.close());
+  stream.opened.then(
+    () => store.markOpened(),
+    () => undefined,
+  );
 
   void (async () => {
     for await (const frame of stream) {

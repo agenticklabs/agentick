@@ -43,7 +43,12 @@ type WebSocketConstructor = new (
 ) => WebSocketLike;
 
 export interface WebSocketTransportOptions {
-  readonly url: string;
+  /**
+   * The endpoint, or a function called on every dial — the way a token in the
+   * URL stays fresh across reconnects. A function that throws or rejects fails
+   * that dial, and the reconnect backoff retries it.
+   */
+  readonly url: string | (() => string | Promise<string>);
   /**
    * Defaults to `globalThis.WebSocket`. Pass `(await import("ws")).WebSocket`
    * for Node 18/20 or when you need custom headers in Node.
@@ -84,7 +89,7 @@ class WebSocketTransport extends BaseClientTransport {
   readonly id: string;
   readonly capabilities = CAPABILITIES;
 
-  private readonly url: string;
+  private readonly url: string | (() => string | Promise<string>);
   private readonly ctor: WebSocketConstructor;
   private readonly subprotocols: readonly string[];
 
@@ -145,8 +150,19 @@ class WebSocketTransport extends BaseClientTransport {
   private async openSocket(): Promise<void> {
     this.setState("connecting");
 
+    let url: string;
+    try {
+      url = typeof this.url === "string" ? this.url : await this.url();
+    } catch (cause) {
+      throw transportError({
+        kind: "connection",
+        message: "WebSocket url function failed; the dial counts as failed",
+        cause,
+      });
+    }
+
     return new Promise<void>((resolve, reject) => {
-      const socket = new this.ctor(this.url, this.subprotocols);
+      const socket = new this.ctor(url, this.subprotocols);
       this.socket = socket;
 
       // Every listener below is scoped to THIS socket. A redial installs a
@@ -181,8 +197,8 @@ class WebSocketTransport extends BaseClientTransport {
             // reconnect enabled the backoff loop is already armed and will
             // keep dialing. Say so, or adopters read this as terminal.
             message: this.reconnectPolicy.enabled
-              ? `WebSocket dial to ${this.url} failed; reconnect is armed and will keep retrying (watch onStateChange)`
-              : `WebSocket dial to ${this.url} failed and reconnect is disabled`,
+              ? `WebSocket dial to ${url} failed; reconnect is armed and will keep retrying (watch onStateChange)`
+              : `WebSocket dial to ${url} failed and reconnect is disabled`,
             cause,
           }),
         );

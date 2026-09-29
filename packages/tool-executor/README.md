@@ -308,6 +308,7 @@ interface ToolConfirmInput {
   sessionId?: string; // the dispatch's scope; executionId and tickId ride too
   ask: boolean; // projected from the annotations
   declared: boolean; // the tool itself asked, not the hints
+  declineOnSteer: boolean; // a steer into the execution denies the pending ask (default true)
   message?: string; // ── what the user sees ──
   preview?: unknown; //   diff, cost, anything the UI renders beside the arguments
   timeoutMs?: number; //  how long the ask waits
@@ -324,6 +325,8 @@ elicitation.elicit({
   metadata: { toolUseId, toolName, arguments: confirm.input, preview: confirm.preview },
 });
 ```
+
+While the ask is pending, a message steered into the same execution answers it: `ToolExecutorProtocol.steer({ executionId })`, which the session calls on every steer, denies it with reason `"superseded by a new message"`, so the steer reaches the next tick instead of waiting behind a question nobody will answer. A hook that passes `declineOnSteer: false` to `next` keeps the ask parked.
 
 That is the envelope a host UI renders and an MCP client receives as `elicitation/create`. `message`, `preview` and `timeoutMs` are resolved from `confirmationMessage` / `confirmationPreview` / `confirmationTimeoutMs` **before any hook runs**, so they are ordinary fields on the input by the time you see them. The command answers with a `ToolConfirmationResolution`; its `asked` says whether anyone was.
 

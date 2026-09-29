@@ -12,8 +12,14 @@
 // handle's `transport.request("tasks/cancel", …)` — no server code.
 import "../wire-augment.js";
 
-export { taskStatusView, type TaskStatusClient, type TaskStatusMap } from "./task-status-view.js";
-export { tasksHandle, type TasksHandle, type TasksCommandClient } from "./tasks-handle.js";
+export {
+  tasksHandle,
+  type TaskProgressFrame,
+  type TasksCommandClient,
+  type TasksHandle,
+  type TaskView,
+} from "./tasks-handle.js";
+export { taskBoard, type TaskBoard, type TaskRow } from "./task-board.js";
 
 // The channel names + frame shapes, nameable from `/client` so a browser bundle
 // that subscribes or folds frames itself does NOT have to import the ROOT barrel

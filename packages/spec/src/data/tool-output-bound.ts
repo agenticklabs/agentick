@@ -42,7 +42,7 @@
  * @verifiedBy packages/spec/src/__tests__/tool-output-bound.spec.ts
  */
 
-import type { ContentBlock } from "./content-blocks.js";
+import type { ContentBlock, UserActionBlock } from "./content-blocks.js";
 import { foldContentBlockWith } from "./content-blocks.js";
 
 /**
@@ -132,7 +132,8 @@ export interface ToolOutputBounder {
   boundOutputBlocks(blocks: readonly ContentBlock[]): readonly ContentBlock[];
   /**
    * Bound tool output WITHIN a message-content array. Only `tool_result` /
-   * `tool_use` blocks are inspected (and their inline payloads bounded);
+   * `tool_use` blocks and a recorded dispatch's `user_action` result
+   * (`details.content`) are inspected (and their inline payloads bounded);
    * plain user/assistant prose blocks pass through UNTOUCHED — a message
    * transcript's text is not tool output and is never truncated here.
    */
@@ -367,7 +368,19 @@ export function resolveToolOutputBounder(options?: ToolOutputBoundOptions): Tool
   // Message-content bounder: only tool output within the message is touched.
   const boundMessageBlock = (block: ContentBlock): ContentBlock => {
     if (block.type === "tool_result" || block.type === "tool_use") return boundOutputBlock(block);
+    if (block.type === "user_action") return boundRecordedDispatch(block);
     return block;
+  };
+
+  // A recorded dispatch (`session.tools.dispatch(…, { record: true })`) carries
+  // the tool's result as `details.content`.
+  const boundRecordedDispatch = (block: UserActionBlock): ContentBlock => {
+    const content = block.details?.["content"];
+    if (!Array.isArray(content)) return block;
+    const bounded = bounder.boundOutputBlocks(content as readonly ContentBlock[]);
+    return bounded === content
+      ? block
+      : { ...block, details: { ...block.details, content: bounded } };
   };
 
   return bounder;

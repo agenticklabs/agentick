@@ -466,6 +466,35 @@ describe("a subscription that does not survive a reconnect", () => {
   });
 });
 
+describe("SubscriptionStream.opened", () => {
+  it("SubscriptionStream.opened resolves on acknowledgement and rejects on refusal", async () => {
+    const t = new ProbeTransport();
+    t.behavior = "succeed";
+    await t.connect();
+
+    const accepted = t.subscribe({ kind: "session", id: "s1" });
+    let acknowledged = false;
+    void accepted.opened.then(() => (acknowledged = true));
+    await new Promise((r) => setTimeout(r, 5));
+    expect(acknowledged).toBe(false);
+    t.deliver({
+      jsonrpc: "2.0",
+      id: t.lastSubscribeId(),
+      result: { subscriptionId: t.lastSubscriptionId() },
+    });
+    await expect(accepted.opened).resolves.toBeUndefined();
+
+    const refused = t.subscribe({ kind: "session", id: "s2" });
+    t.deliver({
+      jsonrpc: "2.0",
+      id: t.lastSubscribeId(),
+      error: { code: -32601, message: "sub/subscribe" },
+    });
+    await expect(refused.opened).rejects.toMatchObject({ kind: "rpc" });
+    await t.close();
+  });
+});
+
 /** Iterate a subscription stream, returning what ended it (or `"hung"`). */
 async function drain(sub: AsyncIterable<EventFrame>): Promise<unknown> {
   return Promise.race([

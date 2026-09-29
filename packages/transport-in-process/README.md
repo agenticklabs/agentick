@@ -202,6 +202,19 @@ Its `id` is the stable string `"in-process"`.
 
 The control transport knows nothing about audio or video. Pass a `MediaTransport` as `media` and the transport advertises `capabilities.media = true` and delegates `openUplink` / `openDownlink` to it; omit it and opening a media plane throws with a pointer to the fix. [@agentick/live](../live) ships the loopback router — `inProcessTransport({ gateway, media: inProcessLiveMedia(gateway) })` runs a full media plane in one process.
 
+## Dropping the connection in tests
+
+`@agentick/transport-in-process/testing` exports `droppableInProcessTransport({ gateway })`, a reconnectable variant whose `drop()` ends the connection the way a socket close does: the server side releases its subscriptions, in-flight requests and progress streams fail on the client, and the reconnect loop redials (1–10 ms backoff by default, `reconnect` to override), re-handshakes, and resubscribes every open subscription under its original id.
+
+```ts
+import { droppableInProcessTransport } from "@agentick/transport-in-process/testing";
+
+const transport = droppableInProcessTransport({ gateway });
+const client = await createClient({ transport });
+await client.connect();
+await transport.drop(); // reconnecting → open, readiness back to "ready"
+```
+
 ## API
 
 ### `@agentick/transport-in-process`
@@ -215,6 +228,13 @@ The control transport knows nothing about audio or video. Pass a `MediaTransport
 | `buildHandshakeExtensionsListResult()` | The default `_extensions/list` reply (empty)                  |
 | `InProcessTransportOptions` (type)     | Options below                                                 |
 | `InProcessGatewayHandler` (type)       | `(request, sendNotification) => Promise<JsonRpcResponse>`     |
+
+### `@agentick/transport-in-process/testing`
+
+| Export                                 | Purpose                                          |
+| -------------------------------------- | ------------------------------------------------ |
+| `droppableInProcessTransport(options)` | Reconnectable in-process transport with `drop()` |
+| `DroppableInProcessTransport` (type)   | `ClientTransport & { drop(): Promise<void> }`    |
 
 ### `InProcessTransportOptions`
 
@@ -259,6 +279,7 @@ The control transport knows nothing about audio or video. Pass a `MediaTransport
 - `src/__tests__/wire-conformance.spec.ts` — envelope round-trips through the validator, heterogeneous batches, empty-batch rejection.
 - `src/__tests__/cancellation-e2e.spec.ts` — an aborted request reaching the server: a parked wire method's registered cancel callback firing, the cancellation routed to the one request id it names while a sibling stays parked, and an unmatched cancellation leaving the pair usable.
 - `src/__tests__/connection-teardown.spec.ts` — client close releasing the server-side subscription's bus stream (the iterator closed, its producer fiber interrupted), and `sub/unsubscribe` releasing it rather than merely forgetting the registry entry.
+- `src/testing/__tests__/droppable.spec.ts` — `drop()` passing through `reconnecting` to `open`, the client re-handshaking, and an open subscription receiving frames after the resubscribe.
 - `src/__tests__/wire-parity-capabilities.spec.ts` — `binaryFrames` matching observed behavior in both modes: `true` with a `Uint8Array` arriving intact, `false` with it arriving JSON-mangled, and no other capability differing between the modes.
 - `src/__tests__/session-send-e2e.spec.ts` — a real `session/send` across client → gateway → session → executor, `responseFormat` and `onBusy` threading, and a server-thrown `SessionNotFoundError` rehydrating as the same class on the client.
 - `src/__tests__/send-shortcut.spec.ts` — `client.send(id, input)` issues the identical frame as `client.session(id).send(input)`, and returns the canonical handle.

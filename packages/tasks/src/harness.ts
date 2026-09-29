@@ -58,6 +58,7 @@ import {
   type EscalationEnvelopePayload,
   type EscalationHop,
   type SessionTaskWakePayload,
+  reserveChannel,
 } from "@agentick/runtime";
 import { createLocalPubSub, type LocalPubSub } from "@agentick/pubsub";
 import { View } from "@agentick/store";
@@ -123,6 +124,9 @@ import {
   type TasksResultInboxPayload,
   type TasksResultReply,
 } from "./inbox-protocol.js";
+
+reserveChannel(TASK_STATUS_CHANNEL);
+reserveChannel(TASK_PROGRESS_CHANNEL);
 
 // ============================================================================
 // Live task — the in-process runtime handle for a record this harness owns

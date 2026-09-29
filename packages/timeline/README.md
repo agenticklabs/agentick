@@ -623,8 +623,9 @@ Both postures are first-class: the handle _is_ your state (bind a UI straight to
 
 The window verbs are local view mutations with no wire round-trip: `seed(entries)` replaces the window with server-hydrated history, `prepend`/`append` splice at head and tail, `clear()` empties it. `view({ filter })` mints an additional filtered projection over the _same_ wire subscription — no second subscribe — and closes independently.
 
-> [!NOTE]
-> There is no framework-level dedup. Live appends carry a bus cursor while durable history carries the timeline `seq` — two numbering systems, so a single-key merge would need a server change that isn't worth it. When an optimistic `append` is later echoed by the server, reconcile by matching `message.metadata.clientId`, the correlation id that rides `send()` straight onto the folded entry.
+The window holds at most one entry per key (`message.id`, or `boundary:<executionId>`). The live fold, `prepend`, `append`, hydration and the reconnect re-read all go through one keyed `merge(entries, "head" | "tail")`: a key already present is replaced in place, never moved.
+
+**It hydrates itself.** The first `subscribe` opens the live tail, waits for the server to acknowledge it, then reads the log's last `hydrate` entries (default 50; `false` skips it) and merges them under the tail, so nothing committed in between is lost. `session.timeline.hydration` reports `idle`, `loading`, `live` or `failed`; a session that doesn't exist yet hydrates as empty, and a denied read is `failed` while the live tail keeps folding. After each reconnect handshake the handle reads backward from the log's tail until a page reaches an entry it already holds, filling the gap the drop left.
 
 ### The headless factory
 
@@ -752,7 +753,7 @@ That enumeration is itself a wire door: `await client.session(id).timeline.comma
 - **SQLite adapter** — the recommended first durable store isn't shipped. Filesystem and Postgres are.
 - **Richer entry kinds** — non-message records beyond turn boundaries are still coarse; `role: "event"` conflation is deferred.
 - **`<Timeline>` turn affordances** — trailing-input styling and boundary turn-separators aren't built.
-- **Cursor vs. seq** — the live tail is bus-cursor-ordered while durable history is seq-ordered, and the two are deliberately not unified. Scroll-back grows the head and the fold appends at the tail, so ordinary use never collides; an app that needs an exact interleaving at the seam reconciles it itself.
+- **Cursor resume.** `fromCursor` on a resubscribe is ignored server-side (`TODO(wire-resume)`), so the reconnect re-read is what fills the gap.
 - **`useTimeline` has no dedicated suite.** It is exercised through `<Timeline>`, which reads the projection through it; the re-render-on-version-advance path isn't pinned on its own.
 - **Per-session definition overrides.** Configuration is app-wide; `createSession` takes no `timeline` override yet.
 - **A guard's `ctx` has no calling principal.** Bridge harnesses aren't principal-stamped, so `ctx.principal` is undefined inside `guards: { history }` and friends — key local rules on `ctx.sessionId`. Cross-principal admission is the wire choke point's job (and is already enforced there), so this bounds how narrow a namespace-local rule can be, not whether tenancy holds.

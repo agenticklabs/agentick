@@ -50,6 +50,7 @@ import {
   type BaseHarnessOptions,
   type Middleware,
   type Unsubscribe,
+  reserveChannel,
 } from "@agentick/runtime";
 import type {
   AgentContext,
@@ -104,6 +105,8 @@ import {
   type KnobEntry,
   type KnobStoreQuery,
 } from "./store.js";
+
+reserveChannel(KNOBS_STATE_CHANNEL);
 
 // ============================================================================
 // Harness

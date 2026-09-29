@@ -22,7 +22,8 @@
  *   3. `session/dispatch` RPC result → `{ content }`.
  *   4. timeline append subscription → `notifications/subscription/event`
  *      whose `envelope.payload` is `{ entries }`; a `tool` message entry's
- *      `content` holds the `tool_result` block.
+ *      `content` holds the `tool_result` block, and an `event` entry's
+ *      recorded dispatch holds its result in `user_action.details.content`.
  *
  * Every projector returns its input by REFERENCE when nothing exceeded the
  * limit — a small/absent payload is a genuine no-op, and (critically) the

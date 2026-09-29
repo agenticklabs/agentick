@@ -228,6 +228,8 @@ export interface TurnBoundaryEntry {
      * unable to say why.
      */
     readonly stopCause?: StopCause;
+    /** What stopped the loop (`max_ticks`, `end`, …): the durable twin of `SendResult.stopReason`. */
+    readonly stopReason?: LoopStopReason;
     /**
      * WHICH target ran this turn — the fact that makes a "last known good" watermark
      * sound, and the one an application cannot derive from its own log.
@@ -938,6 +940,12 @@ export interface SessionAbortOptions {
    * reach, so cascade degrades to the plain self-abort.
    */
   readonly cascade?: boolean;
+  /**
+   * Compare-and-abort: act only when this is the session's current execution,
+   * otherwise resolve having done nothing. For a caller holding no request for
+   * the run (another tab, or after a reconnect).
+   */
+  readonly executionId?: string;
 }
 
 /**

@@ -32,6 +32,7 @@ function streamOf(frames: readonly EventFrame[]): ClosableStream {
   const stream: ClosableStream = {
     closed: false,
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     async *[Symbol.asyncIterator](): AsyncIterator<EventFrame> {
       for (const f of frames) {
         if (stream.closed) return;

@@ -68,21 +68,19 @@ import type {
   CompactDecisionCtx,
   CompactStrategy,
   ContentBlock,
-  CostRollup,
   EventBus,
   JournalingPolicy,
   MessageEnvelope,
   MessageHandlerError,
   MessageInbox,
-  ModelUsage,
   Operation,
   OperationJournal,
   OperationOrigin,
   SeqTagged,
-  StopCause,
   StandardSchemaV1,
   ExecutionCursor,
   TimelineAppendInput,
+  TimelineEndTurnInput,
   TimelineEntry,
   TimelineHarnessProtocol,
   TimelineStore,
@@ -92,7 +90,6 @@ import type {
   PlacementSource,
   ProtocolEvent,
   TurnBoundaryEntry,
-  UsageStats,
 } from "@agentick/spec";
 import {
   CompactHandlerFailed,
@@ -1121,29 +1118,7 @@ export class TimelineHarness
    * UI segmenting a conversation, an eval, and an application computing its own "entries
    * since the last comparable success" window when a turn starts failing.
    */
-  endTurn(input: {
-    readonly executionId: string;
-    readonly outcome: "succeeded" | "failed" | "aborted" | "vetoed";
-    readonly usage?: UsageStats;
-    /**
-     * The turn's PER-MODEL breakdown. The flat `usage` above is safe to sum
-     * and meaningless to price — a turn changes model (a per-tick `<Model>`,
-     * a steer, a `setModel`), so it routinely mixes rate tiers. This is the
-     * shape cost is actually a function of.
-     */
-    readonly byModel?: Readonly<Record<string, ModelUsage>>;
-    /**
-     * What the turn cost, folded from per-tick costs stamped at act time.
-     * `partial` when any tick was unpriced — an unpriced tick never folds in
-     * as a zero, so the total is either complete or says how much of itself
-     * is missing.
-     */
-    readonly cost?: CostRollup;
-    readonly stopCause?: StopCause;
-    readonly target?: { readonly provider?: string; readonly modelId?: string };
-    /** Backlog F — the whole turn/execution was internal (client-hidden). */
-    readonly internal?: boolean;
-  }): Promise<void> {
+  endTurn(input: TimelineEndTurnInput): Promise<void> {
     if (!this.turnBoundaries) return Promise.resolve();
     const entry: TurnBoundaryEntry = {
       kind: "boundary",
@@ -1166,6 +1141,7 @@ export class TimelineHarness
           byModel: input.byModel,
           cost: input.cost,
           stopCause: input.stopCause,
+          stopReason: input.stopReason,
           target: input.target,
           // Backlog F — the execution's durable internal stamp (cost-query rung).
           internal: input.internal === true ? true : undefined,

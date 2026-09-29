@@ -114,7 +114,11 @@ describe("the conversation verbs — the handle they hand back", () => {
   it("resolves the new session's handle once the create is ACKNOWLEDGED — not before", async () => {
     const { client, request } = fakeClient();
     let ack!: () => void;
-    request.mockReturnValueOnce(new Promise<void>((resolve) => (ack = resolve)));
+    request.mockReturnValueOnce(
+      new Promise<{ sessionId: string; status: string }>(
+        (resolve) => (ack = () => resolve({ sessionId: "s-new", status: "created" })),
+      ),
+    );
     let settled = false;
 
     const pending = makeSessionHandle(client, "s-src").fork();

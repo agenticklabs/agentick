@@ -22,6 +22,7 @@ import type {
   ClientHandshakeCapabilities,
   ClientInstaller,
   ClientProtocol,
+  ClientDeclarations,
   ClientReadiness,
   ClientState,
   ClientTransport,
@@ -69,6 +70,7 @@ import { Deferred, Effect, Stream } from "effect";
 import { buildClientCapabilities } from "./capabilities.js";
 import { ClientHandlerRegistry } from "./handler-registry.js";
 import { commandForMethod } from "./hook-keys.js";
+import { createDeclarations } from "./declarations.js";
 import { makeAppHandle, makeGatewayHandle, makeSessionHandle } from "./handles.js";
 import { composeRequest } from "./pipeline.js";
 
@@ -275,6 +277,7 @@ class AgentickClient implements ClientProtocol {
   private readonly handshakeRetry: Required<HandshakeRetryPolicy>;
   private readonly readinessListeners = createNotifier<ClientReadiness>();
   private _readiness: ClientReadiness = "idle";
+  readonly declarations: ClientDeclarations = createDeclarations(this);
   private handshakeTimer: ReturnType<typeof setTimeout> | null = null;
   /** Consecutive handshake failures on the CURRENT wire. */
   private handshakeAttempts = 0;

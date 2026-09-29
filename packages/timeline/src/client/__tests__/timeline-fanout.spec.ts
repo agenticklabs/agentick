@@ -53,6 +53,7 @@ function countingClient(): {
   let subscribeCount = 0;
   const stream: SubscriptionStream = {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     [Symbol.asyncIterator]() {
       return {
         next(): Promise<IteratorResult<EventFrame>> {

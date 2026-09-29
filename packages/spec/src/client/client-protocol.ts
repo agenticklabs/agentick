@@ -251,6 +251,13 @@ export interface ClientProtocol {
    */
   onReadinessChange(handler: (readiness: ClientReadiness) => void): () => void;
 
+  /**
+   * What the client re-states to the server after every handshake: state the
+   * server holds on a live session (client tools, say) and loses when that
+   * session is rebuilt.
+   */
+  readonly declarations: ClientDeclarations;
+
   // ── generic RPC dispatch (typed via WireMethods) ───────────────────────
   /**
    * Issue a single JSON-RPC request. Pass an `AbortSignal` to cancel
@@ -359,3 +366,16 @@ export interface ClientProtocol {
  * here automatically.
  */
 export type Client = ClientProtocol & ClientNamespaces;
+
+/**
+ * Client-scoped declarations, replayed in registration order after every
+ * successful handshake.
+ */
+export interface ClientDeclarations {
+  /**
+   * Run `send` now if the client is ready, and again after every handshake
+   * until unsubscribed. A key replaces its previous entry in place. A failing
+   * `send` goes to `onFailed` and does not stop the ones after it.
+   */
+  declare(key: string, send: () => Promise<void>, onFailed?: (error: unknown) => void): Unsubscribe;
+}

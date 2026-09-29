@@ -2,7 +2,7 @@
  * ADR 87 integration — importing `@agentick/tasks/client` makes
  * `client.session(id).tasks` self-assemble on the generic client's
  * `SessionHandle`, with NO wiring in client-core. The slot is a live
- * `taskStatusView` (folds `task-status` frames by taskId), built lazily and
+ * `tasksHandle` (folds `task-status` frames by taskId), built lazily and
  * cached. Proves the full path: register → makeSessionHandle → getter → view.
  */
 
@@ -32,6 +32,7 @@ function pushStream(): SubscriptionStream & { emit(info: TaskInfo): void } {
   let n = 0;
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     emit(info: TaskInfo): void {
       const f: EventFrame = {
         cursor: { value: ++n } as Cursor,

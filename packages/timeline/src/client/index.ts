@@ -9,10 +9,10 @@
  * depends on the generic client without pulling the server harness into a
  * browser bundle.
  *
- * The client timeline is `fold(session event stream)`, seeded with
- * server-hydrated `initial` (LogStore.history) and tailing live via
- * `fromCursor`. `session.timeline` (the sub-handle) adds a cursored durable read
- * over the grant-gated `timeline/history` command — `history()` for one page,
+ * The client timeline is `fold(session event stream)`, keyed by entry id.
+ * `session.timeline` (the sub-handle) hydrates itself on first subscribe, re-reads
+ * the gap after a reconnect, and adds a cursored durable read over the
+ * grant-gated `timeline/history` command — `history()` for one page,
  * `loadOlder()` for cursor-tracking scroll-back.
  *
  * Importing this subpath contributes the `client.session(id).timeline` property
@@ -28,6 +28,8 @@ import "../wire-augment.js";
 
 export type { TimelineHistoryInput, TimelineHistoryPage } from "../wire-augment.js";
 export {
+  mergeTimelineEntries,
+  timelineEntryKey,
   timelineView,
   type TimelineClient,
   type TimelineView,
@@ -37,6 +39,8 @@ export {
   timelineHandle,
   type TimelineHandle,
   type TimelineCommandClient,
+  type TimelineHandleOptions,
+  type TimelineHydration,
   type LoadOlderResult,
 } from "./timeline-handle.js";
 

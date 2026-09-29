@@ -154,6 +154,7 @@ function pushStream(): SubscriptionStream & { emit(p: unknown): void } {
   let closed = false;
   const stream = {
     subscriptionId: "sub-progress",
+    opened: Promise.resolve(),
     emit(payload: unknown): void {
       const f: EventFrame = {
         cursor: { value: ++n } as Cursor,

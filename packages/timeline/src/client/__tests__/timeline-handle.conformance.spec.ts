@@ -22,7 +22,7 @@ runClientHandleConformance<TimelineHandle, TimelineEntry, string>({
   label: "timelineHandle",
   setup() {
     const spy = spyClientTransport();
-    const handle = timelineHandle(spy, "sess_1");
+    const handle = timelineHandle(spy, "sess_1", { hydrate: false });
     let n = 0;
     return {
       // Each change appends a unique entry so list() grows (coherence).
@@ -32,11 +32,12 @@ runClientHandleConformance<TimelineHandle, TimelineEntry, string>({
     };
   },
   enumerable: {
-    // A client hydrating from server history: `initial` IS the pre-connection
+    // A client seeded from server history: the seed IS the pre-connection
     // window; list() must reflect it before any live frame.
     connectAfterSeed: async () => {
       const spy = spyClientTransport();
-      const handle = timelineHandle(spy, "sess_1", { initial: [entry("hydrated")] });
+      const handle = timelineHandle(spy, "sess_1", { hydrate: false });
+      handle.seed([entry("hydrated")]);
       return { handle, id: "hydrated", teardown: () => spy.endStream() };
     },
     absentId: "never-seen",
@@ -47,7 +48,7 @@ runClientHandleConformance<TimelineHandle, TimelineEntry, string>({
       method: "timeline/history",
       run: async () => {
         const spy = spyClientTransport();
-        const handle = timelineHandle(spy, "sess_1");
+        const handle = timelineHandle(spy, "sess_1", { hydrate: false });
         await handle.history({ limit: 50 });
         const r = spy.lastRequest()!;
         return { method: r.method, params: r.params };
@@ -59,7 +60,7 @@ runClientHandleConformance<TimelineHandle, TimelineEntry, string>({
       method: "timeline/history",
       run: async () => {
         const spy = spyClientTransport();
-        const handle = timelineHandle(spy, "sess_1");
+        const handle = timelineHandle(spy, "sess_1", { hydrate: false });
         await handle.loadOlder(50);
         const r = spy.lastRequest()!;
         return { method: r.method, params: r.params };

@@ -86,6 +86,7 @@ export function eventStream<F = unknown>(
         active = false;
       };
     },
+    opened: sub.opened,
     close(): void {
       void sub.close();
     },

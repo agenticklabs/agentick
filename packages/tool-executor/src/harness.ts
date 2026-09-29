@@ -24,10 +24,12 @@ import {
   runHarnessProtocol,
   runHarnessProtocolOn,
   generateId,
+  reserveChannel,
 } from "@agentick/runtime";
 import { BaseHarness, type RequestError, type TelemetryRuntime } from "@agentick/runtime";
 import type {
   AbortInput,
+  ToolSteerInput,
   ChannelPublisher,
   ChannelSnapshotProvider,
   ContentBlock,
@@ -92,6 +94,7 @@ import { TOOL_CONFIRMATION_KIND, TOOL_CONFIRMATION_REPLY_SCHEMA } from "./confir
 import {
   askFromAnnotations,
   confirmationBase,
+  DECLINED_BY_STEER,
   denialReason,
   extractReply,
   wasAborted,
@@ -116,6 +119,8 @@ import type {
   Validator,
   ValidatorResult,
 } from "./types.js";
+
+reserveChannel(TOOL_CALL_CHANNEL);
 
 // ADR 80 — contribute this harness's exposed `tool:dispatch` verb to the
 // command registry, so `CommandHooks` gains typed `onBeforeToolDispatch` /
@@ -163,6 +168,11 @@ export class ToolExecutorHarness
   private readonly registry = new InMemoryToolRegistry();
   private readonly handlerResolver: HandlerResolver;
   private readonly inFlight = new Map<string, InFlightEntry>();
+  /** Asks a steer may decline, by tool call id. */
+  private readonly steerable = new Map<
+    string,
+    { readonly executionId: string; readonly controller: AbortController }
+  >();
   private readonly defaultTimeoutMs?: number;
   private readonly defaultConfirmationTimeoutMs?: number;
   private readonly dispatchPolicy: ToolDispatchPolicy;
@@ -443,6 +453,13 @@ export class ToolExecutorHarness
         }),
       ),
     );
+  }
+
+  steer(input: ToolSteerInput): Promise<void> {
+    for (const parked of this.steerable.values()) {
+      if (parked.executionId === input.executionId) parked.controller.abort();
+    }
+    return Promise.resolve();
   }
 
   /**
@@ -729,6 +746,8 @@ export class ToolExecutorHarness
         return { ...base, outcome: "approved", asked: false } satisfies ToolConfirmationResolution;
       }
 
+      const steered = this.parkForSteer(confirm);
+      const dispatchSignal = this.inFlight.get(confirm.toolCallId)?.controller.signal;
       // The envelope is built from the input the hooks handed down — message,
       // preview, timeout — nothing is resolved here. The dispatch's signal flows through to the elicitation registry; an
       // inbox abort or caller abort settles the pending elicit with
@@ -750,11 +769,25 @@ export class ToolExecutorHarness
             timeoutMs: confirm.timeoutMs,
             // The dispatch this ask belongs to, by its call id: its abort
             // controller settles the pending ask on `tool:abort` / caller abort.
-            signal: this.inFlight.get(confirm.toolCallId)?.controller.signal,
+            signal:
+              steered === undefined || dispatchSignal === undefined
+                ? (steered?.signal ?? dispatchSignal)
+                : AbortSignal.any([dispatchSignal, steered.signal]),
           }),
         },
       );
-      const elicitResult = (yield* Effect.promise(() => elicit)) as ConfirmationElicitResult;
+      const elicitResult = (yield* Effect.promise(() => elicit).pipe(
+        Effect.ensuring(Effect.sync(() => this.steerable.delete(confirm.toolCallId))),
+      )) as ConfirmationElicitResult;
+
+      if (steered?.signal.aborted === true && dispatchSignal?.aborted !== true) {
+        return {
+          ...base,
+          outcome: "denied",
+          asked: true,
+          reason: DECLINED_BY_STEER,
+        } satisfies ToolConfirmationResolution;
+      }
 
       if (elicitResult.outcome === "failed" && elicitResult.failure.kind === "timeout") {
         return yield* Effect.fail(
@@ -786,6 +819,13 @@ export class ToolExecutorHarness
         ...omitUndefined({ always: reply.always, modifiedArguments: reply.modifiedArguments }),
       } satisfies ToolConfirmationResolution;
     });
+  }
+
+  private parkForSteer(confirm: ToolConfirmInput): AbortController | undefined {
+    if (!confirm.declineOnSteer || confirm.executionId === undefined) return undefined;
+    const controller = new AbortController();
+    this.steerable.set(confirm.toolCallId, { executionId: confirm.executionId, controller });
+    return controller;
   }
 
   private dispatchBody(input: DispatchInput): Effect.Effect<DispatchResult, unknown, never> {
@@ -1196,6 +1236,7 @@ export class ToolExecutorHarness
         }),
         ask: projected.ask,
         declared: projected.declared,
+        declineOnSteer: true,
         ...omitUndefined({ message, preview, timeoutMs: confirmationTimeoutMs }),
       });
 

@@ -30,7 +30,7 @@
  */
 
 import "@agentick/timeline";
-import "@agentick/timeline/client";
+import { timelineHandle } from "@agentick/timeline/client";
 
 import { describe, expect, it } from "vitest";
 
@@ -128,12 +128,8 @@ describe("client scroll-back — 25-entry log, paged backward over timeline/hist
     await client.connect();
     const timeline = client.session(session.id).timeline;
 
-    // The window starts on the live tail — scroll-back is what fills it.
+    // Unsubscribed, the window has not hydrated — scroll-back is what fills it.
     expect(timeline.list()).toEqual([]);
-    let changes = 0;
-    const stop = timeline.subscribe(() => {
-      changes += 1;
-    });
 
     // Page one is the log's NEWEST ten — one round-trip, no seek.
     const first = await timeline.loadOlder(10);
@@ -183,8 +179,25 @@ describe("client scroll-back — 25-entry log, paged backward over timeline/hist
     // The whole 25-entry log, in log order, from three `loadOlder` calls alone.
     expect(timeline.list().map(idOf)).toEqual(logOf(25).map(idOf));
 
-    // Every splice notified the store-contract subscriber (three pages).
-    expect(changes).toBe(3);
+    timeline.close();
+    await client.close();
+    await gateway.close();
+  });
+
+  it("the first subscribe hydrates the newest page and loadOlder continues below it", async () => {
+    const { gateway, app } = await mkGateway();
+    const session = await app.createSession({ sessionId: "hydrate-session" });
+    await session.timeline.append(...logOf(25));
+
+    const client = await createClient({ transport: inProcessTransport({ gateway }) });
+    await client.connect();
+    const timeline = timelineHandle(client, session.id, { hydrate: 10 });
+    const stop = timeline.subscribe(() => undefined);
+
+    const older = await timeline.loadOlder(10);
+    expect(timeline.hydration.status).toBe("live");
+    expect(older.entries.map(idOf)).toEqual(logOf(25).slice(5, 15).map(idOf));
+    expect(timeline.list().map(idOf)).toEqual(logOf(25).slice(5).map(idOf));
 
     stop();
     timeline.close();

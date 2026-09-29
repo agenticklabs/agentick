@@ -473,7 +473,22 @@ export interface SessionDispatchParams extends WireRequestParams {
   readonly sessionId: string;
   readonly tool: string;
   readonly input: unknown;
+  /** See `DispatchOptions.record`. */
+  readonly record?: boolean;
 }
+
+/**
+ * Emit `payload` on the session's `session:channel:<channel>`, its metadata
+ * stamped `origin: { kind: "client", clientId }`. Admission is the gateway
+ * authorizer's (scope `session:publish`); the session must be live.
+ */
+export interface SessionPublishParams extends WireRequestParams {
+  readonly sessionId: string;
+  readonly channel: string;
+  readonly payload: unknown;
+}
+
+export type SessionPublishResult = null;
 
 export interface SessionDispatchResult {
   readonly content: readonly ContentBlock[];
@@ -520,6 +535,8 @@ export interface SessionAbortParams extends WireRequestParams {
    * the pre-cascade verb: only the addressed session's current execution stops.
    */
   readonly cascade?: boolean;
+  /** See `SessionAbortOptions.executionId`. */
+  readonly executionId?: string;
 }
 
 export type SessionAbortResult = null;
@@ -929,6 +946,7 @@ export interface WireMethods {
   "session/compile": { params: SessionPreviewParams; result: SessionCompileResult };
   "session/project": { params: SessionPreviewParams; result: SessionProjectResult };
   "session/dispatch": { params: SessionDispatchParams; result: SessionDispatchResult };
+  "session/publish": { params: SessionPublishParams; result: SessionPublishResult };
   "session/list_tools": { params: SessionListToolsParams; result: SessionListToolsResult };
   "session/abort": { params: SessionAbortParams; result: SessionAbortResult };
   "session/model_info": { params: SessionModelInfoParams; result: SessionModelInfoResult };

@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { ContentBlock, ToolResultBlock } from "../data/content-blocks.js";
+import type { ContentBlock, ToolResultBlock, UserActionBlock } from "../data/content-blocks.js";
 import {
   BOUNDED_METADATA_KEY,
   DEFAULT_MAX_TOOL_RESULT_BYTES,
@@ -192,6 +192,29 @@ describe("resolveToolOutputBounder — boundMessageContent", () => {
     // The tool_result IS tool output — its content is bounded.
     expect(out[1]).not.toBe(toolResult);
     expect(marker((out[1] as ToolResultBlock).content[0]!)?.truncated).toBe(true);
+  });
+});
+
+describe("resolveToolOutputBounder — recorded dispatches", () => {
+  it("bounds the result a user_action carries and leaves a small one by reference", () => {
+    const large: ContentBlock = {
+      type: "user_action",
+      action: "dispatch",
+      target: "lookup",
+      details: { content: [{ type: "text", text: big(DEFAULT_MAX_TOOL_RESULT_BYTES + 1) }] },
+    };
+    const small: ContentBlock = {
+      type: "user_action",
+      action: "dispatch",
+      details: { content: [{ type: "text", text: "ok" }] },
+    };
+    const [boundedLarge, boundedSmall] = defaultToolOutputBounder.boundMessageContent([
+      large,
+      small,
+    ]);
+    const content = (boundedLarge as UserActionBlock).details!["content"] as ContentBlock[];
+    expect(marker(content[0]!)?.truncated).toBe(true);
+    expect(boundedSmall).toBe(small);
   });
 });
 

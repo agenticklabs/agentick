@@ -257,6 +257,7 @@ describe("@agentick/spec — tool executor protocol", () => {
         | "respondToToolCall"
         | "dispatch"
         | "abort"
+        | "steer"
         | "list"
         | "groups"
         | "removeBoundTools"

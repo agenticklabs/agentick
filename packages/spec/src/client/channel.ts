@@ -40,6 +40,8 @@ export interface ChannelViewConfig<T, F> {
 export interface ChannelStream<F> extends AsyncIterable<F> {
   /** The change feed as a callback (sugar over the async iterator). */
   onChange(listener: (frame: F) => void): Unsubscribe;
+  /** The subscription's {@link import("./transport.js").SubscriptionStream.opened}. */
+  readonly opened: Promise<void>;
   /** Tear down the underlying subscription. */
   close(): void;
 }

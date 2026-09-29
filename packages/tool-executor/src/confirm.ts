@@ -38,6 +38,8 @@ export interface ToolConfirmInput {
   readonly ask: boolean;
   /** The tool itself asked (`requiresConfirmation`); the hints did not decide this. */
   readonly declared: boolean;
+  /** A steer into the execution answers a pending ask with a denial. A hook sets `false` to keep waiting. */
+  readonly declineOnSteer: boolean;
   /**
    * What the user sees. These three fields ARE the elicitation the body
    * sends: `message` is its prompt, `preview` rides under `metadata.preview`
@@ -89,6 +91,8 @@ export function confirmationBase(
     arguments: confirm.input as Record<string, unknown>,
   };
 }
+
+export const DECLINED_BY_STEER = "superseded by a new message";
 
 /** A denial a hook returns instead of calling `next`: nobody is asked, the dispatch is refused. */
 export function denied(confirm: ToolConfirmInput, reason?: string): ToolConfirmationResolution {

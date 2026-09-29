@@ -19,9 +19,9 @@ import type { TransportError } from "./transport-error.js";
  * Event frames delivered by a subscription. Carries the cursor at the
  * event's position so subscribers can record a resume point.
  */
-export interface EventFrame {
+export interface EventFrame<T = unknown> {
   readonly cursor: Cursor;
-  readonly envelope: SubscriptionEventParams["envelope"];
+  readonly envelope: SubscriptionEventParams["envelope"] & { readonly payload?: T };
 }
 
 /**
@@ -116,8 +116,10 @@ export interface ClientTransport {
   onStateChange(handler: (state: ClientState) => void): () => void;
 }
 
-export interface SubscriptionStream extends AsyncIterable<EventFrame> {
+export interface SubscriptionStream<T = unknown> extends AsyncIterable<EventFrame<T>> {
   readonly subscriptionId: string;
+  /** Resolves once the server has acknowledged the subscribe (its opening snapshot frames are enqueued); rejects if it refused. */
+  readonly opened: Promise<void>;
   close(): Promise<void>;
 }
 

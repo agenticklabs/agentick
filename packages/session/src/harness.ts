@@ -31,6 +31,7 @@ import {
   type EscalationOutcome,
   type SessionTaskWakePayload,
   type TelemetryProvider,
+  reserveChannel,
 } from "@agentick/runtime";
 import type {
   CompilerProtocol,
@@ -49,6 +50,8 @@ import type {
   ChannelSnapshotProvider,
   CompactDecisionCtx,
   ContentBlock,
+  DispatchOptions,
+  DispatchResult,
   Cost,
   CostResolver,
   EventEnvelope,
@@ -185,6 +188,8 @@ import {
   type ReflectResult,
 } from "./reflect.js";
 import { createSessionExecutionHandle, type SessionEmitInput } from "./session-execution-handle.js";
+
+reserveChannel(SESSION_STATUS_CHANNEL);
 
 // ============================================================================
 // Command lifecycle hooks (ADR 80/83) — typed CommandRegistry augmentation.
@@ -986,6 +991,9 @@ export class SessionHarness<P = unknown>
    * Initialized resolved (idle sessions quiesce immediately).
    */
   private _settled: Promise<void> = Promise.resolve();
+  /** A compaction fold running outside any execution; sends wait it out. */
+  private _fold: Promise<void> | undefined;
+  private _tools: ToolsHandle | undefined;
 
   /**
    * Construct a SessionHarness.
@@ -1139,6 +1147,13 @@ export class SessionHarness<P = unknown>
         // session row that create-early-persist-late has not written yet).
         ...omitUndefined({ principal: options.principal }),
       },
+    );
+    this.registerEffectMiddleware((input, next) =>
+      Effect.gen(this, function* () {
+        const { op } = yield* getContext;
+        if (op !== "TimelineCompact" || this.hasInFlightExecution) return yield* next(input);
+        return yield* this.holdForFold(next(input));
+      }),
     );
     // Create-call seeds, applied AFTER genesis (see `_genesisReady` below): the
     // hydrate fan-out is store-authoritative and would otherwise wipe them, and
@@ -1482,10 +1497,33 @@ export class SessionHarness<P = unknown>
    * (`_settled` starts resolved).
    */
   async whenQuiescent(): Promise<void> {
+    if (this._fold !== undefined) await this.whenFolded();
     await this._settled.catch(() => undefined);
     while (this.hasInFlightExecution) {
       await this._settled.catch(() => undefined);
     }
+  }
+
+  private holdForFold<A, E>(fold: Effect.Effect<A, E>): Effect.Effect<A, E> {
+    return Effect.suspend(() => {
+      let release!: () => void;
+      const done = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      this._fold = done;
+      return fold.pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (this._fold === done) this._fold = undefined;
+            release();
+          }),
+        ),
+      );
+    });
+  }
+
+  private async whenFolded(): Promise<void> {
+    while (this._fold !== undefined) await this._fold;
   }
 
   // ──────── SessionHarnessProtocol ────────
@@ -1528,6 +1566,7 @@ export class SessionHarness<P = unknown>
    * collapses to the plain self-abort.
    */
   async abort(reason?: string, opts?: SessionAbortOptions): Promise<void> {
+    if (opts?.executionId !== undefined && opts.executionId !== this.currentExecutionId) return;
     if (opts?.cascade === true && this.spawnContext !== undefined) {
       await this.spawnContext.abortSubtree(this.runtime.id, reason);
       return;
@@ -1613,7 +1652,37 @@ export class SessionHarness<P = unknown>
    * `session.toolExecutor`.
    */
   get tools(): ToolsHandle {
-    return this.toolExecutor.tools;
+    this._tools ??= {
+      ...this.toolExecutor.tools,
+      dispatch: ((name: string, input: unknown, opts?: DispatchOptions) =>
+        this.dispatchTool(name, input, opts)) as ToolsHandle["dispatch"],
+    };
+    return this._tools;
+  }
+
+  private async dispatchTool(
+    name: string,
+    input: unknown,
+    opts: DispatchOptions | undefined,
+  ): Promise<DispatchResult | readonly ContentBlock[]> {
+    const tools = this.toolExecutor.tools;
+    if (opts?.record !== true) return tools.dispatch(name, input, opts as never);
+    const result = await tools.dispatch(name, input, { ...opts, envelope: true });
+    await this.bridges.timeline.append({
+      kind: "message",
+      message: {
+        id: generateId(),
+        ts: Date.now(),
+        role: "event",
+        content: [
+          blocks.userAction("dispatch", {
+            target: name,
+            details: { input, content: result.content },
+          }),
+        ],
+      },
+    });
+    return opts.envelope === true ? result : result.content;
   }
 
   /** The session default and the session-scoped model-call interceptors. */
@@ -3414,6 +3483,9 @@ export class SessionHarness<P = unknown>
       input.onBusy ??
       (input.output !== undefined || input.responseFormat !== undefined ? "queue" : "steer");
 
+    // No execution to steer into while a fold rewrites the projection: under
+    // either mode the send runs after the summary lands.
+    if (this._fold !== undefined) await this.whenFolded();
     if (onBusy === "queue") {
       // QUEUE: block until the session is truly idle (the in-flight
       // execution AND its durability barrier + reservation clear — the
@@ -3470,6 +3542,7 @@ export class SessionHarness<P = unknown>
             // after this tick's tool results, before the next render — the
             // adjacency-safe injection point (queue-item 4b).
             for (const m of input.messages ?? []) this._steerQueue.push(m);
+            await this.toolExecutor.steer({ executionId: handle.executionId });
             return handle;
           }
         }
@@ -3958,6 +4031,7 @@ export class SessionHarness<P = unknown>
                 byModel: this._executionRollup?.byModel,
                 cost: this._executionRollup?.cost,
                 stopCause: terminal.result?.stopCause,
+                stopReason: terminal.result?.stopReason,
                 // The target that ran the turn. A SUCCEEDED boundary is a proof that every
                 // entry it carried was projectable — but only for this target, so a reader
                 // narrowing suspects to "entries since the last success" can tell a

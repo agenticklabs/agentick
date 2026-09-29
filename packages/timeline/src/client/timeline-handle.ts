@@ -37,15 +37,14 @@
  * two lands above page one and the window accumulates in log order without the
  * app holding a mirrored copy or re-seeding.
  *
- * ## Cursor-vs-seq (friction #3 — honest, NOT unified)
+ * ## Self-hydrating
  *
- * Durable history is ordered by `seq` (the `LogStore` ordering identity) while
- * the live tail folds bus-`Cursor`-ordered append events — two numbering systems
- * this arc deliberately does not merge. Scroll-back grows the head and the fold
- * appends at the tail, so the two never fight; an app that needs an exact
- * interleaving at the seam reconciles it itself (it holds the
- * `message.metadata.clientId`). The framework gives the window + the splices +
- * the paged read; the app owns the cache and the reconciliation.
+ * The first `subscribe` opens the live tail, waits for its acknowledgement, then
+ * reads the log's last `hydrate` entries and merges them under the tail — live
+ * first, so nothing committed in between is missed; the overlap collapses by key.
+ * After every reconnect handshake the handle re-reads backward from the log's
+ * tail until a page reaches a key it already holds, filling what the drop missed.
+ * `hydration` reports the progress.
  *
  * @verifiedBy packages/timeline/src/client/__tests__/timeline-handle.spec.ts
  * @verifiedBy packages/timeline/src/client/__tests__/timeline-handle.conformance.spec.ts
@@ -58,13 +57,19 @@ import {
   type Enumerable,
   type FilteredView,
 } from "@agentick/client-core";
-import type { ClientTransport, TimelineEntry, Unsubscribe } from "@agentick/spec";
+import {
+  SessionNotFoundError,
+  type ClientProtocol,
+  type ClientTransport,
+  type TimelineEntry,
+  type Unsubscribe,
+} from "@agentick/spec";
 import { omitUndefined } from "@agentick/utils";
 
 // Types the `timeline/history` wire row for `transport.request` — type-only, so
 // the client bundle pulls no harness runtime.
 import type { TimelineHistoryInput, TimelineHistoryPage } from "../wire-augment.js";
-import { timelineView, type TimelineViewOptions } from "./timeline-view.js";
+import { timelineEntryKey, timelineView, type TimelineViewOptions } from "./timeline-view.js";
 
 /**
  * Command client for the timeline handle: the read (`subscribe`) surface the
@@ -73,6 +78,19 @@ import { timelineView, type TimelineViewOptions } from "./timeline-view.js";
  */
 export interface TimelineCommandClient {
   readonly transport: Pick<ClientTransport, "subscribe" | "request">;
+  /** Present on a real client: drives the reconnect re-read. */
+  readonly readiness?: ClientProtocol["readiness"];
+  readonly onReadinessChange?: ClientProtocol["onReadinessChange"];
+}
+
+export interface TimelineHandleOptions extends Omit<TimelineViewOptions, "initial"> {
+  /** Entries read on first subscribe and per reconnect page. Default 50; `false` skips hydration. */
+  readonly hydrate?: number | false;
+}
+
+export interface TimelineHydration {
+  readonly status: "idle" | "loading" | "live" | "failed";
+  readonly error?: unknown;
 }
 
 /** Options for a minted timeline view — `filter` only. */
@@ -137,6 +155,10 @@ export interface TimelineHandle extends ClientHandle, Enumerable<TimelineEntry> 
    * it too. Opts: `filter` only (window ops stay on the handle).
    */
   view(opts?: TimelineViewOpts): FilteredView<TimelineEntry>;
+  /** Where self-hydration stands; changes notify `subscribe`. */
+  readonly hydration: TimelineHydration;
+  /** The window reaches the log's head: hydration or `loadOlder` read its first entry. */
+  readonly done: boolean;
   /** Tear down the underlying timeline subscription (and every minted view). */
   close(): void;
 }
@@ -144,28 +166,102 @@ export interface TimelineHandle extends ClientHandle, Enumerable<TimelineEntry> 
 const idOf = (entry: TimelineEntry): string | undefined =>
   entry.kind === "message" ? entry.message.id : undefined;
 
+const DEFAULT_HYDRATE = 50;
+
 /**
- * Open a live timeline handle over `session`. Seeds from `options.initial`, tails
- * live, and lazily pages durable history via `loadOlder`.
+ * Open a live timeline handle over `session`. Tails live, hydrates itself on
+ * first subscribe, and pages durable history via `loadOlder`.
  */
 export function timelineHandle(
   client: TimelineCommandClient,
   sessionId: string,
-  options?: TimelineViewOptions,
+  options?: TimelineHandleOptions,
 ): TimelineHandle {
   const view = timelineView(client, sessionId, options);
+  const pageSize = options?.hydrate === false ? undefined : (options?.hydrate ?? DEFAULT_HYDRATE);
 
-  // The scroll-back cursor — walks DOWN with each `loadOlder` (the first call
-  // sends no bound, which reads the log's tail); `done` latches once a page
-  // returns no `nextToSeq` (the log's head).
   let toSeq: number | undefined;
   let done = false;
+  let hydration: TimelineHydration = { status: "idle" };
+  const listeners = new Set<() => void>();
+  const notify = () => {
+    for (const listener of [...listeners]) listener();
+  };
+  const setHydration = (next: TimelineHydration) => {
+    hydration = next;
+    notify();
+  };
 
-  // Minted views (B2 slice 4). Each is a filtered projection over the SAME
-  // window (the ONE subscription); tracked so `close()` tears them all down.
+  const readPage = async (bound: number | undefined, limit: number | undefined) => {
+    try {
+      return (
+        (await client.transport.request("timeline/history", {
+          sessionId,
+          ...omitUndefined({ toSeq: bound, limit }),
+        })) ?? { entries: [] }
+      );
+    } catch (error) {
+      if (error instanceof SessionNotFoundError) return { entries: [] };
+      throw error;
+    }
+  };
+
+  let hydrating: Promise<void> | undefined;
+  const hydrate = () => (hydrating ??= runHydration().finally(() => (hydrating = undefined)));
+  const runHydration = async () => {
+    if (pageSize === undefined) return;
+    setHydration({ status: "loading" });
+    try {
+      await view.opened;
+      const page = await readPage(undefined, pageSize);
+      toSeq = page.nextToSeq;
+      done = page.nextToSeq === undefined;
+      view.merge(
+        page.entries.map((tagged) => tagged.entry),
+        "head",
+      );
+      setHydration({ status: "live" });
+    } catch (error) {
+      setHydration({ status: "failed", error });
+    }
+  };
+
+  const fillGap = async () => {
+    if (pageSize === undefined) return;
+    const held = new Set(view.get().map(timelineEntryKey));
+    const missed: TimelineEntry[] = [];
+    let bound: number | undefined;
+    try {
+      for (;;) {
+        const page = await readPage(bound, pageSize);
+        const entries = page.entries.map((tagged) => tagged.entry);
+        missed.unshift(...entries);
+        if (entries.some((entry) => held.has(timelineEntryKey(entry)))) break;
+        if (page.nextToSeq === undefined) break;
+        bound = page.nextToSeq;
+      }
+    } catch {
+      return;
+    }
+    view.merge(missed, "tail");
+  };
+
+  const onReady = () => {
+    if (hydration.status === "live") void fillGap();
+    else if (hydration.status === "failed") void hydrate();
+  };
+  let dropped = client.readiness !== undefined && client.readiness !== "ready";
+  const stopWatchingReadiness = client.onReadinessChange?.((readiness) => {
+    if (readiness !== "ready") {
+      dropped = true;
+      return;
+    }
+    if (!dropped) return;
+    dropped = false;
+    onReady();
+  });
+
   const minted = new Set<FilteredView<TimelineEntry>>();
-  // The default view exposed to `filteredView` as the shared source: the handle's
-  // own `list()` + zero-arg `subscribe` (both read `view`, the single stream).
   const source = {
     list: () => view.get(),
     subscribe: (cb: () => void): Unsubscribe => view.subscribe(() => cb()),
@@ -174,11 +270,23 @@ export function timelineHandle(
   return {
     list: () => view.get(),
     get: (id) => view.get().find((e) => idOf(e) === id),
-    // The store contract: fire on change, hand the callback NO arguments.
-    subscribe: (cb: () => void): Unsubscribe => view.subscribe(() => cb()),
+    get hydration() {
+      return hydration;
+    },
+    get done() {
+      return done;
+    },
+    subscribe: (cb: () => void): Unsubscribe => {
+      listeners.add(cb);
+      const off = view.subscribe(() => cb());
+      if (hydration.status === "idle") void hydrate();
+      return () => {
+        listeners.delete(cb);
+        off();
+      };
+    },
     view: (opts) => {
       const projection = filteredView(source, opts ?? {}, idOf);
-      // Wrap `close` so the handle stops tracking a view that closes itself.
       const tracked: FilteredView<TimelineEntry> = {
         list: projection.list,
         get: projection.get,
@@ -192,6 +300,8 @@ export function timelineHandle(
       return tracked;
     },
     close: () => {
+      stopWatchingReadiness?.();
+      listeners.clear();
       for (const v of [...minted]) v.close();
       view.close();
     },
@@ -212,18 +322,16 @@ export function timelineHandle(
         }),
       })) ?? { entries: [] },
     loadOlder: async (limit) => {
+      await hydrating;
       if (done) return { entries: [], done: true };
-      // No `fromSeq`, ever: the absent lower bound is what anchors `limit` at
-      // the log's tail, and `toSeq` walks that anchor down page by page.
       const res = await client.transport.request("timeline/history", {
         sessionId,
         ...omitUndefined({ toSeq, limit }),
       });
       const page = res?.entries?.map((e) => e.entry) ?? [];
       toSeq = res?.nextToSeq;
-      // The head latch: no next cursor means the page reached the log's start.
       done = res?.nextToSeq === undefined;
-      if (page.length > 0) view.prepend(page);
+      view.prepend(page);
       return { entries: page, done };
     },
   };

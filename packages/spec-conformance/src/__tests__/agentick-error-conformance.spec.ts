@@ -170,6 +170,7 @@ const EXPECTED: ReadonlyArray<readonly [string, () => AgentickError]> = [
   ["UnknownTaskError", () => new Errors.UnknownTaskError({ taskId: "task-1" })],
   ["ChannelPublisherClosed", () => new Errors.ChannelPublisherClosed()],
   ["ChannelSequenceOverflow", () => new Errors.ChannelSequenceOverflow({ channel: "c1" })],
+  ["ChannelReservedError", () => new Errors.ChannelReservedError({ channel: "status" })],
   ["SandboxExecError", () => new Errors.SandboxExecError({ command: "ls", exitCode: 1 })],
   [
     "SandboxIoError",

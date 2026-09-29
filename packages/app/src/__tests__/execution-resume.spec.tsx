@@ -159,9 +159,12 @@ describe("execution resume — the re-drive (slice 3, end to end)", () => {
     const session = await app.resumeSession("victim");
     expect(cb).toHaveBeenCalledTimes(1);
 
-    // No re-drive: no boundary ever appears for the crashed execution.
+    // No re-drive: the only boundary is the interrupted one the open wrote.
     await new Promise((r) => setTimeout(r, 50));
-    expect(session!.timeline.executionCursor(CRASHED)?.boundary).toBeUndefined();
+    expect(session!.timeline.executionCursor(CRASHED)?.boundary).toBe("aborted");
+    expect(session!.timeline.read().entries.filter((e) => e.kind === "boundary")).toMatchObject([
+      { boundary: { executionId: CRASHED, stopCause: { kind: "interrupted" } } },
+    ]);
     const record = await sessionStore.get("victim", stubStoreCtx());
     expect(record?.status).toBe("idle");
     expect(record?.interruptedExecutionId).toBe(CRASHED);

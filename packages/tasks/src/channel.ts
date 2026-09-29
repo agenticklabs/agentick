@@ -42,7 +42,7 @@ export interface TaskStatusSnapshotFrame {
 /**
  * A `task-status` frame as seen on the bus: either the opening
  * {@link TaskStatusSnapshotFrame} (seed) or a live delta (one task's current
- * {@link TaskInfo}). The client `taskStatusView` folds both.
+ * {@link TaskInfo}). The client `session.tasks` folds both.
  */
 export type TaskStatusFrame = TaskStatusSnapshotFrame | TaskInfo;
 

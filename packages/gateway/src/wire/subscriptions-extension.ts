@@ -66,8 +66,10 @@
 import {
   AppNotFoundError,
   GATEWAY_CAPABILITIES_CHANGED,
+  SESSION_STATUS_CHANNEL,
   SessionNotFoundError,
   defineWireExtension,
+  type SessionStatusFrame,
   type AppHarnessProtocol,
   type EventEnvelope,
   type EventQuery,
@@ -77,6 +79,7 @@ import {
   type WireExtension,
 } from "@agentick/spec";
 import { busAsyncIterator, nameMatches } from "@agentick/runtime";
+import { generateId, omitUndefined } from "@agentick/utils";
 
 /** The app whose LIVE registry holds `sessionId`, or `undefined`. */
 function ownerApp(
@@ -150,7 +153,7 @@ interface OpenedScope {
    * Release every ROOT bus iterator NOW, then the node leases.
    * `busAsyncIterator.return()` interrupts the producer fiber and resolves any
    * pending pull immediately — which the generator wrappers (`onlyInTree` /
-   * `withSnapshots` / the merge) cannot do: an async generator's `return()`
+   * the merge) cannot do: an async generator's `return()`
    * queues behind its suspended inner await, so tearing down from the OUTSIDE
    * hangs until the next event arrives.
    */
@@ -360,9 +363,10 @@ const CHANNEL_NAME_PREFIX = "session:channel:";
  * channel's current snapshot(s) as the opening frame(s). Empty unless: the
  * scope is a session or a session tree, the query is a single-channel
  * `{ exact }` name under `session:channel:`, the target session is LIVE and
- * inside a node the caller may attach to, AND a provider owns that channel. An
- * evicted or speculative id has no snapshot to open on and simply gets none —
- * the subscription is still admitted.
+ * inside a node the caller may attach to, AND a provider owns that channel. The
+ * status channel is the exception: an evicted id opens on its durable record's
+ * status. A speculative id has no snapshot and gets none — the subscription is
+ * still admitted.
  *
  * A `session` scope yields at most ONE frame. A `session-tree` scope yields one
  * per LIVE MEMBER that has the channel, in {@link AppHarnessProtocol.sessionTree}
@@ -388,7 +392,11 @@ async function resolveChannelSnapshots(
   if (!name.exact.startsWith(CHANNEL_NAME_PREFIX)) return [];
   const channel = name.exact.slice(CHANNEL_NAME_PREFIX.length);
   const app = ownerApp(gateway, scope.id);
-  if (!app) return [];
+  if (!app) {
+    return scope.kind === "session" && channel === SESSION_STATUS_CHANNEL
+      ? recordStatusSnapshot(gateway, paths, scope.id)
+      : [];
+  }
   // `session-tree` is still reached by naming its root id (ADR 102 ship order
   // 4), live stream included, so only the carved scope asks.
   if (
@@ -406,16 +414,30 @@ async function resolveChannelSnapshots(
   return snapshots;
 }
 
-/**
- * Prepend the channel snapshots as the FIRST frames, then relay live deltas
- * on the same stream (K8s `sendInitialEvents` / watch-list).
- */
-async function* withSnapshots(
-  snaps: readonly EventEnvelope[],
-  live: AsyncIterable<EventEnvelope>,
-): AsyncGenerator<EventEnvelope> {
-  yield* snaps;
-  yield* live;
+/** A session nothing holds live still has a status: the one its durable record carries. */
+async function recordStatusSnapshot(
+  gateway: GatewayHarnessProtocol,
+  paths: readonly (readonly string[])[],
+  sessionId: string,
+): Promise<readonly EventEnvelope[]> {
+  for (const app of gateway.apps() as readonly AppHarnessProtocol[]) {
+    const record = await app.getSessionRecord(sessionId);
+    if (record === undefined) continue;
+    if (!withinAttachment(gateway, paths, record.principal)) return [];
+    const payload: SessionStatusFrame = { sessionId, status: record.status };
+    return [
+      {
+        id: generateId(),
+        surface: "session",
+        name: `${CHANNEL_NAME_PREFIX}${SESSION_STATUS_CHANNEL}`,
+        phase: "delta",
+        timestamp: Date.now(),
+        scope: omitUndefined({ sessionId, principal: record.principal }),
+        payload,
+      },
+    ];
+  }
+  return [];
 }
 
 // TODO(wire-resume): `SubscribeParams.fromCursor` is ACCEPTED AND IGNORED
@@ -481,8 +503,6 @@ export const subscriptionsWireExtension: WireExtension = defineWireExtension({
       // tree member (root first) for a session-tree scope; live deltas follow on
       // the same stream.
       const snapEnvelopes = await resolveChannelSnapshots(ctx.gateway, params, paths);
-      const iterable =
-        snapEnvelopes.length > 0 ? withSnapshots(snapEnvelopes, opened.iterable) : opened.iterable;
 
       // The id is the CLIENT's, adopted verbatim (`SubscribeParams.
       // subscriptionId`). That is what makes the drain below race-free: the
@@ -507,12 +527,16 @@ export const subscriptionsWireExtension: WireExtension = defineWireExtension({
         await opened.closeRoot();
       });
 
+      // Enqueued before the response, so a client's `opened` means the
+      // opening frames are already on their way.
+      for (const envelope of snapEnvelopes) sub.publish(envelope);
+
       // Drain the iterable in the background; per-event fan-out via
       // sub.publish (which auto-tracks the cursor). Server-initiated
       // teardown on iteration error goes through sub.close.
       (async () => {
         try {
-          for await (const envelope of iterable) {
+          for await (const envelope of opened.iterable) {
             if (cancelled) return;
             sub.publish(envelope);
           }

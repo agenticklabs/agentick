@@ -90,6 +90,7 @@ export function spyClientTransport(opts: SpyClientTransportOptions = {}): SpyCli
 
   const stream: SubscriptionStream = {
     subscriptionId: "spy-sub",
+    opened: Promise.resolve(),
     [Symbol.asyncIterator](): AsyncIterator<EventFrame> {
       return {
         next(): Promise<IteratorResult<EventFrame>> {

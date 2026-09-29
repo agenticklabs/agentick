@@ -30,6 +30,7 @@ const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 5));
 
 /** A push-driven subscription stream a test can `emit` onto after open. */
 interface PushStream extends SubscriptionStream {
+  acknowledge(): void;
   emit(payload: unknown): void;
   end(): void;
   readonly isClosed: boolean;
@@ -41,9 +42,13 @@ function pushStream(channel: string): PushStream {
   let ended = false;
   let closed = false;
   let n = 0;
+  let acknowledge!: () => void;
+  const opened = new Promise<void>((resolve) => (acknowledge = resolve));
 
   const stream: PushStream = {
     subscriptionId: "sub-test",
+    opened,
+    acknowledge,
     get isClosed() {
       return closed;
     },
@@ -174,6 +179,25 @@ describe("channelView — fold over a channel subscription", () => {
     await waitFor(() => frames.length === 2);
     expect(frames[1]).toEqual({ kind: "delta", set: { b: 2 } });
     expect(states[1]).toEqual({ a: 1, b: 2 });
+  });
+
+  it("channelView notifies once on open with no snapshot frame", async () => {
+    const stream = pushStream("test");
+    const view = channelView<Doc, Frame>(fakeClient(stream, {}), scope, "test", {
+      initial: {},
+      reduce,
+    });
+    let notified = 0;
+    view.subscribe(() => notified++);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(view.status).toBe("loading");
+    expect(notified).toBe(0);
+
+    stream.acknowledge();
+    await waitFor(() => view.status === "live");
+    await new Promise((r) => setTimeout(r, 5));
+    expect(notified).toBe(1);
+    expect(view.get()).toEqual({});
   });
 
   it("status goes loading → live → closed", async () => {

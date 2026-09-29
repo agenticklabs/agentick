@@ -66,6 +66,11 @@ export interface ClientHandle {
   close?(): void;
 }
 
+/** The handle exposes one current value: `subscribe` fires with no arguments, `snapshot()` reads it. */
+export interface Snapshottable<T> {
+  snapshot(): T;
+}
+
 // ============================================================================
 // CAPABILITY PROFILES — declared (typed) + feature-detected (conformance).
 // ============================================================================

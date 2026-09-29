@@ -32,6 +32,7 @@ function pushStream(): SubscriptionStream & {
   let n = 0;
   return {
     subscriptionId: "sub-test",
+    opened: Promise.resolve(),
     emit(payload, metadata): void {
       const f: EventFrame = {
         cursor: { value: ++n } as Cursor,

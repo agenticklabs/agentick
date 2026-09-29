@@ -57,13 +57,18 @@
     "@agentick/prompts": "workspace:*",
     "@agentick/resources": "workspace:*",
     "@agentick/skills": "workspace:*",
+    "@agentick/spec": "workspace:*",
     "@agentick/state": "workspace:*",
     "@agentick/tasks": "workspace:*",
     "@agentick/timeline": "workspace:*",
-    "@agentick/tool-executor": "workspace:*"
+    "@agentick/tool-executor": "workspace:*",
+    "@agentick/utils": "workspace:*"
   },
   "devDependencies": {
-    "@agentick/spec": "workspace:*",
+    "@agentick/compiler": "workspace:*",
+    "@agentick/gateway": "workspace:*",
+    "@agentick/model-executor": "workspace:*",
+    "@agentick/runtime": "workspace:*",
     "@agentick/transport-in-process": "workspace:*",
     "typescript": "^5.7.3",
     "vitest": "^4.0.18"

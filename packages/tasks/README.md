@@ -236,23 +236,23 @@ Both doors funnel through the same report seam, so the durable record's progress
 
 ## The client side
 
-`session.tasks` self-assembles on import — a live handle folding the `task-status` channel:
+`session.tasks` self-assembles on import — a live handle over the session **and everything it spawned**:
 
 ```ts
-import "@agentick/tasks/client";
+import { taskBoard } from "@agentick/tasks/client";
 
 const tasks = client.session(sessionId).tasks;
 
-tasks.subscribe(() => render(tasks.list())); // re-read on any change
-tasks.get(taskId)?.status;
+tasks.subscribe(() => render(taskBoard(tasks.list()))); // re-read on any change
+tasks.get(taskId)?.sessionId; // which member of the tree owns it
 await tasks.cancel(taskId, "user cancelled");
 ```
 
-The subscription **opens with a snapshot frame** carrying the full current task set, so a client connecting mid-run renders existing tasks rather than only ones that transition afterwards. Live deltas that follow are bare `TaskInfo` values, folded latest-wins by id.
+Both channels ride the session-tree scope, because the agent that parks a task is often a sub-agent. The status subscription **opens with one snapshot per live member**, and the handle merges them, so a client connecting mid-run sees every running task. Each item is a `TaskView`: the task's latest `TaskInfo`, the `sessionId` that owns it, and its `progress`, folded from `task-progress` with the same `foldProgress` a tool's progress uses (a frame that goes backwards or rewrites its total is dropped).
+
+`taskBoard(tasks)` projects the list for a strip: rows oldest first, `running`, `active`, and a `percent` only when the task published a usable denominator.
 
 `cancel` is fire-and-observe: it issues the RPC and resolves when the gateway accepts. The `cancelled` state arrives as an ordinary channel delta, never as a local hand-patch — state flows one way.
-
-`taskStatusView(client, sessionId)` is the headless fold underneath, returning `get` / `subscribe` / `close` over a map keyed by `taskId`. Reach for it when composing rather than binding. Both `/client` exports depend only on the generic client, so neither drags the server runtime into a browser bundle.
 
 ## API
 
@@ -296,15 +296,15 @@ Inside a work function, `ctx` carries the framework spine (`sessionId`, `log`, `
 
 ### `@agentick/tasks/client`
 
-| Export                              | Purpose                                                              |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `session.tasks`                     | Registered on import: `list`, `get`, `subscribe`, `cancel`, `close`. |
-| `tasksHandle(client, sessionId)`    | The same handle, constructed explicitly.                             |
-| `taskStatusView(client, sessionId)` | The headless fold: `get`, `subscribe`, `close`.                      |
-| `TASK_STATUS_CHANNEL` / `_FQN`      | The channel names, for a consumer subscribing itself.                |
-| `TASK_PROGRESS_CHANNEL` / `_FQN`    | Same, for progress.                                                  |
+| Export                           | Purpose                                                              |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `session.tasks`                  | Registered on import: `list`, `get`, `subscribe`, `cancel`, `close`. |
+| `tasksHandle(client, sessionId)` | The same handle, constructed explicitly.                             |
+| `taskBoard(tasks)`               | Pure projection: rows, `running`, `active`, `percent`.               |
+| `TASK_STATUS_CHANNEL` / `_FQN`   | The channel names, for a consumer subscribing itself.                |
+| `TASK_PROGRESS_CHANNEL` / `_FQN` | Same, for progress.                                                  |
 
-Types: `TaskStatusClient`, `TaskStatusMap`, `TasksHandle`, `TasksCommandClient`, `TaskStatusChannelName`, `TaskProgressChannelName`, `TaskStatusFrame`, `TaskStatusSnapshotFrame`. The channel names and frame shapes are re-exported here so a browser bundle never has to reach for the root barrel — which would drag the server harness in with them.
+Types: `TaskView`, `TaskProgressFrame`, `TaskBoard`, `TaskRow`, `TasksHandle`, `TasksCommandClient`, `TaskStatusChannelName`, `TaskProgressChannelName`, `TaskStatusFrame`, `TaskStatusSnapshotFrame`. The channel names and frame shapes are re-exported here so a browser bundle never has to reach for the root barrel — which would drag the server harness in with them.
 
 ### `@agentick/tasks/testing`
 

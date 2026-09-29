@@ -17,7 +17,13 @@
  */
 
 import { Effect } from "effect";
-import { BaseHarness, runHarnessProtocol, generateId, type Middleware } from "@agentick/runtime";
+import {
+  BaseHarness,
+  runHarnessProtocol,
+  generateId,
+  type Middleware,
+  reserveChannel,
+} from "@agentick/runtime";
 import { mergeLayered, omitUndefined } from "@agentick/utils";
 import type {
   EventBus,
@@ -48,6 +54,9 @@ import {
   type LiveStateFrame,
   type LiveTranscriptFrame,
 } from "./channel.js";
+
+reserveChannel(LIVE_TRANSCRIPT_CHANNEL);
+reserveChannel(LIVE_STATE_CHANNEL);
 
 // ============================================================================
 // Command lifecycle hooks (ADR 80/83) — typed CommandRegistry augmentation.
