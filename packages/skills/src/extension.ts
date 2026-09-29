@@ -57,9 +57,7 @@ export function withSkills(config: SkillsConfig = {}): SessionExtension {
     target: "session",
     install: async (installer: SessionInstaller) => {
       // Auto-register `skill_list` / `skill_read` (default-on). The handlers reach
-      // the session's `Skills` via `ctx.skills` at dispatch — the SAME instance
-      // registered under the `skills` namespace below, which the AppHarness
-      // threads into `ctx.skills`.
+      // the session's `Skills` via `ctx.skills` at dispatch.
       const mountModelTools = (registerModelTools: boolean | undefined): void => {
         if (registerModelTools === false) return;
         const bundle = buildSkillsTools(installer.sessionId);
@@ -76,6 +74,7 @@ export function withSkills(config: SkillsConfig = {}): SessionExtension {
       // open, and we do not re-run genesis on an already-prepared instance.
       if (isSkillsInstance(config)) {
         installer.registerNamespace("skills", config);
+        installer.provideToolCtx("skills", () => config);
         mountModelTools(undefined);
         // `skill://<name>` body projection (default-on). Reads the live instance;
         // our resource registrations + subscription unwind on close WITHOUT
@@ -132,6 +131,7 @@ export function withSkills(config: SkillsConfig = {}): SessionExtension {
       }
 
       installer.registerNamespace("skills", harness);
+      installer.provideToolCtx("skills", () => harness);
       installer.onClose(() => harness.close());
       mountModelTools(config.registerModelTools);
     },

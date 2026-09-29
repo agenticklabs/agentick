@@ -54,11 +54,8 @@ export interface HandlerChannelSeed {
  *     }
  *   }
  *
- * so the slot surfaces as a top-level `ctx.<slot>` field, typed by the
- * augmentation and filled at dispatch by the wiring layer (AppHarness)
- * from the live bridge. The executor stays harness-agnostic — it
- * spreads an opaque `Record<string, unknown>` (`ctxExtensions`) onto
- * every ctx and never imports any harness.
+ * and fills it from its session extension with
+ * `installer.provideToolCtx("sandbox", () => bridge)`.
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface ToolHandlerCtxExtensions {}

@@ -79,12 +79,8 @@ export interface TestHarnessOptions {
    * progress envelopes on the bus.
    */
   readonly tasks?: TasksHarnessProtocol;
-  /**
-   * Opaque `ctx` extension bag — spread onto every handler's
-   * `ctx` as top-level fields. Used to exercise the generic
-   * dispatch-resolved extension seam (e.g. `ctx.sandbox`).
-   */
-  readonly ctxExtensions?: Readonly<Record<string, unknown>>;
+  /** `ctx.<slot>` resolvers, called per dispatch (e.g. `ctx.sandbox`). */
+  readonly ctxProviders?: Readonly<Record<string, () => unknown>>;
 }
 
 export interface TestHarnessBundle {
@@ -149,7 +145,7 @@ export async function createTestHarness(
       defaultTimeoutMs: options.defaultTimeoutMs,
       defaultConfirmationTimeoutMs: options.defaultConfirmationTimeoutMs,
       dispatchPolicy: options.dispatchPolicy,
-      ctxExtensions: options.ctxExtensions,
+      ctxProviders: options.ctxProviders,
     }),
   };
 

@@ -89,6 +89,7 @@ describe("withCompletions", () => {
         inbox: new LocalInbox(),
       },
       registerNamespace: (name: string, value: unknown) => namespaces.set(name, value),
+      provideToolCtx: () => () => {},
       onClose: (fn: () => void) => closers.push(fn),
     } as unknown as Parameters<ReturnType<typeof withCompletions>["install"]>[0];
     return { installer, namespaces, closers };

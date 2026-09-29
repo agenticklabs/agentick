@@ -222,6 +222,7 @@ export {
   McpCredentialsRequiredError,
   McpRemoteTaskNonCompletedError,
   McpTransportError,
+  SandboxAlreadyExistsError,
   SandboxConnectionError,
   SandboxError,
   type SandboxErrorChannel,
@@ -238,6 +239,7 @@ export {
   DetachedTaskCannotElicitError,
   TaskHandlerRefRequiredError,
   UnknownTaskError,
+  ToolCtxSlotTakenError,
   UnknownTaskExecutorError,
   WireExtensionDefinitionError,
 } from "./remaining.js";

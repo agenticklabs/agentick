@@ -85,6 +85,7 @@ import {
 } from "@agentick/session";
 import { createHandlerState } from "@agentick/state";
 import { compilerDiagnosticSink, type DiagnosticListener } from "./compiler-diagnostics.js";
+import { provideToolCtx, type ToolCtxProviders } from "./tool-ctx-providers.js";
 import type {
   InstallerInterceptors,
   CursorPage,
@@ -1806,6 +1807,7 @@ export class AppHarness<P = unknown, R = unknown>
     bridges: Map<string, unknown>,
     extensionTools: ToolRegistration[],
     extensionToolGroups: ToolGroupInfo[],
+    toolCtxProviders: ToolCtxProviders,
     closeHandlers: Array<() => void | Promise<void>>,
     toolHandlerUnregs: Array<() => void>,
     busUnregs: Array<() => void>,
@@ -1892,6 +1894,7 @@ export class AppHarness<P = unknown, R = unknown>
       registerToolGroups(groups): void {
         extensionToolGroups.push(...groups);
       },
+      provideToolCtx: (slot, resolve) => provideToolCtx(toolCtxProviders, slot, resolve),
       subscribeBus(filter, listener): Unsubscribe {
         // forkBusSubscription = shared fork/interrupt semantics; the
         // busUnregs tracking (session-close teardown for subscriptions
@@ -2867,6 +2870,20 @@ export class AppHarness<P = unknown, R = unknown>
     // `level: session`). Bridges registered via `installer.
     // registerNamespace` overlay the app-level extension bridges.
     // Close-handlers fire on session.close.
+    const toolCtxProviders: ToolCtxProviders = {};
+    provideToolCtx(toolCtxProviders, "images", () => this.images);
+    provideToolCtx(toolCtxProviders, "embeddings", () => this.embeddings);
+    provideToolCtx(toolCtxProviders, "decisions", () => this.decisions);
+    const delegation = createDelegation<P>(
+      () => this.getSession(sessionId),
+      omitUndefined({
+        agents: this.agents,
+        metadata: () => this.registry.get(sessionId)?.metadata,
+      }),
+    );
+    provideToolCtx(toolCtxProviders, "delegation", () => delegation);
+    const state = createHandlerState(() => this.getSession(sessionId)?.state);
+    provideToolCtx(toolCtxProviders, "state", () => state);
     const sessionExtensionBridges = new Map<string, unknown>(this.extensionBridges);
     const sessionExtensionTools: ToolRegistration[] = [];
     const sessionExtensionToolGroups: ToolGroupInfo[] = [];
@@ -2882,6 +2899,7 @@ export class AppHarness<P = unknown, R = unknown>
         sessionExtensionBridges,
         sessionExtensionTools,
         sessionExtensionToolGroups,
+        toolCtxProviders,
         sessionCloseHandlers,
         sessionToolHandlerUnregs,
         sessionBusUnregs,
@@ -2950,60 +2968,6 @@ export class AppHarness<P = unknown, R = unknown>
           ]
         : undefined;
 
-    // ADR 66 — dispatch-resolved `ctx` extensions. The AppHarness is the
-    // single construction site that fills the values: it resolves the
-    // registered "sandbox" namespace GENERICALLY (an opaque value pulled
-    // from the same bridges bag `bridges.sandbox` reads from) and threads
-    // it as `ctxExtensions: { sandbox }`. No sandbox import — the value is
-    // handled as an opaque `unknown`; its TYPE (`ctx.sandbox`) is
-    // contributed by the `@agentick/sandbox` augmentation on the far
-    // side, and the tool executor spreads the record onto every ctx
-    // without inspecting it. Omitted entirely when sandbox isn't mounted.
-    // Each optional harness that ships model tools contributes its ctx
-    // slot here: the namespace it registered on the session bridge bag is
-    // threaded onto `ctx.<slot>` (typed by that package's
-    // `ToolHandlerCtxExtensions` augmentation), resolved at dispatch. Add
-    // one line per tool-shipping harness — a curated projection, NOT the
-    // whole session (three-audiences-plan §D). `skills` rides this because
-    // `withSkills` registers its harness under the `skills` namespace
-    // BEFORE this site runs; `knobs` does NOT (delta 3) — its bridge is a
-    // core session bridge born later, inside `buildSessionBridges`.
-    const ctxExtensionEntries: Record<string, unknown> = {};
-    const sandboxNamespace = sessionExtensionBridges.get("sandbox");
-    if (sandboxNamespace !== undefined) ctxExtensionEntries.sandbox = sandboxNamespace;
-    const skillsNamespace = sessionExtensionBridges.get("skills");
-    if (skillsNamespace !== undefined) ctxExtensionEntries.skills = skillsNamespace;
-    // `completions` rides for the same reason `skills` does — `withCompletions`
-    // registers under the `completions` namespace before this site runs. A tool
-    // handler reaches `ctx.completions?.resolve(name, { value })` when it wants
-    // candidates for something it is about to ask a human about.
-    const completionsNamespace = sessionExtensionBridges.get("completions");
-    if (completionsNamespace !== undefined) ctxExtensionEntries.completions = completionsNamespace;
-    // `code` rides for the same reason: a code-mode tool handler runs
-    // model-authored source through `ctx.code`, so the program lands on the
-    // journaled, guardable `code:execute` operation instead of an ad-hoc eval
-    // inside the handler.
-    const codeNamespace = sessionExtensionBridges.get("code");
-    if (codeNamespace !== undefined) ctxExtensionEntries.code = codeNamespace;
-    // ADR 105 — the modality executors, as `ctx.images` / `ctx.embeddings`.
-    if (this.images !== undefined) ctxExtensionEntries.images = this.images;
-    if (this.embeddings !== undefined) ctxExtensionEntries.embeddings = this.embeddings;
-    if (this.decisions !== undefined) ctxExtensionEntries.decisions = this.decisions;
-    // ADR 66 — `ctx.delegation`: spawn/fork workers from a tool handler. The
-    // resolver runs at dispatch, when this session is registered.
-    ctxExtensionEntries.delegation = createDelegation<P>(
-      () => this.getSession(sessionId),
-      omitUndefined({
-        agents: this.agents,
-        metadata: () => this.registry.get(sessionId)?.metadata,
-      }),
-    );
-    // F-12 — `ctx.state`: the session's state store, resolved at dispatch because
-    // the harness is born inside `buildSessionBridges`, after this executor.
-    ctxExtensionEntries.state = createHandlerState(() => this.getSession(sessionId)?.state);
-    const ctxExtensions: Readonly<Record<string, unknown>> | undefined =
-      Object.keys(ctxExtensionEntries).length > 0 ? ctxExtensionEntries : undefined;
-
     const tools: ToolExecutorProtocol = this.toolFactory
       ? this.toolFactory({
           scopeId: sessionId,
@@ -3032,7 +2996,7 @@ export class AppHarness<P = unknown, R = unknown>
           elicitation,
           tasks,
           resources,
-          ...omitUndefined({ ctxExtensions }),
+          ctxProviders: toolCtxProviders,
           // ADR 64/78 — the resolved telemetry provider. Presence lights
           // `ctx.trace` / `ctx.metrics` in this session's tool handlers; its
           // `meter` exports metrics. Undefined when telemetry is OFF (the tool

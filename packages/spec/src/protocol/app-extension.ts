@@ -26,7 +26,7 @@
  */
 
 import type { EventQuery, ProtocolEvent } from "../data/events.js";
-import type { ToolHandler } from "../data/tool-handler.js";
+import type { ToolHandler, ToolHandlerCtxExtensions } from "../data/tool-handler.js";
 import type { Validator } from "../data/validator.js";
 import type { EventBus } from "./bus.js";
 import type { MessageInbox, Unsubscribe } from "./inbox.js";
@@ -458,6 +458,16 @@ export interface SessionInstaller extends BaseInstaller {
    * extension tools. No unregister: prose is description, not capability.
    */
   registerToolGroups(groups: readonly import("../data/declarations.js").ToolGroupInfo[]): void;
+
+  /**
+   * Contribute `ctx.<slot>` to every tool handler in this session. `resolve`
+   * runs per dispatch; `undefined` omits the slot. Throws
+   * `ToolCtxSlotTakenError` when the slot is already provided.
+   */
+  provideToolCtx<K extends keyof ToolHandlerCtxExtensions & string>(
+    slot: K,
+    resolve: () => ToolHandlerCtxExtensions[K] | undefined,
+  ): Unsubscribe;
 
   /**
    * Subscribe to the session's bus. Wraps the substrate's bus

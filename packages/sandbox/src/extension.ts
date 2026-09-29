@@ -34,6 +34,7 @@ export function withSandbox(definition: SandboxDefinition = {}): SessionExtensio
     install: async (installer: SessionInstaller) => {
       const bridge = createSandboxBridge({ substrate: installer.substrate });
       installer.registerNamespace("sandbox", bridge);
+      installer.provideToolCtx("sandbox", () => bridge);
 
       const { provider } = definition;
       if (!provider) return;

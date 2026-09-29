@@ -1,9 +1,4 @@
-/**
- * Module augmentation — the modality executors reach tool handlers as
- * `ctx.images` / `ctx.embeddings`, through the `ctxExtensions` seam for
- * optional harnesses not every deployment mounts (the `sandbox` precedent).
- * The app folds the executors into `ctxExtensions`; this types the slots.
- */
+/** The modality executors, as `ctx.images` / `ctx.embeddings` / `ctx.decisions`. */
 
 import type {
   DecisionModelExecutorProtocol,

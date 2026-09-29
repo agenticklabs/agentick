@@ -248,26 +248,35 @@ There is no `done` flag on the wire. `bar.done()` fills the bar; what actually c
 
 `ctx.run(name, fn)` sits deliberately between `ctx.trace` (a span, no journal) and a registered command (typed hooks, addressability): a journaled operation, parented under the dispatch, reachable by guards and string-keyed hooks, minted inline. It is **not** a memoized checkpoint — re-invoking re-runs `fn`. When `RunOptions` is too small, `ctx.runner.runOperation(op, body)` is the primitive undiluted, exposed as a run-only view.
 
-### Optional slots — `ctxExtensions`
+### Optional slots — `installer.provideToolCtx`
 
-Capabilities that not every deployment mounts — a sandbox, say — reach handlers as typed `ctx` slots. The executor takes one opaque bag and spreads it; it imports no optional package and inspects no value.
+Capabilities that not every deployment mounts — a sandbox, say — reach handlers as typed `ctx` slots. A package declares the slot's type by augmenting `ToolHandlerCtxExtensions`, and fills it from its session extension:
 
 ```ts
-new ToolExecutorHarness(scopeId, journal, bus, inbox, {
-  handlerResolver,
-  elicitation,
-  ctxExtensions: { sandbox: theSandboxBridge }, // → every handler's ctx.sandbox
+declare module "@agentick/spec" {
+  interface ToolHandlerCtxExtensions {
+    readonly sandbox?: SandboxBridge;
+  }
+}
+
+export const withSandbox = (): SessionExtension => ({
+  name: "@agentick/sandbox",
+  target: "session",
+  install(installer) {
+    const bridge = createSandboxBridge({ substrate: installer.substrate });
+    installer.provideToolCtx("sandbox", () => bridge);
+  },
 });
 ```
 
-The **type** of `ctx.sandbox` comes from a `declare module "@agentick/spec"` augmentation of `ToolHandlerCtxExtensions` in the owning package; the **value** is threaded by the wiring layer and points at the live bridge. Guard optional slots with `?`:
+The resolver runs on every dispatch, so a value born after the executor still arrives; `undefined` omits the slot. A second provider for the same slot throws `ToolCtxSlotTakenError`. Guard optional slots with `?`:
 
 ```ts
 const sandbox = ctx.sandbox?.get("primary");
 const out = await sandbox?.exec({ command: "ls -la" });
 ```
 
-Universal fields always win: the bag is spread first, so a colliding key can never shadow `toolCallId`, `signal`, `transport`, or the rest.
+The executor receives the resolvers as `ctxProviders` and imports no optional package. Universal fields always win: provided slots are spread first, so a colliding key can never shadow `toolCallId`, `signal`, `transport`, or the rest.
 
 ## Confirmation
 
@@ -855,7 +864,7 @@ import { createTestHarness, fakeRegistration } from "@agentick/tool-executor/tes
 const { harness, bus, journal, elicitation, tasks } = await createTestHarness({
   tools: [fakeRegistration({ declaration, handlerRef: "h.echo" })],
   handlers: [{ handlerRef: "h.echo", handler: (i) => JSON.stringify(i) }],
-  ctxExtensions: { sandbox: stubSandbox }, // exercise an optional ctx slot
+  ctxProviders: { sandbox: () => stubSandbox }, // exercise an optional ctx slot
 });
 ```
 
@@ -891,7 +900,7 @@ Types: `ToolExecutorHarnessOptions`, `HandlerResolver`, `HandlerEntry`, `Handler
 | `tasks` / `resources`                               | Surface `ctx.tasks` / `ctx.resource`                       |
 | `initialTools`                                      | Registered synchronously, before the inbox accepts traffic |
 | `defaultTimeoutMs` / `defaultConfirmationTimeoutMs` | Fallback wait bounds                                       |
-| `ctxExtensions`                                     | Opaque bag spread onto every handler's `ctx`               |
+| `ctxProviders`                                      | `ctx.<slot>` resolvers, called per dispatch                |
 | `channelPublisher`                                  | Routes `ctx.emit(seed)` to the session channel bus         |
 | `telemetryProvider` / `defaultMetricLabels`         | Light `ctx.trace` / `ctx.metrics`                          |
 | `inheritedInterceptors` / `interceptorParent`       | Fold ancestor guards, middleware, and hooks onto dispatch  |

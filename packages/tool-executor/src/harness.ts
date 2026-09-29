@@ -180,13 +180,7 @@ export class ToolExecutorHarness
   private readonly elicitation: ElicitationHarnessProtocol;
   private readonly tasks: TasksHarnessProtocol | undefined;
   private readonly resources: Resources | undefined;
-  /**
-   * Opaque, harness-agnostic `ctx` extension bag spread onto every
-   * handler's `ctx`. Typed by `ToolHandlerCtxExtensions`
-   * augmentations; filled by the wiring layer. The executor never
-   * inspects it.
-   */
-  private readonly ctxExtensions: Readonly<Record<string, unknown>>;
+  private readonly ctxProviders: Readonly<Record<string, () => unknown>>;
   /**
    * Cancel an in-flight dispatch. A declared command —
    * so the same verb is reachable in-process (this method), over the
@@ -240,7 +234,7 @@ export class ToolExecutorHarness
     this.elicitation = options.elicitation;
     this.tasks = options.tasks;
     this.resources = options.resources;
-    this.ctxExtensions = options.ctxExtensions ?? {};
+    this.ctxProviders = options.ctxProviders ?? {};
 
     // `abort` as a declared command (ADR 51). Canonical verb `tool:abort`
     // (the inbox message type); the derived Operation name is
@@ -340,6 +334,14 @@ export class ToolExecutorHarness
       dispatch: (name, input, opts) => this.hostDispatch(name, input, opts),
       subscribe: (listener) => this.registry.subscribe(listener),
     });
+  }
+
+  private resolveCtxProviders(): Record<string, unknown> {
+    return omitUndefined(
+      Object.fromEntries(
+        Object.entries(this.ctxProviders).map(([slot, resolve]) => [slot, resolve()]),
+      ),
+    );
   }
 
   /**
@@ -1027,7 +1029,7 @@ export class ToolExecutorHarness
       // AND eagerly force the lazy facet getters). Precedence stays: facets ▸
       // extras ▸ trunk — so the explicit work-path ids in `extras` (from
       // `input.context`, authoritative) win over the ambient trunk, and the
-      // `ctxExtensions` (spread first) lose to the hardcoded universal fields.
+      // provided slots (spread first) lose to the hardcoded universal fields.
       const dispatchCtx = deriveContext(
         ambient,
         {
@@ -1043,12 +1045,8 @@ export class ToolExecutorHarness
           ...omitUndefined({ telemetry }),
         },
         {
-          // ADR 66 — opaque, harness-agnostic extension slots (e.g.
-          // `ctx.sandbox`). Listed FIRST so the hardcoded universal fields
-          // below always win over any accidental key collision. Typed by
-          // `ToolHandlerCtxExtensions` augmentations; values point at live
-          // bridges (dispatch-resolved, not render-captured).
-          ...this.ctxExtensions,
+          // First, so the universal fields below win any key collision.
+          ...this.resolveCtxProviders(),
           toolCallId: input.toolCallId,
           ...omitUndefined({
             sessionId: input.context.sessionId,

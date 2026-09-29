@@ -131,6 +131,7 @@ describe("withSkills — tool registration", () => {
       },
       interceptors: {},
       getNamespace: () => undefined,
+      provideToolCtx: () => () => {},
       registerNamespace: (name: string) => {
         namespaces.push(name);
         return () => {};

@@ -89,8 +89,8 @@ function budgetLine(bridges: HookBridges, render: RenderContext): string | undef
   return `$${left.toFixed(2)} of budget remains.`;
 }
 
-// A dispatch-time reader: the same value, resolved fresh from the live bridge
-// and spread onto every tool handler's ctx.
+// A dispatch-time reader: withBudget's install fills the slot with
+// `installer.provideToolCtx("budget", () => budget)`.
 function charge(ctx: ToolHandlerCtx, usd: number): void {
   ctx.budget?.charge(usd);
 }

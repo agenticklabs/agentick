@@ -72,11 +72,7 @@ declare module "@agentick/spec" {
      * The session's skills harness — the dispatch-resolved ctx
      * slot the `skill_list` / `skill_read` model tools read. Present iff
      * `withSkills()` is installed; `undefined` otherwise, so handlers MUST
-     * guard (`ctx.skills?`). Carries the SAME instance as `bridges.skills`
-     * — the AppHarness pulls it from the session's `skills` namespace and
-     * threads it as an opaque `ctxExtensions` value at the tool-executor
-     * construction site, resolved at dispatch rather than captured at
-     * render. A curated projection of the session, never `ctx.session`.
+     * guard (`ctx.skills?`). The SAME instance as `bridges.skills`.
      */
     readonly skills?: Skills;
   }

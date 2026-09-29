@@ -42,6 +42,7 @@ export function withCompletions(config: CompletionsConfig = {}): SessionExtensio
       // construction and teardown — we do not close what we did not open.
       if (isCompletionsInstance(config)) {
         installer.registerNamespace("completions", config);
+        installer.provideToolCtx("completions", () => config);
         return;
       }
 
@@ -74,6 +75,7 @@ export function withCompletions(config: CompletionsConfig = {}): SessionExtensio
       }
 
       installer.registerNamespace("completions", harness);
+      installer.provideToolCtx("completions", () => harness);
       installer.onClose(() => harness.close());
     },
   };

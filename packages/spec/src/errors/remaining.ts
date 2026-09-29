@@ -149,7 +149,8 @@ export abstract class SandboxError extends AgentickError {
     | "SandboxResourceLimitError"
     | "SandboxPermissionDeniedError"
     | "SandboxConnectionError"
-    | "SandboxUnsupportedError";
+    | "SandboxUnsupportedError"
+    | "SandboxAlreadyExistsError";
 }
 
 export class SandboxExecError extends SandboxError {
@@ -311,6 +312,19 @@ export class SandboxUnsupportedError extends SandboxError {
 }
 registerAgentickError("SandboxUnsupportedError", SandboxUnsupportedError);
 
+export class SandboxAlreadyExistsError extends SandboxError {
+  readonly _tag = "SandboxAlreadyExistsError" as const;
+  readonly sandboxId: string;
+  constructor(args: { readonly sandboxId: string }) {
+    super(
+      `sandbox "${args.sandboxId}" already exists in this session. A \`sandbox:\` option and a ` +
+        `<Sandbox> with the same id (default "primary") both create it; give one of them a distinct \`id\`.`,
+    );
+    this.sandboxId = args.sandboxId;
+  }
+}
+registerAgentickError("SandboxAlreadyExistsError", SandboxAlreadyExistsError);
+
 export type SandboxErrorChannel =
   | SandboxExecError
   | SandboxIoError
@@ -319,7 +333,8 @@ export type SandboxErrorChannel =
   | SandboxResourceLimitError
   | SandboxPermissionDeniedError
   | SandboxConnectionError
-  | SandboxUnsupportedError;
+  | SandboxUnsupportedError
+  | SandboxAlreadyExistsError;
 
 // ============================================================================
 // IngressAuthError — trust-boundary authentication failures (ADR 61)
@@ -520,6 +535,17 @@ export class WireExtensionDefinitionError extends AgentickError {
   }
 }
 registerAgentickError("WireExtensionDefinitionError", WireExtensionDefinitionError);
+
+/** Two contributors claimed the same tool-handler `ctx` slot for one session. */
+export class ToolCtxSlotTakenError extends AgentickError {
+  readonly _tag = "ToolCtxSlotTakenError" as const;
+  readonly slot: string;
+  constructor(args: { readonly slot: string }) {
+    super(`tool handler ctx slot "${args.slot}" is already provided for this session`);
+    this.slot = args.slot;
+  }
+}
+registerAgentickError("ToolCtxSlotTakenError", ToolCtxSlotTakenError);
 
 // ============================================================================
 // Structured final turns (trail-response-format-send) — onBusy conflict

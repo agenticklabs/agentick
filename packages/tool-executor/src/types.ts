@@ -157,22 +157,11 @@ export interface ToolExecutorHarnessOptions {
   readonly resources?: Resources;
 
   /**
-   * Generic, harness-agnostic `ctx` extension bag. Every
-   * key/value here is spread onto the `ctx` passed to every tool
-   * handler, surfacing as a top-level `ctx.<key>`. The executor treats
-   * the record as OPAQUE — it never imports or inspects the values;
-   * their TYPES come from `declare module` augmentations of
-   * `ToolHandlerCtxExtensions` in the owning harness packages (e.g.
-   * `@agentick/sandbox` adds `ctx.sandbox`), and their VALUES are
-   * filled by the wiring layer (the AppHarness) from the live bridges.
-   *
-   * This is what lets an optional harness be dispatch-resolved on `ctx`
-   * without the executor depending on it. The reference is injected once
-   * at construction, but it points at live bridges — reads inside a
-   * handler (`ctx.sandbox.get(...)`) hit the current harness state, not a
-   * render-time capture.
+   * `ctx.<slot>` resolvers, called per dispatch; an `undefined` result omits
+   * the slot. Slot types come from `ToolHandlerCtxExtensions` augmentations;
+   * the app fills this from `installer.provideToolCtx`.
    */
-  readonly ctxExtensions?: Readonly<Record<string, unknown>>;
+  readonly ctxProviders?: Readonly<Record<string, () => unknown>>;
 
   /**
    * Telemetry provider for the observability facet's `ctx.trace` /

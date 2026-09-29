@@ -46,7 +46,9 @@ export function withCode(config: CodeConfig = {}): SessionExtension {
       // Live-instance arm: we do not close what we did not open — so what gets
       // registered is a FACADE, not the instance.
       if (isCodeInstance(config)) {
-        installer.registerNamespace("code", adopted(config));
+        const facade = adopted(config);
+        installer.registerNamespace("code", facade);
+        installer.provideToolCtx("code", () => facade);
         return;
       }
 
@@ -82,6 +84,7 @@ export function withCode(config: CodeConfig = {}): SessionExtension {
       await harness.prepareCapabilities();
 
       installer.registerNamespace("code", harness);
+      installer.provideToolCtx("code", () => harness);
       installer.onClose(() => harness.close());
     },
   };

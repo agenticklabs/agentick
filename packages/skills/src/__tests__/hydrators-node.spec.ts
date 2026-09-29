@@ -184,6 +184,7 @@ function fakeInstaller(resources: Resources | undefined): {
       return () => {};
     },
     getNamespace: (name: string) => namespaces.get(name),
+    provideToolCtx: () => () => {},
     registerToolHandler: () => () => {},
     registerExtensionTool: () => () => {},
     onClose: (fn: () => void) => {
