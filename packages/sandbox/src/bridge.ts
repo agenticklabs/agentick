@@ -24,6 +24,7 @@ import type {
 import type { SandboxCreateOptions, SandboxProvider } from "./contract.js";
 import { createNotifier } from "@agentick/pubsub";
 
+import { SandboxAlreadyExistsError } from "./errors.js";
 import { SandboxHarness } from "./harness.js";
 import { omitUndefined } from "@agentick/utils";
 
@@ -58,15 +59,16 @@ export interface SandboxBridge {
    * operations journal into the same store as everything else.
    *
    * Auto-registers the harness with the bridge — callers do not need
-   * to also call `register`. The unregister handle is returned via
-   * the registration listener path.
+   * to also call `register`. Throws `SandboxAlreadyExistsError` when the
+   * id is live or being created; the existing sandbox is kept.
    */
   createHarness(input: CreateSandboxHarnessInput): Promise<SandboxHarness>;
 
   /**
    * Manually register a harness — useful when adopters build a
    * harness outside the bridge's factory and want it visible to
-   * consumers via `get()` / `list()`.
+   * consumers via `get()` / `list()`. Throws `SandboxAlreadyExistsError`
+   * when the id is taken.
    */
   register(harness: SandboxHarness): Unsubscribe;
   unregister(id: string): void;
@@ -105,33 +107,46 @@ export interface CreateSandboxBridgeOptions {
 
 export function createSandboxBridge(options: CreateSandboxBridgeOptions): SandboxBridge {
   const harnesses = new Map<string, SandboxHarness>();
+  const creating = new Set<string>();
   const listeners = createNotifier();
   const notify = (): void => listeners.notify();
+  const claim = (id: string): void => {
+    const holder = harnesses.get(id);
+    if ((holder && holder.status !== "destroyed") || creating.has(id))
+      throw new SandboxAlreadyExistsError({ sandboxId: id });
+  };
 
   const bridge: SandboxBridge = {
     async createHarness(input): Promise<SandboxHarness> {
-      const harness = await SandboxHarness.fromProvider(
-        options.substrate.journal,
-        options.substrate.bus,
-        options.substrate.inbox,
-        {
-          sandboxId: input.sandboxId,
-          provider: input.provider,
-          options: input.options,
-          elicitation: input.elicitation,
-          ...omitUndefined({
-            acl: input.acl,
-            permissionTimeoutDecision: input.permissionTimeoutDecision,
-            permissionTimeoutMs: input.permissionTimeoutMs,
-          }),
-        },
-      );
-      await harness.ready;
-      harnesses.set(input.sandboxId, harness);
-      notify();
-      return harness;
+      claim(input.sandboxId);
+      creating.add(input.sandboxId);
+      try {
+        const harness = await SandboxHarness.fromProvider(
+          options.substrate.journal,
+          options.substrate.bus,
+          options.substrate.inbox,
+          {
+            sandboxId: input.sandboxId,
+            provider: input.provider,
+            options: input.options,
+            elicitation: input.elicitation,
+            ...omitUndefined({
+              acl: input.acl,
+              permissionTimeoutDecision: input.permissionTimeoutDecision,
+              permissionTimeoutMs: input.permissionTimeoutMs,
+            }),
+          },
+        );
+        await harness.ready;
+        harnesses.set(input.sandboxId, harness);
+        notify();
+        return harness;
+      } finally {
+        creating.delete(input.sandboxId);
+      }
     },
     register(harness): Unsubscribe {
+      claim(harness.sandboxId);
       harnesses.set(harness.sandboxId, harness);
       notify();
       return () => {

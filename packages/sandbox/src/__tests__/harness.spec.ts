@@ -26,6 +26,8 @@ import type { SandboxHandle } from "../contract.js";
 import { SandboxHarness } from "../harness.js";
 import { applyEdits } from "../edit.js";
 import { activeSandbox, inMemorySandboxBridge } from "../bridge.js";
+import { SandboxAlreadyExistsError } from "../errors.js";
+import { fakeSandboxProvider } from "../testing/fake.js";
 
 function makeHandle(
   opts: {
@@ -578,6 +580,60 @@ describe("inMemorySandboxBridge", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     unsub();
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("sandbox bridge — one live harness per id", () => {
+  it("rejects a second harness under a live id and keeps the first", async () => {
+    const bridge = inMemorySandboxBridge();
+    const first = makeHarness(undefined, makeHandle(), "primary");
+    const second = makeHarness(undefined, makeHandle(), "primary");
+    await Promise.all([first.ready, second.ready]);
+    bridge.register(first);
+
+    expect(() => bridge.register(second)).toThrow(SandboxAlreadyExistsError);
+    expect(bridge.get("primary")).toBe(first);
+  });
+
+  it("rejects a concurrent createHarness for an id still being created", async () => {
+    const bridge = inMemorySandboxBridge();
+    const elicitation = new ElicitationHarness(
+      "dup:elicitation",
+      new MemoryJournal(),
+      new LocalEventBus(),
+      new LocalInbox(),
+    );
+    const create = () =>
+      bridge.createHarness({
+        sandboxId: "primary",
+        provider: fakeSandboxProvider(),
+        options: {},
+        elicitation,
+      });
+
+    const results = await Promise.allSettled([create(), create()]);
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(results.find((r) => r.status === "rejected")).toMatchObject({
+      reason: { _tag: "SandboxAlreadyExistsError", sandboxId: "primary" },
+    });
+  });
+
+  it("frees the id once its harness is destroyed or unregistered", async () => {
+    const bridge = inMemorySandboxBridge();
+    const destroyed = makeHarness(undefined, makeHandle(), "primary");
+    await destroyed.ready;
+    bridge.register(destroyed);
+    await destroyed.destroy();
+    const next = makeHarness(undefined, makeHandle(), "primary");
+    await next.ready;
+    bridge.register(next);
+    expect(bridge.get("primary")).toBe(next);
+
+    bridge.unregister("primary");
+    const after = makeHarness(undefined, makeHandle(), "primary");
+    await after.ready;
+    bridge.register(after);
+    expect(bridge.get("primary")).toBe(after);
   });
 });
 

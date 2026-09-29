@@ -12,6 +12,7 @@
  */
 
 export {
+  SandboxAlreadyExistsError,
   SandboxConnectionError,
   SandboxError,
   type SandboxErrorChannel,

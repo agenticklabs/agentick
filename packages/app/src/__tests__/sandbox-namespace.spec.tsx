@@ -249,3 +249,64 @@ describe("the sandbox tools in every compiler", () => {
     await app.close();
   });
 });
+
+describe("sandbox ids across config and tree", () => {
+  it("a `sandbox:` option and a default-id <Sandbox> both claiming primary throws", async () => {
+    const app = await createApp(
+      <Sandbox provider={jail("tree")} allow={permissive}>
+        <Timeline />
+      </Sandbox>,
+      {
+        ...(await scriptedModel()),
+        sandbox: defineAnySandbox({
+          provider: jail("slot"),
+          allow: permissive,
+        }),
+      },
+    );
+    const session = await app.createSession();
+
+    const failure = await session.dryRun().catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      _tag: "RenderFailed",
+      cause: {
+        _tag: "SandboxAlreadyExistsError",
+        sandboxId: "primary",
+      },
+    });
+    expect(
+      bridgeOf(session)!
+        .list()
+        .map((s) => s.id),
+    ).toEqual(["primary"]);
+    await app.close();
+  });
+
+  it("distinct ids coexist, and the tools still reach primary", async () => {
+    const app = await createApp(
+      <Sandbox id="scratch" provider={jail("tree")} allow={permissive}>
+        <Timeline />
+        <ReactBash />
+      </Sandbox>,
+      {
+        ...(await scriptedModel()),
+        sandbox: defineAnySandbox({
+          provider: jail("slot"),
+          allow: permissive,
+        }),
+      },
+    );
+    const session = await app.createSession();
+
+    expect(await bashResult(session)).toContain("in slot");
+    expect(
+      bridgeOf(session)!
+        .list()
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual(["primary", "scratch"]);
+    await session.close();
+    expect(bridgeOf(session)!.list()).toEqual([]);
+    await app.close();
+  });
+});
