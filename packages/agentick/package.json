@@ -231,6 +231,7 @@
     "@agentick/tasks": "workspace:*",
     "@agentick/timeline": "workspace:*",
     "@agentick/tool": "workspace:*",
+    "@agentick/transport": "workspace:*",
     "@agentick/transport-http": "workspace:*",
     "@agentick/transport-in-process": "workspace:*",
     "@agentick/transport-websocket": "workspace:*"

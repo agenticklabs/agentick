@@ -166,6 +166,8 @@ export type {
   ToolHandlerCtx,
   ToolGroupInfo,
   ToolConfirmationResolution,
+  DispatchInput,
+  DispatchResult,
   SessionMessage,
   MessageSource,
   TextBlock,

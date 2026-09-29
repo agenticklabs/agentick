@@ -57,12 +57,9 @@ describe("hookFrom / componentFrom", () => {
     expectTypeOf(useGuardToolDispatch)
       .parameter(0)
       .parameters.toEqualTypeOf<[DispatchInput, TreeHandlerCtx]>();
-    expectTypeOf(useGuardToolDispatch)
-      .parameter(0)
-      .returns.extract<{
-        readonly replace: DispatchResult;
-      }>()
-      .not.toBeNever();
+    expectTypeOf<{ readonly replace: DispatchResult }>().toExtend<
+      Awaited<ReturnType<Parameters<typeof useGuardToolDispatch>[0]>>
+    >();
   });
 
   it("<OnToolEnd> observes with the event-time ctx, like useOnToolEnd", async () => {

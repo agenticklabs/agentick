@@ -30,7 +30,12 @@ import {
   type TreeObserver,
 } from "./declarations.js";
 import type { TextBearing } from "./jsx/intrinsics.js";
-import type { TreeInterceptorFn, TreeInterceptorKind } from "./tree-interceptors.js";
+import type {
+  GuardDecision,
+  InterceptorOutput,
+  TreeInterceptorFn,
+  TreeInterceptorKind,
+} from "./tree-interceptors.js";
 import {
   assistant,
   grounding,
@@ -122,6 +127,7 @@ export function OnLifecycleCustom({
 export function CommandInterceptor<
   K extends (keyof CommandRegistry & string) | (string & {}),
   T extends TreeInterceptorKind,
+  const D extends GuardDecision<InterceptorOutput<K>>,
 >({
   command,
   kind,
@@ -129,7 +135,7 @@ export function CommandInterceptor<
 }: {
   readonly command: K;
   readonly kind: T;
-  readonly handler: TreeInterceptorFn<K, T>;
+  readonly handler: TreeInterceptorFn<K, T, D>;
 }): DeclarationNode {
   return commandInterceptor(command, kind, handler);
 }

@@ -82,7 +82,7 @@ import type {
   Store,
   StoreCtx,
 } from "@agentick/spec";
-import { HandlerError } from "@agentick/spec";
+import { HandlerError, ValidationFailed } from "@agentick/spec";
 import { changeKind, type ChangeEvent } from "@agentick/pubsub";
 import { generateId, positionalInput, type JsonPatchOp } from "@agentick/utils";
 import { View } from "@agentick/store";
@@ -259,6 +259,9 @@ export class KnobsHarness
       // synthesizing a construction-only base ctx.
       handler: (i: KnobsSetInput) =>
         Effect.gen(this, function* () {
+          const descriptor = this.list().find((knob) => knob.id === i.id);
+          const reason = descriptor ? validateValue(descriptor, i.value) : null;
+          if (reason) return yield* Effect.fail(new ValidationFailed({ id: i.id, reason }));
           this.applySet(i, yield* this.storeCtxEffect());
         }),
     });

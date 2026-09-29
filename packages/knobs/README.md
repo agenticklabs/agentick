@@ -99,6 +99,13 @@ await session.knobs.dispatch({ name: "verbosity", value: 9 });
 // → [{ type: "text", text: 'Value for "verbosity" must be <= 5. Got 9.' }]
 ```
 
+`set` — the host and wire path — runs checks 4–8 against the knob's descriptor and rejects `ValidationFailed` (a wire client gets `InvalidParams`):
+
+```ts
+await session.knobs.set("verbosity", 9);
+// ✗ ValidationFailed: knob verbosity validation failed: Value for "verbosity" must be <= 5. Got 9.
+```
+
 Because it is the same entry point, calling `dispatch` from host code is indistinguishable from the model calling the tool — which is what makes it testable without a model in the loop.
 
 ### Read-only knobs
@@ -147,8 +154,8 @@ session.knobs.list(); // readonly KnobDescriptor[] — descriptor + current valu
 session.knobs.get("verbosity"); // KnobPrimitive | undefined
 session.knobs.has("verbosity"); // boolean
 
-await session.knobs.set("verbosity", 3); // journaled write
-await session.knobs.dispatch({ name: "verbosity", value: 3 }); // + validation
+await session.knobs.set("verbosity", 3); // journaled write; rejects ValidationFailed
+await session.knobs.dispatch({ name: "verbosity", value: 3 }); // answers content either way
 
 const off = session.knobs.subscribe("verbosity", () => rerender());
 session.knobs.subscribeAll(() => refreshDashboard());
@@ -282,7 +289,7 @@ knobs.close();
 | --------------------- | -------------------------------------------------------- |
 | `list()`              | `readonly KnobDescriptor[]` — descriptors + values       |
 | `get(id)` / `has(id)` | Current value; whether a value exists                    |
-| `set(input)`          | `Promise<void>` — journaled write, no validation         |
+| `set(input)`          | `Promise<void>` — journaled write; `ValidationFailed`    |
 | `dispatch(input)`     | `Promise<readonly ContentBlock[]>` — the `knob_set` path |
 | `subscribe(id, fn)`   | Fires when that value changes                            |
 | `subscribeAll(fn)`    | Fires on any value or descriptor change                  |

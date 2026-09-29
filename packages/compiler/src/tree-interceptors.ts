@@ -34,10 +34,11 @@ export type GuardDecision<R> =
   | HandlerVerdict<R>
   | void;
 
-export type GuardFn<I, R> = (
+/** `D` narrows the decision; builders bind it as a `const` type parameter so `async () => "proceed"` keeps its literal. */
+export type GuardFn<I, R, D extends GuardDecision<R> = GuardDecision<R>> = (
   input: I,
   ctx: TreeHandlerCtx,
-) => GuardDecision<R> | Promise<GuardDecision<R>>;
+) => D | Promise<D>;
 
 /** A tree `transform`: in-path middleware around the op body. */
 export type TransformFn<I, R> = (
@@ -49,8 +50,12 @@ export type TransformFn<I, R> = (
 export type TreeInterceptorKind = "guard" | "transform";
 
 /** The handler a tree interceptor of kind `T` on command `K` takes. */
-export type TreeInterceptorFn<K extends string, T extends TreeInterceptorKind> = T extends "guard"
-  ? GuardFn<InterceptorInput<K>, InterceptorOutput<K>>
+export type TreeInterceptorFn<
+  K extends string,
+  T extends TreeInterceptorKind,
+  D extends GuardDecision<InterceptorOutput<K>> = GuardDecision<InterceptorOutput<K>>,
+> = T extends "guard"
+  ? GuardFn<InterceptorInput<K>, InterceptorOutput<K>, D>
   : TransformFn<InterceptorInput<K>, InterceptorOutput<K>>;
 
 type AnyMiddleware = Middleware<unknown, unknown, unknown>;

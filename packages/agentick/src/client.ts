@@ -1,5 +1,6 @@
 export {
   createClient,
+  createChat,
   createTool,
   extractText,
   forMethod,
@@ -16,6 +17,24 @@ export {
   type Tool,
   type ToolCtx,
   type MethodMiddleware,
+  type Chat,
+  type ChatOptions,
+  type ChatDraft,
+  type ChatError,
+  type ChatMessage,
+  type ChatPart,
+  type ChatRun,
+  type ChatSendInput,
+  type ChatState,
+  type ChatStatus,
+  type ChatTurn,
+  type RunEnd,
+  type SpawnedChild,
+  type ToolApproval,
+  type ToolCallPart,
+  type ToolCallResult,
+  type ToolCallState,
+  type TurnTick,
 } from "@agentick/client";
 export { websocket } from "@agentick/transport-websocket/client";
 export { http } from "@agentick/transport-http/client";

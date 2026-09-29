@@ -25,6 +25,8 @@ import {
   transformToolDispatch,
   type DeclarationNode,
   type DeclarationTargets,
+  type GuardDecision,
+  type InterceptorOutput,
   type TreeInterceptorFn,
   type TreeInterceptorKind,
   type TreeObserver,
@@ -117,6 +119,7 @@ export function OnLifecycleCustom({
 export function CommandInterceptor<
   K extends (keyof CommandRegistry & string) | (string & {}),
   T extends TreeInterceptorKind,
+  const D extends GuardDecision<InterceptorOutput<K>>,
 >({
   command,
   kind,
@@ -124,7 +127,7 @@ export function CommandInterceptor<
 }: {
   readonly command: K;
   readonly kind: T;
-  readonly handler: TreeInterceptorFn<K, T>;
+  readonly handler: TreeInterceptorFn<K, T, D>;
 }): null {
   useCommandInterceptor(command, kind, handler);
   return null;

@@ -28,7 +28,9 @@ import {
   interceptorCommandTag,
   treeInterceptor,
   type AnyTreeInterceptorFn,
+  type GuardDecision,
   type GuardFn,
+  type InterceptorOutput,
   type TransformFn,
   type TreeInterceptorFn,
   type TreeInterceptorKind,
@@ -139,11 +141,14 @@ function interceptorOn(
 export function commandInterceptor<
   K extends (keyof CommandRegistry & string) | (string & {}),
   T extends TreeInterceptorKind,
->(commandName: K, kind: T, handler: TreeInterceptorFn<K, T>): DeclarationNode {
+  const D extends GuardDecision<InterceptorOutput<K>>,
+>(commandName: K, kind: T, handler: TreeInterceptorFn<K, T, D>): DeclarationNode {
   return interceptorOn("commandInterceptor", [commandName], kind, handler as AnyTreeInterceptorFn);
 }
 
-export function guardToolDispatch(decide: GuardFn<DispatchInput, DispatchResult>): DeclarationNode {
+export function guardToolDispatch<const D extends GuardDecision<DispatchResult>>(
+  decide: GuardFn<DispatchInput, DispatchResult, D>,
+): DeclarationNode {
   return interceptorOn(
     "guardToolDispatch",
     ["tool:dispatch"],

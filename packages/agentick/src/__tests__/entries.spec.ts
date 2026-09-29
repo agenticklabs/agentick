@@ -80,6 +80,9 @@ const VALUES_BY_ENTRY = [
       "IngressAuthFailed",
       "IngressCredentialUnsupported",
       "AuthorizerRequiredError",
+      "staticTokenAuthSource",
+      "inProcessServerTransport",
+      "inProcessTransport",
     ],
   ],
   [
@@ -87,6 +90,7 @@ const VALUES_BY_ENTRY = [
     client,
     [
       "createTool",
+      "createChat",
       "forMethod",
       "blocks",
       "jsonSchema",
@@ -112,6 +116,8 @@ type RootTypes = [
   root.ToolHandler,
   root.ToolGroupInfo,
   root.ToolConfirmationResolution,
+  root.DispatchInput,
+  root.DispatchResult,
   root.TextBlock,
   root.ToolResultBlock,
   root.MediaBlock,
@@ -165,6 +171,8 @@ type ServerTypes = [
   server.IngressCredential,
   server.AuthSource,
   server.Authorizer,
+  server.StaticTokenAuthSourceOptions,
+  server.InProcessTransportOptions,
 ];
 
 type ClientTypes = [
@@ -181,6 +189,14 @@ type ClientTypes = [
   client.ToolPresentation,
   client.TaskInfo,
   client.Cost,
+  client.Chat,
+  client.ChatOptions,
+  client.ChatSendInput,
+  client.ChatState,
+  client.ChatStatus,
+  client.ChatMessage,
+  client.ChatPart,
+  client.ChatError,
 ];
 
 type WireTypes = [

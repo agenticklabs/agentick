@@ -24,6 +24,7 @@ import type { ContentBlock } from "../data/content-blocks.js";
 import type { SubstrateError } from "../data/errors.js";
 import type { Unsubscribe } from "./inbox.js";
 import type { HarnessEdge } from "./promise-view.js";
+import type { ValidationFailed } from "../errors/harnesses.js";
 import type { KnobDescriptor, KnobPrimitive, KnobRegistration } from "./hook-bridges.js";
 
 // ============================================================================
@@ -81,20 +82,18 @@ export {
  * {@link KnobsHarnessProtocol} are the derived edge facade
  * ({@link PromiseView} of this), `runPromise` applied at the boundary.
  *
- * The `E` channel is `SubstrateError` — knobs' handlers are pure
- * (`Effect.sync`), so the only failure mode is the substrate's own
- * (vetoed / journaled / lifecycle). Validation failures are NOT `E`:
- * `dispatch` reports them as `ContentBlock[]` (the `knob_set` contract),
- * so they ride the success channel.
+ * `set` fails with `ValidationFailed` when the value breaks the knob's
+ * descriptor. `dispatch` reports validation failures as `ContentBlock[]`
+ * (the `knob_set` contract), so they ride the success channel.
  */
 export interface KnobsFx extends HarnessFx {
   /**
    * Set a knob's value. Goes through `runOperation` — emits
    * `knobs:command:set:requested → :terminal` envelopes; addressable
    * via inbox. Replays the cached terminal when called twice with the
-   * same `opId`.
+   * same `opId`. Validates against the descriptor with the `dispatch` pipeline.
    */
-  set(input: KnobsSetInput): Effect.Effect<void, SubstrateError, never>;
+  set(input: KnobsSetInput): Effect.Effect<void, ValidationFailed | SubstrateError, never>;
 
   /**
    * Push a descriptor for `id`. The harness preserves any existing

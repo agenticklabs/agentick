@@ -319,6 +319,9 @@ importers:
       '@agentick/tool':
         specifier: workspace:*
         version: link:../tool
+      '@agentick/transport':
+        specifier: workspace:*
+        version: link:../transport
       '@agentick/transport-http':
         specifier: workspace:*
         version: link:../transport-http
