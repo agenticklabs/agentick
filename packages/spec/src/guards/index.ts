@@ -12,6 +12,7 @@
 
 import type {
   AudioBlock,
+  BlockType,
   CodeBlock,
   CodeExecutionResultBlock,
   ContentBlock,
@@ -71,6 +72,38 @@ import type {
 // ============================================================================
 // ContentBlock — narrow on the `type` discriminator
 // ============================================================================
+
+const BLOCK_TYPES: Readonly<Record<BlockType, true>> = {
+  text: true,
+  reasoning: true,
+  image: true,
+  document: true,
+  audio: true,
+  video: true,
+  tool_use: true,
+  tool_result: true,
+  task_ref: true,
+  resource: true,
+  json: true,
+  xml: true,
+  csv: true,
+  html: true,
+  code: true,
+  generated_image: true,
+  generated_file: true,
+  executable_code: true,
+  code_execution_result: true,
+  user_action: true,
+  system_event: true,
+  state_change: true,
+  custom: true,
+};
+
+export function isContentBlock(value: unknown): value is ContentBlock {
+  if (typeof value !== "object" || value === null) return false;
+  const type = (value as { readonly type?: unknown }).type;
+  return typeof type === "string" && Object.hasOwn(BLOCK_TYPES, type);
+}
 
 export function isTextBlock(b: ContentBlock): b is TextBlock {
   return b.type === "text";

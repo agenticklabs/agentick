@@ -23,13 +23,18 @@ import type {
   VideoProps,
 } from "@agentick/compiler";
 
+type TextBearing<P extends { readonly text: string }> = Omit<P, "text"> & {
+  readonly text?: string;
+  readonly children?: React.ReactNode;
+};
+
 /** `<Text text="…"/>` or `<Text>…</Text>` — a plain text block. */
-export function Text(props: TextBlockProps & { readonly children?: React.ReactNode }) {
+export function Text(props: TextBearing<TextBlockProps>) {
   return React.createElement("text", props);
 }
 
 /** `<Code language="ts" text="…"/>` — a fenced code block. `language` is required. */
-export function Code(props: CodeProps & { readonly children?: React.ReactNode }) {
+export function Code(props: TextBearing<CodeProps>) {
   return React.createElement("code", props);
 }
 

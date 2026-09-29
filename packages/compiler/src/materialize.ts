@@ -11,7 +11,7 @@ import type {
   ReconcileDiagnostic,
   Unsubscribe,
 } from "@agentick/spec";
-import { AGENT_NODE, MissingNodeKey } from "@agentick/spec";
+import { AGENT_NODE, isContentBlock, MissingNodeKey } from "@agentick/spec";
 
 import { declarationOf, type Declaration } from "./declarations.js";
 import type { HostScope } from "./host/host-context.js";
@@ -79,6 +79,10 @@ export function materialize(
       const instance = createElementInstance(element.type, element.props, scope, { idPrefix });
       append(instance, parent);
       visit(element.children, instance, `${path}/${element.type}`);
+      return;
+    }
+    if (isContentBlock(node) && !isReactElement(node)) {
+      append(createElementInstance("content", { blocks: [node] }, scope, { idPrefix }), parent);
       return;
     }
     const declaration = declarationOf(node);

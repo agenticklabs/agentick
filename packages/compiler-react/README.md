@@ -240,6 +240,8 @@ const WithBlocks = () => (
 > [!NOTE]
 > `<code>`, `<image>`, `<audio>`, `<video>`, and `<text>` are handled by the compiler but are **not** declared in the JSX namespace — it extends React's, which keeps its HTML/SVG typings for those tag names. Use the PascalCase wrappers `<Code>`, `<Image>`, `<Audio>`, `<Video>`, `<Text>`, which emit byte-identical IR. `<json>`, `<document>`, `<csv>`, `<xml-block>`, `<reasoning>`, `<custom>`, and `<content>` have no such collision and stay lowercase — no wrapper is minted where none is forced.
 
+agentick JSX exports the same wrappers, and a function root places the block itself: `user("What's this?", blocks.image(src))` sends what `<User>What's this?<Image source={src} /></User>` sends. See [@agentick/compiler](../compiler#the-function-compiler-and-basecompilerharness).
+
 ### Events
 
 An event records something that happened — structured, so the formatter derives the text and the same event renders identically whether authored in JSX or replayed from a store. **The preferred way is the PascalCase components**, one tag per event:

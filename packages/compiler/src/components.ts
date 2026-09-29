@@ -6,8 +6,11 @@ import type { CommandRegistry } from "@agentick/runtime";
 import type { AgentDeferred, AgentElement, AgentNodes, LifecycleCustom } from "@agentick/spec";
 import { element } from "@agentick/spec";
 
+import type { AudioProps, ImageProps, VideoProps } from "./collect/contributors/media.js";
 import type { MessageProps } from "./collect/contributors/message.js";
 import type { SectionProps } from "./collect/contributors/section.js";
+import type { CodeProps, TextBlockProps } from "./collect/contributors/textual-blocks.js";
+import type { ToolResultProps } from "./collect/contributors/tool-result.js";
 import {
   commandInterceptor,
   guardToolDispatch,
@@ -26,8 +29,18 @@ import {
   type DeclarationNode,
   type TreeObserver,
 } from "./declarations.js";
+import type { TextBearing } from "./jsx/intrinsics.js";
 import type { TreeInterceptorFn, TreeInterceptorKind } from "./tree-interceptors.js";
-import { assistant, grounding, model, section, system, user, type ModelOptions } from "./nodes.js";
+import {
+  assistant,
+  grounding,
+  message,
+  model,
+  section,
+  system,
+  user,
+  type ModelOptions,
+} from "./nodes.js";
 
 interface ChildrenProps {
   readonly children?: AgentNodes;
@@ -54,12 +67,27 @@ export function Section({ children, ...options }: SectionProps & ChildrenProps):
 }
 
 export function Message({ children, ...props }: MessageProps & ChildrenProps): AgentElement {
-  return element("message", props, children);
+  return message(props, children);
 }
 
 export function Model(props: ModelOptions): AgentDeferred {
   return model(props);
 }
+
+/** The content-block intrinsic under React's component name: `<Image source={…} />` is `<image source={…} />`. */
+function blockComponent<P>(type: string): (props: P) => AgentElement {
+  return (props) => {
+    const { children, ...rest } = props as P & ChildrenProps;
+    return element(type, rest, children);
+  };
+}
+
+export const Text = blockComponent<TextBearing<TextBlockProps>>("text");
+export const Code = blockComponent<TextBearing<CodeProps>>("code");
+export const Image = blockComponent<ImageProps>("image");
+export const Audio = blockComponent<AudioProps>("audio");
+export const Video = blockComponent<VideoProps>("video");
+export const ToolResult = blockComponent<ToolResultProps & ChildrenProps>("tool_result");
 
 /** The agentick JSX component for a declaration builder: `<OnToolEnd handler={…} />`. */
 export function componentFrom<H>(

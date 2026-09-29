@@ -229,6 +229,7 @@ export { component, type AgentComponent, type ComponentFactory } from "./compone
 export {
   assistant,
   grounding,
+  message,
   messages,
   model,
   section,
@@ -238,10 +239,13 @@ export {
 } from "./nodes.js";
 export {
   Assistant,
+  Audio,
+  Code,
   CommandInterceptor,
   componentFrom,
   GuardToolDispatch,
   Grounding,
+  Image,
   Message,
   Model,
   OnError,
@@ -256,7 +260,10 @@ export {
   OnToolStart,
   Section,
   System,
+  Text,
+  ToolResult,
   TransformModelInput,
   TransformToolDispatch,
   User,
+  Video,
 } from "./components.js";

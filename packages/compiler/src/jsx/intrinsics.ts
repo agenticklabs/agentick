@@ -36,7 +36,7 @@ import type { ToolResultProps } from "../collect/contributors/tool-result.js";
 type Parent<P> = P & { readonly children?: AgentNodes };
 
 /** `text` folds from children when the block has any. */
-type TextBearing<P extends { readonly text?: string }> = Parent<
+export type TextBearing<P extends { readonly text?: string }> = Parent<
   Omit<P, "text"> & { readonly text?: string }
 >;
 

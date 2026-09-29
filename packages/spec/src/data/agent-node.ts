@@ -5,6 +5,7 @@
 
 import type { AgentContext } from "../protocol/agent-context.js";
 import type { Unsubscribe } from "../protocol/inbox.js";
+import type { ContentBlock } from "./content-blocks.js";
 
 export const AGENT_NODE: unique symbol = Symbol.for("agentick.node");
 
@@ -15,6 +16,7 @@ export type AgentFn<P = unknown> = (
 
 export type AgentNodes =
   | AgentNode
+  | BlockNode
   | string
   | number
   | null
@@ -23,6 +25,9 @@ export type AgentNodes =
   | readonly AgentNodes[];
 
 export type AgentNode = AgentElement | AgentDeferred;
+
+/** A content block placed where it lands; `key` keeps React elements (`key: string | null`) out. */
+export type BlockNode = ContentBlock & { readonly key?: never };
 
 /** A contributor intrinsic (`message`, `section`, `project`, `tool`, …) with props and children. */
 export interface AgentElement {

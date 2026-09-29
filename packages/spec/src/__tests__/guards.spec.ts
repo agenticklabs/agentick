@@ -20,6 +20,7 @@ import {
   isAudioBlock,
   isCanceled,
   isCodeBlock,
+  isContentBlock,
   isDataBlock,
   isDeltaEvent,
   isEventBlock,
@@ -276,5 +277,15 @@ describe("semantic content guards", () => {
     expect(isFormatterRef({ id: "x" })).toBe(true);
     expect(isFormatterRef({ format: "markdown" })).toBe(false);
     expect(isFormatterRef(null)).toBe(false);
+  });
+});
+
+describe("isContentBlock", () => {
+  it("accepts an object whose type is a block type and rejects anything else", () => {
+    expect(isContentBlock({ type: "image", source: { type: "url", url: "u" } })).toBe(true);
+    expect(isContentBlock({ type: "banana" })).toBe(false);
+    expect(isContentBlock({ type: "toString" })).toBe(false);
+    expect(isContentBlock("text")).toBe(false);
+    expect(isContentBlock(null)).toBe(false);
   });
 });

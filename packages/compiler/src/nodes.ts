@@ -17,8 +17,13 @@ import type {
 import { deferred, element } from "@agentick/spec";
 import { generateId } from "@agentick/utils";
 
+import type { MessageProps } from "./collect/contributors/message.js";
 import type { GenerationSettings } from "./collect/contributors/model.js";
 import type { SectionProps } from "./collect/contributors/section.js";
+
+export function message(props: MessageProps, ...children: AgentNodes[]): AgentElement {
+  return element("message", { ...props }, ...children);
+}
 
 export function system(...children: AgentNodes[]): AgentElement {
   return element("message", { role: "system" }, ...children);
