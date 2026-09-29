@@ -25,11 +25,11 @@ Each page's status is its lowest-status dependency today. **Bold** marks a launc
 
 ### Start
 
-| Page           | Content                                                                                                    | Status                                              |
-| -------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Introduction   | What a harness is; what agentick is and isn't; the two Reacts diagram.                                     | —                                                   |
-| **Quickstart** | Install, a first agent, send a message, stream it. Five minutes.                                           | Planned until F-01 / F-02 (metapackage, public npm) |
-| Mental model   | App → session → run → step. The tree re-renders before every step. Only what you render reaches the model. | Shipped                                             |
+| Page           | Content                                                                                                                  | Status                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Introduction   | What a harness is; what agentick is and isn't; the two Reacts diagram.                                                   | —                                                    |
+| **Quickstart** | Install, a weather agent with one tool in three compiler tabs, streamed from a real model (Anthropic; OpenAI in a note). | Written; the install line waits on public npm (F-02) |
+| Mental model   | App → session → run → step. The tree re-renders before every step. Only what you render reaches the model.               | Shipped                                              |
 
 ### Build the harness
 
