@@ -131,4 +131,17 @@ describe("agentick surface", () => {
       await app.closeApp();
     }
   });
+
+  it("exports the Angular binding from agentick/client/angular", async () => {
+    const angular = await import("agentick/client/angular");
+    for (const name of [
+      "injectChat",
+      "provideAgentick",
+      "injectValue",
+      "fromHandle",
+      "injectConnection",
+    ] as const) {
+      expect(angular[name]).toBeTypeOf("function");
+    }
+  });
 });

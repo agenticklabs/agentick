@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
-const { reactLoaded } = vi.hoisted(() => ({
-  reactLoaded(specifier: string): never {
+const { frameworkLoaded } = vi.hoisted(() => ({
+  frameworkLoaded(specifier: string): never {
     throw new Error(`the agentick root graph imported ${specifier}`);
   },
 }));
 
-vi.mock("react", () => reactLoaded("react"));
-vi.mock("react/jsx-runtime", () => reactLoaded("react/jsx-runtime"));
-vi.mock("react-reconciler", () => reactLoaded("react-reconciler"));
-vi.mock("@agentick/compiler-react", () => reactLoaded("@agentick/compiler-react"));
+vi.mock("react", () => frameworkLoaded("react"));
+vi.mock("react/jsx-runtime", () => frameworkLoaded("react/jsx-runtime"));
+vi.mock("react-reconciler", () => frameworkLoaded("react-reconciler"));
+vi.mock("@agentick/compiler-react", () => frameworkLoaded("@agentick/compiler-react"));
+vi.mock("@angular/core", () => frameworkLoaded("@angular/core"));
 
-describe("the agentick root imports no React", () => {
-  it("loads and runs a function root with react unresolvable", async () => {
+describe("the agentick root imports no React or Angular", () => {
+  it("loads and runs a function root with react and angular unresolvable", async () => {
     const { createApp, system } = await import("agentick");
     const { scriptedAdapter } = await import("agentick/testing");
     await import("agentick/server");
@@ -24,7 +25,7 @@ describe("the agentick root imports no React", () => {
     await app.closeApp();
   });
 
-  it("runs an agentick JSX root with react unresolvable", async () => {
+  it("runs an agentick JSX root with react and angular unresolvable", async () => {
     const { createApp } = await import("agentick");
     const { scriptedAdapter } = await import("agentick/testing");
     const { jsxRoot } = await import("./parity/jsx-agent.js");
@@ -39,6 +40,12 @@ describe("the agentick root imports no React", () => {
   it("negative control: agentick/react does import React", async () => {
     await expect(import("agentick/react")).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/the agentick root graph imported/) },
+    });
+  });
+
+  it("negative control: agentick/client/angular does import Angular", async () => {
+    await expect(import("agentick/client/angular")).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/imported @angular\/core/) },
     });
   });
 });

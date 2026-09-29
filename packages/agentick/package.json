@@ -6,6 +6,7 @@
     "agent",
     "agentick",
     "ai",
+    "angular",
     "framework",
     "jsx",
     "react"
@@ -70,6 +71,11 @@
       "import": "./src/client-react.ts",
       "default": "./src/client-react.ts"
     },
+    "./client/angular": {
+      "types": "./src/client-angular.ts",
+      "import": "./src/client-angular.ts",
+      "default": "./src/client-angular.ts"
+    },
     "./stores": {
       "types": "./src/stores.ts",
       "import": "./src/stores.ts",
@@ -129,6 +135,11 @@
         "import": "./dist/client-react.js",
         "default": "./dist/client-react.js"
       },
+      "./client/angular": {
+        "types": "./dist/client-angular.d.ts",
+        "import": "./dist/client-angular.js",
+        "default": "./dist/client-angular.js"
+      },
       "./stores": {
         "types": "./dist/stores.d.ts",
         "import": "./dist/stores.js",
@@ -168,6 +179,9 @@
         "client/react": [
           "./dist/client-react.d.ts"
         ],
+        "client/angular": [
+          "./dist/client-angular.d.ts"
+        ],
         "stores": [
           "./dist/stores.d.ts"
         ],
@@ -187,6 +201,7 @@
   "dependencies": {
     "@agentick/app": "workspace:*",
     "@agentick/client": "workspace:*",
+    "@agentick/client-angular": "workspace:*",
     "@agentick/client-react": "workspace:*",
     "@agentick/compiler": "workspace:*",
     "@agentick/compiler-react": "workspace:*",
@@ -207,14 +222,20 @@
     "@agentick/transport-websocket": "workspace:*"
   },
   "devDependencies": {
+    "@angular/core": "^20.3.24",
     "@types/react": "^19.2.5",
-    "react": "^19.2.4"
+    "react": "^19.2.4",
+    "rxjs": "^7.8.2"
   },
   "peerDependencies": {
+    "@angular/core": "^20.0.0",
     "react": "^19.0.0",
     "vitest": "^4.0.0"
   },
   "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },

@@ -82,6 +82,7 @@ Each entry targets one environment. Server entries never reach a browser bundle,
 | `agentick/server`            | Node        | the server transports ([websocket](../transport-websocket), [http](../transport-http), [in-process](../transport-in-process)) and the gateway authorizers `allow`, `staticGrants`, `claims`, `anonymousIdentity`                                                                                                                                                                                          |
 | `agentick/client`            | browser     | [client](../client), the WebSocket and HTTP client transports                                                                                                                                                                                                                                                                                                                                             |
 | `agentick/client/react`      | browser     | [client-react](../client-react)                                                                                                                                                                                                                                                                                                                                                                           |
+| `agentick/client/angular`    | browser     | [client-angular](../client-angular)                                                                                                                                                                                                                                                                                                                                                                       |
 | `agentick/stores`            | server      | the in-memory store defaults and store protocol types of timeline, session, tasks, knobs, state, resources and [store](../store)                                                                                                                                                                                                                                                                          |
 | `agentick/testing`           | test runner | `scriptedAdapter`, `flush`/`waitFor`, and the store conformance suites (these import vitest)                                                                                                                                                                                                                                                                                                              |
 
@@ -128,6 +129,35 @@ function Chat() {
       <button onClick={() => chat.send("Hi")}>Say hi</button>
     </>
   );
+}
+```
+
+The same chat in Angular (`@angular/core` `^20`, an optional peer):
+
+```ts
+import { Component } from "@angular/core";
+import { websocket } from "agentick/client";
+import { injectChat, provideAgentick } from "agentick/client/angular";
+
+export const appConfig = {
+  providers: [
+    provideAgentick({ transport: () => websocket({ url: "wss://example.com/agentick" }) }),
+  ],
+};
+
+@Component({
+  selector: "app-chat",
+  template: `
+    @for (message of chat.messages(); track message.key) {
+      <p>
+        <b>{{ message.role }}</b> {{ message.text }}
+      </p>
+    }
+    <button (click)="chat.send('Hi')">Say hi</button>
+  `,
+})
+export class ChatComponent {
+  readonly chat = injectChat(() => ({ app: "support" }));
 }
 ```
 
