@@ -969,7 +969,10 @@ export interface AppHarnessProtocol<P = unknown> {
    * multi-subscriber by design). Breaking out of the `for await`
    * cleanly unsubscribes.
    */
-  events(filter?: EventQuery, options?: SubscribeOptions): AsyncIterable<ProtocolEvent>;
+  events<T = unknown>(
+    filter?: EventQuery<T>,
+    options?: SubscribeOptions,
+  ): AsyncIterable<ProtocolEvent<T>>;
 
   /**
    * Close every open session, release shared resources (compiler

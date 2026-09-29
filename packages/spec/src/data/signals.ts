@@ -394,7 +394,7 @@ export function progressEventName(surface: string): string {
  *
  * @verifiedBy packages/spec/src/__tests__/signals.spec.ts
  */
-export function logEventQuery(surface?: string): EventQuery {
+export function logEventQuery(surface?: string): EventQuery<LogEventPayload> {
   return surface === undefined
     ? { name: { wildcard: `*:${SIGNAL_NAME_DOMAIN}:log` } }
     : { name: { exact: logEventName(surface) } };
@@ -406,7 +406,7 @@ export function logEventQuery(surface?: string): EventQuery {
  *
  * @verifiedBy packages/spec/src/__tests__/signals.spec.ts
  */
-export function progressEventQuery(surface?: string): EventQuery {
+export function progressEventQuery(surface?: string): EventQuery<ProgressEventPayload> {
   return surface === undefined
     ? { name: { wildcard: `*:${SIGNAL_NAME_DOMAIN}:progress` } }
     : { name: { exact: progressEventName(surface) } };

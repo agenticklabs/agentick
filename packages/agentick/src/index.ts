@@ -1,12 +1,19 @@
+import type { AppHarness } from "@agentick/app";
+import type { GatewayHarness } from "@agentick/gateway";
+import type { SessionHarnessProtocol } from "@agentick/spec";
+
 export {
   createApp,
   run,
-  AppHarness,
   type CreateAppOptions,
   type RunOptions,
   type RunHandle,
 } from "@agentick/app";
 export { createGateway } from "@agentick/gateway";
+
+export type App<P = unknown, R = unknown> = AppHarness<P, R>;
+export type Session<P = unknown> = SessionHarnessProtocol<P>;
+export type Gateway<R = unknown> = GatewayHarness<R>;
 
 export {
   functionCompiler,
@@ -73,7 +80,58 @@ export {
 export { gate, stopOnTools } from "@agentick/gates";
 
 export { delegationTools, delegationHandlers, type Delegation } from "@agentick/session";
-export { generate, generateObject, withRetry, withFallback } from "@agentick/model";
+export {
+  generate,
+  generateObject,
+  withRetry,
+  withFallback,
+  type LanguageModelAdapter,
+} from "@agentick/model";
+export type { CommandHooks, CommandGuards, InterceptorCtx } from "@agentick/runtime";
+
+export {
+  blocks,
+  jsonSchema,
+  toJsonSchema,
+  registerJsonSchemaConverter,
+  extractText,
+  isAgentickError,
+  ElicitationCancelled,
+  ElicitationDeclined,
+  SessionNotFoundError,
+  logEventQuery,
+  progressEventQuery,
+  timelineEventQuery,
+  channelEventQuery,
+  sessionStatusEventQuery,
+  isTextBlock,
+  isReasoningBlock,
+  isImageBlock,
+  isDocumentBlock,
+  isAudioBlock,
+  isVideoBlock,
+  isToolUseBlock,
+  isToolResultBlock,
+  isTaskRefBlock,
+  isResourceBlock,
+  isJsonBlock,
+  isXmlBlock,
+  isCsvBlock,
+  isHtmlBlock,
+  isCodeBlock,
+  isGeneratedImageBlock,
+  isGeneratedFileBlock,
+  isExecutableCodeBlock,
+  isCodeExecutionResultBlock,
+  isUserActionBlock,
+  isSystemEventBlock,
+  isStateChangeBlock,
+  isCustomBlock,
+  isMediaBlock,
+  isToolBlock,
+  isDataBlock,
+  isEventBlock,
+} from "@agentick/spec";
 
 export type {
   AgentFn,
@@ -86,5 +144,34 @@ export type {
   ContentBlock,
   TimelineEntry,
   ToolDeclaration,
+  ToolHandler,
   ToolHandlerCtx,
+  ToolGroupInfo,
+  ToolConfirmationResolution,
+  SessionMessage,
+  MessageSource,
+  TextBlock,
+  ReasoningBlock,
+  ImageBlock,
+  DocumentBlock,
+  AudioBlock,
+  VideoBlock,
+  MediaBlock,
+  ToolUseBlock,
+  ToolResultBlock,
+  JsonBlock,
+  CodeBlock,
+  Elicit,
+  ElicitOutcome,
+  AppExtension,
+  AppInstaller,
+  SessionExtension,
+  SessionInstaller,
+  TaskInfo,
+  TaskStatus,
+  Cost,
+  CostRollup,
+  UsageStats,
+  AgentickError,
+  ProtocolEvent,
 } from "@agentick/spec";

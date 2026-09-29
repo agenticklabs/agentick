@@ -1,0 +1,216 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import * as root from "agentick";
+import * as server from "agentick/server";
+import * as client from "agentick/client";
+import * as stores from "agentick/stores";
+import {
+  createApp,
+  createGateway,
+  logEventQuery,
+  system,
+  type AgentFn,
+  type App,
+  type Gateway,
+  type Session,
+} from "agentick";
+import { scriptedAdapter } from "agentick/testing";
+
+const BLOCK_GUARDS = [
+  "isTextBlock",
+  "isReasoningBlock",
+  "isImageBlock",
+  "isDocumentBlock",
+  "isAudioBlock",
+  "isVideoBlock",
+  "isToolUseBlock",
+  "isToolResultBlock",
+  "isTaskRefBlock",
+  "isResourceBlock",
+  "isJsonBlock",
+  "isXmlBlock",
+  "isCsvBlock",
+  "isHtmlBlock",
+  "isCodeBlock",
+  "isGeneratedImageBlock",
+  "isGeneratedFileBlock",
+  "isExecutableCodeBlock",
+  "isCodeExecutionResultBlock",
+  "isUserActionBlock",
+  "isSystemEventBlock",
+  "isStateChangeBlock",
+  "isCustomBlock",
+  "isMediaBlock",
+  "isToolBlock",
+  "isDataBlock",
+  "isEventBlock",
+] as const;
+
+const VALUES_BY_ENTRY = [
+  [
+    "agentick",
+    root,
+    [
+      "blocks",
+      "jsonSchema",
+      "toJsonSchema",
+      "registerJsonSchemaConverter",
+      "extractText",
+      "isAgentickError",
+      "ElicitationCancelled",
+      "ElicitationDeclined",
+      "SessionNotFoundError",
+      "logEventQuery",
+      "progressEventQuery",
+      "timelineEventQuery",
+      "channelEventQuery",
+      "sessionStatusEventQuery",
+      ...BLOCK_GUARDS,
+    ],
+  ],
+  [
+    "agentick/server",
+    server,
+    [
+      "defineWireExtension",
+      "WireRpcError",
+      "ErrorCode",
+      "IngressAuthRequired",
+      "IngressAuthFailed",
+      "IngressCredentialUnsupported",
+      "AuthorizerRequiredError",
+    ],
+  ],
+  [
+    "agentick/client",
+    client,
+    [
+      "blocks",
+      "jsonSchema",
+      "extractText",
+      "foldCost",
+      "isAgentickError",
+      "WireRpcError",
+      "ErrorCode",
+      "SessionNotFoundError",
+      ...BLOCK_GUARDS,
+    ],
+  ],
+  ["agentick/stores", stores, ["ReadFailed", "WriteFailed", "CursorEvictedError"]],
+] as const;
+
+type RootTypes = [
+  root.SessionMessage,
+  root.MessageSource,
+  root.ToolHandler,
+  root.ToolGroupInfo,
+  root.ToolConfirmationResolution,
+  root.TextBlock,
+  root.ToolResultBlock,
+  root.MediaBlock,
+  root.Elicit,
+  root.ElicitOutcome<unknown>,
+  root.AppExtension,
+  root.SessionExtension,
+  root.AppInstaller,
+  root.SessionInstaller,
+  root.TaskInfo,
+  root.TaskStatus,
+  root.Cost,
+  root.CostRollup,
+  root.UsageStats,
+  root.AgentickError,
+  root.LanguageModelAdapter,
+  root.CommandHooks,
+  root.CommandGuards,
+  root.InterceptorCtx,
+  root.ProtocolEvent,
+];
+
+type ServerTypes = [
+  server.WireMethods,
+  server.WireExtension,
+  server.WireExtensionContext,
+  server.GatewayExtension,
+  server.ServerTransport,
+  server.IngressIdentity,
+  server.IngressCredential,
+  server.AuthSource,
+  server.Authorizer,
+];
+
+type ClientTypes = [
+  client.ContentBlock,
+  client.TimelineEntry,
+  client.StreamEvent,
+  client.SendResult,
+  client.WireMethods,
+  client.ClientMiddleware,
+  client.SessionSendParams,
+  client.TurnBoundaryEntry,
+  client.ToolPresentation,
+  client.TaskInfo,
+  client.Cost,
+];
+
+type StoreTypes = [
+  stores.StoreCtx,
+  stores.Store<unknown>,
+  stores.CollectionStore<unknown, unknown>,
+  stores.LogStore<unknown>,
+  stores.SessionRecord,
+  stores.SessionIndex,
+  stores.TaskRecord,
+  stores.PromptStore,
+  stores.SkillStore,
+  stores.Cursor,
+  stores.CursorPage<unknown>,
+];
+
+type Yielded<I> = I extends AsyncIterable<infer E> ? E : never;
+
+describe("metapackage entries", () => {
+  it.each(VALUES_BY_ENTRY)("%s exports its adopter values", (_entry, module, names) => {
+    const exported = module as Record<string, unknown>;
+    expect(names.filter((name) => exported[name] === undefined)).toEqual([]);
+  });
+
+  it("names the adopter types on each entry", () => {
+    expectTypeOf<RootTypes>().not.toBeAny();
+    expectTypeOf<ServerTypes>().not.toBeAny();
+    expectTypeOf<ClientTypes>().not.toBeAny();
+    expectTypeOf<StoreTypes>().not.toBeAny();
+  });
+
+  it("exports block constructors as the blocks namespace, not flat", () => {
+    expect(root.blocks.text("hi")).toEqual({ type: "text", text: "hi" });
+    expect(client.blocks).toBe(root.blocks);
+    expect("text" in root).toBe(false);
+    expect("text" in client).toBe(false);
+  });
+
+  it("names the handles createApp, createSession and createGateway return", async () => {
+    const app = await createApp(() => system("x"), { model: scriptedAdapter("ok") });
+    expectTypeOf(app).toEqualTypeOf<App<unknown, AgentFn<unknown>>>();
+    const session = await app.createSession();
+    expectTypeOf(session).toEqualTypeOf<Session>();
+    await app.closeApp();
+
+    const build = () => createGateway();
+    expectTypeOf(build).returns.resolves.toEqualTypeOf<Gateway<AgentFn>>();
+  });
+
+  it("types an out-of-line model interceptor from CommandHooks", () => {
+    type ModelGenerate = NonNullable<root.CommandHooks["onModelGenerate"]>;
+    expectTypeOf<Parameters<ModelGenerate>[0]>().not.toBeAny();
+    expectTypeOf<Parameters<ModelGenerate>[0]>().toHaveProperty("targetInput");
+    expectTypeOf<root.LanguageModelAdapter>().toHaveProperty("target");
+  });
+
+  it("narrows app.events payloads by the query that selected them", () => {
+    const logs = (app: App) => app.events(logEventQuery("tool"));
+    const anything = (app: App) => app.events({});
+    expectTypeOf<Yielded<ReturnType<typeof logs>>["payload"]>().not.toBeAny();
+    expectTypeOf<Yielded<ReturnType<typeof logs>>["payload"]>().toHaveProperty("level");
+    expectTypeOf<Yielded<ReturnType<typeof anything>>["payload"]>().toBeUnknown();
+  });
+});

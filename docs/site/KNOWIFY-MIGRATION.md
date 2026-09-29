@@ -52,6 +52,27 @@ Knowify pins every v2 `@agentick/*` package at `1.0.0-next.218`, so nothing belo
 - Knowify's Angular code imports the binding from `agentick/client/angular` (the metapackage subpath; `@angular/core` is an optional peer), not `@agentick/client-angular`.
 - v1 client code is dead (confirmed by Ryan, 2026-09-28): `apps/knowify-app/app/src/ai/services/assistant-session.service.ts`, `feedback-controller.service.ts`, `threads-controller.service.ts`, `mcp-app-bridge.service.ts`, and the `@agentick/angular`, `@agentick/client-v1`, `@agentick/shared` dependencies. Delete them. The v1 MCP server and the v1 gateway that hosts it (`apps/assistant-api/src/v2/gateway.ts`) stay until the v2 MCP server replaces them.
 
+## 5a. Import from `agentick`
+
+The metapackage now carries the adopter surface Knowify reads from `@agentick/spec` and `@agentick/runtime`. Counts are import sites in `libs/{ernesto-v2,ernesto-client,mcp-v2}` and `apps/assistant-api/src/v2`.
+
+| Knowify imports today                                                                                                                                                                                         | Import from                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `jsonSchema` (37), `toJsonSchema`, `registerJsonSchemaConverter`; `* as blocks` (46), `isMediaBlock` and the other `is*Block` guards                                                                          | `agentick` (browser code: `agentick/client`)                                      |
+| `ContentBlock`, `TimelineEntry`, `StreamEvent`, `SessionMessage`, `ToolDeclaration`, `AppExtension`, `TaskInfo`/`TaskStatus`, `Cost`, `ProtocolEvent`                                                         | `agentick` (browser code: `agentick/client`)                                      |
+| `GroupInfo` (11)                                                                                                                                                                                              | `ToolGroupInfo` from `agentick`; `GroupInfo` is deleted                           |
+| `SessionHarnessProtocol`                                                                                                                                                                                      | `Session` from `agentick`                                                         |
+| `CommandHooks` (8), `CommandGuards`, `InterceptorCtx` from `@agentick/runtime`                                                                                                                                | `agentick`                                                                        |
+| `ExecuteInput<LanguageModelInput>` casts in `hooks/media.ts:274`                                                                                                                                              | type `wrap` as `NonNullable<CommandHooks["onModelGenerate"]>`; the input is typed |
+| `ExecutionTarget` cast in `apps/ernesto/model.ts:201`                                                                                                                                                         | take `LanguageModelAdapter` from `agentick`; `model.target` is typed              |
+| `defineWireExtension`, `WireRpcError`, `WireExtension`, `WireExtensionContext`, `IngressIdentity` (10), `AuthSource`, `Authorizer`, `IngressAuth*` errors                                                     | `agentick/server`                                                                 |
+| `declare module "@agentick/spec" { interface WireMethods … }` (`ernesto-client/src/feedback.ts:16`, `seen.ts:12`)                                                                                             | `declare module "agentick/client"` (or `"agentick/server"`)                       |
+| `declare module "@agentick/spec" { interface MessageSource … }` (`connectors/slack.ts:25`)                                                                                                                    | `declare module "agentick"`                                                       |
+| `ClientMiddleware`, `SessionSendParams`, `ClientTransport`, `TurnBoundaryEntry`, `ToolPresentation`, `foldCost`                                                                                               | `agentick/client`                                                                 |
+| `StoreCtx` (37), `SessionRecord`, `CollectionMutation`, `SeqTagged`, `EventQuery`, `SessionIndex`, `GatewaySessionRecord`, `PromptStore`, `SkillStore`, `LogQuery`, `LogMutation`, `ReadFailed`/`WriteFailed` | `agentick/stores`                                                                 |
+
+Still not on the metapackage: `PromptDeclaration`/`OperationCtx`/`Skill` (prompts and skills are separate installs), `ConnectorSpec` (`@agentick/connector`), the journal and inbox substrate, and `SPEC_VERSION` (goes away once `scriptedAdapter` scripts tool calls).
+
 ## 6. Order
 
 1. `knowifyAuthorizer` + the cross-tenant test.

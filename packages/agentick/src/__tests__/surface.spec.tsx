@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Elicit } from "@agentick/spec";
 import {
   createApp,
   defineTimeline,
@@ -9,8 +8,9 @@ import {
   tool,
   type AgentFn,
   type AgentToolComponent,
-  type AppHarness,
+  type App,
   type Delegation,
+  type Elicit,
 } from "agentick";
 import {
   createApp as createReactApp,
@@ -41,8 +41,8 @@ describe("agentick surface", () => {
     const build = () => createApp(() => system("x"), { model: scriptedAdapter("ok"), ...slots });
     const buildReact = () =>
       createReactApp(<System>x</System>, { model: scriptedAdapter("ok"), ...slots });
-    expectTypeOf(build).returns.resolves.toEqualTypeOf<AppHarness<unknown, AgentFn<unknown>>>();
-    expectTypeOf(buildReact).returns.resolves.toEqualTypeOf<AppHarness<unknown, ReactElement>>();
+    expectTypeOf(build).returns.resolves.toEqualTypeOf<App<unknown, AgentFn<unknown>>>();
+    expectTypeOf(buildReact).returns.resolves.toEqualTypeOf<App<unknown, ReactElement>>();
   });
 
   it("rejects an unknown slot from both entries", () => {

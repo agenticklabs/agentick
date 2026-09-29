@@ -320,6 +320,9 @@ export {
   useOnModelGenerateStart,
   useOnModelGenerateEnd,
   useOnError,
+  OnToolEnd,
+  GuardToolDispatch,
+  // …one component per observer / interceptor hook
   type MessageProps,
   type SectionProps,
   type GroundingProps,
@@ -455,6 +458,23 @@ export { runSessionStoreConformance } from "@agentick/session/testing";
 - **Constraint for that spec:** the handler must not import `next` at module scope. If it did, the metapackage would have to take `next` as a peer for every adopter. Web-standard `Request`/`Response` is enough for App Router route handlers.
 - **This spec's action:** add the export key and entry file when that package exists. Don't reserve an empty entry now, because an empty entry is a published promise that resolves to nothing.
 
+#### 2.3.8 Adopter surface forwarded from internal packages (landed 2026-09-29)
+
+Adopters import from `agentick*` only; nothing public requires `@agentick/spec`, `@agentick/runtime` or another internal package. Evidence: `spec-exports-audit.md` (Knowify, `agentick-public`, package READMEs).
+
+| Entry             | Values                                                                                                                                                                                                                                                                                                                            | Types                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agentick`        | `blocks` (namespace), `jsonSchema`, `toJsonSchema`, `registerJsonSchemaConverter`, `extractText`, the 27 `is*Block` guards, `logEventQuery`, `progressEventQuery`, `timelineEventQuery`, `channelEventQuery`, `sessionStatusEventQuery`, `isAgentickError`, `ElicitationCancelled`, `ElicitationDeclined`, `SessionNotFoundError` | `App`, `Session`, `Gateway`; `SessionMessage`, `MessageSource`, `ToolHandler`, `ToolGroupInfo`, `ToolConfirmationResolution`, the block interfaces, `Elicit`, `ElicitOutcome`, `AppExtension`/`AppInstaller`, `SessionExtension`/`SessionInstaller`, `TaskInfo`, `TaskStatus`, `Cost`, `CostRollup`, `UsageStats`, `AgentickError`, `ProtocolEvent`, `LanguageModelAdapter`; `CommandHooks`, `CommandGuards`, `InterceptorCtx` (from `@agentick/runtime`)               |
+| `agentick/server` | `defineWireExtension`, `WireRpcError`, `ErrorCode`, `IngressAuthRequired`, `IngressAuthFailed`, `IngressCredentialUnsupported`, `AuthorizerRequiredError` (gateway)                                                                                                                                                               | `WireMethods` (augmentation target), `WireExtension`, `WireExtensionContext`, `GatewayExtension`, `ServerTransport`, `IngressIdentity`, `IngressCredential`, `AuthSource`, `Authorizer`                                                                                                                                                                                                                                                                                 |
+| `agentick/client` | `extractText` (via `@agentick/client`), `blocks`, `jsonSchema`, `foldCost`, `isAgentickError`, `WireRpcError`, `ErrorCode`, `SessionNotFoundError`, the `is*Block` guards                                                                                                                                                         | `ContentBlock`, `TimelineEntry`, `MessageTimelineEntry`, `StreamEvent`, `SendResult`, `SessionHandle`, `ClientTransport`, `EventFrame` (via `@agentick/client`); `WireMethods`, `ClientMiddleware`, `SessionSendParams`, `SessionMessage`, `TurnBoundaryEntry`, `ToolPresentation`, `StopCause`, `TaskInfo`, `TaskStatus`, `Cost`, `CostRollup`, `UsageStats`, `AgentickError`                                                                                          |
+| `agentick/stores` | `ReadFailed`, `WriteFailed`, `CursorEvictedError`                                                                                                                                                                                                                                                                                 | `StoreCtx`, `Store`, `CollectionStore`, `CollectionMutation`, `LogStore`, `LogMutation`, `LogQuery`, `LogFrom`, `LogHistoryOptions`, `SeqTagged`, `ResourceStore`, `SessionRecord`, `SessionStoreQuery`, `SessionFrom`, `SessionIndex`, `SessionIndexQuery`, `GatewaySessionRecord`, `TaskRecord`, `TaskStoreQuery`, `PromptStore`, `PromptStoreQuery`, `PromptDeclarationRecord`, `SkillStore`, `SkillStoreQuery`, `EventQuery`, `Cursor`, `CursorPage`, `PageRequest` |
+
+- **Handles.** `App<P, R> = AppHarness<P, R>`, `Session<P> = SessionHarnessProtocol<P>`, `Gateway<R> = GatewayHarness<R>` are metapackage aliases; internal packages keep their names until the #243 rename. The root no longer exports `AppHarness`.
+- **Augmentation.** `declare module "agentick/server" { interface WireMethods { … } }` merges into spec's interface because the entry re-exports it (`augmentation.spec.ts`, positive and negative controls, repo TypeScript); `MessageSource` augments the same way through `agentick`.
+- **Never re-exported under the spec name** (collisions): `RunOptions`, `GuardDecision`, `Resources`, `FormatScope`. Blocks stay a namespace; flat `text`/`image`/`document` would shadow DOM globals and sit beside the `system()`/`user()` builders.
+- **Typed event payloads.** `logEventQuery` / `progressEventQuery` / `timelineEventQuery` return `EventQuery<Payload>`, and `app.events` / `gateway.events` yield `ProtocolEvent<T>`, whose `payload` is `T`; the `payload as { level; data }` cast in public examples is gone.
+- **Not forwarded, by design:** harness protocols, `HookBridges`/`NamespaceSlots`, model-execution types (`ExecuteInput`, `LanguageModelInput`, `ExecutionTarget`), JSON-RPC types, the substrate (`OperationJournal`, `MessageInbox`, …), `SPEC_VERSION`, `decisions`.
+
 ### 2.4 Added when their spec lands
 
 | Name                                        | Entry                   | Source spec                                |
@@ -472,8 +492,7 @@ The file is `packages/agentick/src/__tests__/surface.spec.tsx`. It runs under `p
 ```tsx
 import { describe, expectTypeOf, it } from "vitest";
 import { createApp, createTool, defineTimeline, System, type Delegation } from "agentick";
-import type { AppHarness } from "agentick";
-import type { Elicit } from "@agentick/spec"; // type-only, for the assertion target
+import type { App, Elicit } from "agentick";
 import { scriptedAdapter } from "agentick/testing";
 
 describe("agentick surface", () => {
@@ -485,7 +504,7 @@ describe("agentick surface", () => {
         knobs: {},
         state: {},
       });
-    expectTypeOf(build).returns.resolves.toEqualTypeOf<AppHarness<unknown>>();
+    expectTypeOf(build).returns.resolves.toEqualTypeOf<App<unknown>>();
   });
 
   it("rejects an unknown slot", () => {

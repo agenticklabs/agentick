@@ -241,10 +241,12 @@ export interface EventEnvelope {
 }
 
 /**
- * Alias for `EventEnvelope`. The terms are interchangeable; "envelope"
- * emphasizes the shape, "event" emphasizes the role.
+ * `EventEnvelope`, with `payload` narrowed to `T` when a typed
+ * {@link EventQuery} selected it.
  */
-export type ProtocolEvent = EventEnvelope;
+export type ProtocolEvent<T = unknown> = unknown extends T
+  ? EventEnvelope
+  : EventEnvelope & { readonly payload: T };
 
 /**
  * Subscriber filter.

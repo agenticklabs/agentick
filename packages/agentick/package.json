@@ -210,6 +210,7 @@
     "@agentick/knobs": "workspace:*",
     "@agentick/model": "workspace:*",
     "@agentick/resources": "workspace:*",
+    "@agentick/runtime": "workspace:*",
     "@agentick/session": "workspace:*",
     "@agentick/spec": "workspace:*",
     "@agentick/state": "workspace:*",

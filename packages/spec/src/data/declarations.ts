@@ -545,7 +545,7 @@ export interface ClientToolAnnotations {
  * MCP client surfacing a server's manifest (`_meta["agentick/toolGroups"]` on
  * the `tools/list` result).
  */
-export interface GroupInfo {
+export interface ToolGroupInfo {
   /** The group's address — the same path its members carry. */
   readonly path: readonly string[];
   readonly title: string;
@@ -554,14 +554,6 @@ export interface GroupInfo {
   /** Render order among siblings; unset sorts after every set value. */
   readonly order?: number;
 }
-
-/**
- * {@link GroupInfo}, in the tool namespace. The shape is namespace-agnostic on
- * purpose: prompts, resources and skills group the same way (MCP treats
- * Group as one primitive across all three), and each namespace
- * gets its own registry and wire key (`agentick/toolGroups`, …) when it lands.
- */
-export type ToolGroupInfo = GroupInfo;
 
 export interface ClientToolDeclaration {
   readonly name: string;

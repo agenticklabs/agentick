@@ -1,11 +1,19 @@
 import { describe, expectTypeOf, it } from "vitest";
 
 import {
+  logEventQuery,
+  progressEventQuery,
   sessionPersistEventQuery,
   sessionStatusEventQuery,
+  timelineEventQuery,
+  type EventEnvelope,
   type EventQuery,
+  type LogEventPayload,
+  type ProgressEventPayload,
+  type ProtocolEvent,
   type SessionPersistFrame,
   type SessionStatusFrame,
+  type TimelineAppendInput,
 } from "../index.js";
 
 type PayloadOf<Q> = Q extends EventQuery<infer T> ? T : never;
@@ -30,5 +38,20 @@ describe("EventQuery<T> names the payload its query selects", () => {
     };
     void typed;
     void frame;
+  });
+
+  it("the signal and timeline constructors carry their payload types", () => {
+    expectTypeOf<PayloadOf<ReturnType<typeof logEventQuery>>>().toEqualTypeOf<LogEventPayload>();
+    expectTypeOf<
+      PayloadOf<ReturnType<typeof progressEventQuery>>
+    >().toEqualTypeOf<ProgressEventPayload>();
+    expectTypeOf<
+      PayloadOf<ReturnType<typeof timelineEventQuery>>
+    >().toEqualTypeOf<TimelineAppendInput>();
+  });
+
+  it("ProtocolEvent<T> carries a present payload of T; unparameterized it is the envelope", () => {
+    expectTypeOf<ProtocolEvent<LogEventPayload>["payload"]>().toEqualTypeOf<LogEventPayload>();
+    expectTypeOf<ProtocolEvent>().toEqualTypeOf<EventEnvelope>();
   });
 });

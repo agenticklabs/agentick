@@ -1740,7 +1740,10 @@ export class GatewayHarness<R = unknown>
     );
   }
 
-  events(filter: EventQuery = {}, options: SubscribeOptions = {}): AsyncIterable<ProtocolEvent> {
+  events<T = unknown>(
+    filter: EventQuery<T> = {},
+    options: SubscribeOptions = {},
+  ): AsyncIterable<ProtocolEvent<T>> {
     const bus = this.bus;
     return {
       [Symbol.asyncIterator]: () => busAsyncIterator(bus, filter, options),

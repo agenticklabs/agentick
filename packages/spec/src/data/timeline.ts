@@ -16,6 +16,7 @@
  * `logEventQuery()` / `progressEventQuery()` (`./signals.ts`).
  */
 
+import type { TimelineAppendInput } from "../protocol/timeline-harness.js";
 import type { EventQuery } from "./events.js";
 
 /** The surface every timeline-harness event is emitted on. */
@@ -55,7 +56,7 @@ export const TIMELINE_COMPACT_EVENT_NAME = "timeline:command:compact" as const;
  *
  * @verifiedBy packages/spec/src/__tests__/timeline.spec.ts
  */
-export function timelineEventQuery(): EventQuery {
+export function timelineEventQuery(): EventQuery<TimelineAppendInput> {
   return {
     surface: TIMELINE_SURFACE,
     name: { exact: TIMELINE_APPEND_EVENT_NAME },

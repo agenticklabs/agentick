@@ -441,7 +441,10 @@ export interface GatewayHarnessProtocol {
    * `app.events(filter, options)` — the cursor surface
    * (`SubscribeOptions.fromCursor`) flows through.
    */
-  events(filter?: EventQuery, options?: SubscribeOptions): AsyncIterable<ProtocolEvent>;
+  events<T = unknown>(
+    filter?: EventQuery<T>,
+    options?: SubscribeOptions,
+  ): AsyncIterable<ProtocolEvent<T>>;
 
   // ─── Wire extensions (ADR 46) ───────────────────────────────────
 

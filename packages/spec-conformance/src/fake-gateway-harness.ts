@@ -41,6 +41,7 @@ import type {
   ProtocolEvent,
   ScopeNodeLease,
   SessionStoreQuery,
+  SubscribeOptions,
   WireExtensionContext,
   WireMethod,
 } from "@agentick/spec";
@@ -53,9 +54,16 @@ import type {
  * `app(id)`, `appForSession(id)` and `destroySession(id)` together — the shape
  * every call site was hand-rolling.
  */
-export interface FakeGatewayHarnessOptions extends Partial<Omit<GatewayHarnessProtocol, "apps">> {
+export interface FakeGatewayHarnessOptions extends Partial<
+  Omit<GatewayHarnessProtocol, "apps" | "events">
+> {
   /** Apps this gateway hosts. Resolved by `id` on lookup. */
   readonly apps?: readonly AppHarnessProtocol[];
+  /** Yields whatever envelopes the test supplies, so it claims no payload type. */
+  readonly events?: (
+    filter?: EventQuery,
+    options?: SubscribeOptions,
+  ) => AsyncIterable<ProtocolEvent>;
   /** Backs the default `attachScopeNode` lease. Omit and the seam throws. */
   readonly bus?: EventBus;
   readonly credentials?: CredentialsHarnessProtocol;
@@ -167,7 +175,7 @@ export function fakeGatewayHarness(
     accept: options.accept ?? (async (_info: ConnectionInfo) => {}),
     listen: options.listen ?? (async () => {}),
     close: options.close ?? (async () => {}),
-    events: options.events ?? ((_filter?: EventQuery) => EMPTY_EVENTS),
+    events: (options.events ?? (() => EMPTY_EVENTS)) as GatewayHarnessProtocol["events"],
 
     runWireDispatch:
       options.runWireDispatch ??

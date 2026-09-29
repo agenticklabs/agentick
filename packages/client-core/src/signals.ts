@@ -25,10 +25,9 @@
 
 import type {
   ClientTransport,
+  EventQuery,
   EventScope,
-  LogEventPayload,
   OnSignalOptions,
-  ProgressEventPayload,
   ReceivedLog,
   ReceivedProgress,
   SubscriptionScope,
@@ -66,7 +65,7 @@ export function onLog(
   opts?: OnSignalOptions,
 ): Unsubscribe {
   return subscribeSignal(client, scope, logEventQuery(opts?.surface), opts, (payload, origin) => {
-    handler({ ...(payload as LogEventPayload), ...origin });
+    handler({ ...payload, ...origin });
   });
 }
 
@@ -91,20 +90,19 @@ export function onProgress(
     scope,
     progressEventQuery(opts?.surface),
     opts,
-    (payload, origin) => {
-      const frame = payload as ProgressEventPayload;
+    (frame, origin) => {
       if (opts?.op !== undefined && frame.op !== opts.op) return;
       handler({ ...frame, ...origin });
     },
   );
 }
 
-function subscribeSignal(
+function subscribeSignal<T>(
   client: SignalClient,
   scope: SubscriptionScope,
-  query: ReturnType<typeof logEventQuery>,
+  query: EventQuery<T>,
   opts: OnSignalOptions | undefined,
-  emit: (payload: unknown, origin: { scope: EventScope; surface: string }) => void,
+  emit: (payload: T, origin: { scope: EventScope; surface: string }) => void,
 ): Unsubscribe {
   const sub = client.transport.subscribe(scope, query, opts?.fromCursor);
   let closed = false;
@@ -114,7 +112,7 @@ function subscribeSignal(
       const env = frame.envelope;
       if (env.payload === undefined) continue;
       try {
-        emit(env.payload, { scope: (env.scope ?? {}) as EventScope, surface: env.surface });
+        emit(env.payload as T, { scope: (env.scope ?? {}) as EventScope, surface: env.surface });
       } catch {
         // Isolate handler faults — never tear down the subscription.
       }

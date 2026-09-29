@@ -295,6 +295,9 @@ importers:
       '@agentick/resources':
         specifier: workspace:*
         version: link:../resources
+      '@agentick/runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@agentick/session':
         specifier: workspace:*
         version: link:../session

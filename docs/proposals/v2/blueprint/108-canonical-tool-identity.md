@@ -6,7 +6,7 @@ renderer-only (same-day, versions next.189–.191): the consequences are
 migration-class, and a patch is the wrong vehicle for them. This document is the
 careful study the revert bought time for.
 **Builds on:** the tool-groups capability as shipped in next.184–.190
-(`ToolGroupInfo` / `GroupInfo` in spec, `toolExecutor.groups` with `list(root?)`,
+(`ToolGroupInfo` in spec, `toolExecutor.groups` with `list(root?)`,
 `RenderContext.toolGroups`, installer `registerToolGroups`, the MCP
 `agentick/toolGroups` list-result manifest, the `[serverId]` default for
 unannotated proxied tools, alias-aware `tools.subscribe`).
@@ -109,5 +109,5 @@ kept as aliases. Consequences to study before building:
 
 Group prose for namespaces derived from names alone (a derived
 `["some","named"]` has no declaration; it renders raw-key by design — the nag
-is the feature). Resource/prompt/skill groups (same `GroupInfo` shape, their
+is the feature). Resource/prompt/skill groups (same `ToolGroupInfo` shape, their
 own registries and wire keys) are additive and orthogonal.
