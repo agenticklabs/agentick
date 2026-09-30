@@ -62,6 +62,6 @@
     "@agentick/tool-executor": "workspace:*"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24"
   }
 }

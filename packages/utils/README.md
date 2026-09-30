@@ -9,22 +9,23 @@ That is the package's job, and it is the rule that matters more than any single 
 > [!IMPORTANT]
 > Before you type `function` for anything general-purpose, grep this package — and `@agentick/utils/testing` if it's a test helper. A hand-rolled `setTimeout` poll, a manual retry, a deep-equality walk, an optional-spread chain, a thunk discriminator: all of them already exist here under a canonical name. Inline reinvention is not a shortcut. It duplicates semantics, drifts from the version everyone else uses, and leaves the next reader guessing which one is correct.
 
-| Hand-rolled                                                          | Already here                           |
-| -------------------------------------------------------------------- | -------------------------------------- |
-| `await new Promise((r) => setTimeout(r, 50))`, then assert           | `waitFor(() => cond)` (`/testing`)     |
-| assert-nothing-arrived after a single yield                          | `waitForStable(snapshot)` (`/testing`) |
-| a recursive deep-equal walk                                          | `isEqual(a, b)`                        |
-| `...(x !== undefined ? { x } : {})` chains                           | `omitUndefined({ x })`                 |
-| per-field config resolvers across gateway → app → session            | `mergeLayered(...layers)`              |
-| `typeof v === "function" ? v() : v`                                  | `resolveSync(v)`                       |
-| `err instanceof Error ? err.message : String(err)`                   | `reasonOf(err)`                        |
-| `Date.now().toString(36) + Math.random().toString(36)`               | `generateId()`                         |
-| a semaphore loop to cap in-flight work                               | `mapConcurrent(items, n, fn)`          |
-| `all.slice(offset, offset + size)` + a hand-rolled cursor string     | `paginate(all, cursor, pageSize?)`     |
-| an `AbortController` wired to listen to two other signals            | `mergeAbortSignals(a, b)`              |
-| `typeof a === "string" ? { key: a, value: b } : a` verb overloads    | `positionalInput(verb, fields, args)`  |
-| `v instanceof Promise`                                               | `isThenable(v)`                        |
-| `.catch(() => undefined)` to silence an expected rejection in a test | `drainRejection(p)` (`/testing`)       |
+| Hand-rolled                                                          | Already here                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------- |
+| `await new Promise((r) => setTimeout(r, 50))`, then assert           | `waitFor(() => cond)` (`/testing`)              |
+| assert-nothing-arrived after a single yield                          | `waitForStable(snapshot)` (`/testing`)          |
+| a recursive deep-equal walk                                          | `isEqual(a, b)`                                 |
+| `...(x !== undefined ? { x } : {})` chains                           | `omitUndefined({ x })`                          |
+| per-field config resolvers across gateway → app → session            | `mergeLayered(...layers)`                       |
+| `typeof v === "function" ? v() : v`                                  | `resolveSync(v)`                                |
+| `err instanceof Error ? err.message : String(err)`                   | `reasonOf(err)`                                 |
+| `Date.now().toString(36) + Math.random().toString(36)`               | `generateId()`                                  |
+| a semaphore loop to cap in-flight work                               | `mapConcurrent(items, n, fn)`                   |
+| `all.slice(offset, offset + size)` + a hand-rolled cursor string     | `paginate(all, cursor, pageSize?)`              |
+| an `AbortController` wired to listen to two other signals            | `mergeAbortSignals(a, b)`                       |
+| `typeof a === "string" ? { key: a, value: b } : a` verb overloads    | `positionalInput(verb, fields, args)`           |
+| `v instanceof Promise`                                               | `isThenable(v)`                                 |
+| `.catch(() => undefined)` to silence an expected rejection in a test | `drainRejection(p)` (`/testing`)                |
+| `Effect.runPromise(e)` / `Effect.runFork(e)` at a JavaScript edge    | `owner.run(e)` / `owner.fork(e)` (`/crossings`) |
 
 The before/after that made `omitUndefined` exist — the same shape shows up at every `exactOptionalPropertyTypes` boundary:
 
@@ -376,6 +377,60 @@ if (target === null) throw new Error("path escapes the workspace root");
 
 `root` must already be realpath-resolved by the caller — realpath is a syscall, and on macOS it collapses `/var` → `/private/var`, so an unresolved root fails containment spuriously. A missing leaf is fine: `realpathAllowingMissing` bounds it by the deepest existing ancestor's realpath, so a create-through-a-symlink is judged correctly before the file exists. `isPathWithin` is the pure lexical half, exported for callers that have already resolved both sides.
 
+## Crossings — `/crossings`
+
+Every place JavaScript and Effect meet goes through an **owner**: a runtime built from a layer, plus a scope that holds everything started through it. Closing the owner interrupts its work, ends its streams and runs its releases in reverse, once.
+
+```ts
+import { Context, Data, Effect, FiberRef, Layer, Stream } from "effect";
+import { createOwner, fromPromise, type Carry } from "@agentick/utils/crossings";
+
+class Clock extends Context.Tag("Clock")<Clock, { readonly now: () => number }>() {}
+class NotFound extends Data.TaggedError("NotFound")<{ readonly id: string }> {}
+
+const CurrentOp = FiberRef.unsafeMake("none");
+const carry: Carry<string> = {
+  read: FiberRef.get(CurrentOp),
+  within: (op, effect) => Effect.locally(effect, CurrentOp, op),
+};
+
+await using owner = await createOwner({
+  layer: Layer.succeed(Clock, { now: () => 42 }),
+  carry,
+});
+
+await owner.run(Effect.map(Clock, (clock) => clock.now())); // 42
+await owner.runResult(Effect.fail(new NotFound({ id: "a" }))); // { ok: false, error: NotFound { id: "a" } }
+await owner.run(Effect.fail(new NotFound({ id: "b" }))).catch((e) => e instanceof NotFound); // true
+
+// Out to JavaScript with the fiber's context, and back in with it.
+const lookup = fromPromise(
+  async (signal, op) => owner.run(FiberRef.get(CurrentOp), { context: op, signal }),
+  carry,
+);
+await owner.run(lookup, { context: "op-7" }); // "op-7"
+
+let released = false;
+const numbers = Stream.iterate(1, (n) => n + 1).pipe(
+  Stream.ensuring(Effect.sync(() => (released = true))),
+);
+for await (const n of owner.iterate(numbers)) if (n === 3) break;
+released; // true: break awaits the upstream's finalizers
+
+const pending = owner.run(Effect.never);
+await owner.close();
+await pending.catch((e) => e.name); // "OwnerClosed"
+```
+
+At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure and puts the full `Cause` on its `cause`, unless it already has one. `runResult` returns the same outcomes as a value, so `E` stays typed.
+
+Backpressure in `iterate` and `readable` is **exact at Effect-chunk granularity**. Each `next()` or read pulls one chunk from upstream, and nothing runs between pulls. So a stream of single-element chunks is pulled zero elements beyond demand, and a stream of multi-element chunks at most the rest of one chunk. `readable` uses `highWaterMark: 0`, so nothing is pulled before the first read.
+
+> [!IMPORTANT]
+> The kit does not use `Stream.toAsyncIterableRuntime`, `Stream.toReadableStreamRuntime` or `runPromiseExit(…, { signal })`. In Effect 3.22 they hang `next()` after the end, park fibers that close can't reach, pull ahead of demand, and leak abort listeners. `src/crossings/__tests__/effect-behavior.spec.ts` pins each behavior; if an upgrade changes one, that suite fails.
+
+`fork` failures and failed releases go to `onFailure`. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure. `close()` never rejects.
+
 ## Test helpers — `/testing`
 
 Importable from any package's tests without touching the production import graph.
@@ -449,14 +504,27 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 
 ### `@agentick/utils/testing`
 
-| Export                                              | Purpose                                                                          |
-| --------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `waitFor(cond, options?)`                           | Poll until truthy or the deadline expires; returns the truthy value              |
-| `waitForStable(snapshot)`                           | Poll until the snapshot stops changing — the "nothing more arrives" case         |
-| `drainRejection(p)`                                 | Observe a rejection eagerly; resolves with the value or the reason               |
-| `WaitForOptions`                                    | `timeoutMs` (1000) · `pollMs` (5) · `description`; `stableMs` (50) on the second |
-| `assertIdGeneratorConformance(name, gen, options?)` | Throw unless a generator is fit for `setIdGenerator`; no test framework          |
-| `IdGeneratorConformanceOptions`                     | `burst` (1000) — ids minted per ordering check                                   |
+| Export                                              | Purpose                                                                                                                                                               |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waitFor(cond, options?)`                           | Poll until truthy or the deadline expires; returns the truthy value                                                                                                   |
+| `waitForStable(snapshot)`                           | Poll until the snapshot stops changing — the "nothing more arrives" case                                                                                              |
+| `drainRejection(p)`                                 | Observe a rejection eagerly; resolves with the value or the reason                                                                                                    |
+| `WaitForOptions`                                    | `timeoutMs` (1000) · `pollMs` (5) · `description`; `stableMs` (50) on the second                                                                                      |
+| `assertIdGeneratorConformance(name, gen, options?)` | Throw unless a generator is fit for `setIdGenerator`; no test framework                                                                                               |
+| `IdGeneratorConformanceOptions`                     | `burst` (1000) — ids minted per ordering check                                                                                                                        |
+| `createLeakCheck()`                                 | Node-only. `layer` to give owners, `controller()` for signals, `assertNoLeaks()` fails on live fibers, new pending timers, leftover abort listeners, unhandled errors |
+
+### `@agentick/utils/crossings`
+
+| Export                                        | Purpose                                                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `createOwner({ layer?, onFailure?, carry? })` | Build the runtime once; a failing layer rejects and releases what it acquired                                      |
+| `Owner<R, C>`                                 | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `state`; `AsyncDisposable` |
+| `RunOptions<C>` · `ForkOptions<C>`            | `signal` (run only) and `context` (only when the owner has a carry)                                                |
+| `Carry<C>`                                    | `read` the context in a fiber; `within(context, effect)` restore it                                                |
+| `fromPromise(fn)` · `fromPromise(fn, carry)`  | JavaScript → Effect; interruption aborts `signal`; with a carry, `fn` receives the context                         |
+| `Result<A, E>`                                | `ok` · `error` · `interrupted` + `reason` · `defect`                                                               |
+| `OwnerClosed` · `Aborted` · `OwnerFailure`    | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                       |
 
 ### `@agentick/utils/loaders`
 
@@ -505,6 +573,8 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - **`matchesAddressFilter` / `matchesEventFilter` are untested here.** Only `matchesScope` and `compileScopeMatcher` have a suite; the address- and event-shaped matchers are covered indirectly, if at all.
 - **A replacement generator is trusted once installed.** `setIdGenerator` does not run `assertIdGeneratorConformance` against what it is handed — the check is opt-in, and a generator that violates monotonicity is accepted silently. Validating at the seam would mean minting a thousand ids on a startup path to answer a question the adopter can answer once, in a test.
 - **`sourceFromDirectory` does not follow symlinks** — deliberate, and asserted. There is no opt-in for callers who want traversal through a link.
+- **Crossings: the ~190 framework call sites still use raw `Effect.run*`.** Migrating them, and the lint rule that forbids raw runs outside the kit, is a separate plan.
+- **Crossings: `iterate` / `readable` take no `context`.** A stream's pulls run without the caller's carried context.
 
 ## Verified by
 
@@ -526,4 +596,9 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - `src/__tests__/drain-rejection.spec.ts` — value and rejection pass-through, no unhandled-rejection event when another `await` races, a session-lifecycle pattern staying warning-free, repeated awaits yielding the same resolution, and that it does not absorb other promises' rejections in the same tick.
 - `src/loaders/__tests__/loaders.spec.ts` — `sourceFromArray` / `mergeLoaders` (order preserved against completion order, rejection propagated) / `mapLoader` (async mappers, `null` discards), `sourceFromUrl` status handling with `acceptStatuses`, `sourceFromModule` preserving functions across the load boundary, `extractFrontmatter` including the missing-closing-delimiter and custom-delimiter cases, and an array → map → merge composition end to end.
 - `src/loaders/__tests__/node.spec.ts` — file and frontmatter reads, recursive walk with deterministic path sort, hidden-entry policy both ways, `RegExp` and predicate filters, symlinks not followed, and a helpful error when `readdir` fails.
+- `src/crossings/__tests__/owner.spec.ts` · `streams.spec.ts` · `carry.spec.ts` · `outcome.spec.ts` — invariants I1–I11 of the crossings contract (`docs/site/specs/crossings.md`), each under its own `describe`, with the leak check after every test.
+- `src/crossings/__tests__/owner.model.spec.ts` — a fast-check model run over random sequences of runs, aborts, forks, defers, acquires, iterators, readables, context hops and concurrent closes, with a `fc.scheduler()` choosing the interleaving; 1,000 runs (`CROSSINGS_RUNS` to change).
+- `src/crossings/__tests__/owner.type.spec.ts` — `run` is `Promise<A>`, `runResult` keeps `E`, a service outside `R` is a compile error, `acquire` alone accepts `Scope`, `context` exists only with a carry, `await using` compiles.
+- `src/crossings/__tests__/effect-behavior.spec.ts` — the Effect 3.22 behaviors the kit works around, pinned so an upgrade that changes them is noticed.
+- `src/__tests__/leak-check.spec.ts` — the leak check detects a live fiber, a pending timer and a leftover abort listener.
 - `src/path/__tests__/node.spec.ts` — the security seam: a legitimate in-root symlink allowed, a symlink inside the root pointing outward **rejected**, `..` traversal rejected, a missing file still judged by containment, sibling-prefix false match rejected, and the deepest-existing-ancestor bound for a missing leaf.

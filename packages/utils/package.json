@@ -33,6 +33,11 @@
       "import": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
     },
+    "./crossings": {
+      "types": "./src/crossings/index.ts",
+      "import": "./src/crossings/index.ts",
+      "default": "./src/crossings/index.ts"
+    },
     "./loaders": {
       "types": "./src/loaders/index.ts",
       "import": "./src/loaders/index.ts",
@@ -62,6 +67,11 @@
         "import": "./dist/testing/index.js",
         "default": "./dist/testing/index.js"
       },
+      "./crossings": {
+        "types": "./dist/crossings/index.d.ts",
+        "import": "./dist/crossings/index.js",
+        "default": "./dist/crossings/index.js"
+      },
       "./loaders": {
         "types": "./dist/loaders/index.d.ts",
         "import": "./dist/loaders/index.js",
@@ -85,6 +95,9 @@
         "testing": [
           "./dist/testing/index.d.ts"
         ],
+        "crossings": [
+          "./dist/crossings/index.d.ts"
+        ],
         "loaders": [
           "./dist/loaders/index.d.ts"
         ],
@@ -107,7 +120,10 @@
   "dependencies": {
     "effect": "^3.22.0"
   },
+  "devDependencies": {
+    "fast-check": "^4.10.2"
+  },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24"
   }
 }

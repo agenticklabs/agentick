@@ -1,0 +1,385 @@
+import { Cause, Data, Deferred, Effect, Layer, Logger } from "effect";
+import { describe, expect, it } from "vitest";
+import { createLeakCheck } from "../../testing/leak-check.js";
+import { Aborted, OwnerClosed } from "../errors.js";
+import { fromPromise } from "../from-promise.js";
+import { createOwner } from "../owner.js";
+import { Greeting, useCrossingsHarness, within } from "./harness.js";
+
+class Typed extends Data.TaggedError("Typed")<{ readonly n: number }> {}
+
+const harness = useCrossingsHarness();
+
+const neverUntilInterrupted = (onInterrupt: () => void) =>
+  Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(onInterrupt)));
+
+describe("I1 runtime: crossings run on the owner's runtime", () => {
+  it("run, runResult, fork and acquire read a service from the owner's layer", async () => {
+    const owner = await harness.open();
+    expect(await owner.run(Greeting)).toBe("hello");
+    expect(await owner.runResult(Greeting)).toEqual({ ok: true, value: "hello" });
+    expect(await owner.acquire(Effect.acquireRelease(Greeting, () => Effect.void))).toBe("hello");
+    const forked = Effect.runSync(Deferred.make<string>());
+    owner.fork(Effect.flatMap(Greeting, (greeting) => Deferred.succeed(forked, greeting)));
+    expect(await Effect.runPromise(Deferred.await(forked))).toBe("hello");
+  });
+
+  it("acquire's release runs with the owner's context", async () => {
+    const owner = await harness.open();
+    const released: string[] = [];
+    await owner.acquire(
+      Effect.acquireRelease(Effect.void, () =>
+        Effect.flatMap(Greeting, (greeting) => Effect.sync(() => released.push(greeting))),
+      ),
+    );
+    await owner.close();
+    expect(released).toEqual(["hello"]);
+  });
+});
+
+describe("I2 fidelity: outcomes cross the edge intact", () => {
+  it("success resolves the same reference", async () => {
+    const owner = await harness.open();
+    const value = { payload: 1 };
+    expect(await owner.run(Effect.succeed(value))).toBe(value);
+    expect(await owner.runResult(Effect.succeed(value))).toEqual({ ok: true, value });
+  });
+
+  it("a typed failure rejects with the same object, instanceof intact", async () => {
+    const owner = await harness.open();
+    const error = new Typed({ n: 1 });
+    const rejection = await owner.run(Effect.fail(error)).catch((e: unknown) => e);
+    expect(rejection).toBe(error);
+    expect(rejection).toBeInstanceOf(Typed);
+    const result = await owner.runResult(Effect.fail(error));
+    expect(!result.ok && "error" in result && result.error).toBe(error);
+  });
+
+  it("an Error defect rejects as itself; a non-Error defect is wrapped with it as cause", async () => {
+    const owner = await harness.open();
+    const defect = new TypeError("d");
+    await expect(owner.run(Effect.die(defect))).rejects.toBe(defect);
+    const wrapped = await owner.run(Effect.die(42)).catch((e: unknown) => e);
+    expect(wrapped).toBeInstanceOf(Error);
+    expect((wrapped as Error).cause).toBe(42);
+    expect(await owner.runResult(Effect.die(42))).toEqual({ ok: false, defect: 42 });
+  });
+
+  it("a parallel Cause rejects with the first typed failure, full Cause on error.cause", async () => {
+    const owner = await harness.open();
+    const first = new Typed({ n: 1 });
+    const cause = Cause.parallel(Cause.fail(first), Cause.fail(new Typed({ n: 2 })));
+    const rejection = await owner.run(Effect.failCause(cause)).catch((e: unknown) => e);
+    expect(rejection).toBe(first);
+    expect(Cause.failures((rejection as Error).cause as Cause.Cause<Typed>).length).toBe(2);
+    const result = await owner.runResult(Effect.failCause(cause));
+    expect(!result.ok && "error" in result && result.error).toBe(first);
+  });
+
+  it("runResult reports interruption by close as a value", async () => {
+    const owner = await harness.open();
+    const pending = owner.runResult(Effect.never);
+    await owner.close();
+    const result = await pending;
+    expect(!result.ok && "interrupted" in result && result.reason).toBeInstanceOf(OwnerClosed);
+  });
+});
+
+describe("I3 no orphans", () => {
+  it("close interrupts every forked fiber", async () => {
+    const owner = await harness.open();
+    let interrupted = 0;
+    for (let i = 0; i < 25; i++) owner.fork(neverUntilInterrupted(() => interrupted++));
+    await Effect.runPromise(Effect.yieldNow());
+    expect(harness.leaks.liveFibers().length).toBeGreaterThanOrEqual(25);
+    await owner.close();
+    expect(interrupted).toBe(25);
+    expect(harness.leaks.liveFibers()).toEqual([]);
+  });
+
+  it("an interrupted fork is not a failure", async () => {
+    const owner = await harness.open();
+    owner.fork(Effect.never);
+    await owner.close();
+    expect(harness.failures).toEqual([]);
+  });
+});
+
+describe("I4 close runs once", () => {
+  it.each([1, 2, 50])(
+    "%i concurrent close() calls resolve together; each release once, in reverse",
+    async (callers) => {
+      const owner = await harness.open();
+      const released: string[] = [];
+      owner.defer(() => void released.push("a"));
+      await owner.acquire(
+        Effect.acquireRelease(Effect.void, () => Effect.sync(() => released.push("b"))),
+      );
+      owner.defer(async () => {
+        await Promise.resolve();
+        released.push("c");
+      });
+      const closes = Array.from({ length: callers }, () => owner.close());
+      expect(owner.state).toBe("closing");
+      await Promise.all(closes);
+      await owner.close();
+      expect(owner.state).toBe("closed");
+      expect(released).toEqual(["c", "b", "a"]);
+    },
+  );
+
+  it("a throwing release reaches onFailure and later releases still run; close resolves", async () => {
+    const owner = await harness.open();
+    const released: string[] = [];
+    const boom = new Error("boom");
+    owner.defer(() => void released.push("first"));
+    owner.defer(() => {
+      throw boom;
+    });
+    owner.defer(async () => Promise.reject(new Error("async boom")));
+    await owner.acquire(
+      Effect.acquireRelease(Effect.void, () => Effect.die(new Error("release died"))),
+    );
+    await owner.close();
+    expect(released).toEqual(["first"]);
+    expect(harness.failures.map((f) => f.kind)).toEqual(["release", "release", "release"]);
+    expect(harness.failures.map((f) => (f.cause as Error).message).sort()).toEqual(
+      ["async boom", "boom", "release died"].sort(),
+    );
+  });
+
+  it("owned work stops before releases run", async () => {
+    const owner = await harness.open();
+    const order: string[] = [];
+    owner.defer(() => void order.push("release"));
+    owner.fork(neverUntilInterrupted(() => order.push("fork interrupted")));
+    const running = owner.run(neverUntilInterrupted(() => order.push("run interrupted")));
+    await Effect.runPromise(Effect.yieldNow());
+    await owner.close();
+    await running.catch(() => {});
+    expect(order.at(-1)).toBe("release");
+    expect(order).toHaveLength(3);
+  });
+});
+
+describe("I5 after close", () => {
+  it("run, runResult and acquire reject OwnerClosed; fork throws it; defer runs at once", async () => {
+    const owner = await harness.open();
+    await owner.close();
+    await expect(owner.run(Effect.void)).rejects.toBeInstanceOf(OwnerClosed);
+    await expect(owner.runResult(Effect.void)).rejects.toBeInstanceOf(OwnerClosed);
+    await expect(owner.acquire(Effect.void)).rejects.toBeInstanceOf(OwnerClosed);
+    expect(() => owner.fork(Effect.void)).toThrow(OwnerClosed);
+    let ran = false;
+    owner.defer(() => {
+      ran = true;
+    });
+    expect(ran).toBe(true);
+  });
+
+  it("while closing, new work is refused and a defer still runs", async () => {
+    const owner = await harness.open();
+    const closing = owner.close();
+    await expect(owner.run(Effect.void)).rejects.toBeInstanceOf(OwnerClosed);
+    expect(() => owner.fork(Effect.void)).toThrow(OwnerClosed);
+    let ran = false;
+    owner.defer(() => {
+      ran = true;
+    });
+    await closing;
+    expect(ran).toBe(true);
+  });
+});
+
+describe("I6 close interrupts in-flight runs", () => {
+  it("a never-resolving run rejects OwnerClosed promptly", async () => {
+    const owner = await harness.open();
+    const pending = owner.run(Effect.never);
+    const closing = owner.close();
+    await expect(within(500, pending)).rejects.toBeInstanceOf(OwnerClosed);
+    await closing;
+  });
+
+  it("an acquire in flight at close finishes acquiring, rejects OwnerClosed, and is still released", async () => {
+    const owner = await harness.open();
+    const released: string[] = [];
+    const started = Effect.runSync(Deferred.make<void>());
+    const acquired = owner.acquire(
+      Effect.acquireRelease(
+        Deferred.succeed(started, undefined).pipe(Effect.zipRight(Effect.sleep(5))),
+        () => Effect.sync(() => released.push("r")),
+      ),
+    );
+    await Effect.runPromise(Deferred.await(started));
+    await owner.close();
+    await expect(acquired).rejects.toBeInstanceOf(OwnerClosed);
+    expect(released).toEqual(["r"]);
+  });
+});
+
+describe("I7 abort ↔ interrupt", () => {
+  it("aborting run's signal interrupts the effect and rejects Aborted with the reason", async () => {
+    const owner = await harness.open();
+    const controller = harness.leaks.controller();
+    let interrupted = false;
+    const pending = owner.run(
+      neverUntilInterrupted(() => {
+        interrupted = true;
+      }),
+      { signal: controller.signal },
+    );
+    await Effect.runPromise(Effect.yieldNow());
+    controller.abort("stop");
+    const rejection = await within(500, pending).catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(Aborted);
+    expect((rejection as Aborted).reason).toBe("stop");
+    expect(interrupted).toBe(true);
+  });
+
+  it("runResult reports an abort as a value", async () => {
+    const owner = await harness.open();
+    const controller = harness.leaks.controller();
+    const pending = owner.runResult(Effect.never, { signal: controller.signal });
+    controller.abort("r");
+    const result = await pending;
+    expect(!result.ok && "interrupted" in result && result.reason).toBeInstanceOf(Aborted);
+  });
+
+  it("an already-aborted signal rejects without starting the effect", async () => {
+    const owner = await harness.open();
+    const controller = harness.leaks.controller();
+    controller.abort("early");
+    let started = false;
+    const rejection = await owner
+      .run(
+        Effect.sync(() => (started = true)),
+        { signal: controller.signal },
+      )
+      .catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(Aborted);
+    expect((rejection as Aborted).reason).toBe("early");
+    expect(started).toBe(false);
+  });
+
+  it("a completed run leaves no listener on the caller's signal", async () => {
+    const owner = await harness.open();
+    const controller = harness.leaks.controller();
+    for (let i = 0; i < 3; i++) await owner.run(Effect.succeed(i), { signal: controller.signal });
+    await owner.run(Effect.fail(1), { signal: controller.signal }).catch(() => {});
+  });
+
+  it("interrupting a fromPromise effect aborts its signal", async () => {
+    const owner = await harness.open();
+    let seen: AbortSignal | undefined;
+    const pending = owner.run(
+      fromPromise((signal) => {
+        seen = signal;
+        return new Promise<never>(() => {});
+      }),
+    );
+    await Effect.runPromise(Effect.yieldNow());
+    expect(seen?.aborted).toBe(false);
+    await owner.close();
+    await expect(pending).rejects.toBeInstanceOf(OwnerClosed);
+    expect(seen?.aborted).toBe(true);
+  });
+
+  it("fromPromise keeps the rejection's identity as the typed failure", async () => {
+    const owner = await harness.open();
+    const error = new Error("js");
+    await expect(owner.run(fromPromise(() => Promise.reject(error)))).rejects.toBe(error);
+    expect(await owner.run(fromPromise(async () => 7))).toBe(7);
+  });
+});
+
+describe("onFailure", () => {
+  it("a forked failure is reported once, with its cause", async () => {
+    const owner = await harness.open();
+    const error = new Typed({ n: 3 });
+    const done = Effect.runSync(Deferred.make<void>());
+    owner.fork(Effect.fail(error).pipe(Effect.ensuring(Deferred.succeed(done, undefined))));
+    await Effect.runPromise(Deferred.await(done));
+    await owner.close();
+    expect(harness.failures).toHaveLength(1);
+    const [failure] = harness.failures;
+    expect(failure?.kind).toBe("fork");
+    expect(Cause.failures(failure?.cause as Cause.Cause<Typed>)).toContainEqual(error);
+  });
+
+  it("a fork that interrupts itself is not reported", async () => {
+    const owner = await harness.open();
+    owner.fork(Effect.interrupt);
+    await Effect.runPromise(Effect.sleep(1));
+    await owner.close();
+    expect(harness.failures).toEqual([]);
+  });
+
+  it("without onFailure, failures reach the owner layer's logger at error level, never unhandled", async () => {
+    const logged: Array<{ level: string; message: unknown; cause: Cause.Cause<unknown> }> = [];
+    const logger = Logger.make(({ logLevel, message, cause }) =>
+      logged.push({
+        level: logLevel.label,
+        message,
+        cause,
+      }),
+    );
+    const leaks = createLeakCheck();
+    const owner = await createOwner({
+      layer: Layer.merge(leaks.layer, Logger.replace(Logger.defaultLogger, logger)),
+    });
+    owner.fork(Effect.die("forked defect"));
+    owner.defer(() => {
+      throw new Error("release failed");
+    });
+    await Effect.runPromise(Effect.sleep(1));
+    await owner.close();
+    await leaks.assertNoLeaks();
+    expect(logged.map((entry) => entry.level)).toEqual(["ERROR", "ERROR"]);
+    const [fork, release] = logged;
+    expect(fork?.message).toEqual(["Owner fork failure"]);
+    expect([...Cause.defects(fork!.cause)]).toEqual(["forked defect"]);
+    expect(release?.message).toEqual(["Owner release failure", new Error("release failed")]);
+  });
+
+  it("an onFailure that throws is logged, and close still resolves", async () => {
+    const leaks = createLeakCheck();
+    const owner = await createOwner({
+      layer: Layer.merge(leaks.layer, Logger.replace(Logger.defaultLogger, Logger.none)),
+      onFailure: () => {
+        throw new Error("hook bug");
+      },
+    });
+    owner.defer(() => {
+      throw new Error("release failed");
+    });
+    await owner.close();
+    await leaks.assertNoLeaks();
+  });
+});
+
+describe("createOwner", () => {
+  it("a failing layer rejects createOwner and releases what the layer acquired", async () => {
+    const leaks = createLeakCheck();
+    const released: string[] = [];
+    const resource = Layer.scopedDiscard(
+      Effect.acquireRelease(Effect.void, () => Effect.sync(() => released.push("resource"))),
+    );
+    const failing = Layer.effectDiscard(Effect.die(new Error("layer failed"))).pipe(
+      Layer.provide(resource),
+    );
+    await expect(createOwner({ layer: Layer.merge(leaks.layer, failing) })).rejects.toThrow(
+      "layer failed",
+    );
+    expect(released).toEqual(["resource"]);
+    await leaks.assertNoLeaks();
+  });
+
+  it("Owner is AsyncDisposable", async () => {
+    let escaped: { state: string } | undefined;
+    {
+      await using owner = await createOwner();
+      escaped = owner;
+    }
+    expect(escaped.state).toBe("closed");
+  });
+});

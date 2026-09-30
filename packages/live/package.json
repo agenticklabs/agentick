@@ -106,6 +106,6 @@
     "@agentick/transport-in-process": "workspace:*"
   },
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24"
   }
 }

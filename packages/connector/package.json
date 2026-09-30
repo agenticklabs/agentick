@@ -87,6 +87,6 @@
   },
   "devDependencies": {},
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24"
   }
 }

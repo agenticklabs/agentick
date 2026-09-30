@@ -71,5 +71,8 @@
     "pre-commit": "node scripts/pre-commit-staged.mjs",
     "commit-msg": "npx --no -- commitlint --config commitlint.config.cjs --edit ${1}"
   },
+  "engines": {
+    "node": ">=24"
+  },
   "packageManager": "pnpm@11.17.0"
 }
