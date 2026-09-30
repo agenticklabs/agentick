@@ -2313,6 +2313,14 @@ explicit `typescript` + `vitest` devDeps. Both removed:
 
 ## Decision log
 
+### 2026-09-30 — crossings kit, system model, ADR 91 ratified
+
+- **Crossings** (`@agentick/utils/crossings`, 6f9b9cf39): an `Owner` (runtime + scope + fiber set) is the only sanctioned Effect↔JS boundary: `run`/`runResult`/`fork`/`acquire`/`defer`/`iterate`/`readable`/`close`/`asyncDispose`, plus `fromPromise` and a generic `Carry<C>` context hop. Invariants I1–I11 proven by unit, type and fast-check model tests (scheduler-controlled interleavings) with a leak check after every test. Several Effect 3.22 adapters violate the guarantees and are avoided; `effect-behavior.spec.ts` pins them (incl. an acquireRelease release-skip bug, repro in `docs/site/specs/crossings-build-report.md`, not yet filed upstream). Not yet used by the framework: migrating the ~190 production crossings is a separate reviewed plan.
+- **Minimum Node 24** everywhere (engines + CI).
+- **Designs pending implementation:** `docs/site/specs/system-model.md` (Node / Edge / OTP-style supervisors; suspended state; sub-harnesses are resources, external couplings are supervised nodes), `lifetime-scope.md` + `lifetime-scope-review.md` (one scope per owner, link scopes calling close verbs), `operation-context.md` (explicit context, no ALS; envelopes carry identity; `ctx.defer`).
+- **ADR 91 (ctx spine) ratified**; `operation-context.md` is its mechanical completion.
+- Channels stay a runtime primitive surface for now (`channels.md`); the unapproved channels-harness package was reverted.
+
 ### 2026-09-05 — `@agentick/model-chatjimmy`: a provider with no SDK and no OpenAI shape
 
 chatjimmy.ai (Taalas's hardware-embodied Llama 3.1 8B) looked like a
