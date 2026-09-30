@@ -67,3 +67,10 @@ One crossing, in the kit: a plain handler is wrapped with `fromPromise` (its `ct
 1. Synchronous reads through refs: a local mirror (like the client), or make those reads async?
 2. Should the in-process ref literally be the client over the in-process transport (one implementation), or a separate direct implementation with the same interface?
 3. Order: refs (step 3) before or after internals (step 2)? Internals first keeps adopter-visible change last.
+
+## Decided and clarified (Ryan, 2026-09-30)
+
+- **No local copies behind refs.** Every read through a ref is an async message (ask/reply); observation is a stream of changes (subscribe), never a hidden mirror presented as the source. A consumer may build its own projection from a stream (the chat store is one), explicitly and owned by the consumer. React is not a reason to keep synchronous reads. Today's client handles that keep mirrors (timeline window, knob snapshots) change to ask + stream.
+- **Where refs apply:** from outside the system (host code, clients) and between nodes (app ↔ session, session ↔ spawned session). Within one node, framework code calls its harnesses directly through `.fx`, and adopter code inside uses `ctx`. Each harness already has an inbox address, so a session ref's namespaces (`session.state`, `session.knobs`, …) route messages to them.
+- **Ref and client are one thing:** an app ref is the client, scoped to one app, over the in-process transport by default; the same client over a wire transport reaches a remote app. The wire protocol becomes the system's one external API.
+- **Order:** internals first, then refs.
