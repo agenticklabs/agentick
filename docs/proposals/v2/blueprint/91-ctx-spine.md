@@ -1,6 +1,6 @@
 # ADR 91 — The ctx spine: one trunk, derived boundary contexts
 
-**Status:** DRAFT (pending Ryan ratification)
+**Status:** RATIFIED 2026-09-30 (Ryan). Mechanical completion: `docs/site/specs/operation-context.md`.
 **Drives:** context normalization across every adopter-facing handler seam
 **Supersedes/extends:** ADR 45 (RuntimeContext model — extended, not replaced),
 ADR 64/78 (Observability), ADR 76/83 (Ops), ADR 66 (handler ctx slots —

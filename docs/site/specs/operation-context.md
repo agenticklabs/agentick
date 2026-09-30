@@ -71,3 +71,9 @@ Inside a callback, use `ctx`. A call through a captured `session` or `app` handl
 1. `Carry` as a generic kit parameter (the kit stays framework-agnostic), or the kit hard-wires `RuntimeContext`?
 2. `ctx.defer` on every handler ctx: yes?
 3. Ratify ADR 91 as the basis (it's DRAFT), with this note as its mechanical completion?
+
+## Decided (Ryan, 2026-09-30)
+
+- `Carry` is a generic kit parameter; the kit stays framework-agnostic.
+- Every handler ctx gets `ctx.defer`.
+- ADR 91 is ratified as the basis; this note is its mechanical completion.
