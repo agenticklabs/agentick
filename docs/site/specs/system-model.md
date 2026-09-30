@@ -89,3 +89,16 @@ Rule for what is an edge versus a resource: **an edge joins two nodes with lifec
 
 - A state-machine property test: random sequences of start / suspend / resume / close / failure across a random graph of nodes and edges; after each step, every edge's semantics hold, no node is resident without an Owner, no Owner outlives its node's residency, and every node reachable only through ended owners is closed.
 - The leak detector from `crossings.md` on in the whole framework suite during migration.
+
+## Decided (Ryan, 2026-09-30)
+
+1. **Spawned children suspend with their parent.** A session with spawned sessions still running is not evictable (the existing "in-flight sessions are never evicted" rule extends to children). "Wake the parent when a child finishes" may become a built-in behavior later; if so it is a property of the edge (a `monitor`-style resume trigger), designed as such, never patched on.
+2. **OTP-style supervisors:** per-supervisor strategy (`one_for_one`, `one_for_all`, `rest_for_one`) with restart intensity limits (max restarts per period); past the limit the supervisor itself fails and escalates to its own supervisor. What "restart" means per node type (a session restarts by resuming from its last checkpoint) is part of the node design.
+3. **Any-owner vs refcount:** open.
+4. **Sub-harnesses are resources of the session's Owner**, with the trade-off below still to settle.
+
+## Trade-off in (4)
+
+Resources can't be supervised on their own: a failure in any resource is a failure of the whole node. Under OTP supervision that means a crash in one sub-harness restarts the whole session. OTP's own answer is that anything that can fail and recover independently should be a supervised child, not a resource. Candidates here are the couplings to external systems: MCP server connections, sandboxes, connectors, transports, task workers. Pure in-memory harnesses (timeline, knobs, state, gates) have no independent failure mode and stay resources.
+
+Proposed refinement: resources by default; external couplings become supervised child nodes of the session or app.
