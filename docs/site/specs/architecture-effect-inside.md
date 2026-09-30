@@ -1,6 +1,6 @@
 # Architecture: Effect inside, refs outside
 
-Status: decided in direction by Ryan, 2026-09-30; this document is the decision record for review. Other designs hang from it: `crossings-design.md`, `operation-context.md`, `system-model.md`, `lifetime-scope.md`.
+Status: EXPLORATORY (Ryan, 2026-09-30). Not decided. The refs half is open: code (handlers, interceptors, runtime `use`/`guard`/`hook`) can't be sent as messages, so "the app ref is the client" holds for messages only. Work proceeds on the crossings library and internal crossings only. Other designs hang from it: `crossings-design.md`, `operation-context.md`, `system-model.md`, `lifetime-scope.md`.
 
 ## Decision
 
