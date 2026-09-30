@@ -163,3 +163,10 @@ Nothing outside `packages/utils` changes, apart from the `engines` fields.
 2. On a parallel `Cause` (several failures at once), reject with the first typed failure and put the rest on `error.cause`: OK?
 3. `close()` never rejects; failed releases go to `onFailure`. OK, or should `close()` reject when a release failed?
 4. Name: `Owner` / `createOwner`, or something else (`Lifetime`, `Boundary`, `Host`)?
+
+## Decided (Ryan, 2026-09-30)
+
+- Keep `runResult` alongside `run`.
+- `close()` never rejects; failed releases go to `onFailure`.
+- The name is `Owner` / `createOwner`.
+- Parallel `Cause`: reject with the first typed failure, full cause on `error.cause` (proposed default; not objected to).
