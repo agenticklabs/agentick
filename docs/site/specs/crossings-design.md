@@ -169,13 +169,13 @@ Nothing outside `packages/utils` changes, apart from the `engines` fields.
 - Keep `runResult` alongside `run`.
 - `close()` never rejects; failed releases go to `onFailure`.
 - The name is `Owner` / `createOwner`.
-- Parallel `Cause`: reject with the first typed failure; the error is never modified. Whether the full Cause is exposed (e.g. on `runResult`) is open.
+- Parallel `Cause`: `run` rejects with the first typed failure; the error is never modified. `runResult`'s failed and defect results carry the full `cause` (Ryan, 2026-09-30).
 
 ## Decided in the fix pass (2026-09-30)
 
 - Fibers start with `runFork(…, { immediate: false })` and join the owner's set before any user code runs; nothing runs on the caller's stack.
 - `close()` starts the close once. Called while closing, it resolves at once (as Effect's `Scope.close` does); `whenClosed()` waits from anywhere.
-- Close order: interrupt owned fibers in parallel, wait for interrupted `fromPromise` callbacks to settle, run releases in reverse, dispose an owned runtime. No grace bound on the wait (open).
+- Close order: interrupt owned fibers in parallel, wait for interrupted `fromPromise` callbacks to settle, run releases in reverse, dispose an owned runtime. The wait is bounded by `gracePeriodMs` (default 5,000; `Infinity` waits); callbacks still pending are reported once as `unsettled` and close carries on (Ryan, 2026-09-30).
 - Every release failure is reported once each (typed failures, defects, throws, rejections). A release rejecting `OwnerClosed` is not reported, like interruption.
 - Owner close ends `iterate` with `OwnerClosed` (once, then `done`) and errors `readable` with `OwnerClosed` the moment close starts. A natural end, or one the consumer asks for, is `done`.
 - `iterate` / `readable` take `{ context }`.

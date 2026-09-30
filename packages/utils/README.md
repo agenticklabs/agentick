@@ -435,7 +435,7 @@ const shared = await ManagedRuntime.make(Layer.succeed(Clock, { now: () => 42 })
 const perRequest = await createOwner({ runtime: shared }); // ~22µs with close, vs ~70µs building a layer
 ```
 
-At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure; the error object is never modified. `runResult` returns the same outcomes as a value, so `E` stays typed.
+At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure; the error object is never modified. `runResult` returns the same outcomes as a value, so `E` stays typed, and its failed and defect results carry the full `cause`.
 
 Backpressure in `iterate` and `readable` is **exact at Effect-chunk granularity**. Each `next()` or read pulls one chunk from upstream, and nothing runs between pulls. So a stream of single-element chunks is pulled zero elements beyond demand, and a stream of multi-element chunks at most the rest of one chunk. `readable` uses `highWaterMark: 0`, so nothing is pulled before the first read.
 
@@ -444,12 +444,12 @@ Backpressure in `iterate` and `readable` is **exact at Effect-chunk granularity*
 
 Owner close ends `iterate` and `readable` with `OwnerClosed`: a pending `next()` rejects with it once (then `done`), and a readable errors with it the moment close starts. A stream that ends, or that the consumer ends with `break` / `return()` / `cancel()`, is `done`. `iterate` and `readable` take `{ context }` like `run`; every pull runs with it.
 
-`fork` failures and every failed release (a typed `Effect.fail`, a defect, a thrown or rejected `defer`) go to `onFailure`, once each. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure, and neither is a release rejecting `OwnerClosed`. `close()` never rejects.
+`fork` failures, every failed release (a typed `Effect.fail`, a defect, a thrown or rejected `defer`) and callbacks still unsettled after the grace period go to `onFailure`, once each. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure, and neither is a release rejecting `OwnerClosed`. `close()` never rejects.
 
 `close()` runs once. Called while the owner is already closing, it resolves at once, because the caller may be part of that close (a release, or a finalizer, awaiting it); `whenClosed()` waits for the end from anywhere. Fibers start on Effect's scheduler, never on the caller's stack, so `fork` and `run` return at once whatever the effect does.
 
 > [!IMPORTANT]
-> Close waits for every interrupted `fromPromise` callback to settle. A callback that ignores its `signal` holds close open until it settles, as an uninterruptible region does.
+> Close waits for every interrupted `fromPromise` callback to settle, for up to `gracePeriodMs` (default 5,000). Callbacks still pending then are reported once as `{ kind: "unsettled", callbacks }` and close carries on. `gracePeriodMs: Infinity` waits for them however long it takes.
 
 ## Test helpers — `/testing`
 
@@ -536,17 +536,17 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 
 ### `@agentick/utils/crossings`
 
-| Export                                         | Purpose                                                                                                                                |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `createOwner({ layer?, onFailure?, carry? })`  | Build the runtime once; a failing layer rejects and releases what it acquired                                                          |
-| `createOwner({ runtime, onFailure?, carry? })` | Share a built runtime; the owner adds only its scope and fibers, and never disposes the runtime                                        |
-| `Owner<R, C>`                                  | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `whenClosed` · `state`; `AsyncDisposable`      |
-| `Forked<A, E>`                                 | What `fork` returns: `interrupt()` this fiber alone · `whenDone()` its `Result`                                                        |
-| `RunOptions<C>` · `ForkOptions<C>`             | `signal` (run only) and `context` (only when the owner has a carry); `ForkOptions` also for `iterate` / `readable`                     |
-| `Carry<C>`                                     | `read` the context in a fiber; `within(context, effect)` restore it                                                                    |
-| `fromPromise(fn)` · `fromPromise(fn, carry)`   | JavaScript → Effect; interruption aborts `signal` and the owner's close waits for the promise; with a carry, `fn` receives the context |
-| `Result<A, E>`                                 | `ok` · `error` · `interrupted` + `reason` · `defect`                                                                                   |
-| `OwnerClosed` · `Aborted` · `OwnerFailure`     | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                                           |
+| Export                                                         | Purpose                                                                                                                                |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `createOwner({ layer?, onFailure?, carry?, gracePeriodMs? })`  | Build the runtime once; a failing layer rejects and releases what it acquired                                                          |
+| `createOwner({ runtime, onFailure?, carry?, gracePeriodMs? })` | Share a built runtime; the owner adds only its scope and fibers, and never disposes the runtime                                        |
+| `Owner<R, C>`                                                  | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `whenClosed` · `state`; `AsyncDisposable`      |
+| `Forked<A, E>`                                                 | What `fork` returns: `interrupt()` this fiber alone · `whenDone()` its `Result`                                                        |
+| `RunOptions<C>` · `ForkOptions<C>`                             | `signal` (run only) and `context` (only when the owner has a carry); `ForkOptions` also for `iterate` / `readable`                     |
+| `Carry<C>`                                                     | `read` the context in a fiber; `within(context, effect)` restore it                                                                    |
+| `fromPromise(fn)` · `fromPromise(fn, carry)`                   | JavaScript → Effect; interruption aborts `signal` and the owner's close waits for the promise; with a carry, `fn` receives the context |
+| `Result<A, E>`                                                 | `ok` · `error` + `cause` · `interrupted` + `reason` · `defect` + `cause`                                                               |
+| `OwnerClosed` · `Aborted` · `OwnerFailure`                     | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                                           |
 
 ### `@agentick/utils/loaders`
 
@@ -596,8 +596,6 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - **A replacement generator is trusted once installed.** `setIdGenerator` does not run `assertIdGeneratorConformance` against what it is handed — the check is opt-in, and a generator that violates monotonicity is accepted silently. Validating at the seam would mean minting a thousand ids on a startup path to answer a question the adopter can answer once, in a test.
 - **`sourceFromDirectory` does not follow symlinks** — deliberate, and asserted. There is no opt-in for callers who want traversal through a link.
 - **Crossings: the ~190 framework call sites still use raw `Effect.run*`.** Migrating them, and the lint rule that forbids raw runs outside the kit, is a separate plan.
-- **Crossings: the full parallel `Cause` is not reachable from `run`.** It rejects with the first typed failure and never writes to the error; exposing the whole `Cause` (for example on `runResult`) is an open decision.
-- **Crossings: a `fromPromise` callback that ignores its signal holds close open.** There is no grace bound or opt-out.
 - **Crossings: fibers an effect `forkDaemon`s itself are not the owner's.** They run on the owner's runtime (the leak check sees them) but close does not interrupt them.
 
 ## Verified by
@@ -620,7 +618,7 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - `src/__tests__/drain-rejection.spec.ts` — value and rejection pass-through, no unhandled-rejection event when another `await` races, a session-lifecycle pattern staying warning-free, repeated awaits yielding the same resolution, and that it does not absorb other promises' rejections in the same tick.
 - `src/loaders/__tests__/loaders.spec.ts` — `sourceFromArray` / `mergeLoaders` (order preserved against completion order, rejection propagated) / `mapLoader` (async mappers, `null` discards), `sourceFromUrl` status handling with `acceptStatuses`, `sourceFromModule` preserving functions across the load boundary, `extractFrontmatter` including the missing-closing-delimiter and custom-delimiter cases, and an array → map → merge composition end to end.
 - `src/loaders/__tests__/node.spec.ts` — file and frontmatter reads, recursive walk with deterministic path sort, hidden-entry policy both ways, `RegExp` and predicate filters, symlinks not followed, and a helpful error when `readdir` fails.
-- `src/crossings/__tests__/owner.spec.ts` · `streams.spec.ts` · `carry.spec.ts` · `outcome.spec.ts` — invariants I1–I11 of the crossings contract (`docs/site/specs/crossings.md`), each under its own `describe`, with the leak check after every test; and I12 progress (an infinite cooperative `fork` returns at once), I13 re-entrancy (a release that cancels a reader, returns an iterator or awaits `close()` completes), I14 release fidelity (typed, defect, thrown and rejected releases each reported once), I15 JavaScript quiescence, I16 parallel close; 300,000-element chunks; owner close as `OwnerClosed`; the fork handle; shared runtimes; Effect's own timers.
+- `src/crossings/__tests__/owner.spec.ts` · `streams.spec.ts` · `carry.spec.ts` · `outcome.spec.ts` — invariants I1–I11 of the crossings contract (`docs/site/specs/crossings.md`), each under its own `describe`, with the leak check after every test; and I12 progress (an infinite cooperative `fork` returns at once), I13 re-entrancy (a release that cancels a reader, returns an iterator or awaits `close()` completes), I14 release fidelity (typed, defect, thrown and rejected releases each reported once), I15 JavaScript quiescence (with the grace period and `Infinity`), I16 parallel close; 300,000-element chunks; owner close as `OwnerClosed`; the fork handle; shared runtimes; Effect's own timers.
 - `src/crossings/__tests__/owner.model.spec.ts` — a fast-check model run over random sequences of runs, aborts, forks, defers (including releases that cancel a reader, return an iterator or await `close()`), acquires, iterators, readables, 300,000-element chunks, real `Effect.sleep`s, context hops and concurrent closes, with a `fc.scheduler()` choosing the interleaving and a bound on close; 1,000 runs (`CROSSINGS_RUNS` to change).
 - `src/crossings/__tests__/owner.type.spec.ts` — `run` is `Promise<A>`, `runResult` keeps `E`, a service outside `R` is a compile error, `acquire` alone accepts `Scope`, `context` exists only with a carry (on `iterate` / `readable` too), `fork` returns `Forked<A, E>`, `createOwner` takes a layer or a runtime but not both, `await using` compiles.
 - `src/crossings/__tests__/effect-behavior.spec.ts` — the Effect 3.22 behaviors the kit works around, pinned so an upgrade that changes them is noticed.

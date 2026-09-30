@@ -81,8 +81,16 @@ describe("toResult: the same outcomes as a value", () => {
     const error = new Typed("t");
     const closed = new OwnerClosed();
     expect(toResult(Exit.succeed(1), undefined)).toEqual({ ok: true, value: 1 });
-    expect(toResult(Exit.fail(error), undefined)).toEqual({ ok: false, error });
-    expect(toResult(Exit.die("d"), undefined)).toEqual({ ok: false, defect: "d" });
+    expect(toResult(Exit.fail(error), undefined)).toEqual({
+      ok: false,
+      error,
+      cause: Cause.fail(error),
+    });
+    expect(toResult(Exit.die("d"), undefined)).toEqual({
+      ok: false,
+      defect: "d",
+      cause: Cause.die("d"),
+    });
     expect(toResult(interrupted, closed)).toEqual({ ok: false, interrupted: true, reason: closed });
   });
 

@@ -11,7 +11,7 @@ import {
 } from "effect";
 import { describe, expect, it } from "vitest";
 import { createLeakCheck } from "../../testing/leak-check.js";
-import { Aborted, OwnerClosed } from "../errors.js";
+import { Aborted, OwnerClosed, type OwnerFailure } from "../errors.js";
 import { fromPromise } from "../from-promise.js";
 import { createOwner } from "../owner.js";
 import { Greeting, useCrossingsHarness, within } from "./harness.js";
@@ -19,6 +19,9 @@ import { Greeting, useCrossingsHarness, within } from "./harness.js";
 class Typed extends Data.TaggedError("Typed")<{ readonly n: number }> {}
 
 const harness = useCrossingsHarness();
+
+const causeOf = (failure: OwnerFailure | undefined) =>
+  failure && "cause" in failure ? failure.cause : undefined;
 
 const neverUntilInterrupted = (onInterrupt: () => void) =>
   Effect.never.pipe(Effect.onInterrupt(() => Effect.sync(onInterrupt)));
@@ -72,7 +75,7 @@ describe("I2 fidelity: outcomes cross the edge intact", () => {
     const wrapped = await owner.run(Effect.die(42)).catch((e: unknown) => e);
     expect(wrapped).toBeInstanceOf(Error);
     expect((wrapped as Error).cause).toBe(42);
-    expect(await owner.runResult(Effect.die(42))).toEqual({ ok: false, defect: 42 });
+    expect(await owner.runResult(Effect.die(42))).toMatchObject({ ok: false, defect: 42 });
   });
 
   it("a parallel Cause rejects with the first typed failure", async () => {
@@ -83,6 +86,21 @@ describe("I2 fidelity: outcomes cross the edge intact", () => {
     expect(rejection).toBe(first);
     const result = await owner.runResult(Effect.failCause(cause));
     expect(!result.ok && "error" in result && result.error).toBe(first);
+  });
+
+  it("runResult carries the full Cause: every parallel failure, and a defect", async () => {
+    const owner = await harness.open();
+    const first = new Typed({ n: 1 });
+    const second = new Typed({ n: 2 });
+    const failed = await owner.runResult(
+      Effect.failCause(Cause.parallel(Cause.fail(first), Cause.fail(second))),
+    );
+    expect(!failed.ok && "cause" in failed && [...Cause.failures(failed.cause)]).toEqual([
+      first,
+      second,
+    ]);
+    const died = await owner.runResult(Effect.die("d"));
+    expect(!died.ok && "cause" in died && [...Cause.defects(died.cause)]).toEqual(["d"]);
   });
 
   it("runResult reports interruption by close as a value", async () => {
@@ -153,7 +171,7 @@ describe("I4 close runs once", () => {
     await owner.close();
     expect(released).toEqual(["first"]);
     expect(harness.failures.map((f) => f.kind)).toEqual(["release", "release", "release"]);
-    expect(harness.failures.map((f) => (f.cause as Error).message).sort()).toEqual(
+    expect(harness.failures.map((f) => (causeOf(f) as Error).message).sort()).toEqual(
       ["async boom", "boom", "release died"].sort(),
     );
   });
@@ -313,7 +331,7 @@ describe("onFailure", () => {
     expect(harness.failures).toHaveLength(1);
     const [failure] = harness.failures;
     expect(failure?.kind).toBe("fork");
-    expect(Cause.failures(failure?.cause as Cause.Cause<Typed>)).toContainEqual(error);
+    expect(Cause.failures(causeOf(failure) as Cause.Cause<Typed>)).toContainEqual(error);
   });
 
   it("a fork that interrupts itself is not reported", async () => {
@@ -519,7 +537,7 @@ describe("I14 release fidelity: every release failure is reported exactly once",
     owner.defer(() => Promise.reject(rejected));
     await owner.close();
     expect(harness.failures.every((failure) => failure.kind === "release")).toBe(true);
-    const reported = harness.failures.map((failure) => failure.cause);
+    const reported = harness.failures.map(causeOf);
     expect(reported).toHaveLength(4);
     expect(new Set(reported)).toEqual(new Set([typed, defect, thrown, rejected]));
   });
@@ -568,8 +586,36 @@ describe("I15 JavaScript quiescence: close waits for interrupted callbacks to se
 });
 
 describe("I15 JavaScript quiescence: a callback that ignores its signal", () => {
-  it("holds close open until it settles, like an uninterruptible region", async () => {
-    const owner = await harness.open();
+  const ignoresSignal = () => new Promise<void>(() => {});
+
+  it("close resolves after the grace period and reports the unsettled callbacks once", async () => {
+    const owner = await harness.open({ gracePeriodMs: 30 });
+    owner.fork(fromPromise(ignoresSignal));
+    owner.fork(fromPromise(ignoresSignal));
+    await Effect.runPromise(Effect.yieldNow());
+    const started = performance.now();
+    await within(500, owner.close());
+    expect(performance.now() - started).toBeGreaterThanOrEqual(25);
+    expect(harness.failures).toEqual([{ kind: "unsettled", callbacks: 2 }]);
+  });
+
+  it("a callback that settles inside the grace period is not reported", async () => {
+    const owner = await harness.open({ gracePeriodMs: 200 });
+    owner.fork(
+      fromPromise(
+        (signal) =>
+          new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => setTimeout(resolve, 20)),
+          ),
+      ),
+    );
+    await Effect.runPromise(Effect.yieldNow());
+    await within(500, owner.close());
+    expect(harness.failures).toEqual([]);
+  });
+
+  it("gracePeriodMs: Infinity holds close open until the callback settles", async () => {
+    const owner = await harness.open({ gracePeriodMs: Infinity });
     let settle = () => {};
     owner.fork(fromPromise(() => new Promise<void>((resolve) => (settle = resolve))));
     await Effect.runPromise(Effect.yieldNow());
@@ -579,6 +625,7 @@ describe("I15 JavaScript quiescence: a callback that ignores its signal", () => 
     expect(closed).toBe(false);
     settle();
     await within(500, closing);
+    expect(harness.failures).toEqual([]);
   });
 });
 
@@ -630,7 +677,7 @@ describe("fork returns a handle", () => {
     const owner = await harness.open();
     const error = new Typed({ n: 4 });
     expect(await owner.fork(Effect.succeed(1)).whenDone()).toEqual({ ok: true, value: 1 });
-    expect(await owner.fork(Effect.fail(error)).whenDone()).toEqual({ ok: false, error });
+    expect(await owner.fork(Effect.fail(error)).whenDone()).toMatchObject({ ok: false, error });
     expect(harness.failures).toHaveLength(1);
   });
 

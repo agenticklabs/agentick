@@ -17,6 +17,7 @@ export const labelCarry: Carry<string> = {
 export interface OpenOptions<C> {
   readonly layer?: Layer.Layer<never>;
   readonly carry?: Carry<C>;
+  readonly gracePeriodMs?: number;
 }
 
 export interface CrossingsHarness {
@@ -31,11 +32,12 @@ export function useCrossingsHarness(): CrossingsHarness {
   const harness = {
     leaks: undefined as unknown as LeakCheck,
     failures: [] as OwnerFailure[],
-    async open<C = never>({ layer = Layer.empty, carry }: OpenOptions<C> = {}) {
+    async open<C = never>({ layer = Layer.empty, carry, gracePeriodMs }: OpenOptions<C> = {}) {
       const owner = await createOwner<Greeting, C>({
         layer: Layer.mergeAll(harness.leaks.layer, layer, Layer.succeed(Greeting, "hello")),
         onFailure: (failure) => harness.failures.push(failure),
         ...(carry && { carry }),
+        ...(gracePeriodMs !== undefined && { gracePeriodMs }),
       });
       owners.push(owner);
       return owner;

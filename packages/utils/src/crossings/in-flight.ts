@@ -13,8 +13,22 @@ export class InFlight {
     void settled.then(() => this.callbacks.delete(settled));
   }
 
-  async settled(): Promise<void> {
-    while (this.callbacks.size > 0) await Promise.all(this.callbacks);
+  /** Resolves with the number of callbacks still unsettled when `graceMs` ran out: 0 if all settled. */
+  async settled(graceMs: number): Promise<number> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const graceEnded = new Promise<"grace-ended">((resolve) => {
+      if (Number.isFinite(graceMs)) timer = setTimeout(resolve, graceMs, "grace-ended");
+    });
+    try {
+      while (this.callbacks.size > 0) {
+        if ((await Promise.race([Promise.all(this.callbacks), graceEnded])) === "grace-ended") {
+          return this.callbacks.size;
+        }
+      }
+      return 0;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 

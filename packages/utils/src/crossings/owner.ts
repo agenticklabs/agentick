@@ -60,8 +60,10 @@ export interface Owner<R = never, C = never> {
 }
 
 export type CreateOwnerOptions<R, C> = {
-  /** Forked failures and failed releases. Without it they go to the runtime's logger at error level. */
+  /** Forked failures, failed releases and unsettled callbacks. Without it they go to the runtime's logger at error level. */
   readonly onFailure?: (failure: OwnerFailure) => void;
+  /** How long close waits for interrupted `fromPromise` callbacks before reporting them `unsettled` and moving on. `Infinity` waits for them. */
+  readonly gracePeriodMs?: number;
   readonly carry?: Carry<C>;
 } & (
   | {
@@ -90,6 +92,8 @@ export async function createOwner<R = never, C = never>(
 }
 
 /** Uninterruptible because a release registered by a fiber interrupted mid-acquire carries that interruption into the closing fiber (Effect 3.22) and is otherwise skipped. */
+const DEFAULT_GRACE_PERIOD_MS = 5_000;
+
 const closeScope = (scope: Scope.CloseableScope) =>
   Effect.uninterruptible(Scope.close(scope, Exit.void));
 
@@ -106,6 +110,7 @@ class RuntimeOwner<R, C> implements Owner<R, C> {
   private markClosed = () => {};
   private readonly closed = new Promise<void>((resolve) => (this.markClosed = resolve));
   private readonly onFailure: ((failure: OwnerFailure) => void) | undefined;
+  private readonly gracePeriodMs: number;
   private readonly carry: Carry<C> | undefined;
   private readonly cursorHost: CursorHost<R>;
   private releasesStarted = false;
@@ -117,6 +122,7 @@ class RuntimeOwner<R, C> implements Owner<R, C> {
   ) {
     this.runtime = Runtime.setFiberRef(runtime, CurrentInFlight, this.inFlight);
     this.onFailure = options.onFailure;
+    this.gracePeriodMs = options.gracePeriodMs ?? DEFAULT_GRACE_PERIOD_MS;
     this.carry = options.carry;
     const runSync = Runtime.runSync(this.runtime);
     this.scope = runSync(Scope.make());
@@ -207,7 +213,8 @@ class RuntimeOwner<R, C> implements Owner<R, C> {
 
   private async shutdown(): Promise<void> {
     await Runtime.runPromise(this.runtime)(Fiber.interruptAll(Array.from(this.fibers)));
-    await this.inFlight.settled();
+    const unsettled = await this.inFlight.settled(this.gracePeriodMs);
+    if (unsettled > 0) this.report({ kind: "unsettled", callbacks: unsettled });
     this.releasesStarted = true;
     await this.closeReporting(this.scope);
     await this.managed
@@ -285,7 +292,7 @@ class RuntimeOwner<R, C> implements Owner<R, C> {
     } catch (hookFailure) {
       this.log("onFailure threw", hookFailure);
     }
-    this.log(`Owner ${failure.kind} failure`, failure.cause);
+    this.log(`Owner ${failure.kind} failure`, "cause" in failure ? failure.cause : failure);
   }
 
   private log(message: string, cause: unknown): void {

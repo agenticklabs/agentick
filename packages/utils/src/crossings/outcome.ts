@@ -3,9 +3,9 @@ import type { Aborted, OwnerClosed } from "./errors.js";
 
 export type Result<A, E> =
   | { readonly ok: true; readonly value: A }
-  | { readonly ok: false; readonly error: E }
+  | { readonly ok: false; readonly error: E; readonly cause: Cause.Cause<E> }
   | { readonly ok: false; readonly interrupted: true; readonly reason: OwnerClosed | Aborted }
-  | { readonly ok: false; readonly defect: unknown };
+  | { readonly ok: false; readonly defect: unknown; readonly cause: Cause.Cause<E> };
 
 /** `interruption` names who interrupted the run; `undefined` means the effect interrupted itself, which is a defect. */
 export function toResult<A, E>(
@@ -13,11 +13,12 @@ export function toResult<A, E>(
   interruption: OwnerClosed | Aborted | undefined,
 ): Result<A, E> {
   if (Exit.isSuccess(exit)) return { ok: true, value: exit.value };
-  const failure = Chunk.head(Cause.failures(exit.cause));
-  if (failure._tag === "Some") return { ok: false, error: failure.value };
-  const defect = Chunk.head(Cause.defects(exit.cause));
-  if (defect._tag === "Some") return { ok: false, defect: defect.value };
-  if (interruption === undefined) return { ok: false, defect: Cause.squash(exit.cause) };
+  const { cause } = exit;
+  const failure = Chunk.head(Cause.failures(cause));
+  if (failure._tag === "Some") return { ok: false, error: failure.value, cause };
+  const defect = Chunk.head(Cause.defects(cause));
+  if (defect._tag === "Some") return { ok: false, defect: defect.value, cause };
+  if (interruption === undefined) return { ok: false, defect: Cause.squash(cause), cause };
   return { ok: false, interrupted: true, reason: interruption };
 }
 

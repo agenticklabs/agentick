@@ -20,4 +20,5 @@ export class Aborted extends Error {
 
 export type OwnerFailure =
   | { readonly kind: "fork"; readonly cause: Cause.Cause<unknown> }
-  | { readonly kind: "release"; readonly cause: unknown };
+  | { readonly kind: "release"; readonly cause: unknown }
+  | { readonly kind: "unsettled"; readonly callbacks: number };
