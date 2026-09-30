@@ -1,6 +1,13 @@
-import type { Effect, Scope, Stream } from "effect";
+import type { Effect, Layer, Runtime, Scope, Stream } from "effect";
 import { describe, expectTypeOf, it } from "vitest";
-import { fromPromise, type Carry, type Owner, type Result } from "@agentick/utils/crossings";
+import {
+  createOwner,
+  fromPromise,
+  type Carry,
+  type Forked,
+  type Owner,
+  type Result,
+} from "@agentick/utils/crossings";
 import type { Greeting } from "./harness.js";
 
 class Typed {
@@ -72,10 +79,15 @@ describe("Owner types", () => {
       owner: Owner<Greeting, string>,
       effect: Needs<Greeting>,
       carry: Carry<string>,
+      stream: Stream.Stream<1, never, Greeting>,
     ) {
       void owner.run(effect, { context: "op" });
       void owner.runResult(effect, { context: "op" });
       owner.fork(effect, { context: "op" });
+      owner.iterate(stream, { context: "op" });
+      owner.readable(stream, { context: "op" });
+      // @ts-expect-error the context is a string
+      owner.iterate(stream, { context: 1 });
       // @ts-expect-error the context is a string
       void owner.run(effect, { context: 1 });
       fromPromise(async (_signal, context) => {
@@ -83,5 +95,24 @@ describe("Owner types", () => {
       }, carry);
     }
     expectTypeOf(withCarry).toBeFunction();
+  });
+
+  it("fork returns a handle typed by the effect; whenClosed is a Promise<void>", () => {
+    function forks(owner: Owner<Greeting>, effect: Needs<Greeting>) {
+      expectTypeOf(owner.fork(effect)).toEqualTypeOf<Forked<number, Typed>>();
+      expectTypeOf(owner.fork(effect).whenDone()).toEqualTypeOf<Promise<Result<number, Typed>>>();
+      expectTypeOf(owner.whenClosed()).toEqualTypeOf<Promise<void>>();
+    }
+    expectTypeOf(forks).toBeFunction();
+  });
+
+  it("createOwner takes a layer or a shared runtime, not both", () => {
+    function options(layer: Layer.Layer<Greeting>, runtime: Runtime.Runtime<Greeting>) {
+      expectTypeOf(createOwner({ layer })).toEqualTypeOf<Promise<Owner<Greeting, never>>>();
+      expectTypeOf(createOwner({ runtime })).toEqualTypeOf<Promise<Owner<Greeting, never>>>();
+      // @ts-expect-error a layer or a runtime
+      void createOwner({ layer, runtime });
+    }
+    expectTypeOf(options).toBeFunction();
   });
 });

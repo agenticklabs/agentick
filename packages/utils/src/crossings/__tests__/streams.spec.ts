@@ -1,6 +1,7 @@
-import { Chunk, Data, Deferred, Effect, Stream } from "effect";
+import { Chunk, Data, Deferred, Effect, FiberRef, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { Greeting, useCrossingsHarness, within } from "./harness.js";
+import { OwnerClosed } from "../errors.js";
+import { CurrentLabel, Greeting, labelCarry, useCrossingsHarness, within } from "./harness.js";
 
 class Boom extends Data.TaggedError("Boom")<{}> {}
 
@@ -115,18 +116,18 @@ describe("I8 iterate", () => {
     ]);
   });
 
-  it("close ends an iterator waiting in next() and runs the upstream finalizer", async () => {
+  it("close ends an iterator waiting in next() with OwnerClosed and runs the upstream finalizer", async () => {
     const owner = await harness.open();
     const { probe, stream } = finalized(Stream.never);
     const iterator = owner.iterate(stream)[Symbol.asyncIterator]();
     const pending = iterator.next();
     await tick();
     await owner.close();
-    expect(await within(500, pending)).toEqual({ done: true, value: undefined });
+    await expect(within(500, pending)).rejects.toBeInstanceOf(OwnerClosed);
     expect(probe.finalized).toBe(1);
   });
 
-  it("close releases an abandoned iterator's upstream, leaving no fiber; it is done even with buffered elements", async () => {
+  it("close releases an abandoned iterator's upstream, leaving no fiber; buffered elements are dropped for OwnerClosed", async () => {
     const owner = await harness.open();
     const { probe, stream } = finalized(Stream.make(1, 2, 3).pipe(Stream.forever));
     const iterator = owner.iterate(stream)[Symbol.asyncIterator]();
@@ -134,16 +135,20 @@ describe("I8 iterate", () => {
     await owner.close();
     expect(probe.finalized).toBe(1);
     expect(harness.leaks.liveFibers()).toEqual([]);
+    await expect(iterator.next()).rejects.toBeInstanceOf(OwnerClosed);
     expect(await iterator.next()).toEqual({ done: true, value: undefined });
   });
 
-  it("I5: after close, a new iterator yields nothing and never starts the stream", async () => {
+  it("I5: after close, a new iterator throws OwnerClosed and never starts the stream", async () => {
     const owner = await harness.open();
     await owner.close();
     let started = false;
     const values: unknown[] = [];
     const stream = Stream.fromEffect(Effect.sync(() => (started = true)));
-    for await (const value of owner.iterate(stream)) values.push(value);
+    const consuming = (async () => {
+      for await (const value of owner.iterate(stream)) values.push(value);
+    })();
+    await expect(consuming).rejects.toBeInstanceOf(OwnerClosed);
     expect(values).toEqual([]);
     expect(started).toBe(false);
   });
@@ -221,21 +226,93 @@ describe("I9 readable: backpressure is exact at Effect-chunk granularity", () =>
     await expect(reader.read()).rejects.toBe(error);
   });
 
-  it("close ends the readable and runs the upstream finalizer", async () => {
+  it("close errors the readable with OwnerClosed and runs the upstream finalizer", async () => {
     const owner = await harness.open();
     const { probe, stream } = finalized(Stream.never);
     const reader = owner.readable(stream).getReader();
     const pending = reader.read();
     await tick();
     await owner.close();
-    expect(await within(500, pending)).toEqual({ done: true, value: undefined });
+    await expect(within(500, pending)).rejects.toBeInstanceOf(OwnerClosed);
     expect(probe.finalized).toBe(1);
   });
 
-  it("after close, a new readable is empty", async () => {
+  it("after close, a new readable errors with OwnerClosed", async () => {
     const owner = await harness.open();
     await owner.close();
     const reader = owner.readable(Stream.make(1)).getReader();
-    expect(await reader.read()).toEqual({ done: true, value: undefined });
+    await expect(reader.read()).rejects.toBeInstanceOf(OwnerClosed);
+  });
+});
+
+describe("large chunks", () => {
+  const SIZE = 300_000;
+  const big = () => finalized(Stream.fromChunk(Chunk.makeBy(SIZE, (i) => i)));
+
+  it("a 300,000-element chunk streams through iterate, then the stream is finished", async () => {
+    const owner = await harness.open();
+    const { probe, stream } = big();
+    const iterator = owner.iterate(stream)[Symbol.asyncIterator]();
+    let count = 0;
+    for (let result = await iterator.next(); !result.done; result = await iterator.next()) {
+      if (result.value !== count) throw new Error(`out of order at ${count}`);
+      count++;
+    }
+    expect(count).toBe(SIZE);
+    expect(probe.finalized).toBe(1);
+    expect(await iterator.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it("a 300,000-element chunk streams through readable, then the stream is finished", async () => {
+    const owner = await harness.open();
+    const { probe, stream } = big();
+    const reader = owner.readable(stream).getReader();
+    let count = 0;
+    for (let result = await reader.read(); !result.done; result = await reader.read()) count++;
+    expect(count).toBe(SIZE);
+    expect(probe.finalized).toBe(1);
+  });
+});
+
+describe("owner close is distinguishable from the end of the stream", () => {
+  it("a pending next() rejects OwnerClosed once, then done; a natural end stays done", async () => {
+    const owner = await harness.open();
+    const ended = owner.iterate(Stream.make(1))[Symbol.asyncIterator]();
+    await ended.next();
+    expect(await ended.next()).toEqual({ done: true, value: undefined });
+    const iterator = owner.iterate(Stream.never)[Symbol.asyncIterator]();
+    const pending = iterator.next();
+    await tick();
+    await owner.close();
+    await expect(within(500, pending)).rejects.toBeInstanceOf(OwnerClosed);
+    expect(await iterator.next()).toEqual({ done: true, value: undefined });
+    expect(await ended.next()).toEqual({ done: true, value: undefined });
+  });
+
+  it("a for-await loop over an owner's stream throws OwnerClosed at close", async () => {
+    const owner = await harness.open();
+    const seen: number[] = [];
+    const consuming = (async () => {
+      for await (const n of owner.iterate(Stream.concat(Stream.make(1), Stream.never)))
+        seen.push(n);
+    })();
+    await tick();
+    await owner.close();
+    await expect(within(500, consuming)).rejects.toBeInstanceOf(OwnerClosed);
+    expect(seen).toEqual([1]);
+  });
+});
+
+describe("iterate and readable carry context", () => {
+  it("every pull runs with the carried context", async () => {
+    const owner = await harness.open({ carry: labelCarry });
+    const labels = Stream.repeatEffect(FiberRef.get(CurrentLabel)).pipe(Stream.take(3));
+    const seen: string[] = [];
+    for await (const label of owner.iterate(labels, { context: "op-s" })) seen.push(label);
+    const reader = owner.readable(labels, { context: "op-r" }).getReader();
+    for (let result = await reader.read(); !result.done; result = await reader.read()) {
+      seen.push(result.value);
+    }
+    expect(seen).toEqual(["op-s", "op-s", "op-s", "op-r", "op-r", "op-r"]);
   });
 });

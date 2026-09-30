@@ -55,21 +55,12 @@ describe("settle: the Promise edge", () => {
     expect(catchOf(() => settle(interrupted, aborted))).toBe(aborted);
   });
 
-  it("parallel failures: throws the first typed failure with the full Cause on error.cause", () => {
+  it("parallel failures: throws the first typed failure, unmutated", () => {
     const first = new Typed("1");
-    const second = new Typed("2");
-    const cause = Cause.parallel(Cause.fail(first), Cause.fail(second));
+    const cause = Cause.parallel(Cause.fail(first), Cause.fail(new Typed("2")));
     const thrown = catchOf(() => settle(Exit.failCause(cause), undefined));
     expect(thrown).toBe(first);
-    expect((thrown as Error).cause).toBe(cause);
-  });
-
-  it("parallel failures: an error that already has a cause keeps it", () => {
-    const own = new Error("own");
-    const first = new Error("1", { cause: own });
-    const cause = Cause.parallel(Cause.fail(first), Cause.fail(new Error("2")));
-    expect(catchOf(() => settle(Exit.failCause(cause), undefined))).toBe(first);
-    expect(first.cause).toBe(own);
+    expect(Object.hasOwn(first, "cause")).toBe(false);
   });
 
   it("a typed failure wins over a parallel defect", () => {

@@ -379,7 +379,7 @@ if (target === null) throw new Error("path escapes the workspace root");
 
 ## Crossings — `/crossings`
 
-Every place JavaScript and Effect meet goes through an **owner**: a runtime built from a layer, plus a scope that holds everything started through it. Closing the owner interrupts its work, ends its streams and runs its releases in reverse, once.
+Every place JavaScript and Effect meet goes through an **owner**: a runtime, plus a scope that holds everything started through it. Closing the owner interrupts its work in parallel, waits for the JavaScript callbacks that work started, ends its streams and runs its releases in reverse, once.
 
 ```ts
 import { Context, Data, Effect, FiberRef, Layer, Stream } from "effect";
@@ -417,19 +417,39 @@ const numbers = Stream.iterate(1, (n) => n + 1).pipe(
 for await (const n of owner.iterate(numbers)) if (n === 3) break;
 released; // true: break awaits the upstream's finalizers
 
+const ticker = owner.fork(Effect.forever(Effect.sleep("1 second")));
+await ticker.interrupt();
+await ticker.whenDone(); // { ok: false, interrupted: true, reason: Aborted }
+
 const pending = owner.run(Effect.never);
+const reading = owner.iterate(Stream.never)[Symbol.asyncIterator]().next();
 await owner.close();
 await pending.catch((e) => e.name); // "OwnerClosed"
+await reading.catch((e) => e.name); // "OwnerClosed": a close is never a silent end
 ```
 
-At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure and puts the full `Cause` on its `cause`, unless it already has one. `runResult` returns the same outcomes as a value, so `E` stays typed.
+Many cheap owners can share one runtime; an owner given a `runtime` never disposes it.
+
+```ts
+const shared = await ManagedRuntime.make(Layer.succeed(Clock, { now: () => 42 })).runtime();
+const perRequest = await createOwner({ runtime: shared }); // ~22µs with close, vs ~70µs building a layer
+```
+
+At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure; the error object is never modified. `runResult` returns the same outcomes as a value, so `E` stays typed.
 
 Backpressure in `iterate` and `readable` is **exact at Effect-chunk granularity**. Each `next()` or read pulls one chunk from upstream, and nothing runs between pulls. So a stream of single-element chunks is pulled zero elements beyond demand, and a stream of multi-element chunks at most the rest of one chunk. `readable` uses `highWaterMark: 0`, so nothing is pulled before the first read.
 
 > [!IMPORTANT]
 > The kit does not use `Stream.toAsyncIterableRuntime`, `Stream.toReadableStreamRuntime` or `runPromiseExit(…, { signal })`. In Effect 3.22 they hang `next()` after the end, park fibers that close can't reach, pull ahead of demand, and leak abort listeners. `src/crossings/__tests__/effect-behavior.spec.ts` pins each behavior; if an upgrade changes one, that suite fails.
 
-`fork` failures and failed releases go to `onFailure`. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure. `close()` never rejects.
+Owner close ends `iterate` and `readable` with `OwnerClosed`: a pending `next()` rejects with it once (then `done`), and a readable errors with it the moment close starts. A stream that ends, or that the consumer ends with `break` / `return()` / `cancel()`, is `done`. `iterate` and `readable` take `{ context }` like `run`; every pull runs with it.
+
+`fork` failures and every failed release (a typed `Effect.fail`, a defect, a thrown or rejected `defer`) go to `onFailure`, once each. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure, and neither is a release rejecting `OwnerClosed`. `close()` never rejects.
+
+`close()` runs once. Called while the owner is already closing, it resolves at once, because the caller may be part of that close (a release, or a finalizer, awaiting it); `whenClosed()` waits for the end from anywhere. Fibers start on Effect's scheduler, never on the caller's stack, so `fork` and `run` return at once whatever the effect does.
+
+> [!IMPORTANT]
+> Close waits for every interrupted `fromPromise` callback to settle. A callback that ignores its `signal` holds close open until it settles, as an uninterruptible region does.
 
 ## Test helpers — `/testing`
 
@@ -516,15 +536,17 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 
 ### `@agentick/utils/crossings`
 
-| Export                                        | Purpose                                                                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `createOwner({ layer?, onFailure?, carry? })` | Build the runtime once; a failing layer rejects and releases what it acquired                                      |
-| `Owner<R, C>`                                 | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `state`; `AsyncDisposable` |
-| `RunOptions<C>` · `ForkOptions<C>`            | `signal` (run only) and `context` (only when the owner has a carry)                                                |
-| `Carry<C>`                                    | `read` the context in a fiber; `within(context, effect)` restore it                                                |
-| `fromPromise(fn)` · `fromPromise(fn, carry)`  | JavaScript → Effect; interruption aborts `signal`; with a carry, `fn` receives the context                         |
-| `Result<A, E>`                                | `ok` · `error` · `interrupted` + `reason` · `defect`                                                               |
-| `OwnerClosed` · `Aborted` · `OwnerFailure`    | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                       |
+| Export                                         | Purpose                                                                                                                                |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `createOwner({ layer?, onFailure?, carry? })`  | Build the runtime once; a failing layer rejects and releases what it acquired                                                          |
+| `createOwner({ runtime, onFailure?, carry? })` | Share a built runtime; the owner adds only its scope and fibers, and never disposes the runtime                                        |
+| `Owner<R, C>`                                  | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `whenClosed` · `state`; `AsyncDisposable`      |
+| `Forked<A, E>`                                 | What `fork` returns: `interrupt()` this fiber alone · `whenDone()` its `Result`                                                        |
+| `RunOptions<C>` · `ForkOptions<C>`             | `signal` (run only) and `context` (only when the owner has a carry); `ForkOptions` also for `iterate` / `readable`                     |
+| `Carry<C>`                                     | `read` the context in a fiber; `within(context, effect)` restore it                                                                    |
+| `fromPromise(fn)` · `fromPromise(fn, carry)`   | JavaScript → Effect; interruption aborts `signal` and the owner's close waits for the promise; with a carry, `fn` receives the context |
+| `Result<A, E>`                                 | `ok` · `error` · `interrupted` + `reason` · `defect`                                                                                   |
+| `OwnerClosed` · `Aborted` · `OwnerFailure`     | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                                           |
 
 ### `@agentick/utils/loaders`
 
@@ -574,7 +596,9 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - **A replacement generator is trusted once installed.** `setIdGenerator` does not run `assertIdGeneratorConformance` against what it is handed — the check is opt-in, and a generator that violates monotonicity is accepted silently. Validating at the seam would mean minting a thousand ids on a startup path to answer a question the adopter can answer once, in a test.
 - **`sourceFromDirectory` does not follow symlinks** — deliberate, and asserted. There is no opt-in for callers who want traversal through a link.
 - **Crossings: the ~190 framework call sites still use raw `Effect.run*`.** Migrating them, and the lint rule that forbids raw runs outside the kit, is a separate plan.
-- **Crossings: `iterate` / `readable` take no `context`.** A stream's pulls run without the caller's carried context.
+- **Crossings: the full parallel `Cause` is not reachable from `run`.** It rejects with the first typed failure and never writes to the error; exposing the whole `Cause` (for example on `runResult`) is an open decision.
+- **Crossings: a `fromPromise` callback that ignores its signal holds close open.** There is no grace bound or opt-out.
+- **Crossings: fibers an effect `forkDaemon`s itself are not the owner's.** They run on the owner's runtime (the leak check sees them) but close does not interrupt them.
 
 ## Verified by
 
@@ -596,9 +620,9 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 - `src/__tests__/drain-rejection.spec.ts` — value and rejection pass-through, no unhandled-rejection event when another `await` races, a session-lifecycle pattern staying warning-free, repeated awaits yielding the same resolution, and that it does not absorb other promises' rejections in the same tick.
 - `src/loaders/__tests__/loaders.spec.ts` — `sourceFromArray` / `mergeLoaders` (order preserved against completion order, rejection propagated) / `mapLoader` (async mappers, `null` discards), `sourceFromUrl` status handling with `acceptStatuses`, `sourceFromModule` preserving functions across the load boundary, `extractFrontmatter` including the missing-closing-delimiter and custom-delimiter cases, and an array → map → merge composition end to end.
 - `src/loaders/__tests__/node.spec.ts` — file and frontmatter reads, recursive walk with deterministic path sort, hidden-entry policy both ways, `RegExp` and predicate filters, symlinks not followed, and a helpful error when `readdir` fails.
-- `src/crossings/__tests__/owner.spec.ts` · `streams.spec.ts` · `carry.spec.ts` · `outcome.spec.ts` — invariants I1–I11 of the crossings contract (`docs/site/specs/crossings.md`), each under its own `describe`, with the leak check after every test.
-- `src/crossings/__tests__/owner.model.spec.ts` — a fast-check model run over random sequences of runs, aborts, forks, defers, acquires, iterators, readables, context hops and concurrent closes, with a `fc.scheduler()` choosing the interleaving; 1,000 runs (`CROSSINGS_RUNS` to change).
-- `src/crossings/__tests__/owner.type.spec.ts` — `run` is `Promise<A>`, `runResult` keeps `E`, a service outside `R` is a compile error, `acquire` alone accepts `Scope`, `context` exists only with a carry, `await using` compiles.
+- `src/crossings/__tests__/owner.spec.ts` · `streams.spec.ts` · `carry.spec.ts` · `outcome.spec.ts` — invariants I1–I11 of the crossings contract (`docs/site/specs/crossings.md`), each under its own `describe`, with the leak check after every test; and I12 progress (an infinite cooperative `fork` returns at once), I13 re-entrancy (a release that cancels a reader, returns an iterator or awaits `close()` completes), I14 release fidelity (typed, defect, thrown and rejected releases each reported once), I15 JavaScript quiescence, I16 parallel close; 300,000-element chunks; owner close as `OwnerClosed`; the fork handle; shared runtimes; Effect's own timers.
+- `src/crossings/__tests__/owner.model.spec.ts` — a fast-check model run over random sequences of runs, aborts, forks, defers (including releases that cancel a reader, return an iterator or await `close()`), acquires, iterators, readables, 300,000-element chunks, real `Effect.sleep`s, context hops and concurrent closes, with a `fc.scheduler()` choosing the interleaving and a bound on close; 1,000 runs (`CROSSINGS_RUNS` to change).
+- `src/crossings/__tests__/owner.type.spec.ts` — `run` is `Promise<A>`, `runResult` keeps `E`, a service outside `R` is a compile error, `acquire` alone accepts `Scope`, `context` exists only with a carry (on `iterate` / `readable` too), `fork` returns `Forked<A, E>`, `createOwner` takes a layer or a runtime but not both, `await using` compiles.
 - `src/crossings/__tests__/effect-behavior.spec.ts` — the Effect 3.22 behaviors the kit works around, pinned so an upgrade that changes them is noticed.
 - `src/__tests__/leak-check.spec.ts` — the leak check detects a live fiber, a pending timer and a leftover abort listener.
 - `src/path/__tests__/node.spec.ts` — the security seam: a legitimate in-root symlink allowed, a symlink inside the root pointing outward **rejected**, `..` traversal rejected, a missing file still judged by containment, sibling-prefix false match rejected, and the deepest-existing-ancestor bound for a missing leaf.

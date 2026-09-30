@@ -1,6 +1,6 @@
 # Crossings: design, implementation and test plan
 
-Status: proposal for Ryan's review, 2026-09-30. Implements the contract in `crossings.md`. Effect 3.22.0 APIs named below were verified in `node_modules/effect/dist/dts` (Stream, FiberSet, Supervisor, Runtime, Effect).
+Status: built (`packages/utils/src/crossings/`). §1–§2 are the original plan; where they differ from `packages/utils/README.md` (Crossings), the README and "Decided" below are current. Implements the contract in `crossings.md`. Effect 3.22.0 APIs named below were verified in `node_modules/effect/dist/dts` (Stream, FiberSet, Supervisor, Runtime, Effect).
 
 ## 1. The API
 
@@ -169,4 +169,15 @@ Nothing outside `packages/utils` changes, apart from the `engines` fields.
 - Keep `runResult` alongside `run`.
 - `close()` never rejects; failed releases go to `onFailure`.
 - The name is `Owner` / `createOwner`.
-- Parallel `Cause`: reject with the first typed failure, full cause on `error.cause` (proposed default; not objected to).
+- Parallel `Cause`: reject with the first typed failure; the error is never modified. Whether the full Cause is exposed (e.g. on `runResult`) is open.
+
+## Decided in the fix pass (2026-09-30)
+
+- Fibers start with `runFork(…, { immediate: false })` and join the owner's set before any user code runs; nothing runs on the caller's stack.
+- `close()` starts the close once. Called while closing, it resolves at once (as Effect's `Scope.close` does); `whenClosed()` waits from anywhere.
+- Close order: interrupt owned fibers in parallel, wait for interrupted `fromPromise` callbacks to settle, run releases in reverse, dispose an owned runtime. No grace bound on the wait (open).
+- Every release failure is reported once each (typed failures, defects, throws, rejections). A release rejecting `OwnerClosed` is not reported, like interruption.
+- Owner close ends `iterate` with `OwnerClosed` (once, then `done`) and errors `readable` with `OwnerClosed` the moment close starts. A natural end, or one the consumer asks for, is `done`.
+- `iterate` / `readable` take `{ context }`.
+- `fork` returns `Forked<A, E>`: `interrupt()` (reason `Aborted`) and `whenDone(): Promise<Result<A, E>>`.
+- `createOwner({ runtime })` shares a runtime and never disposes it; `layer` and `runtime` are exclusive.

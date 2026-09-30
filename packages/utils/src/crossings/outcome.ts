@@ -27,24 +27,9 @@ export function settle<A, E>(
 ): A {
   const result = toResult(exit, interruption);
   if (result.ok) return result.value;
-  if ("error" in result) throw attachFullCause(result.error, exit);
+  if ("error" in result) throw result.error;
   if ("defect" in result) throw asError(result.defect);
   throw result.reason;
-}
-
-function attachFullCause<E>(error: E, exit: Exit.Exit<unknown, E>): E {
-  if (Exit.isFailure(exit) && Chunk.size(Cause.failures(exit.cause)) > 1 && canCarryCause(error)) {
-    Object.defineProperty(error, "cause", {
-      value: exit.cause,
-      configurable: true,
-      writable: true,
-    });
-  }
-  return error;
-}
-
-function canCarryCause(error: unknown): error is object {
-  return typeof error === "object" && error !== null && !Object.hasOwn(error, "cause");
 }
 
 export function asError(defect: unknown): Error {

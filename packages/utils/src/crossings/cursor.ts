@@ -1,14 +1,19 @@
-import { Cause, type Chunk, Effect, ExecutionStrategy, Exit, Option, Scope, Stream } from "effect";
+import { Cause, Chunk, Effect, ExecutionStrategy, Exit, Option, Scope, Stream } from "effect";
+import { type Aborted, OwnerClosed } from "./errors.js";
 import { asError } from "./outcome.js";
 
 const DONE: IteratorReturnResult<undefined> = { done: true, value: undefined };
 
 export interface CursorHost<R> {
   readonly scope: Scope.Scope;
-  isOpen(): boolean;
-  /** Runs `effect` as an owned fiber; rejects when the owner is no longer open. */
-  exit<A, E>(effect: Effect.Effect<A, E, R>, signal: AbortSignal): Promise<Exit.Exit<A, E>>;
-  /** Closes a child of the owner's scope, or waits for the owner's close, which closes it. */
+  /** Aborted with `OwnerClosed` the moment the owner starts closing. */
+  readonly closing: AbortSignal;
+  /** Runs `effect` as an owned fiber, naming who interrupted it; rejects when the owner is no longer open. */
+  exit<A, E>(
+    effect: Effect.Effect<A, E, R>,
+    signal: AbortSignal,
+  ): Promise<{ exit: Exit.Exit<A, E>; interruption: OwnerClosed | Aborted | undefined }>;
+  /** Closes a child of the owner's scope while the owner is open; once it is closing, its own close does, so this never waits on it. */
   release(scope: Scope.CloseableScope): Promise<void>;
 }
 
@@ -17,9 +22,17 @@ export interface Cursor<A> {
   end(): Promise<void>;
 }
 
-/** A pull-per-`next()` reader over a stream: no fiber runs between pulls, and the stream's resources live in a child of the owner's scope. */
+type Within<R> = <A, E>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+
+/**
+ * A pull-per-`next()` reader over a stream: no fiber runs between pulls, and the stream's resources live in a child of the owner's scope.
+ * It ends `done` when the stream ends or the consumer ends it, and throws `OwnerClosed` once when the owner closes under it.
+ */
 export class StreamCursor<A, E, R> implements Cursor<A> {
-  private readonly buffer: A[] = [];
+  private chunk: ReadonlyArray<A> = [];
+  private index = 0;
+  private finished = false;
+  private released: Promise<void> | undefined;
   private readonly ending = new AbortController();
   private scope: Scope.CloseableScope | undefined;
   private pull: Effect.Effect<Chunk.Chunk<A>, Option.Option<E>, R> | undefined;
@@ -28,6 +41,7 @@ export class StreamCursor<A, E, R> implements Cursor<A> {
   constructor(
     private readonly host: CursorHost<R>,
     private readonly stream: Stream.Stream<A, E, R>,
+    private readonly within: Within<R>,
   ) {}
 
   next(): Promise<IteratorResult<A, undefined>> {
@@ -39,23 +53,31 @@ export class StreamCursor<A, E, R> implements Cursor<A> {
   async end(): Promise<void> {
     this.ending.abort();
     await this.queue;
-    await this.releaseScope();
+    await this.finish();
   }
 
   private async step(): Promise<IteratorResult<A, undefined>> {
-    if (this.ending.signal.aborted || !this.host.isOpen()) return this.finish();
-    if (this.buffer.length > 0) return { done: false, value: this.buffer.shift() as A };
-    const exit = await this.host.exit(this.pullOnce(), this.ending.signal).catch(() => undefined);
-    if (exit !== undefined && Exit.isSuccess(exit)) {
-      this.buffer.push(...exit.value);
+    if (this.finished || this.ending.signal.aborted) return this.finish();
+    if (this.host.closing.aborted) return this.fail(new OwnerClosed());
+    if (this.index < this.chunk.length)
+      return { done: false, value: this.chunk[this.index++] as A };
+    const { exit, interruption } = await this.host.exit(
+      this.within(this.pullOnce()),
+      this.ending.signal,
+    );
+    if (Exit.isSuccess(exit)) {
+      this.chunk = Chunk.toReadonlyArray(exit.value);
+      this.index = 0;
       return this.step();
     }
-    await this.finish();
-    if (exit === undefined || Exit.isInterrupted(exit)) return DONE;
     const failure = Cause.failureOption(exit.cause);
-    if (Option.isNone(failure)) throw asError(Cause.squash(exit.cause));
-    if (Option.isNone(failure.value)) return DONE;
-    throw failure.value.value;
+    if (Option.isSome(failure)) {
+      return Option.isNone(failure.value) ? this.finish() : this.fail(failure.value.value);
+    }
+    if (interruption === undefined || !Cause.isInterruptedOnly(exit.cause)) {
+      return this.fail(asError(Cause.squash(exit.cause)));
+    }
+    return interruption instanceof OwnerClosed ? this.fail(interruption) : this.finish();
   }
 
   private pullOnce(): Effect.Effect<Chunk.Chunk<A>, Option.Option<E>, R> {
@@ -68,15 +90,17 @@ export class StreamCursor<A, E, R> implements Cursor<A> {
     });
   }
 
-  private async finish(): Promise<IteratorReturnResult<undefined>> {
-    this.ending.abort();
-    this.buffer.length = 0;
-    await this.releaseScope();
-    return DONE;
+  private async fail(error: unknown): Promise<never> {
+    await this.finish();
+    throw error;
   }
 
-  private async releaseScope(): Promise<void> {
-    if (this.scope) await this.host.release(this.scope);
+  private async finish(): Promise<IteratorReturnResult<undefined>> {
+    this.finished = true;
+    this.chunk = [];
+    this.released ??= this.scope ? this.host.release(this.scope) : Promise.resolve();
+    await this.released;
+    return DONE;
   }
 }
 
@@ -95,15 +119,29 @@ export function iterableOf<A>(open: () => Cursor<A>): AsyncIterable<A> {
   };
 }
 
-export function readableOf<A>(cursor: Cursor<A>): ReadableStream<A> {
+/** The owner's close errors the stream at once, so a pending read rejects `OwnerClosed` before any release can cancel it. */
+export function readableOf<A>(cursor: Cursor<A>, closing: AbortSignal): ReadableStream<A> {
+  let unlisten = () => {};
   return new ReadableStream<A>(
     {
-      async pull(controller) {
-        const result = await cursor.next();
-        if (result.done) controller.close();
-        else controller.enqueue(result.value);
+      start(controller) {
+        const onClosing = () => controller.error(closing.reason);
+        closing.addEventListener("abort", onClosing, { once: true });
+        unlisten = () => closing.removeEventListener("abort", onClosing);
       },
-      cancel: () => cursor.end(),
+      async pull(controller) {
+        const result = await cursor.next().catch((error: unknown) => {
+          unlisten();
+          throw error;
+        });
+        if (!result.done) return controller.enqueue(result.value);
+        unlisten();
+        controller.close();
+      },
+      cancel: () => {
+        unlisten();
+        return cursor.end();
+      },
     },
     { highWaterMark: 0 },
   );

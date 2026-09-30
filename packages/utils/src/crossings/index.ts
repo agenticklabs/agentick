@@ -5,6 +5,7 @@ export {
   createOwner,
   type CreateOwnerOptions,
   type ForkOptions,
+  type Forked,
   type Owner,
   type RunOptions,
 } from "./owner.js";

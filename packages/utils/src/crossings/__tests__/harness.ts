@@ -27,7 +27,7 @@ export interface CrossingsHarness {
 
 /** Every owner opened here is closed after the test, then the leak check runs. */
 export function useCrossingsHarness(): CrossingsHarness {
-  let owners: Array<{ close(): Promise<void> }> = [];
+  let owners: Array<{ close(): Promise<void>; whenClosed(): Promise<void> }> = [];
   const harness = {
     leaks: undefined as unknown as LeakCheck,
     failures: [] as OwnerFailure[],
@@ -47,7 +47,7 @@ export function useCrossingsHarness(): CrossingsHarness {
     owners = [];
   });
   afterEach(async () => {
-    await Promise.all(owners.map((owner) => owner.close()));
+    await Promise.all(owners.map((owner) => owner.close().then(() => owner.whenClosed())));
     await harness.leaks.assertNoLeaks();
   });
   return harness;

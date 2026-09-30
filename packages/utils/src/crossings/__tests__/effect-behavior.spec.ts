@@ -263,3 +263,27 @@ describe("error handlers and interruption", () => {
     expect(handled).toBe(false);
   });
 });
+
+describe("Runtime.runSync(FiberSet.run(set, effect))", () => {
+  it("runs the forked fiber to completion on the caller's stack: the child inherits the SyncScheduler", async () => {
+    const set = await Effect.runPromise(
+      Scope.make().pipe(Effect.flatMap((scope) => Scope.extend(FiberSet.make(), scope))),
+    );
+    let ticks = 0;
+    const loop = Effect.forever(
+      Effect.suspend(() => (++ticks < 100_000 ? Effect.void : Effect.interrupt)),
+    );
+    Runtime.runSync(runtime)(FiberSet.run(set, loop));
+    expect(ticks).toBe(100_000);
+  });
+
+  it("Runtime.runFork returns after the fiber's first cooperative yield", async () => {
+    let ticks = 0;
+    const loop = Effect.forever(
+      Effect.suspend(() => (++ticks < 100_000 ? Effect.void : Effect.interrupt)),
+    );
+    const fiber = Runtime.runFork(runtime)(loop);
+    expect(ticks).toBeLessThan(100_000);
+    await Effect.runPromise(Fiber.interrupt(fiber));
+  });
+});

@@ -14,7 +14,7 @@ export class Aborted extends Error {
   override readonly name = "Aborted";
 
   constructor(readonly reason: unknown) {
-    super("The caller's signal aborted the run", { cause: reason });
+    super("The caller aborted the run", { cause: reason });
   }
 }
 
