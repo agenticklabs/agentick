@@ -2521,6 +2521,7 @@
           text: "Concepts",
         }),
       ];
+      const sel = S.sel;
       if (sel?.kind === "concept")
         parts.push(
           el("button", {
@@ -2528,7 +2529,6 @@
             text: S.concepts.get(sel.id)?.name ?? sel.id,
           }),
         );
-      const sel = S.sel;
       const pkgId =
         sel?.kind === "pkg" ? sel.id : sel?.kind === "file" ? S.files.get(sel.id)?.pkg : null;
       if (pkgId) {
@@ -2942,6 +2942,10 @@
         dragging = null;
         st.classList.remove("panning");
         if (!d) return;
+        if (d.kind === "pkg" && !d.moved) {
+          select({ kind: "pkg", id: d.id });
+          return;
+        }
         if (d.kind === "pkg" && d.moved) {
           const p = S.pkgs.get(d.id),
             b = S.boxes.get(d.id),
