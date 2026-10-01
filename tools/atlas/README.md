@@ -37,3 +37,22 @@ The page subscribes to `/events` and reloads whatever changed, so edits from Cla
 - `index.html`: the page (Canvas2D map, HTML code windows, side panel).
 
 Fonts and highlight.js load from Google Fonts and cdnjs; everything else is served from this folder.
+
+## Complexity
+
+`extract.mjs` measures every function, method, arrow and accessor on its own (nested functions are measured separately):
+
+| Measure                | Counts                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Cyclomatic (`cc`)      | 1 + each `if`, `?:`, loop, `case`, `catch`, `&&`, `\|\|`, `??` (and their assignment forms), as ESLint's `complexity` rule does                  |
+| Cognitive (`cog`)      | SonarSource's rules: branches and loops cost 1 plus their nesting depth; `else if` and `else` cost 1; each run of like logical operators costs 1 |
+| Nesting (`nest`)       | deepest nested branch or loop                                                                                                                    |
+| Effect branches (`fx`) | calls to the combinators below; each adds 1 to `cc` and 1 + nesting to `cog`                                                                     |
+
+Effect combinators counted as branches (`EFFECT_BRANCHES` in `extract.mjs`):
+
+- `Effect`: catchTag, catchTags, catchAll, catchAllCause, catchAllDefect, catchIf, catchSome, catchSomeCause, orElse, orElseFail, orElseSucceed, if, when, whenEffect, unless, unlessEffect, match, matchEffect, matchCause, matchCauseEffect, filterOrFail, filterOrElse, filterOrDie
+- `Option`: match, getOrElse, orElse, filter · `Either`: match, getOrElse, orElse · `Exit`: match, matchEffect · `Cause`: match
+- `Match`: when, whenOr, whenAnd, tag, tags, not, orElse · `Stream`: catchTag, catchAll, catchAllCause, orElse, when, filter
+
+Only calls written as `Namespace.name(...)` are recognized, so a combinator imported by bare name is not counted. Functions with `cc ≥ 3`, `cog ≥ 5` or 40+ lines are listed per file; the file and package totals cover every function.

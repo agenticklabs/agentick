@@ -824,6 +824,12 @@
   .cl.hit {
     background: var(--accent-soft);
   }
+  .cl.cx .ln {
+    box-shadow: inset 3px 0 0 var(--warn);
+  }
+  .cl.cx-hi .ln {
+    box-shadow: inset 3px 0 0 var(--heat);
+  }
   .cl.xing .ln {
     color: var(--heat);
     font-weight: 600;
@@ -1050,6 +1056,9 @@
       <button class="chip" data-ov="heat" aria-pressed="true">
         <i style="color: var(--heat)"></i>Crossings
       </button>
+      <button class="chip" data-ov="cx" aria-pressed="false">
+        <i style="color: var(--warn)"></i>Complexity
+      </button>
       <button class="chip" data-ov="dirty" aria-pressed="false">
         <i style="color: var(--warn)"></i>Uncommitted
       </button>
@@ -1193,7 +1202,7 @@
       pinned: {}, // pkg dir -> {x,y} (shared via db)
       cam: store.get("cam", null),
       ov: Object.assign(
-        { deps: true, runtime: true, heat: true, dirty: false, notes: true },
+        { deps: true, runtime: true, heat: true, cx: false, dirty: false, notes: true },
         store.get("ov", {}),
       ),
       sel: null, // {kind,id}
@@ -2133,6 +2142,13 @@
                 : T.line;
           ctx.stroke();
         }
+        if (S.ov.cx && f.cx?.cogMax) {
+          const a = ctx.globalAlpha;
+          ctx.fillStyle = f.cx.cogMax >= 25 ? T.heat : T.warn;
+          ctx.globalAlpha = a * Math.min(0.6, 0.08 + f.cx.cogMax / 50);
+          ctx.fill();
+          ctx.globalAlpha = a;
+        }
         const heat = SC.fileHeat.get(f.id);
         if (S.ov.heat && heat) {
           ctx.fillStyle = T.heat;
@@ -2170,10 +2186,24 @@
               maxW = b.w * k - 10;
             for (const row of detailRows(f)) {
               if (y + rsz > maxY) break;
-              ctx.fillStyle = row.c === "x" ? T.heat : row.c === "c" ? T.own : T["ink-3"];
+              ctx.fillStyle =
+                row.c === "x"
+                  ? T.heat
+                  : row.c === "c"
+                    ? T.own
+                    : row.c === "w"
+                      ? T.warn
+                      : T["ink-3"];
               const tag = row.t + " ";
               ctx.fillText(tag, sx(b.x + 5), y);
-              ctx.fillStyle = row.c === "x" ? T.heat : row.c === "c" ? T.own : T["ink-2"];
+              ctx.fillStyle =
+                row.c === "x"
+                  ? T.heat
+                  : row.c === "c"
+                    ? T.own
+                    : row.c === "w"
+                      ? T.warn
+                      : T["ink-2"];
               const tw = measure(ctx, rf, tag);
               ctx.fillText(fitText(ctx, rf, row.v, maxW - tw), sx(b.x + 5) + tw, y);
               y += rsz * 1.4;
@@ -2205,6 +2235,8 @@
         });
       for (const e of f.exports.filter((e) => !e.kind.startsWith("re-export")).slice(0, 14))
         r.push({ t: e.kind, v: e.name });
+      for (const fn of (f.fns ?? []).slice(0, 3))
+        r.push({ t: "fn", v: `${fn.n} cc${fn.cc} cog${fn.cog}`, c: fn.cog >= 25 ? "x" : "w" });
       if (f.todos.length) r.push({ t: "todo", v: String(f.todos.length) });
       r.push({ t: "loc", v: String(f.loc) });
       rowsCache.set(f.id, r);
@@ -3845,12 +3877,18 @@
           );
       const folds = foldRanges(raw);
       const xing = new Set((file?.crossings ?? []).map((c) => c.line));
+      const fnAt = new Map((file?.fns ?? []).map((fn) => [fn.l, fn]));
       const box = el("div", { class: compact ? "" : "codeview" });
       const rows = lines.map((h, i) => {
         const r = el("div", {
           class: "cl" + (xing.has(i + 1) ? " xing" : "") + (hit === i + 1 ? " hit" : ""),
           "data-l": i + 1,
         });
+        const fn = fnAt.get(i + 1);
+        if (fn) {
+          r.classList.add(fn.cog >= 25 ? "cx-hi" : "cx");
+          r.title = `${fn.n}: cyclomatic ${fn.cc}, cognitive ${fn.cog}, nesting ${fn.nest}`;
+        }
         const ln = el("span", { class: "ln", text: i + 1 });
         if (folds.has(i)) ln.prepend(el("span", { class: "fold", text: "▾", "data-f": i }));
         const tx = el("span", { class: "tx" });
@@ -4134,6 +4172,10 @@
           stat(p.deps.length, "uses"),
           stat((S.dependents.get(p.id) ?? []).length, "used by"),
           stat(p.todos, "TODOs"),
+          stat(p.fns, "functions"),
+          stat(p.cogMax, "worst cognitive"),
+          stat(fmt(p.cogSum), "cognitive total"),
+          stat(p.over10, "cc over 10"),
         ),
       );
       pane.append(
@@ -4293,6 +4335,18 @@
       if (f.crossings.length) {
         pane.append(el("h3", { text: "Effect ↔ Promise crossings" }));
         for (const c of f.crossings) pane.append(lnk(c.kind, c.line, jump(c.line)));
+      }
+      if (f.fns?.length) {
+        pane.append(el("h3", { text: `Functions by complexity (${f.cx.fns} measured)` }));
+        for (const fn of f.fns)
+          pane.append(
+            lnk(
+              fn.n,
+              `cc ${fn.cc} · cog ${fn.cog} · nest ${fn.nest}${fn.fx ? ` · ${fn.fx} fx` : ""} · ${fn.len} ln`,
+              jump(fn.l),
+              `${fn.n}: cyclomatic ${fn.cc}, cognitive ${fn.cog}, max nesting ${fn.nest}, ${fn.fx} Effect branch combinators, ${fn.len} lines, ${fn.p} parameters`,
+            ),
+          );
       }
       if (f.todos.length) {
         pane.append(el("h3", { text: "TODOs" }));
@@ -4521,6 +4575,10 @@
         "test ratio": (p) => (p.loc.prod ? +(p.loc.test / p.loc.prod).toFixed(2) : 0),
         "crossings / kloc": (p) =>
           p.loc.prod ? +((p.crossings * 1000) / p.loc.prod).toFixed(1) : 0,
+        cognitive: (p) => p.cogSum,
+        "worst function": (p) => p.cogMax,
+        "cc over 10": (p) => p.over10,
+        "cognitive / kloc": (p) => (p.loc.prod ? +((p.cogSum * 1000) / p.loc.prod).toFixed(0) : 0),
       };
       const seg = el("div", { class: "seg" });
       for (const m of Object.keys(metrics))
@@ -4576,6 +4634,24 @@
         );
       t.append(tb);
       pane.append(t);
+      pane.append(el("h3", { text: "Most complex functions (cognitive)" }));
+      const fns = S.sys.files
+        .flatMap((f) => (f.fns ?? []).map((fn) => ({ fn, f })))
+        .sort((a, b) => b.fn.cog - a.fn.cog || b.fn.cc - a.fn.cc)
+        .slice(0, 40);
+      pane.append(
+        el(
+          "div",
+          { class: "list" },
+          fns.map(({ fn, f }) =>
+            lnk(
+              `${fn.n}  ${f.id.split("/").slice(1, 2)}/${f.id.split("/").pop()}`,
+              `cog ${fn.cog} · cc ${fn.cc}`,
+              goFile(f.id, fn.l),
+            ),
+          ),
+        ),
+      );
       pane.append(el("h3", { text: "Files with the most crossings" }));
       const files = [...S.sys.files]
         .sort((a, b) => b.crossings.length - a.crossings.length)

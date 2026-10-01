@@ -21,6 +21,154 @@ function loadTypeScript(repo) {
   return require(path.join(store, v5, "node_modules/typescript"));
 }
 
+// Effect combinators that branch or handle errors. Each call counts as a decision point,
+// because a parser sees them as plain calls.
+export const EFFECT_BRANCHES = {
+  Effect: [
+    "catchTag",
+    "catchTags",
+    "catchAll",
+    "catchAllCause",
+    "catchAllDefect",
+    "catchIf",
+    "catchSome",
+    "catchSomeCause",
+    "orElse",
+    "orElseFail",
+    "orElseSucceed",
+    "if",
+    "when",
+    "whenEffect",
+    "unless",
+    "unlessEffect",
+    "match",
+    "matchEffect",
+    "matchCause",
+    "matchCauseEffect",
+    "filterOrFail",
+    "filterOrElse",
+    "filterOrDie",
+  ],
+  Option: ["match", "getOrElse", "orElse", "filter"],
+  Either: ["match", "getOrElse", "orElse"],
+  Exit: ["match", "matchEffect"],
+  Cause: ["match"],
+  Match: ["when", "whenOr", "whenAnd", "tag", "tags", "not", "orElse"],
+  Stream: ["catchTag", "catchAll", "catchAllCause", "orElse", "when", "filter"],
+};
+
+function measureFunctions(ts, sf) {
+  const fns = [];
+  const isFn = (n) =>
+    ts.isFunctionDeclaration(n) ||
+    ts.isMethodDeclaration(n) ||
+    ts.isArrowFunction(n) ||
+    ts.isFunctionExpression(n) ||
+    ts.isConstructorDeclaration(n) ||
+    ts.isGetAccessorDeclaration(n) ||
+    ts.isSetAccessorDeclaration(n);
+  const nameOf = (n) => {
+    if (n.name && !ts.isComputedPropertyName(n.name)) {
+      const cls = ts.isClassLike(n.parent) && n.parent.name ? n.parent.name.text + "." : "";
+      return cls + n.name.getText(sf);
+    }
+    if (ts.isConstructorDeclaration(n)) return (n.parent.name?.text ?? "class") + ".constructor";
+    const p = n.parent;
+    if (ts.isVariableDeclaration(p) || ts.isPropertyAssignment(p) || ts.isPropertyDeclaration(p))
+      return p.name.getText(sf);
+    if (ts.isCallExpression(p)) {
+      const callee = p.expression.getText(sf).replace(/\s+/g, "");
+      const short = callee.length > 32 ? "…" + callee.slice(-32) : callee;
+      for (let up = p.parent; up; up = up.parent) {
+        if (
+          isFn(up) &&
+          (up.name ||
+            ts.isVariableDeclaration(up.parent) ||
+            ts.isPropertyAssignment(up.parent) ||
+            ts.isPropertyDeclaration(up.parent))
+        )
+          return `${nameOf(up)} › ${short}`;
+      }
+      return `${short}(callback)`;
+    }
+    return "(anonymous)";
+  };
+  const effectBranch = (call) => {
+    const e = call.expression;
+    if (!ts.isPropertyAccessExpression(e) || !ts.isIdentifier(e.expression)) return false;
+    return EFFECT_BRANCHES[e.expression.text]?.includes(e.name.text) ?? false;
+  };
+  const LOGICAL = new Set([
+    ts.SyntaxKind.AmpersandAmpersandToken,
+    ts.SyntaxKind.BarBarToken,
+    ts.SyntaxKind.QuestionQuestionToken,
+    ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+    ts.SyntaxKind.BarBarEqualsToken,
+    ts.SyntaxKind.QuestionQuestionEqualsToken,
+  ]);
+  const measure = (fn) => {
+    const m = { cc: 1, cog: 0, nest: 0, fx: 0 };
+    const walk = (n, level) => {
+      if (n !== fn && isFn(n)) return;
+      let inc = 0;
+      if (ts.isIfStatement(n)) {
+        m.cc++;
+        const elseIf = ts.isIfStatement(n.parent) && n.parent.elseStatement === n;
+        m.cog += elseIf ? 1 : 1 + level;
+        if (n.elseStatement && !ts.isIfStatement(n.elseStatement)) m.cog++;
+        walk(n.expression, level);
+        walk(n.thenStatement, level + 1);
+        if (n.elseStatement)
+          walk(n.elseStatement, ts.isIfStatement(n.elseStatement) ? level : level + 1);
+        m.nest = Math.max(m.nest, level + 1);
+        return;
+      }
+      if (
+        ts.isConditionalExpression(n) ||
+        ts.isForStatement(n) ||
+        ts.isForInStatement(n) ||
+        ts.isForOfStatement(n) ||
+        ts.isWhileStatement(n) ||
+        ts.isDoStatement(n) ||
+        ts.isCatchClause(n)
+      ) {
+        m.cc++;
+        m.cog += 1 + level;
+        inc = 1;
+      } else if (ts.isSwitchStatement(n)) {
+        m.cog += 1 + level;
+        inc = 1;
+      } else if (ts.isCaseClause(n)) m.cc++;
+      else if (ts.isBinaryExpression(n) && LOGICAL.has(n.operatorToken.kind)) {
+        m.cc++;
+        const parent = n.parent;
+        const sameSequence =
+          ts.isBinaryExpression(parent) && parent.operatorToken.kind === n.operatorToken.kind;
+        if (!sameSequence) m.cog++;
+      } else if (ts.isCallExpression(n) && effectBranch(n)) {
+        m.cc++;
+        m.fx++;
+        m.cog += 1 + level;
+      }
+      if (inc) m.nest = Math.max(m.nest, level + 1);
+      ts.forEachChild(n, (c) => walk(c, level + inc));
+    };
+    if (fn.body) ts.forEachChild(fn.body, (c) => walk(c, 0));
+    return m;
+  };
+  const visit = (n) => {
+    if (isFn(n) && n.body) {
+      const m = measure(n);
+      const start = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+      const end = sf.getLineAndCharacterOfPosition(n.getEnd()).line + 1;
+      fns.push({ n: nameOf(n), l: start, len: end - start + 1, p: n.parameters.length, ...m });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return fns;
+}
+
 export function extract(repo) {
   const ts = loadTypeScript(repo);
   const PKGS = path.join(repo, "packages");
@@ -134,6 +282,11 @@ export function extract(repo) {
       tests: 0,
       crossings: 0,
       todos: 0,
+      fns: 0,
+      ccMax: 0,
+      cogMax: 0,
+      cogSum: 0,
+      over10: 0,
       dirty: 0,
     };
     sources[d] = {};
@@ -171,6 +324,8 @@ export function extract(repo) {
         commands: [],
         crossings: [],
         todos: [],
+        cx: null,
+        fns: [],
       };
       if (file.dirty) pkg.dirty++;
       const importSet = new Set();
@@ -329,6 +484,17 @@ export function extract(repo) {
         ts.forEachChild(node, (c) => visit(c, ts.isSourceFile(node) ? 0 : depth + 1));
       };
       ts.forEachChild(sf, (c) => visit(c, 0));
+      const measured = measureFunctions(ts, sf);
+      file.cx = {
+        fns: measured.length,
+        ccMax: Math.max(0, ...measured.map((f) => f.cc)),
+        cogMax: Math.max(0, ...measured.map((f) => f.cog)),
+        cogSum: measured.reduce((s, f) => s + f.cog, 0),
+        over10: measured.filter((f) => f.cc > 10).length,
+      };
+      file.fns = measured
+        .filter((f) => f.cc >= 3 || f.cog >= 5 || f.len >= 40)
+        .sort((a, b) => b.cog - a.cog || b.cc - a.cc);
       const lines = text.split("\n");
       lines.forEach((l, i) => {
         const trimmed = l.trim();
@@ -347,6 +513,11 @@ export function extract(repo) {
         (c) => !/^owner|fromPromise|Effect\.(promise|tryPromise)/.test(c.kind),
       ).length;
       pkg.todos += file.todos.length;
+      pkg.fns += file.cx.fns;
+      pkg.ccMax = Math.max(pkg.ccMax, file.cx.ccMax);
+      pkg.cogMax = Math.max(pkg.cogMax, file.cx.cogMax);
+      pkg.cogSum += file.cx.cogSum;
+      pkg.over10 += file.cx.over10;
       files.push(file);
     }
     packages.push(pkg);
