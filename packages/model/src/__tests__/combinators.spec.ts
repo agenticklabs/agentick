@@ -114,6 +114,43 @@ describe("withFallback", () => {
     expect((await handle.result).output[0]).toMatchObject({ text: "beta:pong" });
   });
 
+  it("a stream that dies after its first chunk benches the adapter — the retry is served by the next", async () => {
+    const healthy = scriptedAdapter("aaaa", {
+      provider: "alpha",
+      tagOutput: true,
+      repeatLast: true,
+    });
+    const primary = {
+      ...healthy,
+      openStream: async function* (request: never, signal: AbortSignal | undefined) {
+        for await (const chunk of await healthy.openStream!(request, signal)) {
+          yield chunk;
+          throw Object.assign(new Error("got status: RESOURCE_EXHAUSTED"), { status: 429 });
+        }
+      },
+    };
+    const secondary = scriptedAdapter("pong", {
+      provider: "beta",
+      tagOutput: true,
+      repeatLast: true,
+    });
+    const model = withFallback(withRetry(primary, { backoffMs: 0 }), withRetry(secondary));
+
+    const failed = generateStream({ model, messages: MESSAGES });
+    await expect(
+      (async () => {
+        for await (const _ of failed.stream);
+      })(),
+    ).rejects.toMatchObject({ status: 429 });
+    await failed.result.catch(() => undefined);
+    expect(secondary.calls()).toBe(0);
+
+    const retried = generateStream({ model, messages: MESSAGES });
+    for await (const _ of retried.stream);
+    expect((await retried.result).output[0]).toMatchObject({ text: "beta:pong" });
+    expect(healthy.calls()).toBe(1);
+  });
+
   it("never falls back on abort", async () => {
     const ac = new AbortController();
     ac.abort();
