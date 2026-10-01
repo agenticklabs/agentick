@@ -62,10 +62,15 @@ async function openPage(routes) {
   window.addEventListener("error", (e) => errors.push(e.error ?? e.message));
   window.console.error = (...args) => errors.push(args.join(" "));
   const sources = [];
-  window.fetch = async (url) => {
+  const views = [];
+  window.fetch = async (url, init) => {
     const key = String(url)
       .replace(/^https?:\/\/[^/]+\//, "")
       .replace(/^\//, "");
+    if (key === "api/view" && init?.method === "PUT") {
+      views.push(JSON.parse(init.body));
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
     const body = routes[key];
     return {
       ok: body !== undefined,
@@ -99,7 +104,7 @@ async function openPage(routes) {
   const html = fs.readFileSync(path.join(repo, "tools/atlas/index.html"), "utf8");
   window.document.write(html);
   await settle(window);
-  return { window, document: window.document, errors, events: () => sources[0] };
+  return { window, document: window.document, errors, views, events: () => sources[0] };
 }
 
 const settle = async (window) => {
@@ -177,6 +182,52 @@ test(
     await settle(page.window);
     assert.match(text(page, "#pane"), /Drift/);
 
+    assert.deepEqual(page.errors, []);
+  },
+);
+
+test(
+  "Claude's drive commands move the page and it reports what it shows",
+  { timeout: 60_000 },
+  async (t) => {
+    const { curated, routes } = serveFrom(repo);
+    const page = await openPage(routes);
+    t.after(async () => {
+      await page.window.happyDOM.abort();
+      await page.window.happyDOM.close();
+    });
+    const reports = page.views;
+    const drive = async (command) => {
+      page.events().emit("drive", command);
+      await settle(page.window);
+      await new Promise((r) => page.window.setTimeout(r, 1000));
+    };
+
+    await drive({
+      action: "show",
+      target: "packages/runtime/src/substrate/base-harness.ts:120",
+      caption: "Look here",
+    });
+    assert.equal(text(page, "#pane h2"), "base-harness.ts");
+    assert.equal(page.document.querySelector("#caption").hidden, false);
+    assert.match(text(page, "#captionText"), /Look here/);
+    assert.deepEqual(reports.at(-1).selection, {
+      kind: "file",
+      id: "packages/runtime/src/substrate/base-harness.ts",
+      line: 120,
+    });
+
+    await drive({ action: "highlight", targets: ["session", "tool-executor", "not-a-thing"] });
+    assert.ok(reports.at(-1).selection === null);
+    assert.match(text(page, "#toast"), /not-a-thing/);
+
+    const flow = curated.flows[0];
+    await drive({ action: "path", flow: flow.id, step: 3 });
+    assert.equal(text(page, "#stNum"), `3/${flow.steps.length}`);
+    assert.deepEqual(reports.at(-1).path, { id: flow.id, step: 3, of: flow.steps.length });
+
+    await drive({ action: "clear" });
+    assert.equal(page.document.querySelector("#caption").hidden, true);
     assert.deepEqual(page.errors, []);
   },
 );

@@ -91,3 +91,17 @@ Effect combinators counted as branches (`EFFECT_BRANCHES` in `extract.mjs`):
 - `Match`: when, whenOr, whenAnd, tag, tags, not, orElse · `Stream`: catchTag, catchAll, catchAllCause, orElse, when, filter
 
 Only calls written as `Namespace.name(...)` are recognized, so a combinator imported by bare name is not counted. Functions with `cc ≥ 3`, `cog ≥ 5` or 40+ lines are listed per file; the file and package totals cover every function.
+
+## Shared view
+
+The page reports what it shows to the server (zoom level, selection, open request path and step, visible concepts, packages, files and code windows, any caption), and follows commands sent to `/api/drive`. Claude uses both from the terminal:
+
+```bash
+node tools/atlas/drive.mjs view                                   # what the page shows right now
+node tools/atlas/drive.mjs show packages/session/src/harness.ts:3699 --caption "Execution starts here"
+node tools/atlas/drive.mjs highlight tool-executor tool concept:tools --caption "Five admission points"
+node tools/atlas/drive.mjs path send-tick 6                       # open a request path at a step
+node tools/atlas/drive.mjs caption "text" · tab hot · home · fit · clear
+```
+
+Targets are a package (`session` or `@agentick/session`), a file with an optional line (`packages/…/x.ts:120`), `concept:<id>` or `rt:<id>`. Any pan, click or Escape on the page takes over from a command.

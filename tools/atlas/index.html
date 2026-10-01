@@ -452,6 +452,35 @@
     width: 100%;
     height: 100%;
   }
+  .caption {
+    position: absolute;
+    left: 50%;
+    top: 56px;
+    transform: translateX(-50%);
+    z-index: 4;
+    max-width: min(680px, calc(100% - 32px));
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    font: 13px/1.45 var(--sans);
+  }
+  .caption b {
+    color: var(--accent);
+    font: 600 12px var(--cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .caption button {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+  }
   .crumbs {
     position: absolute;
     left: 12px;
@@ -1087,6 +1116,10 @@
     <div class="overlay" id="codes"></div>
     <div class="overlay" id="notes"></div>
     <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+    <div class="caption" id="caption" role="status" hidden>
+      <b>Claude</b><span id="captionText"></span
+      ><button id="captionClose" aria-label="Dismiss">✕</button>
+    </div>
     <div class="minimap" id="minimap" title="Click to jump"><canvas id="mm"></canvas></div>
     <div class="legend" id="legend">
       <div><span class="sw" style="border-color: var(--out)"></span>uses (outgoing dependency)</div>
@@ -1682,6 +1715,7 @@
       st.backgroundSize = `${s}px ${s}px`;
       st.backgroundPosition = `${cam.x % s}px ${cam.y % s}px`;
       saveCam();
+      reportView();
       requestRender();
     }
     function initCam() {
@@ -1966,6 +2000,15 @@
         ctx.globalAlpha = 1;
       }
 
+      if (S.spot) {
+        world();
+        ctx.strokeStyle = T.accent;
+        ctx.lineWidth = 4 / k;
+        for (const b of S.spot.boxes) {
+          rr(ctx, b.x - 6 / k, b.y - 6 / k, b.w + 12 / k, b.h + 12 / k, 10);
+          ctx.stroke();
+        }
+      }
       // runtime objects
       if (S.ov.runtime && S.rtBoxes?.size) {
         screen();
@@ -2436,6 +2479,7 @@
     function select(sel, { fly = false } = {}) {
       if (fly || sel?.kind !== S.sel?.kind || sel?.id !== S.sel?.id) pushHistory();
       S.sel = sel;
+      S.spot = null;
       computeHighlights();
       updateCrumbs();
       showTab("inspect");
@@ -2460,6 +2504,11 @@
       SC.keep = null;
       SC.keepFiles = null;
       const sel = S.sel;
+      if (!sel && S.spot) {
+        SC.keep = S.spot.keep;
+        SC.keepFiles = S.spot.keepFiles;
+        return;
+      }
       if (!sel || !S.sys) return;
       const lines = [];
       if (sel.kind === "pkg") {
@@ -2642,6 +2691,7 @@
         showTab("inspect");
       }
       if (fly && b) flyTo(b, s.file && S.boxes.has(s.file) ? 4.8 : undefined);
+      reportView();
     }
 
     /* ───────── notes (screen-space overlay) ───────── */
@@ -3158,6 +3208,7 @@
       $("#stPrev").onclick = () => goStep(S.step - 1);
       $("#stNext").onclick = () => goStep(S.step + 1);
       $("#stClose").onclick = closeFlow;
+      $("#captionClose").onclick = () => caption(null);
       readTheme();
       updateCrumbs();
     }
@@ -3233,6 +3284,145 @@
         fb.y += dy;
       }
       render();
+    }
+    /* ───────── shared view: report what's on screen, follow Claude's commands ───────── */
+    const reportView = debounce(() => {
+      if (!S.sys) return;
+      const v = viewRect(),
+        k = cam.k;
+      const x0 = -cam.x / k,
+        y0 = -cam.y / k,
+        x1 = x0 + v.w / k,
+        y1 = y0 + v.h / k;
+      const onScreen = (b) => {
+        const w = Math.min(b.x + b.w, x1) - Math.max(b.x, x0),
+          h = Math.min(b.y + b.h, y1) - Math.max(b.y, y0);
+        return w > 0 && h > 0 ? w * h : 0;
+      };
+      const ranked = (entries, n) =>
+        entries
+          .map(([id, b]) => [id, onScreen(b)])
+          .filter(([, a]) => a > 0)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, n)
+          .map(([id]) => id);
+      const l = lod(k);
+      fetch("api/view", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          zoom: LOD_NAMES[l],
+          scale: +k.toFixed(3),
+          selection: S.sel,
+          path: S.flow ? { id: S.flow, step: S.step + 1, of: SC.flow?.flow.steps.length } : null,
+          tab: currentTab,
+          concepts: ranked([...S.cBoxes], 8),
+          packages: ranked(
+            S.sys.packages.map((p) => [p.id, S.boxes.get(p.id)]),
+            15,
+          ),
+          files:
+            l >= 1
+              ? ranked(
+                  S.sys.files.map((f) => [f.id, S.boxes.get(f.id)]),
+                  20,
+                )
+              : [],
+          codeOpen: [...codeWins.keys()],
+          runtime: S.ov.runtime ? ranked([...(S.rtBoxes ?? [])], 10) : [],
+          caption: $("#caption").hidden ? null : $("#captionText").textContent,
+        }),
+      }).catch(() => {});
+    }, 300);
+    function parseTarget(raw) {
+      const t = String(raw).trim();
+      const [head, ...rest] = t.split(":");
+      if (head === "concept" && S.concepts.has(rest.join(":")))
+        return { kind: "concept", id: rest.join(":") };
+      if (head === "rt" && S.rtBoxes?.has(rest.join(":")))
+        return { kind: "rt", id: rest.join(":") };
+      const m = t.match(/^(packages\/.+?\.tsx?)(?::(\d+))?$/);
+      if (m && S.files.has(m[1]))
+        return { kind: "file", id: m[1], line: m[2] ? Number(m[2]) : undefined };
+      const pkg = t.startsWith("@") ? t : `@agentick/${t}`;
+      if (S.pkgs.has(pkg)) return { kind: "pkg", id: pkg };
+      if (S.concepts.has(t)) return { kind: "concept", id: t };
+      if (S.rtBoxes?.has(t)) return { kind: "rt", id: t };
+      return null;
+    }
+    const boxOf = (s) =>
+      s.kind === "concept"
+        ? S.cBoxes.get(s.id)
+        : s.kind === "rt"
+          ? S.rtBoxes.get(s.id)
+          : S.boxes.get(s.id);
+    function caption(text) {
+      $("#captionText").textContent = text ?? "";
+      $("#caption").hidden = !text;
+      reportView();
+    }
+    function drive(cmd) {
+      cancelAnimationFrame(flyRaf);
+      inertia = null;
+      if ("caption" in cmd) caption(cmd.caption);
+      const unknown = [];
+      const targets = (cmd.targets ?? (cmd.target ? [cmd.target] : []))
+        .map((t) => parseTarget(t) ?? (unknown.push(t), null))
+        .filter(Boolean);
+      if (unknown.length)
+        toast(`Claude pointed at something not on the map: ${unknown.join(", ")}`);
+      switch (cmd.action) {
+        case "show": {
+          const s = targets[0];
+          if (!s) return;
+          select(s, { fly: true });
+          if (s.kind === "file") {
+            S.sel = s;
+            updateCrumbs();
+            updateDock();
+            if (s.line) flyTo(S.boxes.get(s.id), 6, { remember: false });
+          }
+          return;
+        }
+        case "highlight": {
+          const boxes = targets.map(boxOf).filter(Boolean);
+          if (!boxes.length) return;
+          pushHistory();
+          S.sel = null;
+          const pkgs = new Set(targets.filter((s) => s.kind === "pkg").map((s) => s.id));
+          const files = new Set(targets.filter((s) => s.kind === "file").map((s) => s.id));
+          for (const f of files) pkgs.add(S.files.get(f).pkg);
+          S.spot = { boxes, keep: pkgs.size ? pkgs : null, keepFiles: files.size ? files : null };
+          computeHighlights();
+          updateCrumbs();
+          showTab("inspect");
+          const xs0 = Math.min(...boxes.map((b) => b.x)),
+            ys0 = Math.min(...boxes.map((b) => b.y));
+          const xs1 = Math.max(...boxes.map((b) => b.x + b.w)),
+            ys1 = Math.max(...boxes.map((b) => b.y + b.h));
+          flyTo({ x: xs0, y: ys0, w: xs1 - xs0, h: ys1 - ys0 }, undefined, { remember: false });
+          return;
+        }
+        case "path": {
+          const flow = S.cur?.flows?.find((f) => f.id === cmd.flow);
+          if (!flow) return toast(`No request path named ${cmd.flow}`);
+          $("#flowSel").value = flow.id;
+          S.flow = flow.id;
+          goStep(Math.max(0, (cmd.step ?? 1) - 1));
+          return;
+        }
+        case "tab":
+          return showTab(cmd.tab);
+        case "home":
+          return goHome();
+        case "fit":
+          return $("#zfit").click();
+        case "clear":
+          S.spot = null;
+          caption(null);
+          select(null);
+          return;
+      }
     }
     function closeFlow() {
       S.flow = null;
@@ -4011,6 +4201,7 @@
       const es = new EventSource("events");
       es.addEventListener("system", (e) => reloadSystem(JSON.parse(e.data).dirs ?? []));
       es.addEventListener("curated", () => reloadSystem([]));
+      es.addEventListener("drive", (e) => drive(JSON.parse(e.data)));
       es.addEventListener("notes", (e) => {
         if (!fromMe(e)) loadNotes();
       });
@@ -4102,6 +4293,7 @@
         systems: paneSystems,
       })[tab](pane);
       updateDock();
+      reportView();
     }
     const lnk = (label, meta, onclick, title) =>
       el(

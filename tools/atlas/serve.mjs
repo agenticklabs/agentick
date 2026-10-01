@@ -61,6 +61,7 @@ function refreshCurated() {
 }
 
 const clients = new Set();
+let view = null;
 function broadcast(event, data) {
   const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of clients) res.write(frame);
@@ -146,6 +147,23 @@ const server = http.createServer(async (req, res) => {
       clients.add(res);
       req.on("close", () => clients.delete(res));
       return;
+    }
+    if (p === "/api/view") {
+      if (req.method === "PUT") {
+        view = { ...(await readBody(req)), at: new Date().toISOString() };
+        return send(res, 200, "{}");
+      }
+      return send(
+        res,
+        200,
+        JSON.stringify(view ?? { at: null, note: "No page has reported its view yet." }, null, 2),
+      );
+    }
+    if (p === "/api/drive" && req.method === "POST") {
+      const command = await readBody(req);
+      if (!clients.size) return send(res, 409, JSON.stringify({ error: "No atlas page is open." }));
+      broadcast("drive", command);
+      return send(res, 200, JSON.stringify({ delivered: clients.size }));
     }
     const doc = p.match(/^\/api\/(notes|layout|concepts)(?:\/([\w.:@+~-]+))?$/);
     if (doc) {
