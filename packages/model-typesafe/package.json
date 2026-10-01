@@ -1,6 +1,6 @@
 {
   "name": "@agentick/model-typesafe",
-  "version": "1.0.0-next.218",
+  "version": "1.0.0-next.219",
   "description": "TypeSafe.ai (System One) DecisionModelAdapter for Agentick v2 (ADR 112). typesafe.decisions(model?, options?) — typed questions in, calibrated answers out. Zero Effect, zero substrate.",
   "keywords": [
     "agent",
