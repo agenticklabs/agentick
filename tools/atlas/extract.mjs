@@ -169,6 +169,388 @@ function measureFunctions(ts, sf) {
   return fns;
 }
 
+const COMMAND_NAME = /^[a-z][\w-]*:[a-z][\w:-]*$/;
+
+function commandDeclaration(ts, sf, node) {
+  if (!ts.isObjectLiteralExpression(node)) return undefined;
+  const prop = node.properties.find(
+    (p) =>
+      ts.isPropertyAssignment(p) &&
+      p.name.getText(sf) === "name" &&
+      ts.isStringLiteral(p.initializer) &&
+      COMMAND_NAME.test(p.initializer.text),
+  );
+  if (!prop) return undefined;
+  for (let p = node.parent, i = 0; i < 2 && p; i++, p = p.parent)
+    if (ts.isCallExpression(p) && /command|Command/.test(p.expression.getText(sf)))
+      return { name: prop.initializer.text, node: prop };
+  return undefined;
+}
+
+function declaredName(ts, sf, n) {
+  if (
+    ts.isClassDeclaration(n) ||
+    ts.isFunctionDeclaration(n) ||
+    ts.isInterfaceDeclaration(n) ||
+    ts.isTypeAliasDeclaration(n) ||
+    ts.isEnumDeclaration(n)
+  )
+    return n.name?.text;
+  if (ts.isConstructorDeclaration(n)) return "constructor";
+  if (
+    (ts.isMethodDeclaration(n) ||
+      ts.isPropertyDeclaration(n) ||
+      ts.isGetAccessorDeclaration(n) ||
+      ts.isSetAccessorDeclaration(n)) &&
+    !ts.isComputedPropertyName(n.name)
+  )
+    return n.name.getText(sf);
+  if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) return n.name.text;
+  return undefined;
+}
+
+const isFunctionLike = (ts, n) =>
+  ts.isFunctionDeclaration(n) ||
+  (ts.isVariableDeclaration(n) &&
+    n.initializer &&
+    (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer)));
+
+const calleeName = (ts, e) =>
+  ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : undefined;
+
+function scanSymbols(ts, sf) {
+  const lineAt = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+  const out = { symbols: [], tops: [], effects: [], uses: [], news: [], calls: [], cleanups: [] };
+  const walk = (n, ctx) => {
+    const command = commandDeclaration(ts, sf, n);
+    const name = command?.name ?? declaredName(ts, sf, n);
+    if (name) {
+      const member = ctx.cls && n.parent && ts.isClassLike(n.parent);
+      out.symbols.push({
+        name: member ? `${ctx.cls}.${name}` : name,
+        start: lineAt(n.getStart(sf)),
+        end: lineAt(n.getEnd()),
+      });
+      if (ts.isClassDeclaration(n) && n.name) ctx = { ...ctx, cls: n.name.text, owner: null };
+      else if (member || (command && ctx.cls)) ctx = { ...ctx, owner: name };
+      else if (!ctx.cls && !ctx.top && isFunctionLike(ts, n)) {
+        ctx = { ...ctx, top: name };
+        out.tops.push(name);
+      }
+    }
+    const at = () => ({
+      cls: ctx.cls,
+      owner: ctx.owner,
+      top: ctx.top,
+      line: lineAt(n.getStart(sf)),
+    });
+    if (
+      ts.isPropertyAccessExpression(n) &&
+      n.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      ctx.owner
+    )
+      out.uses.push({ cls: ctx.cls, owner: ctx.owner, name: n.name.text });
+    if (ts.isNewExpression(n) && ts.isIdentifier(n.expression))
+      out.news.push({ ...at(), to: n.expression.text });
+    if (ts.isCallExpression(n)) {
+      const callee = calleeName(ts, n.expression);
+      const arg = n.arguments[0];
+      if (
+        callee === "commandEffect" &&
+        arg &&
+        (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) &&
+        COMMAND_NAME.test(arg.text)
+      )
+        out.effects.push({ ...at(), to: arg.text });
+      if (ts.isIdentifier(n.expression)) out.calls.push({ ...at(), callee });
+      const call = n.expression.getText(sf).replace(/\s+/g, " ");
+      if (callee === "onClose" || (callee === "defer" && /owner\.defer$/i.test(call)))
+        out.cleanups.push({ ...at(), call: call.length > 60 ? "…" + call.slice(-59) : call });
+    }
+    ts.forEachChild(n, (c) => walk(c, ctx));
+  };
+  walk(sf, { cls: null, owner: null, top: null });
+  return out;
+}
+
+function commandGraph(scans) {
+  const edges = [];
+  for (const [file, s] of Object.entries(scans)) {
+    const byClass = new Map();
+    const of = (cls) =>
+      byClass.get(cls) ?? byClass.set(cls, { uses: new Map(), effects: new Map() }).get(cls);
+    for (const u of s.uses) {
+      const c = of(u.cls);
+      if (!c.uses.has(u.owner)) c.uses.set(u.owner, new Set());
+      c.uses.get(u.owner).add(u.name);
+    }
+    const loose = [];
+    for (const e of s.effects) {
+      if (!e.cls || !e.owner) {
+        loose.push(e);
+        continue;
+      }
+      const c = of(e.cls);
+      if (!c.effects.has(e.owner)) c.effects.set(e.owner, []);
+      c.effects.get(e.owner).push(e);
+    }
+    for (const [cls, c] of byClass) {
+      const reached = new Set();
+      const owners = [...new Set([...c.uses.keys(), ...c.effects.keys()])];
+      for (const command of owners.filter((o) => o.includes(":"))) {
+        const seen = new Set([command]);
+        const queue = [command];
+        while (queue.length) {
+          const owner = queue.shift();
+          for (const e of c.effects.get(owner) ?? []) {
+            reached.add(e);
+            edges.push({ from: command, to: e.to, file, line: e.line, via: owner });
+          }
+          for (const next of c.uses.get(owner) ?? [])
+            if (!seen.has(next) && (c.uses.has(next) || c.effects.has(next))) {
+              seen.add(next);
+              queue.push(next);
+            }
+        }
+      }
+      for (const list of c.effects.values())
+        for (const e of list)
+          if (!reached.has(e))
+            edges.push({ from: `${cls}.${e.owner}`, to: e.to, file, line: e.line });
+    }
+    for (const e of loose) edges.push({ from: e.top ?? file, to: e.to, file, line: e.line });
+  }
+  for (const e of edges) if (e.via === e.from) delete e.via;
+  return edges;
+}
+
+function constructionGraph(scans, constructible) {
+  const tops = new Map();
+  for (const s of Object.values(scans))
+    for (const name of new Set(s.tops)) tops.set(name, (tops.get(name) ?? 0) + 1);
+  const builders = new Map();
+  for (const s of Object.values(scans)) {
+    for (const n of s.news)
+      if (n.top && !n.cls && tops.get(n.top) === 1 && constructible.has(n.to)) {
+        if (!builders.has(n.top)) builders.set(n.top, { builds: new Set(), calls: new Set() });
+        builders.get(n.top).builds.add(n.to);
+      }
+    for (const c of s.calls)
+      if (c.top && !c.cls && tops.get(c.top) === 1) {
+        if (!builders.has(c.top)) builders.set(c.top, { builds: new Set(), calls: new Set() });
+        builders.get(c.top).calls.add(c.callee);
+      }
+  }
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const b of builders.values())
+      for (const callee of b.calls)
+        for (const to of builders.get(callee)?.builds ?? [])
+          if (!b.builds.has(to)) {
+            b.builds.add(to);
+            changed = true;
+          }
+  }
+  const edges = [];
+  for (const [file, s] of Object.entries(scans)) {
+    for (const n of s.news)
+      if (constructible.has(n.to) && (n.cls || n.top))
+        edges.push({ from: n.cls ?? n.top, to: n.to, file, line: n.line });
+    for (const c of s.calls)
+      if (c.callee !== c.top && (c.cls || c.top))
+        for (const to of builders.get(c.callee)?.builds ?? [])
+          edges.push({ from: c.cls ?? c.top, to, file, line: c.line, via: c.callee });
+  }
+  return edges;
+}
+
+const normalize = (s) => s.replace(/\s+/g, " ").trim();
+const packageOf = (file) => file.split("/").slice(0, 2).join("/");
+
+export function refIndex(sources, symbols) {
+  const files = new Map();
+  const byText = new Map();
+  const bySymbol = new Map();
+  for (const [file, text] of Object.entries(sources)) {
+    const lines = text.split("\n").map(normalize);
+    files.set(file, { lines, symbols: symbols[file] ?? [] });
+    for (const l of lines) {
+      if (!byText.has(l)) byText.set(l, new Set());
+      byText.get(l).add(file);
+    }
+    for (const s of symbols[file] ?? []) {
+      if (!bySymbol.has(s.name)) bySymbol.set(s.name, new Set());
+      bySymbol.get(s.name).add(file);
+    }
+  }
+  return { files, byText, bySymbol };
+}
+
+const isGenericText = (text, hits) => text.replace(/\s/g, "").length < 8 || hits > 3;
+
+export function anchorRef(ref, index) {
+  const f = index.files.get(ref.file);
+  const text = f?.lines[ref.line - 1];
+  if (text === undefined) return {};
+  const symbol = f.symbols
+    .filter((s) => s.start <= ref.line && ref.line <= s.end)
+    .sort((a, b) => a.end - a.start - (b.end - b.start))[0];
+  const anchor = { text };
+  if (symbol) anchor.symbol = symbol.name;
+  const hits = f.lines.filter((l) => l === text).length;
+  if (symbol && isGenericText(text, hits)) anchor.offset = ref.line - symbol.start;
+  return anchor;
+}
+
+const nearest = (lines, target) =>
+  lines.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
+
+function locate(ref, f) {
+  const hits = [];
+  f.lines.forEach((l, i) => l === ref.text && hits.push(i + 1));
+  if (!hits.length) return undefined;
+  const ranges = ref.symbol ? f.symbols.filter((s) => s.name === ref.symbol) : [];
+  const inSymbol = hits.filter((h) => ranges.some((r) => r.start <= h && h <= r.end));
+  if (!isGenericText(ref.text, hits.length))
+    return nearest(inSymbol.length ? inSymbol : hits, ref.line);
+  if (!inSymbol.length) return undefined;
+  const targets = ref.offset == null ? [ref.line] : ranges.map((r) => r.start + ref.offset);
+  return inSymbol.reduce((a, b) =>
+    Math.min(...targets.map((t) => Math.abs(b - t))) <
+    Math.min(...targets.map((t) => Math.abs(a - t)))
+      ? b
+      : a,
+  );
+}
+
+export function resolveRef(ref, index) {
+  const own = index.files.get(ref.file);
+  if (ref.text == null)
+    return {
+      status: own && ref.line <= own.lines.length ? "unanchored" : "lost",
+      file: ref.file,
+      line: ref.line,
+    };
+  const here = own && locate(ref, own);
+  if (here) return { status: here === ref.line ? "ok" : "shifted", file: ref.file, line: here };
+  const generic = ref.text.replace(/\s/g, "").length < 8;
+  const elsewhere = [
+    ...((generic ? index.bySymbol.get(ref.symbol) : index.byText.get(ref.text)) ?? []),
+  ]
+    .filter((f) => f !== ref.file)
+    .sort(
+      (a, b) => (packageOf(b) === packageOf(ref.file)) - (packageOf(a) === packageOf(ref.file)),
+    );
+  for (const file of elsewhere) {
+    const line = locate(ref, index.files.get(file));
+    if (line) return { status: "moved", file, line };
+  }
+  const symbol = own?.symbols.find((s) => s.name === ref.symbol);
+  return { status: "lost", file: ref.file, line: symbol?.start ?? ref.line };
+}
+
+export function resolveAnchor(anchor, files) {
+  const find = (f) =>
+    f.exports.find((e) => e.name === anchor.symbol && !e.kind.startsWith("re-export")) ??
+    f.classes.find((c) => c.name === anchor.symbol);
+  const own = files.find((f) => f.id === anchor.file);
+  const hit = own && find(own);
+  if (hit) return { status: "ok", file: anchor.file, line: hit.line };
+  for (const f of files) {
+    const h = find(f);
+    if (h) return { status: "moved", file: f.id, line: h.line };
+  }
+  return { status: "lost", file: anchor.file };
+}
+
+export function* refsIn(doc, path) {
+  if (Array.isArray(doc)) {
+    for (const [i, v] of doc.entries()) yield* refsIn(v, `${path}/${v?.id ?? i}`);
+    return;
+  }
+  if (!doc || typeof doc !== "object") return;
+  if (typeof doc.file === "string" && Number.isInteger(doc.line)) yield [path, doc];
+  for (const [k, v] of Object.entries(doc))
+    if (v && typeof v === "object") yield* refsIn(v, `${path}/${k}`);
+}
+
+function compareOwnership(own, system) {
+  const classesOf = new Map((own?.nodes ?? []).map((n) => [n.id, n.classes ?? []]));
+  const parentOf = new Map(
+    system.files.flatMap((f) => f.classes.map((c) => [c.name, c.extends?.replace(/<[\s\S]*/, "")])),
+  );
+  const unknownClasses = [...classesOf].flatMap(([node, cs]) =>
+    cs.filter((c) => !parentOf.has(c)).map((name) => ({ node, name })),
+  );
+  const withAncestors = (classes) => {
+    const all = new Set();
+    for (let c of classes) for (; c && !all.has(c); c = parentOf.get(c)) all.add(c);
+    return all;
+  };
+  const evidence = (e) => {
+    const from = withAncestors(classesOf.get(e.from) ?? []);
+    const to = new Set(classesOf.get(e.to));
+    if (!from.size || !to.size) return undefined;
+    return system.constructions.filter((c) => from.has(c.from) && to.has(c.to));
+  };
+  const edges = (own?.edges ?? []).map((e) => (e.kind === "own" ? evidence(e) : undefined));
+  const nodeOf = new Map([...classesOf].flatMap(([node, cs]) => cs.map((c) => [c, node])));
+  const modeled = new Set((own?.edges ?? []).map((e) => `${e.from}>${e.to}`));
+  const unmodeled = new Map();
+  for (const c of system.constructions) {
+    const from = nodeOf.get(c.from),
+      to = nodeOf.get(c.to);
+    if (!from || !to || from === to || modeled.has(`${from}>${to}`)) continue;
+    const key = `${from}>${to}`;
+    if (!unmodeled.has(key)) unmodeled.set(key, { from, to, sites: [] });
+    unmodeled.get(key).sites.push(c);
+  }
+  return { edges, unmodeled: [...unmodeled.values()], unknownClasses };
+}
+
+// Resolves every curated and concept reference against the current code. Returns the curated
+// document with current locations inline and a drift report.
+export function resolveAtlas({ curated, concepts }, index, system) {
+  const served = structuredClone(curated ?? {});
+  const counts = { ok: 0, shifted: 0, moved: 0, lost: 0, unanchored: 0 };
+  const refs = [];
+  const visit = (doc, root) => {
+    for (const [path, ref] of refsIn(doc, root)) {
+      const r = resolveRef(ref, index);
+      counts[r.status]++;
+      if (r.status === "ok") continue;
+      refs.push({
+        path,
+        where: ref.label ?? ref.action ?? "",
+        ...r,
+        was: { file: ref.file, line: ref.line },
+      });
+      if (doc === served) Object.assign(ref, r);
+    }
+  };
+  visit(served, "curated");
+  visit(concepts ?? {}, "concepts");
+  const anchors = [];
+  for (const [id, c] of Object.entries(concepts ?? {}))
+    for (const [i, a] of (c.anchors ?? []).entries()) {
+      const r = resolveAnchor(a, system.files);
+      if (r.status !== "ok")
+        anchors.push({
+          path: `concepts/${id}/anchors/${i}`,
+          symbol: a.symbol,
+          ...r,
+          was: { file: a.file },
+        });
+    }
+  const ownership = compareOwnership(served.ownership, system);
+  served.ownership?.edges?.forEach((e, i) => {
+    if (ownership.edges[i]) e.evidence = ownership.edges[i];
+  });
+  if (served.ownership) served.ownership.unmodeled = ownership.unmodeled;
+  served.drift = { counts, refs, anchors, unknownClasses: ownership.unknownClasses };
+  return served;
+}
+
 export function extract(repo) {
   const ts = loadTypeScript(repo);
   const PKGS = path.join(repo, "packages");
@@ -222,6 +604,7 @@ export function extract(repo) {
   const ctxSlots = [];
   const wire = [];
   const sources = {};
+  const scans = {};
   const nameToPkg = new Map();
 
   for (const d of pkgDirs) {
@@ -463,27 +846,13 @@ export function extract(repo) {
           file.classes.push(cls);
           harnessClasses.push({ ...cls, pkg: pj.name, file: rel });
         }
-        if (
-          ts.isPropertyAssignment(node) &&
-          node.name.getText(sf) === "name" &&
-          ts.isStringLiteral(node.initializer) &&
-          /^[a-z][\w-]*:[a-z][\w:-]*$/.test(node.initializer.text)
-        ) {
-          let p = node.parent;
-          let isCmd = false;
-          for (let i = 0; i < 3 && p; i++, p = p.parent) {
-            if (ts.isCallExpression(p) && /command|Command/.test(p.expression.getText(sf)))
-              isCmd = true;
-          }
-          if (isCmd)
-            file.commands.push({
-              name: node.initializer.text,
-              line: lineOf(sf, node.getStart(sf)),
-            });
-        }
+        const command = commandDeclaration(ts, sf, node);
+        if (command)
+          file.commands.push({ name: command.name, line: lineOf(sf, command.node.getStart(sf)) });
         ts.forEachChild(node, (c) => visit(c, ts.isSourceFile(node) ? 0 : depth + 1));
       };
       ts.forEachChild(sf, (c) => visit(c, 0));
+      scans[rel] = scanSymbols(ts, sf);
       const measured = measureFunctions(ts, sf);
       file.cx = {
         fns: measured.length,
@@ -556,8 +925,23 @@ export function extract(repo) {
     slots,
     ctxSlots,
     wire,
+    commandCalls: commandGraph(scans),
+    constructions: constructionGraph(
+      scans,
+      new Set(
+        harnessClasses
+          .filter(
+            (c) => !/(Error|Failed|Exception)$/.test(c.name) && !/Error/.test(c.extends ?? ""),
+          )
+          .map((c) => c.name),
+      ),
+    ),
+    cleanups: Object.entries(scans).flatMap(([file, s]) =>
+      s.cleanups.map((c) => ({ file, line: c.line, call: c.call, owner: c.cls ?? c.top })),
+    ),
   };
 
   system.root = repo;
-  return { system, sources };
+  const symbols = Object.fromEntries(Object.entries(scans).map(([f, s]) => [f, s.symbols]));
+  return { system, sources, symbols };
 }

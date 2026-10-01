@@ -23,17 +23,52 @@ Overlays: dependencies (dependencies pointing up a layer are drawn red), the run
 | Data                                                                       | Source                                                                                                               | Kept current by                                                |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | Packages, files, symbols, commands, slots, wire methods, crossings, TODOs  | `extract.mjs`, parsing `packages/*/src` with the TypeScript 5 parser                                                 | the server, on every saved `.ts`/`.tsx` under `packages/*/src` |
+| Command calls, constructions, cleanup registrations                        | `extract.mjs`, from literal names and identifiers only (below)                                                       | the server, same as above                                      |
 | Layers, subsystems, runtime ownership, lifecycles, request paths, findings | `docs/site/atlas/curated.json`, written by hand and by agents, every claim with file:line                            | editing the file; the page reloads it                          |
 | Concepts: what agentick is made of, bound to exported symbols              | `docs/site/atlas/concepts.json`, edited in the page or by hand; anchors re-checked against the code on every refresh | the page and Claude both write it                              |
 | Notes                                                                      | `docs/site/atlas/notes.json`                                                                                         | the page and Claude both write it                              |
 | Package positions you drag                                                 | `docs/site/atlas/layout.json`                                                                                        | the page                                                       |
+
+## Mechanical facts
+
+| Fact                                              | Rule                                                                                                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command calls (`system.commandCalls`)             | `commandEffect("x:y", …)` with a literal name. A command calls it when its declaration reaches the site directly or through `this.member` references in the same class. |
+| Constructions (`system.constructions`)            | `new C(` for a repo class (errors excluded), and calls to a uniquely named free function that constructs `C`, transitively.                                             |
+| Cleanup registrations (`system.cleanups`)         | `….onClose(` and `owner.defer(`, attributed to the enclosing class or top-level function.                                                                               |
+| Ownership evidence (`ownership.edges[].evidence`) | an `own` edge is backed when a class of its `from` node (or an ancestor) constructs a class of its `to` node. Nodes name their classes in `classes`.                    |
+
+Calls through `.fx.<action>` or a variable command name are not counted: the receiver's surface is not known without type checking.
+
+## Drift
+
+Every curated reference (`{file, line}` anywhere in `curated.json`, and `relations[].ref` in `concepts.json`) carries the line's whitespace-normalized `text` and its innermost enclosing `symbol`. A line with fewer than 8 non-space characters, or one that occurs more than 3 times in its file, also carries `offset` from the symbol's first line and is found through the symbol only.
+
+The server resolves every reference after each extract and serves `/data/curated.json` with current locations inline, so flows, findings, ownership and lifecycles follow the code without edits to the file:
+
+| Status       | Meaning                                                      |
+| ------------ | ------------------------------------------------------------ |
+| `ok`         | the text is on the curated line                              |
+| `shifted`    | same file, another line (nearest match, same symbol first)   |
+| `moved`      | another file (same package first)                            |
+| `lost`       | the text is nowhere; the page shows it in red                |
+| `unanchored` | no `text` yet (a reference written by hand); `--fix` adds it |
+
+The Findings tab opens with the drift report: lost and moved references with where they are used, concept anchors that moved or vanished, and ownership edges without construction evidence or constructions missing from the curated graph.
+
+```bash
+node tools/atlas/check.mjs         # report; exits 1 when a reference or concept anchor is lost
+node tools/atlas/check.mjs --fix   # rewrite shifted/moved lines and files, anchor new references
+node --test tools/atlas/__tests__/*.test.mjs
+```
 
 The page subscribes to `/events` and reloads whatever changed, so edits from Claude or from your editor show up without a refresh.
 
 ## Files
 
 - `serve.mjs`: HTTP server (static page, `/data/*`, `/source/<package>.json`, `/api/{notes,layout,concepts}/:id`, `/events`) and the file watchers.
-- `extract.mjs`: `extract(repo)` returns the system graph and the source of every production file.
+- `extract.mjs`: `extract(repo)` returns the system graph, the source of every production file and its symbols; `refIndex`, `resolveRef`, `anchorRef` and `resolveAtlas` resolve curated references.
+- `check.mjs`: the drift report and `--fix`.
 - `index.html`: the page (Canvas2D map, HTML code windows, side panel).
 
 Fonts and highlight.js load from Google Fonts and cdnjs; everything else is served from this folder.

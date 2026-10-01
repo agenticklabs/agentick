@@ -103,7 +103,9 @@
         "label": "owns (registry)",
         "ref": {
           "file": "packages/app/src/harness.ts",
-          "line": 3360
+          "line": 3360,
+          "text": "this.registry.set(sessionId, entry);",
+          "symbol": "AppHarness.buildSession"
         }
       },
       {
@@ -115,7 +117,9 @@
         "label": "builds the shared model executors",
         "ref": {
           "file": "packages/app/src/harness.ts",
-          "line": 1367
+          "line": 1367,
+          "text": "this.modelExecutor =",
+          "symbol": "AppHarness.constructor"
         }
       },
       {
@@ -123,7 +127,9 @@
         "label": "installs",
         "ref": {
           "file": "packages/app/src/harness.ts",
-          "line": 2950
+          "line": 2950,
+          "text": "const installer = this.makeSessionInstaller(",
+          "symbol": "installer"
         }
       },
       {
@@ -190,7 +196,9 @@
         "label": "runs",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 3699
+          "line": 3699,
+          "text": "runHarnessProtocol(",
+          "symbol": "runPromise"
         }
       },
       {
@@ -198,7 +206,9 @@
         "label": "mounts on the app compiler",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 1339
+          "line": 1339,
+          "text": "this._mountReady = this._genesisReady",
+          "symbol": "SessionHarness.constructor"
         }
       },
       {
@@ -210,7 +220,9 @@
         "label": "persists and hydrates through",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 2067
+          "line": 2067,
+          "text": "if (isCheckpointCapable(bridge)) await bridge.persist(ctx);",
+          "symbol": "SessionHarness.persistCheckpointBridges"
         }
       },
       {
@@ -267,7 +279,9 @@
         "label": "connects through",
         "ref": {
           "file": "packages/client-core/src/client.ts",
-          "line": 200
+          "line": 200,
+          "text": "export async function createClient(options: CreateClientOptions): Promise<Client> {",
+          "symbol": "createClient"
         }
       },
       {
@@ -320,7 +334,9 @@
         "label": "renders before every model call",
         "ref": {
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1095
+          "line": 1095,
+          "text": "input.compiler.fx.renderTree({",
+          "symbol": "renderWith"
         }
       },
       {
@@ -328,7 +344,9 @@
         "label": "calls",
         "ref": {
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1335
+          "line": 1335,
+          "text": "tickModelExecutor.fx.executeStream(",
+          "symbol": "streamed"
         }
       },
       {
@@ -336,7 +354,9 @@
         "label": "dispatches through",
         "ref": {
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1540
+          "line": 1540,
+          "text": "input.toolExecutor.fx.dispatch({",
+          "symbol": "dispatched"
         }
       },
       {
@@ -393,7 +413,9 @@
         "label": "commits declarations into",
         "ref": {
           "file": "packages/compiler/src/harness/base-compiler-harness.ts",
-          "line": 399
+          "line": 399,
+          "text": "commitRenderPass(state.bridges, pass);",
+          "symbol": "BaseCompilerHarness.renderTreeBody"
         }
       },
       {
@@ -520,7 +542,9 @@
         "label": "is resolved through model:resolve",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 223
+          "line": 223,
+          "text": "\"model:resolve\": { input: ModelResolveInput; output: ModelSource | undefined };",
+          "symbol": "CommandRegistry"
         }
       },
       {
@@ -577,7 +601,9 @@
         "label": "confirms through",
         "ref": {
           "file": "packages/tool-executor/src/harness.ts",
-          "line": 755
+          "line": 755,
+          "text": "const elicit = this.elicitation.elicit(",
+          "symbol": "elicit"
         }
       },
       {
@@ -585,7 +611,9 @@
         "label": "submits work through ctx.tasks",
         "ref": {
           "file": "packages/tool-executor/src/harness.ts",
-          "line": 1081
+          "line": 1081,
+          "text": "...omitUndefined({ tasks: this.tasks }),",
+          "symbol": "dispatchCtx"
         }
       },
       {
@@ -652,7 +680,9 @@
         "label": "hosts",
         "ref": {
           "file": "packages/gateway/src/harness.ts",
-          "line": 1547
+          "line": 1547,
+          "text": "this._apps.set(appId, app);",
+          "symbol": "GatewayHarness.createAppBody"
         }
       },
       {
@@ -660,7 +690,10 @@
         "label": "streams events of",
         "ref": {
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 171
+          "line": 171,
+          "text": "let n = 0;",
+          "symbol": "n",
+          "offset": 0
         }
       },
       {
@@ -668,7 +701,9 @@
         "label": "owns the scope-node bus tree of",
         "ref": {
           "file": "packages/gateway/src/harness.ts",
-          "line": 618
+          "line": 618,
+          "text": "this.scopeNodes = new ScopeNodeRegistry({ root: this.bus });",
+          "symbol": "GatewayHarness.constructor"
         }
       }
     ],
@@ -723,7 +758,9 @@
         "label": "wraps the commands of",
         "ref": {
           "file": "packages/runtime/src/substrate/base-harness.ts",
-          "line": 896
+          "line": 896,
+          "text": "guard<I = unknown, R = unknown>(",
+          "symbol": "BaseHarness.guard"
         }
       }
     ],
@@ -830,7 +867,9 @@
         "label": "wakes",
         "ref": {
           "file": "packages/tasks/src/harness.ts",
-          "line": 841
+          "line": 841,
+          "text": ".send(`session:${sessionId}`, {",
+          "symbol": "TasksHarness.fireWake"
         }
       },
       {
@@ -889,7 +928,9 @@
         "label": "is answered through session/respond_to_elicitation",
         "ref": {
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 372
+          "line": 372,
+          "text": "\"session/respond_to_elicitation\": async (params, ctx) => {",
+          "symbol": "sessionWireExtension"
         }
       }
     ],
@@ -952,7 +993,9 @@
         "label": "is checkpointed at shutdown by the app",
         "ref": {
           "file": "packages/app/src/harness.ts",
-          "line": 3997
+          "line": 3997,
+          "text": "if (mode === \"shutdown\") await this.checkpointForShutdown(entry);",
+          "symbol": "AppHarness.disposeSession"
         }
       }
     ],
@@ -1001,7 +1044,9 @@
         "label": "owns one Owner",
         "ref": {
           "file": "packages/runtime/src/substrate/base-harness.ts",
-          "line": 1135
+          "line": 1135,
+          "text": "protected readonly owner: Owner = createOwner({",
+          "symbol": "BaseHarness.owner"
         }
       },
       {
@@ -1009,7 +1054,9 @@
         "label": "registers its address on",
         "ref": {
           "file": "packages/runtime/src/substrate/base-harness.ts",
-          "line": 1281
+          "line": 1281,
+          "text": ".run(this.inbox.register(this.address, (msg) => this.dispatchMessage(msg)))",
+          "symbol": "BaseHarness.constructor"
         }
       },
       {
@@ -1072,7 +1119,9 @@
         "label": "runs inbox handlers outside any Owner",
         "ref": {
           "file": "packages/runtime/src/substrate/local-inbox.ts",
-          "line": 196
+          "line": 196,
+          "text": "const fiber = Effect.runFork(handlerEffect);",
+          "symbol": "fiber"
         }
       }
     ],

@@ -660,6 +660,11 @@
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+  .lost,
+  .lnk.lost .t,
+  .lnk.lost .m {
+    color: var(--heat);
+  }
   .lnk .t {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -2614,9 +2619,10 @@
       $("#stAct").textContent = `${s.actor ?? ""} — ${s.action}`;
       $("#stOpen").hidden = !s.file;
       if (s.file) $("#stOpen").href = editorHref(s.file, s.line ?? 1);
+      $("#stNote").classList.toggle("lost", s.status === "lost");
       $("#stNote").textContent = [
         s.crossing ? `crossing: ${s.crossing}` : "",
-        s.file ? `${s.file}:${s.line ?? ""}` : "",
+        s.file ? `${s.status === "lost" ? "lost: " : ""}${s.file}:${s.line ?? ""}` : "",
         s.note ?? "",
       ]
         .filter(Boolean)
@@ -3616,6 +3622,9 @@
       pane.append(anchorIn);
       pane.append(el("h3", { text: "Relationships" }));
       for (const [i, r] of (c.relations ?? []).entries()) {
+        const at =
+          r.ref &&
+          (S.cur?.drift?.refs.find((d) => d.path === `concepts/${id}/relations/${i}/ref`) ?? r.ref);
         pane.append(
           el(
             "div",
@@ -3626,10 +3635,11 @@
               onclick: () => select({ kind: "concept", id: r.to }, { fly: true }),
               text: `→ ${r.label} → ${S.concepts.get(r.to)?.name ?? r.to}`,
             }),
-            r.ref?.file
+            at?.file
               ? el("button", {
-                  class: "btn",
-                  onclick: goFile(r.ref.file, r.ref.line),
+                  class: at.status === "lost" ? "btn lost" : "btn",
+                  onclick: goFile(at.file, at.line),
+                  title: `${at.status === "lost" ? "lost: " : ""}${at.file}:${at.line}`,
                   text: "code",
                 })
               : null,
@@ -4334,7 +4344,25 @@
       }
       if (f.commands.length) {
         pane.append(el("h3", { text: "Commands declared" }));
-        for (const c of f.commands) pane.append(lnk(c.name, c.line, jump(c.line)));
+        for (const c of f.commands) {
+          pane.append(lnk(c.name, c.line, jump(c.line)));
+          const edges = S.sys.commandCalls.filter((e) => e.from === c.name || e.to === c.name);
+          if (edges.length)
+            pane.append(
+              el(
+                "div",
+                { class: "list", style: "padding-left:14px" },
+                edges.map((e) =>
+                  lnk(
+                    e.from === c.name ? `calls ${e.to}` : `called by ${e.from}`,
+                    `${e.file.split("/").pop()}:${e.line}`,
+                    goFile(e.file, e.line),
+                    e.via ? `through ${e.via}` : undefined,
+                  ),
+                ),
+              ),
+            );
+        }
       }
       if (f.crossings.length) {
         pane.append(el("h3", { text: "Effect ↔ Promise crossings" }));
@@ -4491,6 +4519,40 @@
         ),
       );
       refsList(pane, n.refs);
+      const classes = n.classes ?? [];
+      const built = S.sys.constructions.filter((c) => classes.includes(c.to));
+      const cleanups = S.sys.cleanups.filter((c) => classes.includes(c.owner));
+      if (built.length) {
+        pane.append(el("h3", { text: `Constructed in code (${built.length})` }));
+        for (const c of built.slice(0, 12))
+          pane.append(
+            lnk(
+              `${c.from}${c.via ? " via " + c.via : ""} → ${c.to}`,
+              `${c.file.split("/").pop()}:${c.line}`,
+              goFile(c.file, c.line),
+            ),
+          );
+      }
+      if (cleanups.length) {
+        pane.append(el("h3", { text: "Cleanups registered" }));
+        for (const c of cleanups)
+          pane.append(lnk(c.call, `${c.file.split("/").pop()}:${c.line}`, goFile(c.file, c.line)));
+      }
+      const unmodeled = (S.cur.ownership.unmodeled ?? []).filter(
+        (m) => m.from === id || m.to === id,
+      );
+      if (unmodeled.length) {
+        pane.append(el("h3", { text: "Built in code, missing from this graph" }));
+        for (const m of unmodeled)
+          for (const c of m.sites)
+            pane.append(
+              lnk(
+                `${m.from} → ${m.to}`,
+                `${c.file.split("/").pop()}:${c.line}`,
+                goFile(c.file, c.line),
+              ),
+            );
+      }
       const fs = findingsFor(id);
       if (fs.length) {
         pane.append(el("h3", { text: "Findings" }));
@@ -4513,6 +4575,18 @@
               ),
               el("p", { text: e.label ?? "" }),
               e.issue ? el("p", { style: "color:var(--heat)", text: e.issue }) : null,
+              e.evidence?.length === 0
+                ? el("p", { class: "lost", text: "No construction of it found in the code." })
+                : null,
+              ...(e.evidence ?? [])
+                .slice(0, 3)
+                .map((c) =>
+                  lnk(
+                    `built: ${c.from}${c.via ? " via " + c.via : ""} → ${c.to}`,
+                    `${c.file.split("/").pop()}:${c.line}`,
+                    goFile(c.file, c.line),
+                  ),
+                ),
               el(
                 "div",
                 { class: "btnrow" },
@@ -4527,16 +4601,26 @@
         }
       }
     }
+    function refLnk(r, label, meta) {
+      const lost = r.status === "lost";
+      const b = lnk(
+        label,
+        meta,
+        S.files.has(r.file) ? goFile(r.file, r.line) : null,
+        `${lost ? "lost: the curated line is gone from " : ""}${r.file}:${r.line ?? ""}`,
+      );
+      b.classList.toggle("lost", lost);
+      return b;
+    }
     function refsList(pane, refs) {
       if (!refs?.length) return;
       pane.append(el("h3", { text: "In the code" }));
       for (const r of refs)
         pane.append(
-          lnk(
+          refLnk(
+            r,
             `${r.label ? r.label + " — " : ""}${r.file.split("/").slice(-2).join("/")}`,
             r.line ?? "",
-            S.files.has(r.file) ? goFile(r.file, r.line) : null,
-            `${r.file}:${r.line ?? ""}`,
           ),
         );
     }
@@ -4552,10 +4636,10 @@
           (f.refs ?? [])
             .slice(0, 6)
             .map((r) =>
-              lnk(
+              refLnk(
+                r,
                 `${r.file.split("/").slice(-2).join("/")}${r.line ? ":" + r.line : ""}`,
                 r.label ?? "",
-                S.files.has(r.file) ? goFile(r.file, r.line) : null,
               ),
             ),
         ),
@@ -4656,6 +4740,24 @@
           ),
         ),
       );
+      const callers = new Map();
+      for (const e of S.sys.commandCalls) callers.set(e.to, [...(callers.get(e.to) ?? []), e]);
+      if (callers.size) {
+        pane.append(el("h3", { text: "Commands called by name" }));
+        for (const [name, es] of [...callers]
+          .sort((a, b) => b[1].length - a[1].length)
+          .slice(0, 20)) {
+          const decl = S.sys.files.find((f) => f.commands.some((c) => c.name === name));
+          pane.append(
+            lnk(
+              name,
+              `${es.length} caller${es.length > 1 ? "s" : ""}`,
+              decl ? goFile(decl.id, decl.commands.find((c) => c.name === name).line) : null,
+              es.map((e) => e.from).join(", "),
+            ),
+          );
+        }
+      }
       pane.append(el("h3", { text: "Files with the most crossings" }));
       const files = [...S.sys.files]
         .sort((a, b) => b.crossings.length - a.crossings.length)
@@ -4682,6 +4784,7 @@
     }
     function paneFindings(pane) {
       const fs = S.cur?.findings ?? [];
+      driftSection(pane);
       pane.append(el("h2", { text: "Findings" }));
       if (!fs.length) {
         pane.append(
@@ -4699,6 +4802,75 @@
         if (!by[st]) continue;
         pane.append(el("h3", { text: `${st} (${by[st].length})` }));
         for (const f of by[st]) pane.append(findingCard(f));
+      }
+    }
+    function driftSection(pane) {
+      const d = S.cur?.drift;
+      if (!d) return;
+      const own = S.cur.ownership;
+      const unproven = (own?.edges ?? []).filter((e) => e.evidence?.length === 0);
+      pane.append(
+        el("h2", { text: "Drift" }),
+        el("p", {
+          class: "sub",
+          text: `Curated references against the code now: ${Object.entries(d.counts)
+            .map(([k, v]) => `${v} ${k}`)
+            .join(" · ")}. node tools/atlas/check.mjs --fix rewrites shifted and moved lines.`,
+        }),
+      );
+      const card = (status, title, detail, ...kids) =>
+        el(
+          "div",
+          { class: "card" },
+          el(
+            "h4",
+            {},
+            el("span", {
+              class: `pill ${status === "lost" ? "open" : "fixed-uncommitted"}`,
+              text: status,
+            }),
+            " ",
+            title,
+          ),
+          el("p", { class: "sub", text: detail }),
+          ...kids,
+        );
+      for (const r of d.refs.filter((r) => r.status === "lost" || r.status === "moved"))
+        pane.append(
+          card(
+            r.status,
+            r.where || r.path,
+            `${r.path} · curated at ${r.was.file}:${r.was.line}`,
+            refLnk(r, `${r.file}:${r.line}`, r.status === "moved" ? "now" : "last known"),
+          ),
+        );
+      for (const a of d.anchors)
+        pane.append(
+          card(
+            a.status,
+            a.symbol,
+            `${a.path} · curated in ${a.was.file}`,
+            a.line ? refLnk(a, `${a.file}:${a.line}`, "now") : null,
+          ),
+        );
+      if (unproven.length || own?.unmodeled?.length || d.unknownClasses.length) {
+        pane.append(el("h3", { text: "Ownership against construction sites" }));
+        for (const e of unproven)
+          pane.append(
+            lnk(`${e.from} → ${e.to}`, "no construction evidence", () =>
+              select({ kind: "rt", id: e.from }, { fly: true }),
+            ),
+          );
+        for (const m of own?.unmodeled ?? [])
+          pane.append(
+            lnk(
+              `${m.from} → ${m.to}`,
+              "built in code, not curated",
+              goFile(m.sites[0].file, m.sites[0].line),
+            ),
+          );
+        for (const u of d.unknownClasses)
+          pane.append(lnk(`${u.node}: ${u.name}`, "unknown class", null));
       }
     }
     function paneNotes(pane) {

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { extract } from "./extract.mjs";
+import { extract, refIndex, resolveAtlas } from "./extract.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "../..");
@@ -32,18 +32,32 @@ function writeDoc(name, value) {
   fs.writeFileSync(tmp, body);
   fs.renameSync(tmp, docFile(name));
   ownWrites.set(name, body);
+  if (name === "concepts") refreshCurated();
 }
 
 let current = rebuild();
 function rebuild() {
   const t0 = performance.now();
-  const { system, sources } = extract(repo);
+  const { system, sources, symbols } = extract(repo);
   system.editor = editor;
   const json = JSON.stringify(system);
+  const index = refIndex(Object.assign({}, ...Object.values(sources)), symbols);
   console.log(
     `[atlas] extracted ${system.files.length} files in ${Math.round(performance.now() - t0)}ms`,
   );
-  return { system, sources, json };
+  return { system, sources, json, index, curated: resolveCurated(system, index) };
+}
+function resolveCurated(system, index) {
+  if (!fs.existsSync(docFile("curated"))) return null;
+  return JSON.stringify(
+    resolveAtlas({ curated: readDoc("curated"), concepts: readDoc("concepts") }, index, system),
+  );
+}
+function refreshCurated() {
+  const next = resolveCurated(current.system, current.index);
+  if (next === current.curated) return;
+  current.curated = next;
+  broadcast("curated", {});
 }
 
 const clients = new Set();
@@ -81,7 +95,9 @@ fs.watch(dataDir, (_, file) => {
   }
   if (ownWrites.get(name) === body) return;
   ownWrites.set(name, body);
+  if (name === "curated") current.curated = resolveCurated(current.system, current.index);
   broadcast(name, {});
+  if (name === "concepts") refreshCurated();
 });
 
 const types = {
@@ -114,9 +130,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, fs.readFileSync(path.join(here, "index.html")), types[".html"]);
     if (p === "/data/system.json") return send(res, 200, current.json);
     if (p === "/data/curated.json")
-      return fs.existsSync(docFile("curated"))
-        ? send(res, 200, fs.readFileSync(docFile("curated")))
-        : send(res, 404, "{}");
+      return current.curated ? send(res, 200, current.curated) : send(res, 404, "{}");
     const src = p.match(/^\/source\/([\w.-]+)\.json$/);
     if (src)
       return current.sources[src[1]]
