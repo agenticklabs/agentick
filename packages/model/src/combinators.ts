@@ -162,6 +162,9 @@ type TRequestOf<A> =
 // withFallback
 // ============================================================================
 
+/** How long an adapter whose stream died mid-flight is tried last. */
+const MID_STREAM_BENCH_MS = 60_000;
+
 /** Internal currencies — the serving adapter rides with its raw/chunk. */
 interface FallbackRaw {
   readonly adapter: LanguageModelAdapter;
@@ -174,8 +177,11 @@ interface FallbackChunk {
 
 /**
  * Provider failover: try each adapter in order; the next engages when
- * the current one's call / stream-open fails. Never on abort; never
- * mid-stream. Each adapter builds its own params from the canonical
+ * the current one's call / stream-open fails. Never on abort. A stream
+ * that dies after its first chunk is not replayed here — its deltas are
+ * already out — but the adapter is benched, so the caller's retry (the
+ * session's `tickFailurePolicy`) is served by the next one.
+ * Each adapter builds its own params from the canonical
  * input; per-execution serving state is isolated via the accumulator
  * (WeakMap-keyed), so one composite serves concurrent executions.
  *
@@ -194,12 +200,20 @@ function withLanguageModelFallback(
   const chain = [first, ...rest];
   const serving = new WeakMap<StreamAccumulatorView, LanguageModelAdapter>();
 
+  const benchedUntil = new Map<LanguageModelAdapter, number>();
+  const isBenched = (a: LanguageModelAdapter): boolean => (benchedUntil.get(a) ?? 0) > Date.now();
+  /** Healthy adapters in chain order, benched ones kept as the last resort. */
+  const candidates = (): readonly LanguageModelAdapter[] => [
+    ...chain.filter((a) => !isBenched(a)),
+    ...chain.filter(isBenched),
+  ];
+
   async function tryChain<T>(
     signal: AbortSignal | undefined,
     run: (a: LanguageModelAdapter) => Promise<T>,
   ): Promise<T> {
     let lastCause: unknown;
-    for (const a of chain) {
+    for (const a of candidates()) {
       try {
         return await run(a);
       } catch (cause) {
@@ -239,7 +253,14 @@ function withLanguageModelFallback(
           signal,
         );
         return (async function* tag(): AsyncIterable<FallbackChunk> {
-          for await (const chunk of iter) yield { adapter: a, chunk };
+          try {
+            for await (const chunk of iter) yield { adapter: a, chunk };
+          } catch (cause) {
+            if (!isAborted(signal, a as LanguageModelAdapter<never, never>, cause)) {
+              benchedUntil.set(a, Date.now() + MID_STREAM_BENCH_MS);
+            }
+            throw cause;
+          }
         })();
       }),
 
