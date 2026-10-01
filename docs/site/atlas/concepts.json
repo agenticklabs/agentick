@@ -1,0 +1,1143 @@
+{
+  "agent": {
+    "name": "Agent",
+    "summary": "The root the compiler renders before every model call: a function, an agentick JSX tree, or a React element.",
+    "definition": "An agent is a root, not an object with a lifecycle. Before each model call the app's compiler renders it against the session's state, and what the render declares (instructions, the timeline placement, tools, the model, knobs) becomes that step's request. Three compilers accept three root forms (function, agentick JSX, React) and produce identical requests. The agent holds no state of its own: state lives in the session's harnesses and is read through ctx or hooks. It is not a session and not a process; one agent root serves every session of an app.",
+    "tier": 0,
+    "order": 0,
+    "anchors": [
+      {
+        "symbol": "AgentComponent",
+        "file": "packages/compiler/src/component.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "AgentContext",
+        "file": "packages/spec/src/protocol/agent-context.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "component",
+        "file": "packages/compiler/src/component.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "FunctionCompilerHarness",
+        "file": "packages/compiler/src/function/function-compiler.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "CompilerHarness",
+        "file": "packages/compiler-react/src/harness/compiler-harness.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": ["@agentick/compiler", "@agentick/compiler-react", "agentick"],
+    "subsystems": ["render-pipeline"],
+    "flows": ["send-tick"],
+    "findings": ["callback-harness-variants"],
+    "relations": [
+      {
+        "to": "render",
+        "label": "is rendered by"
+      },
+      {
+        "to": "context",
+        "label": "places"
+      },
+      {
+        "to": "tools",
+        "label": "declares"
+      },
+      {
+        "to": "model",
+        "label": "selects"
+      }
+    ],
+    "questions": []
+  },
+  "app": {
+    "name": "App",
+    "summary": "One agent root plus the shared machinery every session of it uses, and the registry of those sessions.",
+    "definition": "createApp builds an AppHarness: it resolves the substrate (bus, inbox, journal), installs app extensions, builds the shared compiler, loop executor and model executors, and registers credentials. It owns the session registry and decides eviction, resume, branching and shutdown. Its lifetime runs from construction to closeApp, which disposes every session with a shutdown checkpoint before closing shared harnesses. An app can run standalone or be hosted by a gateway. It is not a server: serving the wire is the gateway's job.",
+    "tier": 0,
+    "order": 1,
+    "anchors": [
+      {
+        "symbol": "AppHarnessProtocol",
+        "file": "packages/spec/src/protocol/app-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "AppHarness",
+        "file": "packages/app/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "createApp",
+        "file": "packages/app/src/create-app.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "CreateAppOptions",
+        "file": "packages/app/src/create-app.ts",
+        "role": "config"
+      }
+    ],
+    "packages": ["@agentick/app"],
+    "subsystems": ["lifetime", "extensions", "credentials", "telemetry"],
+    "flows": ["construct", "teardown", "checkpoint-resume"],
+    "findings": [
+      "failed-construction-no-rollback",
+      "app-session-corpse",
+      "app-executors-unclosed",
+      "standalone-credentials-unclosed",
+      "parallel-close-lists",
+      "split-sub-harness-construction",
+      "cluster-close-order",
+      "end-runs-close-command"
+    ],
+    "relations": [
+      {
+        "to": "session",
+        "label": "owns (registry)",
+        "ref": {
+          "file": "packages/app/src/harness.ts",
+          "line": 3360
+        }
+      },
+      {
+        "to": "agent",
+        "label": "renders through one shared compiler"
+      },
+      {
+        "to": "model",
+        "label": "builds the shared model executors",
+        "ref": {
+          "file": "packages/app/src/harness.ts",
+          "line": 1367
+        }
+      },
+      {
+        "to": "extensions",
+        "label": "installs",
+        "ref": {
+          "file": "packages/app/src/harness.ts",
+          "line": 2950
+        }
+      },
+      {
+        "to": "stores",
+        "label": "holds the session and task stores"
+      },
+      {
+        "to": "substrate",
+        "label": "resolves once and threads to sessions"
+      }
+    ],
+    "questions": [
+      "Should a failed appReady close the half-built app (createApp and gateway.createApp both await it with no rollback)?",
+      "Keep AppHarness.close() as an alias of closeApp(), or pick one name?"
+    ]
+  },
+  "session": {
+    "name": "Session",
+    "summary": "One long-lived conversation: its timeline, state and harnesses, mounted on the app's compiler.",
+    "definition": "A session is the unit of conversation. The app builds it with its bridges (timeline, knobs, state, gates, tools, elicitation, tasks, resources) and mounts it on the shared compiler; send() starts an execution, and only one execution runs at a time. Its in-memory residency ends at end() with a reason: closed (final), evicted or shutdown (hibernated, flushed through checkpointing, resumable). The durable record and stores outlive the residency. A spawned child session is owned by both the app and its spawner. A session is not an execution, and its in-memory harness is not the session's durable identity.",
+    "tier": 0,
+    "order": 2,
+    "anchors": [
+      {
+        "symbol": "SessionHarnessProtocol",
+        "file": "packages/spec/src/protocol/session-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "SessionHarness",
+        "file": "packages/session/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "SendInput",
+        "file": "packages/spec/src/protocol/session-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "SessionRecord",
+        "file": "packages/spec/src/protocol/session-store.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "defineSession",
+        "file": "packages/session/src/define-session.ts",
+        "role": "entry"
+      }
+    ],
+    "packages": ["@agentick/session"],
+    "subsystems": ["lifetime", "checkpointing", "execution-loop"],
+    "flows": ["send-tick", "construct", "teardown", "checkpoint-resume"],
+    "findings": [
+      "app-session-corpse",
+      "three-residency-notions",
+      "execution-unowned",
+      "duck-typed-bridge-close",
+      "split-sub-harness-construction",
+      "end-runs-close-command"
+    ],
+    "relations": [
+      {
+        "to": "execution",
+        "label": "runs",
+        "ref": {
+          "file": "packages/session/src/harness.ts",
+          "line": 3699
+        }
+      },
+      {
+        "to": "render",
+        "label": "mounts on the app compiler",
+        "ref": {
+          "file": "packages/session/src/harness.ts",
+          "line": 1339
+        }
+      },
+      {
+        "to": "context",
+        "label": "holds the bridges for"
+      },
+      {
+        "to": "stores",
+        "label": "persists and hydrates through",
+        "ref": {
+          "file": "packages/session/src/harness.ts",
+          "line": 2067
+        }
+      },
+      {
+        "to": "harness",
+        "label": "is a"
+      }
+    ],
+    "questions": [
+      "Make suspended a real session state (evicted = same node, Owner closed, identity and edges kept) instead of end(evicted) plus hibernated status plus resumeSession?",
+      "Rename the command and hooks to session:command:end / onBeforeSessionEnd to match end()?"
+    ]
+  },
+  "client": {
+    "name": "Client",
+    "summary": "The browser or Node side: a connection to a gateway with handles for apps and sessions, views and chat.",
+    "definition": "createClient opens a client transport, handshakes with the gateway, and returns handles: gateway, app and session handles whose verbs are wire requests (send, end, respond, branch) and whose events and channel views fold notifications into state. Framework bindings (React, Angular) and client middleware sit on top. The client never holds credentials or server state; everything it sees crosses the wire.",
+    "tier": 0,
+    "order": 3,
+    "anchors": [
+      {
+        "symbol": "ClientProtocol",
+        "file": "packages/spec/src/client/client-protocol.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "SessionHandle",
+        "file": "packages/spec/src/client/handles.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "createClient",
+        "file": "packages/client-core/src/client.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "ClientTransport",
+        "file": "packages/spec/src/client/transport.ts",
+        "role": "type"
+      }
+    ],
+    "packages": [
+      "@agentick/client-core",
+      "@agentick/client",
+      "@agentick/client-react",
+      "@agentick/client-angular",
+      "@agentick/client-extensions"
+    ],
+    "subsystems": ["client-stack"],
+    "flows": ["client-wire"],
+    "findings": ["client-channel-facades", "two-event-lanes"],
+    "relations": [
+      {
+        "to": "wire",
+        "label": "connects through",
+        "ref": {
+          "file": "packages/client-core/src/client.ts",
+          "line": 200
+        }
+      },
+      {
+        "to": "session",
+        "label": "drives remotely"
+      }
+    ],
+    "questions": []
+  },
+  "execution": {
+    "name": "Execution and tick",
+    "summary": "One send's run: a loop of ticks, each one model call with its render before and tool dispatch after.",
+    "definition": "session.send reserves an execution; the loop executor runs ticks in one fiber. A tick renders the root, resolves the model, calls it (streaming), dispatches any tool calls, applies results to the timeline and decides whether to continue. The session then ends the turn and flushes the timeline. An execution is not a session: a session runs many executions, one at a time, and steering sends join the running one. Today the execution starts on the session's telemetry runtime, not on the session's Owner.",
+    "tier": 1,
+    "order": 0,
+    "anchors": [
+      {
+        "symbol": "LoopExecutorProtocol",
+        "file": "packages/spec/src/protocol/loop-executor.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "RunExecutionInput",
+        "file": "packages/spec/src/protocol/loop-executor.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "TickResult",
+        "file": "packages/spec/src/protocol/loop-executor.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "LoopExecutorHarness",
+        "file": "packages/loop-executor/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "SessionExecutionHandle",
+        "file": "packages/spec/src/protocol/session-harness.ts",
+        "role": "type"
+      }
+    ],
+    "packages": ["@agentick/loop-executor"],
+    "subsystems": ["execution-loop"],
+    "flows": ["send-tick"],
+    "findings": ["execution-unowned", "render-commits-per-call"],
+    "relations": [
+      {
+        "to": "render",
+        "label": "renders before every model call",
+        "ref": {
+          "file": "packages/loop-executor/src/harness.ts",
+          "line": 1095
+        }
+      },
+      {
+        "to": "model",
+        "label": "calls",
+        "ref": {
+          "file": "packages/loop-executor/src/harness.ts",
+          "line": 1335
+        }
+      },
+      {
+        "to": "tools",
+        "label": "dispatches through",
+        "ref": {
+          "file": "packages/loop-executor/src/harness.ts",
+          "line": 1540
+        }
+      },
+      {
+        "to": "context",
+        "label": "commits results into the timeline of"
+      }
+    ],
+    "questions": ["Should the execution run on the session's Owner so that end() interrupts it?"]
+  },
+  "render": {
+    "name": "Render",
+    "summary": "Root to request: a render pass records what the tree declares, compile checks placement and formats, commit applies the declarations.",
+    "definition": "The compiler renders the agent root into a render pass, collects declarations (tools, sections, model settings, knobs), checks that registered content is placed (UNPLACED_CONTENT otherwise), formats semantic blocks for the provider, and then commits the pass so bridges apply what the render declared (knobs register or release at commit; a render reads but never writes). React's render-until-stable starts a new pass per attempt and only the last commits; a rerender outside renderTree gets a pass that never commits. The compiler owns the bridge context but depends on no harness package.",
+    "tier": 1,
+    "order": 1,
+    "anchors": [
+      {
+        "symbol": "CompilerFx",
+        "file": "packages/spec/src/protocol/compiler.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "RenderPass",
+        "file": "packages/spec/src/protocol/agent-context.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "BaseCompilerHarness",
+        "file": "packages/compiler/src/harness/base-compiler-harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "commitRenderPass",
+        "file": "packages/compiler/src/render-pass.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "collect",
+        "file": "packages/compiler/src/collect/collect.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": ["@agentick/compiler", "@agentick/compiler-react", "@agentick/formatters"],
+    "subsystems": ["render-pipeline"],
+    "flows": ["send-tick", "knob-set"],
+    "findings": ["render-commits-per-call", "knobs-render-commit"],
+    "relations": [
+      {
+        "to": "agent",
+        "label": "renders"
+      },
+      {
+        "to": "context",
+        "label": "commits declarations into",
+        "ref": {
+          "file": "packages/compiler/src/harness/base-compiler-harness.ts",
+          "line": 399
+        }
+      },
+      {
+        "to": "harness",
+        "label": "is a"
+      }
+    ],
+    "questions": [
+      "Commit once per tick after the final render instead of per renderTree call (and never from renderToString)?",
+      "Fold HostRender.commit and commitRenderPass into one commit step?"
+    ]
+  },
+  "context": {
+    "name": "Context",
+    "summary": "What reaches the model: the timeline, sections, knobs and messages the root places, in order; plus state the model never sees.",
+    "definition": "Context is the content side of the render rule: only what the root places reaches the model, in tree order, stable content first and volatile state (knobs) last. Its sources are harnesses held as session bridges: the timeline (committed conversation entries, placed by <Timeline /> or timeline()), knobs (model-visible, model-settable values, placed by <Knobs />), session state (handler-written, never seen), and gates (knob-backed continuation conditions). Placement is checked at compile. Context is not configuration: capabilities like tools and the model count wherever declared, content counts only where placed.",
+    "tier": 1,
+    "order": 2,
+    "anchors": [
+      {
+        "symbol": "HookBridges",
+        "file": "packages/spec/src/protocol/hook-bridges.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "TimelineHarness",
+        "file": "packages/timeline/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "KnobsHarness",
+        "file": "packages/knobs/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "StateHarness",
+        "file": "packages/state/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "unplacedContent",
+        "file": "packages/compiler/src/placement.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": [
+      "@agentick/timeline",
+      "@agentick/knobs",
+      "@agentick/state",
+      "@agentick/gates",
+      "@agentick/resources"
+    ],
+    "subsystems": ["model-visible-state", "timeline-stores"],
+    "flows": ["knob-set", "send-tick"],
+    "findings": ["knobs-render-commit", "knob-two-verbs-two-registrations", "gates-is-a-harness"],
+    "relations": [
+      {
+        "to": "stores",
+        "label": "persists through"
+      },
+      {
+        "to": "tools",
+        "label": "is written by handlers via ctx.state"
+      },
+      {
+        "to": "harness",
+        "label": "is built from"
+      }
+    ],
+    "questions": [
+      "A knob whose declaration goes away loses its value today, also after a resume. Ryan leans toward the tree deciding the value (always drop); not final.",
+      "One knob set verb instead of knobs:set and knobs:dispatch? (Render-declared knobs commit without a guard: decided 2026-09-30.)"
+    ]
+  },
+  "model": {
+    "name": "Model",
+    "summary": "Which model a step uses (model:resolve) and the executor that calls a provider adapter.",
+    "definition": "An adapter is a plain object that normalizes one provider; it touches neither Effect nor the substrate. The model executor wraps an adapter: it projects the request, streams chunks, normalizes the result. model:resolve is an interceptable command that picks the step's model with default precedence tree > send > session > app; the resolved model is the only one anything sees for that step. The app builds shared language, image, embedding and decision executors.",
+    "tier": 1,
+    "order": 3,
+    "anchors": [
+      {
+        "symbol": "LanguageModelAdapter",
+        "file": "packages/model/src/language-model-adapter.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "ExecutorProtocol",
+        "file": "packages/spec/src/protocol/executor.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "LanguageModelExecutor",
+        "file": "packages/model-executor/src/language-model-executor.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "ModelResolveInput",
+        "file": "packages/spec/src/protocol/hook-bridges.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "Model",
+        "file": "packages/compiler/src/components.ts",
+        "role": "entry"
+      }
+    ],
+    "packages": [
+      "@agentick/model",
+      "@agentick/model-executor",
+      "@agentick/model-ai-sdk",
+      "@agentick/model-anthropic",
+      "@agentick/model-openai",
+      "@agentick/model-google",
+      "@agentick/model-chatjimmy",
+      "@agentick/model-typesafe"
+    ],
+    "subsystems": ["model-resolution"],
+    "flows": ["send-tick"],
+    "findings": ["app-executors-unclosed"],
+    "relations": [
+      {
+        "to": "interceptors",
+        "label": "is resolved through model:resolve",
+        "ref": {
+          "file": "packages/session/src/harness.ts",
+          "line": 223
+        }
+      },
+      {
+        "to": "harness",
+        "label": "executor is a"
+      }
+    ],
+    "questions": []
+  },
+  "tools": {
+    "name": "Tools",
+    "summary": "Functions the model can call: defined once with createTool, dispatched by the tool executor with a handler ctx.",
+    "definition": "createTool defines a tool (name, schema, handler) in one of three forms: core, React (adds use() and mounts as a component) and client (runs in the browser). The tool executor dispatches a call: exposure check, guards, dispatch policy, optional confirmation through elicitation, then the handler with ctx slots resolved at dispatch (ctx.state, ctx.elicit, ctx.tasks, ctx.tools, ctx.resource, ctx.sandbox ...). A tool has no render: it writes state and a component renders the view. dispatch() invokes any tool by name without the model.",
+    "tier": 1,
+    "order": 4,
+    "anchors": [
+      {
+        "symbol": "ToolDefinition",
+        "file": "packages/tool/src/create-tool.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "createTool",
+        "file": "packages/tool/src/create-tool.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "ToolExecutorProtocol",
+        "file": "packages/spec/src/protocol/tool-executor.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "ToolExecutorHarness",
+        "file": "packages/tool-executor/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "ToolHandlerCtx",
+        "file": "packages/spec/src/data/tool-handler.ts",
+        "role": "type"
+      }
+    ],
+    "packages": ["@agentick/tool", "@agentick/tool-executor"],
+    "subsystems": ["tool-dispatch"],
+    "flows": ["tool-dispatch", "send-tick"],
+    "findings": ["tool-admission-five-places", "respond-duplicated", "app-session-corpse"],
+    "relations": [
+      {
+        "to": "interceptors",
+        "label": "dispatches through tool:dispatch"
+      },
+      {
+        "to": "elicitation",
+        "label": "confirms through",
+        "ref": {
+          "file": "packages/tool-executor/src/harness.ts",
+          "line": 755
+        }
+      },
+      {
+        "to": "tasks",
+        "label": "submits work through ctx.tasks",
+        "ref": {
+          "file": "packages/tool-executor/src/harness.ts",
+          "line": 1081
+        }
+      },
+      {
+        "to": "extensions",
+        "label": "receives ctx slots from"
+      }
+    ],
+    "questions": ["Is dispatchPolicy needed beside guards on tool:dispatch?"]
+  },
+  "wire": {
+    "name": "Wire and gateway",
+    "summary": "The gateway hosts apps and serves JSON-RPC over transports; wire methods are declared as extensions.",
+    "definition": "createGateway builds a GatewayHarness that hosts apps (gateway.createApp), owns the scope-node registry, the connectors harness and the shared credentials, and serves the wire through server transports (HTTP, WebSocket, Unix socket, in-process). Each method is declared by a wire extension that augments the global Agentick namespace; ingress authenticates, dispatch finds the app and session, and events stream back as progress or subscription notifications. The cluster packages wrap the substrate for multi-process deployments. The gateway is not an app: it holds no agent.",
+    "tier": 1,
+    "order": 5,
+    "anchors": [
+      {
+        "symbol": "WireExtension",
+        "file": "packages/spec/src/wire/extension.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "defineWireExtension",
+        "file": "packages/spec/src/wire/extension.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "GatewayHarness",
+        "file": "packages/gateway/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "createGateway",
+        "file": "packages/gateway/src/create-gateway.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "ServerTransport",
+        "file": "packages/spec/src/server/transport.ts",
+        "role": "type"
+      }
+    ],
+    "packages": [
+      "@agentick/gateway",
+      "@agentick/transport",
+      "@agentick/transport-http",
+      "@agentick/transport-websocket",
+      "@agentick/transport-unix-socket",
+      "@agentick/transport-in-process",
+      "@agentick/cluster"
+    ],
+    "subsystems": ["wire-gateway", "cluster"],
+    "flows": ["client-wire"],
+    "findings": [
+      "gateway-apps-never-cleared",
+      "find-session-linear",
+      "two-event-lanes",
+      "gateway-listen-after-close",
+      "failed-construction-no-rollback"
+    ],
+    "relations": [
+      {
+        "to": "app",
+        "label": "hosts",
+        "ref": {
+          "file": "packages/gateway/src/harness.ts",
+          "line": 1547
+        }
+      },
+      {
+        "to": "session",
+        "label": "streams events of",
+        "ref": {
+          "file": "packages/gateway/src/wire/session-extension.ts",
+          "line": 171
+        }
+      },
+      {
+        "to": "substrate",
+        "label": "owns the scope-node bus tree of",
+        "ref": {
+          "file": "packages/gateway/src/harness.ts",
+          "line": 618
+        }
+      }
+    ],
+    "questions": [
+      "Index sessionId to app at the gateway instead of walking every app on open and resume?"
+    ]
+  },
+  "interceptors": {
+    "name": "Interceptors and commands",
+    "summary": "Every harness operation is a declared command; use (middleware), guard (admission) and hook (lifecycle) wrap it.",
+    "definition": "A harness declares commands; the operation runner runs each one with journaling, a span and the composed interceptor chain. use adds middleware, guard admits or vetoes, hook attaches to the minted lifecycle hooks; app-level and session-level interceptors compose app-outer, and tree interceptors from the root ride the same chain per call. Children inherit interceptors from their construction parent. This replaced v1's execution runner bag: transformCompiled is middleware on compile, executeToolCall is middleware on dispatch. Not every start-work verb is a command yet (task submit is a plain method).",
+    "tier": 2,
+    "order": 0,
+    "anchors": [
+      {
+        "symbol": "Middleware",
+        "file": "packages/spec/src/protocol/middleware.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "CommandHooks",
+        "file": "packages/runtime/src/substrate/middleware.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "createOperationRunner",
+        "file": "packages/runtime/src/substrate/operation-runner.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "createCommandRunner",
+        "file": "packages/runtime/src/substrate/command-runner.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "GuardFn",
+        "file": "packages/compiler/src/tree-interceptors.ts",
+        "role": "type"
+      }
+    ],
+    "packages": ["@agentick/runtime", "@agentick/compiler"],
+    "subsystems": ["command-interceptors", "telemetry"],
+    "flows": ["tool-dispatch", "send-tick"],
+    "findings": [
+      "interceptor-inheritance-twice",
+      "tool-admission-five-places",
+      "split-sub-harness-construction"
+    ],
+    "relations": [
+      {
+        "to": "harness",
+        "label": "wraps the commands of",
+        "ref": {
+          "file": "packages/runtime/src/substrate/base-harness.ts",
+          "line": 896
+        }
+      }
+    ],
+    "questions": [
+      "One inheritance mechanism (live parent) instead of snapshot plus live parent?",
+      "Should TasksHarness.submit become a command so guards and hooks see it?"
+    ]
+  },
+  "extensions": {
+    "name": "Extensions",
+    "summary": "withX() factories that install harnesses at app, session or gateway scope through an installer; built-ins and optional packages use the same path.",
+    "definition": "An extension installs through an installer: it builds its harness on the installer's substrate, registers a namespace (a bridge slot reachable from the tree and ctx), contributes handler ctx slots, and registers its release with installer.onClose. Built-ins are bundled, not privileged (ADR 27): MCP, sandbox, skills, prompts, completions, code, subscriptions and live follow the same pattern as timeline or knobs. Extension harnesses inherit the session's interceptors through the installer.",
+    "tier": 2,
+    "order": 1,
+    "anchors": [
+      {
+        "symbol": "AppExtension",
+        "file": "packages/spec/src/protocol/app-extension.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "SessionExtension",
+        "file": "packages/spec/src/protocol/app-extension.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "SessionInstaller",
+        "file": "packages/spec/src/protocol/app-extension.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "withMCP",
+        "file": "packages/mcp/src/integration/with-mcp.ts",
+        "role": "entry"
+      }
+    ],
+    "packages": [
+      "@agentick/mcp",
+      "@agentick/sandbox",
+      "@agentick/skills",
+      "@agentick/prompts",
+      "@agentick/completions",
+      "@agentick/code",
+      "@agentick/subscriptions",
+      "@agentick/live",
+      "@agentick/connector"
+    ],
+    "subsystems": ["extensions"],
+    "flows": ["construct", "teardown"],
+    "findings": ["duck-typed-bridge-close", "mcp-tokens-in-memory", "callback-harness-variants"],
+    "relations": [
+      {
+        "to": "harness",
+        "label": "builds"
+      },
+      {
+        "to": "tools",
+        "label": "contributes ctx slots to"
+      },
+      {
+        "to": "lifetimes",
+        "label": "registers releases through installer.onClose"
+      }
+    ],
+    "questions": [
+      "Should external couplings (MCP connections, sandboxes, connectors) become supervised child nodes rather than resources of the session's Owner?"
+    ]
+  },
+  "tasks": {
+    "name": "Background tasks",
+    "summary": "Work a handler starts with ctx.tasks that runs past the tool call, recorded in a task store, optionally waking the session when done.",
+    "definition": "ctx.tasks.submit records a task in the app-scoped task store and runs it on an executor; status fans out on a channel; a wake policy sends the session a message when the task ends. A detached task (ADR 68) outlives the TasksHarness that started it and keeps writing its record. A task is not an execution: it runs beside the conversation, and a task needing input uses elicitation.",
+    "tier": 2,
+    "order": 2,
+    "anchors": [
+      {
+        "symbol": "TasksHarnessProtocol",
+        "file": "packages/spec/src/protocol/tasks-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "TaskRecord",
+        "file": "packages/spec/src/protocol/tasks-store.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "TasksHarness",
+        "file": "packages/tasks/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "TaskStore",
+        "file": "packages/spec/src/protocol/tasks-store.ts",
+        "role": "type"
+      }
+    ],
+    "packages": ["@agentick/tasks", "@agentick/tasks-store-postgres"],
+    "subsystems": ["tasks"],
+    "flows": ["background-task"],
+    "findings": ["detached-tasks-after-close"],
+    "relations": [
+      {
+        "to": "session",
+        "label": "wakes",
+        "ref": {
+          "file": "packages/tasks/src/harness.ts",
+          "line": 841
+        }
+      },
+      {
+        "to": "stores",
+        "label": "records in"
+      },
+      {
+        "to": "elicitation",
+        "label": "asks for input through"
+      }
+    ],
+    "questions": [
+      "Should background tasks outlive their session, and if so which owner (app or session) holds them?",
+      "Should a wake to an evicted session resume it instead of being dropped?"
+    ]
+  },
+  "elicitation": {
+    "name": "Elicitation",
+    "summary": "A handler or tool confirmation asks a person a question and waits for the answer from the client.",
+    "definition": "ctx.elicit (and tool:confirm) creates a request tracked by correlation id in a request-response registry, publishes it to the client, and resolves when a wire answer arrives, ending as accepted, declined, cancelled or failed (timeout, abort, harness closed, schema violation). While one is outstanding the session status is input_required. It is not a chat message: the answer goes to the waiting handler, not into the conversation.",
+    "tier": 2,
+    "order": 3,
+    "anchors": [
+      {
+        "symbol": "ElicitationHarnessProtocol",
+        "file": "packages/spec/src/protocol/elicitation-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "ElicitationRequest",
+        "file": "packages/spec/src/protocol/elicitation-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "ElicitationHarness",
+        "file": "packages/elicitation/src/harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "RequestResponseRegistry",
+        "file": "packages/runtime/src/substrate/request-response-registry.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": ["@agentick/elicitation"],
+    "subsystems": ["elicitation"],
+    "flows": ["elicitation"],
+    "findings": ["respond-duplicated"],
+    "relations": [
+      {
+        "to": "client",
+        "label": "is answered by"
+      },
+      {
+        "to": "wire",
+        "label": "is answered through session/respond_to_elicitation",
+        "ref": {
+          "file": "packages/gateway/src/wire/session-extension.ts",
+          "line": 372
+        }
+      }
+    ],
+    "questions": [
+      "One reply mechanism (and one wire verb) for elicitation answers and tool confirmations?"
+    ]
+  },
+  "stores": {
+    "name": "Stores and checkpointing",
+    "summary": "Every durable state sits behind a store port; harnesses persist and hydrate against their own store on eviction and resume.",
+    "definition": "Spec defines the store ports (Store, CollectionStore, LogStore) and per-domain stores (timeline, session records, task records). Defaults are in-memory; durability means implementing the port and passing its conformance suite. Checkpointing is not a payload: a harness with durable state implements persist and hydrate (and branch for fork and reply) against its own store, and the session folds over its bridges on eviction, shutdown and resume. Credentials are a separate server-resident store that never crosses the wire.",
+    "tier": 2,
+    "order": 4,
+    "anchors": [
+      {
+        "symbol": "Store",
+        "file": "packages/spec/src/protocol/store.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "CollectionStore",
+        "file": "packages/spec/src/protocol/store.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "CheckpointCapable",
+        "file": "packages/spec/src/protocol/hook-bridges.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "MemoryCollection",
+        "file": "packages/store/src/memory-collection.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "TimelineStore",
+        "file": "packages/spec/src/protocol/timeline-store.ts",
+        "role": "type"
+      }
+    ],
+    "packages": [
+      "@agentick/store",
+      "@agentick/timeline-fs",
+      "@agentick/timeline-postgres",
+      "@agentick/session-store-postgres",
+      "@agentick/tasks-store-postgres",
+      "@agentick/credentials"
+    ],
+    "subsystems": ["timeline-stores", "checkpointing", "credentials"],
+    "flows": ["checkpoint-resume"],
+    "findings": [
+      "three-residency-notions",
+      "duck-typed-bridge-close",
+      "mcp-tokens-in-memory",
+      "standalone-credentials-unclosed"
+    ],
+    "relations": [
+      {
+        "to": "session",
+        "label": "is checkpointed at shutdown by the app",
+        "ref": {
+          "file": "packages/app/src/harness.ts",
+          "line": 3997
+        }
+      }
+    ],
+    "questions": []
+  },
+  "harness": {
+    "name": "Harness",
+    "summary": "The capability unit: a BaseHarness with an address, declared commands, an interceptor chain and an Owner.",
+    "definition": "Everything with behavior is a harness: gateway, app, session, compiler, executors, and each capability (timeline, knobs, tasks ...). A harness registers an inbox address `${surface}:${scopeId}`, declares commands run through the operation runner, inherits interceptors from its construction parent, and since the base-harness change holds one Owner for everything it starts across the Effect boundary and every onClose release. It reaches the tree and handlers as a bridge slot (HookBridges augmentation) or an installer namespace. close() runs teardown, interceptor and inbox detach, then owner.close(). A harness is not a node in the ownership graph by itself: sub-harnesses are resources of their session.",
+    "tier": 3,
+    "order": 0,
+    "anchors": [
+      {
+        "symbol": "BaseHarness",
+        "file": "packages/runtime/src/substrate/base-harness.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "HarnessShell",
+        "file": "packages/runtime/src/substrate/base-harness.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "EventSurface",
+        "file": "packages/spec/src/data/events.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "Factory",
+        "file": "packages/spec/src/protocol/factory.ts",
+        "role": "type"
+      }
+    ],
+    "packages": ["@agentick/runtime", "@agentick/spec"],
+    "subsystems": ["command-interceptors", "lifetime", "crossings"],
+    "flows": ["construct", "teardown"],
+    "findings": [
+      "base-harness-owner",
+      "onclose-after-close",
+      "gates-is-a-harness",
+      "callback-harness-variants"
+    ],
+    "relations": [
+      {
+        "to": "lifetimes",
+        "label": "owns one Owner",
+        "ref": {
+          "file": "packages/runtime/src/substrate/base-harness.ts",
+          "line": 1135
+        }
+      },
+      {
+        "to": "substrate",
+        "label": "registers its address on",
+        "ref": {
+          "file": "packages/runtime/src/substrate/base-harness.ts",
+          "line": 1281
+        }
+      },
+      {
+        "to": "interceptors",
+        "label": "runs commands through"
+      }
+    ],
+    "questions": [
+      "Are sub-harnesses resources of the session's Owner (decided) or should the ones with independent failure modes be supervised children?"
+    ]
+  },
+  "substrate": {
+    "name": "Substrate",
+    "summary": "The communication plane every harness runs on: event bus, addressed inbox, operation journal.",
+    "definition": "The bus carries events; scope-node child buses (global, tenant, user) give isolation by which bus a subscriber attaches to. The inbox delivers addressed request and response messages to harness addresses. The journal records operations per journaling policy. The app resolves one substrate and threads it as a value to every session sub-harness; cluster adapters wrap it for multi-process deployments. The substrate tree (bus hierarchy) is separate from the ownership tree.",
+    "tier": 3,
+    "order": 1,
+    "anchors": [
+      {
+        "symbol": "EventBus",
+        "file": "packages/spec/src/protocol/bus.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "MessageInbox",
+        "file": "packages/spec/src/protocol/inbox.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "OperationJournal",
+        "file": "packages/spec/src/protocol/journal.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "LocalInbox",
+        "file": "packages/runtime/src/substrate/local-inbox.ts",
+        "role": "implementation"
+      },
+      {
+        "symbol": "ScopeNodeRegistry",
+        "file": "packages/runtime/src/substrate/scope-node-registry.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": [
+      "@agentick/runtime",
+      "@agentick/pubsub",
+      "@agentick/cluster",
+      "@agentick/cluster-broker",
+      "@agentick/cluster-net",
+      "@agentick/cluster-redis",
+      "@agentick/cluster-ws"
+    ],
+    "subsystems": ["messaging", "cluster"],
+    "flows": ["client-wire", "background-task"],
+    "findings": ["inbox-fibers-unowned", "two-event-lanes"],
+    "relations": [
+      {
+        "to": "lifetimes",
+        "label": "runs inbox handlers outside any Owner",
+        "ref": {
+          "file": "packages/runtime/src/substrate/local-inbox.ts",
+          "line": 196
+        }
+      }
+    ],
+    "questions": [
+      "Delete the per-session inbox override, build a forwarding tree on the ownership tree later, or document it?"
+    ]
+  },
+  "lifetimes": {
+    "name": "Lifetimes and crossings",
+    "summary": "Who creates and closes what, and how work crosses between Effect and Promise code under an Owner.",
+    "definition": "An Owner is a runtime plus a scope: run (Effect to Promise), fork (owned background work), iterate and readable (streams), defer (release), close (interrupt owned fibers, run releases in reverse, once). Each harness holds one. Above it, close goes through the node's verb (closeApp, session end, gateway close) for quiesce, hooks and checkpoint before the Owner closes. The proposed node and edge model (own, link, monitor; supervisors; a suspended state) is designed, not built. Much work still crosses outside any Owner (runHarnessProtocol, inbox handlers, telemetry runtimes).",
+    "tier": 3,
+    "order": 2,
+    "anchors": [
+      {
+        "symbol": "Owner",
+        "file": "packages/utils/src/crossings/owner.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "createOwner",
+        "file": "packages/utils/src/crossings/owner.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "fromPromise",
+        "file": "packages/utils/src/crossings/from-promise.ts",
+        "role": "entry"
+      },
+      {
+        "symbol": "OwnerClosed",
+        "file": "packages/utils/src/crossings/errors.ts",
+        "role": "type"
+      },
+      {
+        "symbol": "runHarnessProtocol",
+        "file": "packages/runtime/src/substrate/harness-protocol.ts",
+        "role": "implementation"
+      }
+    ],
+    "packages": ["@agentick/utils", "@agentick/runtime"],
+    "subsystems": ["crossings", "lifetime", "telemetry"],
+    "flows": ["construct", "teardown"],
+    "findings": [
+      "base-harness-owner",
+      "orphaned-stream-fibers",
+      "onclose-after-close",
+      "run-harness-protocol-sites",
+      "two-runtimes-per-harness",
+      "inbox-fibers-unowned",
+      "parallel-close-lists",
+      "execution-unowned",
+      "gateway-apps-never-cleared",
+      "failed-construction-no-rollback"
+    ],
+    "relations": [
+      {
+        "to": "session",
+        "label": "closes through the session's verb, then its Owner"
+      }
+    ],
+    "questions": [
+      "Should the Owner carry the telemetry runtime so traced work is owned (today two runtimes per harness)?",
+      "Any owner ends the node, or reference counting, for nodes with two owners (spawned sessions)?",
+      "What restart means per node type (a session resumes from its last checkpoint?). OTP-style per-supervisor strategies with restart limits are decided."
+    ]
+  }
+}

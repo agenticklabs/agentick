@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+// The System Atlas, served locally: node tools/atlas/serve.mjs [--port 4747] [--editor vscode|cursor|webstorm|zed]
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { extract } from "./extract.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../..");
+const dataDir = path.join(repo, "docs/site/atlas");
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : (process.env[`ATLAS_${name.toUpperCase()}`] ?? fallback);
+};
+const port = Number(arg("port", 4747));
+const editor = arg("editor", "vscode");
+
+const docFile = (name) => path.join(dataDir, `${name}.json`);
+const readDoc = (name) => {
+  try {
+    return JSON.parse(fs.readFileSync(docFile(name), "utf8"));
+  } catch {
+    return {};
+  }
+};
+const ownWrites = new Map();
+function writeDoc(name, value) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const body = JSON.stringify(value, null, 2) + "\n";
+  const tmp = docFile(name) + ".tmp";
+  fs.writeFileSync(tmp, body);
+  fs.renameSync(tmp, docFile(name));
+  ownWrites.set(name, body);
+}
+
+let current = rebuild();
+function rebuild() {
+  const t0 = performance.now();
+  const { system, sources } = extract(repo);
+  system.editor = editor;
+  const json = JSON.stringify(system);
+  console.log(
+    `[atlas] extracted ${system.files.length} files in ${Math.round(performance.now() - t0)}ms`,
+  );
+  return { system, sources, json };
+}
+
+const clients = new Set();
+function broadcast(event, data) {
+  const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of clients) res.write(frame);
+}
+
+let pendingDirs = new Set();
+let rebuildTimer;
+fs.watch(path.join(repo, "packages"), { recursive: true }, (_, file) => {
+  if (!file || !/\/src\/.*\.tsx?$/.test(file) || /node_modules|\/dist\//.test(file)) return;
+  pendingDirs.add(file.split(path.sep)[0]);
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(() => {
+    const dirs = [...pendingDirs];
+    pendingDirs = new Set();
+    try {
+      current = rebuild();
+      broadcast("system", { dirs });
+    } catch (error) {
+      console.error("[atlas] extract failed:", error.message);
+    }
+  }, 300);
+});
+fs.mkdirSync(dataDir, { recursive: true });
+fs.watch(dataDir, (_, file) => {
+  const name = file?.replace(/\.json$/, "");
+  if (!name || !["notes", "layout", "curated", "concepts"].includes(name)) return;
+  let body;
+  try {
+    body = fs.readFileSync(docFile(name), "utf8");
+  } catch {
+    return;
+  }
+  if (ownWrites.get(name) === body) return;
+  ownWrites.set(name, body);
+  broadcast(name, {});
+});
+
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".json": "application/json",
+  ".js": "text/javascript",
+};
+const send = (res, status, body, type = "application/json") => {
+  res.writeHead(status, { "content-type": type, "cache-control": "no-store" });
+  res.end(body);
+};
+const readBody = (req) =>
+  new Promise((resolve, reject) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const p = url.pathname;
+  try {
+    if (p === "/" || p === "/index.html")
+      return send(res, 200, fs.readFileSync(path.join(here, "index.html")), types[".html"]);
+    if (p === "/data/system.json") return send(res, 200, current.json);
+    if (p === "/data/curated.json")
+      return fs.existsSync(docFile("curated"))
+        ? send(res, 200, fs.readFileSync(docFile("curated")))
+        : send(res, 404, "{}");
+    const src = p.match(/^\/source\/([\w.-]+)\.json$/);
+    if (src)
+      return current.sources[src[1]]
+        ? send(res, 200, JSON.stringify(current.sources[src[1]]))
+        : send(res, 404, "{}");
+    if (p === "/events") {
+      res.writeHead(200, {
+        "content-type": "text/event-stream",
+        "cache-control": "no-store",
+        connection: "keep-alive",
+      });
+      res.write(": connected\n\n");
+      clients.add(res);
+      req.on("close", () => clients.delete(res));
+      return;
+    }
+    const doc = p.match(/^\/api\/(notes|layout|concepts)(?:\/([\w.:@+~-]+))?$/);
+    if (doc) {
+      const [, name, id] = doc;
+      const all = readDoc(name);
+      if (req.method === "GET") return send(res, 200, JSON.stringify(id ? (all[id] ?? null) : all));
+      if (!id) return send(res, 400, JSON.stringify({ error: "an id is required" }));
+      if (req.method === "DELETE") delete all[id];
+      else if (req.method === "PUT") all[id] = await readBody(req);
+      else if (req.method === "PATCH") all[id] = { ...(all[id] ?? {}), ...(await readBody(req)) };
+      else return send(res, 405, "{}");
+      writeDoc(name, all);
+      broadcast(name, { id, from: req.headers["x-atlas-client"] });
+      return send(res, 200, JSON.stringify(all[id] ?? null));
+    }
+    send(res, 404, "{}");
+  } catch (error) {
+    send(res, 500, JSON.stringify({ error: String(error?.message ?? error) }));
+  }
+});
+server.listen(port, "127.0.0.1", () =>
+  console.log(`[atlas] http://localhost:${port}  (editor links: ${editor})`),
+);

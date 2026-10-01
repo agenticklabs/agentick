@@ -1,0 +1,4813 @@
+<title>Agentick System Atlas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+/>
+<style>
+  :root {
+    --ground: #ebeef2;
+    --grid: #d3dae2;
+    --ink: #151e29;
+    --ink-2: #465363;
+    --ink-3: #7a8594;
+    --panel: #f7f9fb;
+    --panel-2: #eef2f5;
+    --line: #c6cfd9;
+    --block: #ffffff;
+    --block-2: #f4f6f8;
+    --accent: #d2611c;
+    --accent-soft: #f6dccb;
+    --out: #1f7f9e;
+    --in: #8650b8;
+    --heat: #c22d4c;
+    --own: #2c8a57;
+    --warn: #b07a10;
+    --sticky: #f5de7a;
+    --sticky-ink: #3a3110;
+    --band-a: rgba(31, 127, 158, 0.05);
+    --band-b: rgba(134, 80, 184, 0.045);
+    --k: 1;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --cond: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+    --hl-kw: #8650b8;
+    --hl-str: #2c7a4b;
+    --hl-num: #b05a10;
+    --hl-com: #8a94a1;
+    --hl-ty: #1f6f9e;
+    --hl-fn: #a2420e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground: #0d1217;
+      --grid: #1b242d;
+      --ink: #dce3ea;
+      --ink-2: #a2aebb;
+      --ink-3: #6b7785;
+      --panel: #131a21;
+      --panel-2: #19222b;
+      --line: #2a3540;
+      --block: #161e26;
+      --block-2: #1c2630;
+      --accent: #f0883e;
+      --accent-soft: #4a2a14;
+      --out: #4fb3d4;
+      --in: #b58be2;
+      --heat: #ec5a74;
+      --own: #5cc08a;
+      --warn: #e0a83a;
+      --sticky: #5e5220;
+      --sticky-ink: #f3e7b6;
+      --band-a: rgba(79, 179, 212, 0.05);
+      --band-b: rgba(181, 139, 226, 0.045);
+      --hl-kw: #c6a0f0;
+      --hl-str: #8fd19e;
+      --hl-num: #f0a866;
+      --hl-com: #6b7785;
+      --hl-ty: #7cc6e6;
+      --hl-fn: #f0a070;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #0d1217;
+    --grid: #1b242d;
+    --ink: #dce3ea;
+    --ink-2: #a2aebb;
+    --ink-3: #6b7785;
+    --panel: #131a21;
+    --panel-2: #19222b;
+    --line: #2a3540;
+    --block: #161e26;
+    --block-2: #1c2630;
+    --accent: #f0883e;
+    --accent-soft: #4a2a14;
+    --out: #4fb3d4;
+    --in: #b58be2;
+    --heat: #ec5a74;
+    --own: #5cc08a;
+    --warn: #e0a83a;
+    --sticky: #5e5220;
+    --sticky-ink: #f3e7b6;
+    --band-a: rgba(79, 179, 212, 0.05);
+    --band-b: rgba(181, 139, 226, 0.045);
+    --hl-kw: #c6a0f0;
+    --hl-str: #8fd19e;
+    --hl-num: #f0a866;
+    --hl-com: #6b7785;
+    --hl-ty: #7cc6e6;
+    --hl-fn: #f0a070;
+  }
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font: 13px/1.45 var(--sans);
+    overflow: hidden;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .app {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  /* top bar */
+  .bar {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    z-index: 5;
+  }
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-right: 6px;
+  }
+  .brand b {
+    font: 600 15px/1 var(--cond);
+    letter-spacing: 0.02em;
+  }
+  .brand span {
+    font: 12px var(--mono);
+    color: var(--ink-3);
+  }
+  .search {
+    position: relative;
+    flex: 1 1 220px;
+    max-width: 360px;
+  }
+  .search input {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--block);
+  }
+  .results {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 60vh;
+    overflow: auto;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+    z-index: 20;
+  }
+  .results button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 8px;
+    width: 100%;
+    text-align: left;
+    padding: 6px 10px;
+    border: 0;
+    background: none;
+  }
+  .results button:hover,
+  .results button.on {
+    background: var(--panel-2);
+  }
+  .results .k {
+    font: 11px var(--mono);
+    color: var(--ink-3);
+    grid-row: span 2;
+  }
+  .results .n {
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .results .s {
+    font: 11px var(--mono);
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .toggles {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--block);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+  .chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    color: var(--ink);
+    background: var(--accent-soft);
+  }
+  .chip i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    display: inline-block;
+  }
+  .sel {
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--block);
+    font-size: 12px;
+    max-width: 260px;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .zoomctl {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .zoomctl button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--line);
+    background: var(--block);
+    border-radius: 6px;
+  }
+  .zoomctl output {
+    font: 11px var(--mono);
+    color: var(--ink-3);
+    min-width: 76px;
+    text-align: center;
+  }
+  /* canvas */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    background-color: var(--ground);
+    background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+    background-size: 24px 24px;
+  }
+  .stage.panning {
+    cursor: grabbing;
+  }
+  .stage.over {
+    cursor: pointer;
+  }
+  .stage.move {
+    cursor: move;
+  }
+  .stage canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .overlay > * {
+    pointer-events: auto;
+  }
+  .codewin {
+    position: absolute;
+    background: var(--block);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    overflow: auto;
+    font: 11px/1.5 var(--mono);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  }
+  .codewin .cap {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 4px 8px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    font: 600 11px var(--mono);
+  }
+  .codewin .cap span {
+    color: var(--ink-3);
+    font-weight: 400;
+  }
+  .edit {
+    display: block;
+    width: 100%;
+    margin: 4px 0;
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--block);
+    font: inherit;
+    resize: vertical;
+  }
+  .edit.name {
+    font: 600 19px/1.2 var(--cond);
+  }
+  .edit.summary {
+    font-weight: 500;
+  }
+  .anchor-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .anchor-row .btn {
+    padding: 1px 6px;
+    font-size: 11px;
+  }
+  .codewin .cap .ed {
+    margin-left: auto;
+    color: var(--accent);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .cl .ln {
+    cursor: pointer;
+  }
+  .cl .ln:hover {
+    color: var(--accent);
+  }
+  a.btn {
+    text-decoration: none;
+    color: inherit;
+    display: inline-block;
+  }
+  a.btn.primary {
+    color: #fff;
+  }
+  .note {
+    position: absolute;
+    width: 220px;
+    background: var(--sticky);
+    color: var(--sticky-ink);
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+  .note header {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 6px;
+    cursor: move;
+    font: 11px var(--mono);
+  }
+  .note header .st {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.12);
+    font: 600 10px var(--cond);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .note header button {
+    margin-left: auto;
+    border: 0;
+    background: none;
+    color: inherit;
+    opacity: 0.6;
+    padding: 0 3px;
+  }
+  .note header button + button {
+    margin-left: 0;
+  }
+  .note textarea {
+    display: block;
+    width: 100%;
+    min-height: 64px;
+    resize: vertical;
+    border: 0;
+    background: transparent;
+    padding: 2px 8px 8px;
+    font: 13px/1.4 var(--sans);
+    color: inherit;
+  }
+  .note .by {
+    padding: 0 8px 6px;
+    font: 10px var(--mono);
+    opacity: 0.7;
+  }
+  .note.sel {
+    outline: 2px solid var(--accent);
+  }
+  .minimap {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+    width: 220px;
+    height: 140px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    z-index: 3;
+    cursor: crosshair;
+    overflow: hidden;
+  }
+  .minimap canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .crumbs {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    z-index: 3;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: wrap;
+    max-width: calc(100% - 270px);
+    font: 12px var(--sans);
+  }
+  .crumbs button {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 6px;
+    padding: 3px 8px;
+    color: var(--ink-2);
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .crumbs button:last-child {
+    color: var(--ink);
+    border-color: var(--accent);
+  }
+  .crumbs i {
+    color: var(--ink-3);
+    font-style: normal;
+  }
+  /* side panel */
+  .side {
+    grid-row: 2/4;
+    grid-column: 3;
+    width: var(--side-w, 440px);
+    min-width: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    min-height: 0;
+    z-index: 4;
+  }
+  .side[hidden] {
+    display: none !important;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs button {
+    flex: 1;
+    padding: 9px 4px;
+    border: 0;
+    background: none;
+    border-bottom: 2px solid transparent;
+    color: var(--ink-2);
+    font: 500 12px var(--sans);
+  }
+  .tabs button[aria-selected="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--accent);
+  }
+  .pane {
+    overflow: auto;
+    padding: 14px 16px 24px;
+    min-height: 0;
+  }
+  .hgutter {
+    height: 7px;
+    cursor: row-resize;
+    background: var(--panel-2);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    position: relative;
+    touch-action: none;
+  }
+  .hgutter::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 50%;
+    width: 28px;
+    height: 1px;
+    margin-left: -14px;
+    border-top: 1px solid var(--ink-3);
+    border-bottom: 1px solid var(--ink-3);
+    opacity: 0.6;
+  }
+  .hgutter:hover,
+  .hgutter.drag,
+  .hgutter:focus-visible {
+    background: var(--accent-soft);
+  }
+  .hgutter[hidden],
+  .dock[hidden] {
+    display: none !important;
+  }
+  .dock {
+    height: var(--dock-h, 45vh);
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dock .dh {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+    font: 600 12px var(--mono);
+    background: var(--panel);
+  }
+  .dock .dh span {
+    color: var(--ink-3);
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .dock .dh a {
+    margin-left: auto;
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .dock .codeview {
+    border: 0;
+    border-radius: 0;
+    overflow: auto;
+    min-height: 0;
+  }
+  body.resizing-v {
+    cursor: row-resize;
+    user-select: none;
+  }
+  .pane h2 {
+    font: 600 19px/1.2 var(--cond);
+    margin: 0 0 2px;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .pane h3 {
+    font: 600 11px var(--cond);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 18px 0 6px;
+  }
+  .pane p {
+    margin: 4px 0 8px;
+    color: var(--ink-2);
+    max-width: 65ch;
+  }
+  .sub {
+    font: 12px var(--mono);
+    color: var(--ink-3);
+    overflow-wrap: anywhere;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .stat {
+    background: var(--panel-2);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .stat b {
+    display: block;
+    font: 600 17px/1.1 var(--cond);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat span {
+    font: 11px var(--sans);
+    color: var(--ink-3);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lnk {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    text-align: left;
+    border: 0;
+    background: none;
+    padding: 3px 6px;
+    border-radius: 5px;
+    width: 100%;
+  }
+  .lnk:hover {
+    background: var(--panel-2);
+  }
+  .lnk .m {
+    font: 11px var(--mono);
+    color: var(--ink-3);
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .lnk .t {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font: 600 10px/16px var(--cond);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    background: var(--panel-2);
+    color: var(--ink-2);
+  }
+  .pill.open {
+    background: var(--heat);
+    color: #fff;
+  }
+  .pill.decided {
+    background: var(--own);
+    color: #fff;
+  }
+  .pill.fixed-uncommitted {
+    background: var(--warn);
+    color: #fff;
+  }
+  .pill.question {
+    background: var(--in);
+    color: #fff;
+  }
+  .pill.complexity {
+    background: var(--heat);
+    color: #fff;
+  }
+  .pill.fix {
+    background: var(--accent);
+    color: #fff;
+  }
+  .pill.keep {
+    background: var(--own);
+    color: #fff;
+  }
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    background: var(--block);
+  }
+  .card h4 {
+    margin: 0 0 4px;
+    font: 600 14px/1.3 var(--cond);
+  }
+  .card p {
+    font-size: 12.5px;
+  }
+  .btnrow {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 8px 0;
+  }
+  .btn {
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--block);
+    font-size: 12px;
+  }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .seg {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin: 6px 0 10px;
+  }
+  table.hot {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  table.hot th {
+    text-align: left;
+    font: 600 11px var(--cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  table.hot td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  table.hot td:first-child {
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  table.hot tr {
+    cursor: pointer;
+  }
+  table.hot tr:hover td {
+    background: var(--panel-2);
+  }
+  .bar-cell {
+    position: relative;
+  }
+  .bar-cell i {
+    position: absolute;
+    left: 0;
+    top: 30%;
+    bottom: 30%;
+    background: var(--heat);
+    opacity: 0.25;
+    border-radius: 2px;
+  }
+  /* code viewer */
+  .codeview {
+    font: 12px/1.55 var(--mono);
+    background: var(--block);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: auto;
+    max-height: none;
+  }
+  .cl {
+    display: flex;
+    white-space: pre;
+  }
+  .cl .ln {
+    flex: 0 0 auto;
+    width: 3.4em;
+    padding-right: 0.6em;
+    text-align: right;
+    color: var(--ink-3);
+    user-select: none;
+    position: relative;
+  }
+  .cl .fold {
+    position: absolute;
+    left: 0;
+    width: 1.1em;
+    text-align: center;
+    cursor: pointer;
+    color: var(--ink-3);
+  }
+  .cl .tx {
+    flex: 1;
+    padding-right: 1em;
+  }
+  .cl.hit {
+    background: var(--accent-soft);
+  }
+  .cl.xing .ln {
+    color: var(--heat);
+    font-weight: 600;
+  }
+  .cl.hidden {
+    display: none;
+  }
+  .cl .ellip {
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 4px;
+    cursor: pointer;
+  }
+  .hljs-keyword,
+  .hljs-built_in,
+  .hljs-literal {
+    color: var(--hl-kw);
+  }
+  .hljs-string,
+  .hljs-regexp,
+  .hljs-template-string {
+    color: var(--hl-str);
+  }
+  .hljs-number {
+    color: var(--hl-num);
+  }
+  .hljs-comment {
+    color: var(--hl-com);
+    font-style: italic;
+  }
+  .hljs-type,
+  .hljs-class .hljs-title,
+  .hljs-title.class_ {
+    color: var(--hl-ty);
+  }
+  .hljs-title.function_,
+  .hljs-function .hljs-title {
+    color: var(--hl-fn);
+  }
+  /* path stepper */
+  .gutter {
+    grid-row: 2/4;
+    grid-column: 2;
+    width: 7px;
+    cursor: col-resize;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+    position: relative;
+    z-index: 5;
+    touch-action: none;
+  }
+  .gutter::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    width: 1px;
+    height: 28px;
+    margin-top: -14px;
+    border-left: 1px solid var(--ink-3);
+    border-right: 1px solid var(--ink-3);
+    opacity: 0.6;
+  }
+  .gutter:hover,
+  .gutter.drag,
+  .gutter:focus-visible {
+    background: var(--accent-soft);
+  }
+  .gutter[hidden] {
+    display: none !important;
+  }
+  body.resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+  body.resizing .stage {
+    pointer-events: none;
+  }
+  .stepper {
+    grid-column: 1;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 14px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    z-index: 4;
+    min-height: 0;
+  }
+  .stepper[hidden] {
+    display: none !important;
+  }
+  .stepper .num {
+    font: 600 22px/1 var(--cond);
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    min-width: 3.2em;
+  }
+  .stepper .what {
+    flex: 1;
+    min-width: 0;
+  }
+  .stepper .what b {
+    display: block;
+    font: 600 14px/1.3 var(--cond);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stepper .what span {
+    display: block;
+    font: 12px var(--sans);
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stepper .what code {
+    font: 11px var(--mono);
+    color: var(--ink-3);
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--ground);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+  }
+  .toast.on {
+    opacity: 1;
+  }
+  .legend {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    color: var(--ink-2);
+    display: grid;
+    gap: 4px;
+    z-index: 3;
+    max-width: 280px;
+  }
+  .legend .sw {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    border-top: 2px solid;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  .help {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    font: 11px var(--mono);
+    color: var(--ink-3);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    z-index: 3;
+    max-width: 360px;
+  }
+  @media (max-width: 760px) {
+    .gutter {
+      display: none !important;
+    }
+    .side {
+      position: fixed;
+      right: 0;
+      top: auto;
+      bottom: 0;
+      height: 60vh;
+      width: 100vw;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+    .help {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .step-mark.now {
+      animation: none;
+    }
+  }
+</style>
+
+<div class="app" id="app">
+  <header class="bar">
+    <div class="brand"><b>Agentick System Atlas</b><span id="meta">loading…</span></div>
+    <div class="search">
+      <input
+        id="q"
+        type="search"
+        placeholder="Find a package, file, symbol, command, wire method"
+        autocomplete="off"
+        aria-label="Search the system"
+      />
+      <div class="results" id="results" hidden></div>
+    </div>
+    <div class="toggles" role="group" aria-label="Overlays">
+      <button class="chip" data-ov="deps" aria-pressed="true">
+        <i style="color: var(--out)"></i>Dependencies
+      </button>
+      <button class="chip" data-ov="runtime" aria-pressed="true">
+        <i style="color: var(--own)"></i>Ownership
+      </button>
+      <button class="chip" data-ov="heat" aria-pressed="true">
+        <i style="color: var(--heat)"></i>Crossings
+      </button>
+      <button class="chip" data-ov="dirty" aria-pressed="false">
+        <i style="color: var(--warn)"></i>Uncommitted
+      </button>
+      <button class="chip" data-ov="notes" aria-pressed="true">
+        <i style="color: var(--sticky)"></i>Notes
+      </button>
+    </div>
+    <select class="sel" id="flowSel" aria-label="Request path">
+      <option value="">Request paths…</option>
+    </select>
+    <div class="spacer"></div>
+    <div class="zoomctl">
+      <button id="zout" aria-label="Zoom out">−</button><output id="zlab">overview</output
+      ><button id="zin" aria-label="Zoom in">+</button
+      ><button id="zfit" aria-label="Fit to screen" title="Fit">⤢</button>
+    </div>
+    <button class="btn" id="sideBtn" aria-expanded="true">Panel</button>
+  </header>
+  <main class="stage" id="stage" aria-label="System canvas">
+    <canvas id="cv"></canvas>
+    <div class="overlay" id="codes"></div>
+    <div class="overlay" id="notes"></div>
+    <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+    <div class="minimap" id="minimap" title="Click to jump"><canvas id="mm"></canvas></div>
+    <div class="legend" id="legend">
+      <div><span class="sw" style="border-color: var(--out)"></span>uses (outgoing dependency)</div>
+      <div><span class="sw" style="border-color: var(--in)"></span>used by (incoming)</div>
+      <div>
+        <span class="sw" style="border-color: var(--heat); border-top-style: dashed"></span>points
+        up a layer (leafward)
+      </div>
+      <div>
+        <span class="sw" style="border-color: var(--own)"></span>owns ·
+        <span class="sw" style="border-color: var(--own); border-top-style: dotted"></span>monitors
+        / links
+      </div>
+    </div>
+    <div class="help">
+      click a line number: open in editor · drag or scroll: pan · pinch or ⌘/ctrl+scroll: zoom ·
+      click: inspect · double-click: note · drag a package header: move it · / search · 0 fit ·
+      Backspace: back
+    </div>
+  </main>
+  <footer class="stepper" id="stepper" hidden>
+    <div class="num" id="stNum">1/1</div>
+    <div class="what"><b id="stAct"></b><span id="stNote"></span></div>
+    <a class="btn" id="stOpen" href="#">Open in editor</a
+    ><button class="btn" id="stPrev">Previous</button
+    ><button class="btn primary" id="stNext">Next</button
+    ><button class="btn" id="stClose" aria-label="Close path">Close</button>
+  </footer>
+  <div
+    class="gutter"
+    id="gutter"
+    role="separator"
+    aria-orientation="vertical"
+    aria-label="Resize the panel"
+    tabindex="0"
+    title="Drag to resize · double-click to reset"
+  ></div>
+  <aside class="side" id="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="inspect" aria-selected="true">Inspect</button>
+      <button role="tab" data-tab="hot" aria-selected="false">Hotspots</button>
+      <button role="tab" data-tab="findings" aria-selected="false">Findings</button>
+      <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+      <button role="tab" data-tab="systems" aria-selected="false">Systems</button>
+    </div>
+    <div class="pane" id="pane"></div>
+    <div
+      class="hgutter"
+      id="hgutter"
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label="Resize the source viewer"
+      tabindex="0"
+      title="Drag to resize · double-click to reset"
+      hidden
+    ></div>
+    <div class="dock" id="dock" hidden></div>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/typescript.min.js"></script>
+<script>
+  (() => {
+    "use strict";
+    const $ = (s, r = document) => r.querySelector(s);
+    const el = (tag, attrs = {}, ...kids) => {
+      const n = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === "class") n.className = v;
+        else if (k === "style") n.style.cssText = v;
+        else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+        else if (k === "text") n.textContent = v;
+        else n.setAttribute(k, v === true ? "" : v);
+      }
+      for (const c of kids.flat())
+        if (c != null && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+      return n;
+    };
+    const store = {
+      get(k, d) {
+        try {
+          const v = localStorage.getItem("atlas:" + k);
+          return v == null ? d : JSON.parse(v);
+        } catch {
+          return d;
+        }
+      },
+      set(k, v) {
+        try {
+          localStorage.setItem("atlas:" + k, JSON.stringify(v));
+        } catch {}
+      },
+    };
+    const toast = (msg) => {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.classList.add("on");
+      clearTimeout(toast.t);
+      toast.t = setTimeout(() => t.classList.remove("on"), 2200);
+    };
+    const fmt = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + "k" : String(n));
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* ───────── state ───────── */
+    const S = {
+      sys: null,
+      cur: null,
+      pkgs: new Map(),
+      files: new Map(),
+      filesByPkg: new Map(),
+      dependents: new Map(),
+      layerOf: new Map(),
+      layers: [],
+      boxes: new Map(), // id -> {x,y,w,h,kind}
+      pinned: {}, // pkg dir -> {x,y} (shared via db)
+      cam: store.get("cam", null),
+      ov: Object.assign(
+        { deps: true, runtime: true, heat: true, dirty: false, notes: true },
+        store.get("ov", {}),
+      ),
+      sel: null, // {kind,id}
+      flow: null,
+      step: 0,
+      notes: new Map(),
+      concepts: new Map(),
+      cBoxes: new Map(),
+      sources: new Map(),
+    };
+
+    /* ───────── layers ───────── */
+    const DEFAULT_LAYERS = [
+      {
+        id: "client",
+        name: "Client",
+        re: /^(client|client-core|client-react|client-angular|client-extensions|devtools)$/,
+        description: "What runs next to a UI: wire client, handles, framework bindings.",
+      },
+      {
+        id: "wire",
+        name: "Wire & gateway",
+        re: /^(transport.*|gateway|cluster.*)$/,
+        description: "Transports, the gateway that hosts apps, and the cluster layer.",
+      },
+      {
+        id: "session-app",
+        name: "Session & app",
+        re: /^(session|app|agentick)$/,
+        description:
+          "The app that owns shared harnesses and the sessions it hosts; the metapackage.",
+      },
+      {
+        id: "executors",
+        name: "Executors",
+        re: /^(tool-executor|model-executor|loop-executor)$/,
+        description: "Run the loop, model calls and tool dispatch.",
+      },
+      {
+        id: "model",
+        name: "Models",
+        re: /^model(-.*)?$/,
+        description: "Model adapters behind one seam.",
+      },
+      {
+        id: "harnesses",
+        name: "Harnesses",
+        re: /^(timeline|knobs|state|gates|tool|resources|elicitation|tasks|prompts|skills|subscriptions|live|credentials|completions|code|connector)$/,
+        description: "Capabilities a session is built from, each a harness with a bridge slot.",
+      },
+      {
+        id: "compiler",
+        name: "Compiler",
+        re: /^(compiler|compiler-react|formatters|prompts-react)$/,
+        description: "Turns a root into IR and a model request.",
+      },
+      {
+        id: "foundation",
+        name: "Foundation",
+        re: /^(spec|runtime|pubsub|utils|store|spec-conformance)$/,
+        description: "Protocol types, the substrate (bus, inbox, journal), stores, utilities.",
+      },
+      {
+        id: "optional",
+        name: "Optional extensions & stores",
+        re: /.*/,
+        description: "Installed separately: sandboxes, MCP, eval, telemetry, durable stores.",
+      },
+    ];
+
+    /* ───────── boot ───────── */
+    const getJson = (url) =>
+      fetch(url, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+    async function boot() {
+      const [sys, cur, pins] = await Promise.all([
+        getJson("data/system.json"),
+        getJson("data/curated.json"),
+        getJson("api/layout"),
+        loadConcepts(),
+      ]);
+      S.pinned = pins ?? {};
+      ingest(sys, cur);
+      wire();
+      initCam();
+      showTab(store.get("tab", "inspect"));
+      connectLocal();
+    }
+    function ingest(sys, cur) {
+      S.sys = sys;
+      S.cur = cur;
+      S.pkgs.clear();
+      S.files.clear();
+      S.filesByPkg.clear();
+      S.dependents.clear();
+      S.layerOf.clear();
+      S.boxes.clear();
+      rowsCache.clear();
+      searchIndex = null;
+      $("#meta").textContent =
+        `${sys.branch} @ ${sys.commit} · ${sys.dirtyCount} uncommitted · updated ${new Date(sys.generatedAt).toLocaleTimeString()}`;
+      for (const p of sys.packages) {
+        S.pkgs.set(p.id, p);
+        S.filesByPkg.set(p.id, []);
+      }
+      for (const f of sys.files) {
+        S.files.set(f.id, f);
+        S.filesByPkg.get(f.pkg)?.push(f);
+      }
+      for (const p of sys.packages)
+        for (const d of p.deps) {
+          if (!S.dependents.has(d)) S.dependents.set(d, []);
+          S.dependents.get(d).push(p.id);
+        }
+      assignLayers();
+      const fsel = $("#flowSel"),
+        keepFlow = fsel.value;
+      fsel.textContent = "";
+      fsel.append(el("option", { value: "", text: "Request paths…" }));
+      for (const f of cur?.flows ?? []) fsel.append(el("option", { value: f.id, text: f.name }));
+      if (!cur?.flows?.length)
+        fsel.append(el("option", { value: "", disabled: true, text: "(no curated paths yet)" }));
+      fsel.value = keepFlow;
+      if (
+        S.sel &&
+        !(S.sel.kind === "pkg"
+          ? S.pkgs.has(S.sel.id)
+          : S.sel.kind === "file"
+            ? S.files.has(S.sel.id)
+            : true)
+      )
+        S.sel = null;
+      layout();
+      render();
+    }
+
+    function assignLayers() {
+      const curLayers = S.cur?.layers?.length
+        ? [...S.cur.layers].sort((a, b) => b.order - a.order)
+        : null;
+      if (curLayers) {
+        S.layers = curLayers.map((l) => ({
+          id: l.id,
+          name: l.name,
+          description: l.description,
+          pkgs: [],
+        }));
+        for (const l of curLayers)
+          for (const id of l.packages) if (S.pkgs.has(id)) S.layerOf.set(id, l.id);
+      } else {
+        S.layers = DEFAULT_LAYERS.map((l) => ({
+          id: l.id,
+          name: l.name,
+          description: l.description,
+          pkgs: [],
+        }));
+      }
+      for (const p of S.sys.packages) {
+        if (!S.layerOf.has(p.id)) {
+          const l = DEFAULT_LAYERS.find((x) => x.re.test(p.dir));
+          let id = l.id;
+          if (!S.layers.some((x) => x.id === id)) id = S.layers[S.layers.length - 1].id;
+          S.layerOf.set(p.id, id);
+        }
+        S.layers.find((l) => l.id === S.layerOf.get(p.id)).pkgs.push(p.id);
+      }
+      S.layers = S.layers.filter((l) => l.pkgs.length);
+      S.layerIndex = new Map(S.layers.map((l, i) => [l.id, i]));
+    }
+
+    /* ───────── layout ───────── */
+    const tileSize = (f) => {
+      const w = Math.round(64 + Math.sqrt(f.loc) * 4.2);
+      return { w, h: Math.round(w * 0.68) };
+    };
+    function packFiles(pkg) {
+      const fs = [...S.filesByPkg.get(pkg.id)].sort((a, b) => a.id.localeCompare(b.id));
+      const sizes = fs.map(tileSize);
+      const area = sizes.reduce((a, s) => a + (s.w + 8) * (s.h + 8), 0);
+      const W = Math.max(340, Math.round(Math.sqrt(area * 1.5)));
+      let x = 10,
+        y = 56,
+        rowH = 0,
+        maxX = 0;
+      const pos = [];
+      fs.forEach((f, i) => {
+        const s = sizes[i];
+        if (x + s.w > W - 10 && x > 10) {
+          x = 10;
+          y += rowH + 8;
+          rowH = 0;
+        }
+        pos.push({ f, x, y, w: s.w, h: s.h });
+        x += s.w + 8;
+        rowH = Math.max(rowH, s.h);
+        maxX = Math.max(maxX, x);
+      });
+      return { w: Math.max(340, maxX + 2), h: y + rowH + 12, pos };
+    }
+    function layout() {
+      const LAYER_GAP = 260,
+        PKG_GAP = 90,
+        LEFT = 360;
+      // order packages within a layer by barycenter of their dependencies already placed below
+      const order = new Map();
+      const packs = new Map();
+      for (const p of S.sys.packages) packs.set(p.id, packFiles(p));
+      const layersBottomUp = [...S.layers].reverse();
+      const xCenter = new Map();
+      for (const L of layersBottomUp) {
+        const ids = [...L.pkgs].sort((a, b) => {
+          const bc = (id) => {
+            const ds = S.pkgs.get(id).deps.filter((d) => xCenter.has(d));
+            return ds.length ? ds.reduce((s, d) => s + xCenter.get(d), 0) / ds.length : 1e9;
+          };
+          return bc(a) - bc(b) || a.localeCompare(b);
+        });
+        let x = LEFT;
+        for (const id of ids) {
+          const pk = packs.get(id);
+          xCenter.set(id, x + pk.w / 2);
+          x += pk.w + PKG_GAP;
+        }
+        order.set(L.id, ids);
+      }
+      let codeW = 0;
+      for (const L of S.layers)
+        codeW = Math.max(
+          codeW,
+          order.get(L.id).reduce((s, id) => s + packs.get(id).w + PKG_GAP, 0),
+        );
+      let y = layoutConcepts(LEFT, 220, codeW) + 420;
+      S.bandRects = [];
+      let maxRight = 0;
+      for (const L of S.layers) {
+        const ids = order.get(L.id);
+        const h = Math.max(...ids.map((id) => packs.get(id).h));
+        let x = LEFT;
+        for (const id of ids) {
+          const pk = packs.get(id),
+            p = S.pkgs.get(id);
+          const pin = S.pinned[p.dir];
+          const bx = pin ? pin.x : x,
+            by = pin ? pin.y : y;
+          S.boxes.set(id, { kind: "pkg", x: bx, y: by, w: pk.w, h: pk.h });
+          for (const t of pk.pos)
+            S.boxes.set(t.f.id, {
+              kind: "file",
+              x: bx + t.x,
+              y: by + t.y,
+              w: t.w,
+              h: t.h,
+              rx: t.x,
+              ry: t.y,
+            });
+          x += pk.w + PKG_GAP;
+        }
+        maxRight = Math.max(maxRight, x);
+        S.bandRects.push({ L, y: y - 60, h: h + 120 });
+        y += h + LAYER_GAP;
+      }
+      S.codeRight = maxRight;
+      S.codeBottom = y;
+      layoutRuntime(maxRight + 400);
+      S.world = { w: S.runtimeRight ?? maxRight + 400, h: Math.max(y, S.runtimeBottom ?? 0) + 200 };
+    }
+    function layoutRuntime(x0) {
+      const own = S.cur?.ownership;
+      S.rtBoxes = new Map();
+      if (!own?.nodes?.length) {
+        S.runtimeRight = x0;
+        return;
+      }
+      const ids = own.nodes.map((n) => n.id);
+      const parents = new Map();
+      for (const e of own.edges)
+        if (e.kind === "own" && ids.includes(e.from) && ids.includes(e.to) && !parents.has(e.to))
+          parents.set(e.to, e.from);
+      const depth = new Map();
+      const d = (id, seen = new Set()) => {
+        if (depth.has(id)) return depth.get(id);
+        if (seen.has(id)) return 0;
+        seen.add(id);
+        const p = parents.get(id);
+        const v = p ? d(p, seen) + 1 : 0;
+        depth.set(id, v);
+        return v;
+      };
+      ids.forEach((id) => d(id));
+      const rows = [];
+      for (const n of own.nodes) {
+        const k = depth.get(n.id);
+        (rows[k] ??= []).push(n);
+      }
+      const W = 230,
+        H = 92,
+        GX = 40,
+        GY = 150;
+      let maxW = 0;
+      rows.forEach((row, r) => {
+        row.sort(
+          (a, b) =>
+            (parents.get(a.id) ?? "").localeCompare(parents.get(b.id) ?? "") ||
+            a.id.localeCompare(b.id),
+        );
+        row.forEach((n, i) =>
+          S.rtBoxes.set(n.id, {
+            kind: "rt",
+            x: x0 + i * (W + GX),
+            y: 160 + r * (H + GY),
+            w: W,
+            h: H,
+            n,
+          }),
+        );
+        maxW = Math.max(maxW, row.length * (W + GX));
+      });
+      S.runtimeX = x0;
+      S.runtimeRight = x0 + maxW + 200;
+      S.runtimeBottom = 160 + rows.length * (H + GY);
+    }
+
+    /* ───────── theme ───────── */
+    const T = {};
+    const FONT = {
+      cond: '"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif',
+      mono: '"IBM Plex Mono",ui-monospace,Menlo,monospace',
+      sans: '"IBM Plex Sans",system-ui,sans-serif',
+    };
+    function readTheme() {
+      const cs = getComputedStyle(document.documentElement);
+      for (const k of [
+        "ground",
+        "grid",
+        "ink",
+        "ink-2",
+        "ink-3",
+        "panel",
+        "panel-2",
+        "line",
+        "block",
+        "block-2",
+        "accent",
+        "accent-soft",
+        "out",
+        "in",
+        "heat",
+        "own",
+        "warn",
+        "sticky",
+      ])
+        T[k] = cs.getPropertyValue("--" + k).trim();
+      mmDirty = true;
+      requestRender();
+    }
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readTheme);
+    new MutationObserver(readTheme).observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
+    /* ───────── geometry ───────── */
+    function center(b, side) {
+      if (side === "top") return [b.x + b.w / 2, b.y];
+      if (side === "bottom") return [b.x + b.w / 2, b.y + b.h];
+      return [b.x + b.w / 2, b.y + b.h / 2];
+    }
+    function curvePath(a, z, bend = 0.45) {
+      const dy = z[1] - a[1],
+        c = Math.max(80, Math.abs(dy) * bend),
+        s = dy >= 0 ? 1 : -1;
+      const p = new Path2D();
+      p.moveTo(a[0], a[1]);
+      p.bezierCurveTo(a[0], a[1] + c * s, z[0], z[1] - c * s, z[0], z[1]);
+      return { p, end: z, ctrl: [z[0], z[1] - c * s] };
+    }
+    function sideArcPath(a, z) {
+      const ax = a.x < z.x ? a.x + a.w : a.x,
+        zx = a.x < z.x ? z.x : z.x + z.w,
+        ay = a.y + 30,
+        zy = z.y + 30;
+      const lift = Math.min(400, Math.abs(zx - ax) * 0.25 + 60);
+      const p = new Path2D();
+      p.moveTo(ax, ay);
+      p.bezierCurveTo(ax, ay - lift, zx, zy - lift, zx, zy);
+      return { p, end: [zx, zy], ctrl: [zx, zy - lift] };
+    }
+    function edgeBetween(a, z) {
+      if (a.y + a.h < z.y) return curvePath(center(a, "bottom"), center(z, "top"));
+      if (z.y + z.h < a.y) return curvePath(center(a, "top"), center(z, "bottom"));
+      return sideArcPath(a, z);
+    }
+    function localPath(a, z) {
+      const p = new Path2D(),
+        ax = a.x + a.w / 2,
+        ay = a.y + a.h / 2,
+        zx = z.x + z.w / 2,
+        zy = z.y + z.h / 2;
+      const cx = (ax + zx) / 2 + 40,
+        cy = Math.min(a.y, z.y) - 40;
+      p.moveTo(ax, ay);
+      p.quadraticCurveTo(cx, cy, zx, zy);
+      return { p, end: [zx, zy], ctrl: [cx, cy] };
+    }
+
+    /* ───────── scene (built after layout) ───────── */
+    const SC = { depEdges: [], rtEdges: [] };
+    function render() {
+      buildConceptEdges();
+      SC.depEdges = [];
+      for (const p of S.sys.packages)
+        for (const d of p.deps) {
+          const a = S.boxes.get(p.id),
+            z = S.boxes.get(d);
+          if (!a || !z) continue;
+          const up = S.layerIndex.get(S.layerOf.get(d)) < S.layerIndex.get(S.layerOf.get(p.id));
+          const same = S.layerOf.get(d) === S.layerOf.get(p.id);
+          const e = same
+            ? sideArcPath(a, z)
+            : curvePath(
+                center(a, a.y < z.y ? "bottom" : "top"),
+                center(z, a.y < z.y ? "top" : "bottom"),
+              );
+          SC.depEdges.push({ ...e, from: p.id, to: d, up, bb: bbox(a, z) });
+        }
+      SC.rtEdges = [];
+      for (const e of S.cur?.ownership?.edges ?? []) {
+        const a = S.rtBoxes.get(e.from),
+          z = S.rtBoxes.get(e.to);
+        if (!a || !z) continue;
+        SC.rtEdges.push({ ...edgeBetween(a, z), kind: e.kind, issue: !!e.issue, bb: bbox(a, z) });
+      }
+      SC.fileHeat = new Map();
+      for (const f of S.sys.files)
+        SC.fileHeat.set(
+          f.id,
+          f.crossings.filter((c) => !/^owner|fromPromise|Effect\.(promise|tryPromise)/.test(c.kind))
+            .length,
+        );
+      SC.findCount = new Map();
+      for (const p of S.sys.packages) SC.findCount.set(p.id, findingsFor(p.id).length);
+      for (const id of S.rtBoxes?.keys() ?? []) SC.findCount.set(id, findingsFor(id).length);
+      mmDirty = true;
+      computeHighlights();
+      renderFlow();
+      renderNotes();
+      requestRender();
+    }
+    const bbox = (a, z) => ({
+      x0: Math.min(a.x, z.x) - 400,
+      y0: Math.min(a.y, z.y) - 400,
+      x1: Math.max(a.x + a.w, z.x + z.w) + 400,
+      y1: Math.max(a.y + a.h, z.y + z.h) + 400,
+    });
+
+    /* ───────── camera ───────── */
+    const cam = { x: 0, y: 0, k: 0.1 };
+    const stage = () => $("#stage");
+    function lod(k) {
+      return k < 0.3 ? 0 : k < 1.4 ? 1 : k < 4.2 ? 2 : 3;
+    }
+    const LOD_NAMES = ["overview", "packages", "files", "source"];
+    const saveCam = debounce(() => store.set("cam", cam), 400);
+    function applyCam() {
+      const l = lod(cam.k);
+      $("#zlab").textContent = `${LOD_NAMES[l]} · ${Math.round(cam.k * 100)}%`;
+      let s = 24 * cam.k;
+      while (s < 14) s *= 2;
+      while (s > 56) s /= 2;
+      const st = stage().style;
+      st.backgroundSize = `${s}px ${s}px`;
+      st.backgroundPosition = `${cam.x % s}px ${cam.y % s}px`;
+      saveCam();
+      requestRender();
+    }
+    function initCam() {
+      if (S.cam) Object.assign(cam, S.cam);
+      else fit(S.conceptRect ?? undefined);
+      applyCam();
+    }
+    function viewRect() {
+      const r = stage().getBoundingClientRect();
+      return { w: r.width, h: r.height };
+    }
+    function fit(box) {
+      const r = viewRect();
+      const b = box ?? { x: 0, y: 0, w: S.world.w, h: S.world.h };
+      cam.k = clampK(Math.min(r.w / (b.w + 80), r.h / (b.h + 80)));
+      cam.x = r.w / 2 - (b.x + b.w / 2) * cam.k;
+      cam.y = r.h / 2 - (b.y + b.h / 2) * cam.k;
+    }
+    const clampK = (k) => Math.max(0.015, Math.min(20, k));
+    function zoomAt(sx, sy, factor) {
+      const k = clampK(cam.k * factor);
+      const wx = (sx - cam.x) / cam.k,
+        wy = (sy - cam.y) / cam.k;
+      cam.k = k;
+      cam.x = sx - wx * k;
+      cam.y = sy - wy * k;
+      applyCam();
+    }
+    let flyRaf = 0;
+    function flyTo(box, targetK, { remember = true } = {}) {
+      if (remember) pushHistory();
+      const r = viewRect();
+      const k1 = clampK(targetK ?? Math.min(r.w / (box.w * 1.5), r.h / (box.h * 1.5)));
+      const x1 = r.w / 2 - (box.x + box.w / 2) * k1,
+        y1 = r.h / 2 - (box.y + box.h / 2) * k1;
+      cancelAnimationFrame(flyRaf);
+      inertia = null;
+      if (reducedMotion) {
+        Object.assign(cam, { x: x1, y: y1, k: k1 });
+        applyCam();
+        return;
+      }
+      const from = { ...cam },
+        t0 = performance.now(),
+        D = 480;
+      const cx0 = (r.w / 2 - from.x) / from.k,
+        cy0 = (r.h / 2 - from.y) / from.k,
+        cx1 = box.x + box.w / 2,
+        cy1 = box.y + box.h / 2;
+      const step = (t) => {
+        const p = Math.min(1, (t - t0) / D),
+          e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        const k = Math.exp(Math.log(from.k) + (Math.log(k1) - Math.log(from.k)) * e);
+        const cx = cx0 + (cx1 - cx0) * e,
+          cy = cy0 + (cy1 - cy0) * e;
+        cam.k = k;
+        cam.x = r.w / 2 - cx * k;
+        cam.y = r.h / 2 - cy * k;
+        applyCam();
+        if (p < 1) flyRaf = requestAnimationFrame(step);
+      };
+      flyRaf = requestAnimationFrame(step);
+    }
+    const history = [];
+    function pushHistory() {
+      history.push({ cam: { ...cam }, sel: S.sel });
+      if (history.length > 60) history.shift();
+    }
+    function goBack() {
+      const h = history.pop();
+      if (!h) return;
+      S.sel = h.sel;
+      computeHighlights();
+      updateCrumbs();
+      if (currentTab === "inspect") showTab("inspect");
+      const r = viewRect();
+      flyTo(
+        { x: (r.w / 2 - h.cam.x) / h.cam.k - 1, y: (r.h / 2 - h.cam.y) / h.cam.k - 1, w: 2, h: 2 },
+        h.cam.k,
+        { remember: false },
+      );
+    }
+
+    /* ───────── draw loop ───────── */
+    let rafId = 0;
+    function requestRender() {
+      if (!rafId) rafId = requestAnimationFrame(draw);
+    }
+    const cv = () => $("#cv");
+    let dpr = 1;
+    function sizeCanvas() {
+      const c = cv(),
+        r = stage().getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = Math.round(r.width * dpr);
+      c.height = Math.round(r.height * dpr);
+      mmDirty = true;
+      requestRender();
+    }
+    const textW = new Map();
+    function measure(ctx, font, s) {
+      const key = font + "|" + s;
+      let w = textW.get(key);
+      if (w == null) {
+        ctx.font = font;
+        w = ctx.measureText(s).width;
+        if (textW.size > 20000) textW.clear();
+        textW.set(key, w);
+      }
+      return w;
+    }
+    function fitText(ctx, font, s, max) {
+      if (max <= 8) return "";
+      if (measure(ctx, font, s) <= max) return s;
+      let lo = 0,
+        hi = s.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        measure(ctx, font, s.slice(0, mid) + "…") <= max ? (lo = mid) : (hi = mid - 1);
+      }
+      return lo ? s.slice(0, lo) + "…" : "";
+    }
+    function rr(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+    function draw(t) {
+      rafId = 0;
+      const c = cv(),
+        ctx = c.getContext("2d");
+      const W = c.width / dpr,
+        H = c.height / dpr,
+        k = cam.k,
+        l = lod(k);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, c.width, c.height);
+      const vx0 = -cam.x / k,
+        vy0 = -cam.y / k,
+        vx1 = vx0 + W / k,
+        vy1 = vy0 + H / k;
+      const vis = (b, m = 0) =>
+        !(b.x - m > vx1 || b.x + b.w + m < vx0 || b.y - m > vy1 || b.y + b.h + m < vy0);
+      const world = () => ctx.setTransform(k * dpr, 0, 0, k * dpr, cam.x * dpr, cam.y * dpr);
+      const screen = () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const sx = (x) => cam.x + x * k,
+        sy = (y) => cam.y + y * k;
+      const sel = S.sel,
+        dimSet = SC.keep;
+
+      // bands
+      world();
+      S.bandRects.forEach((b, i) => {
+        if (b.y > vy1 || b.y + b.h < vy0) return;
+        ctx.fillStyle = i % 2 ? T.out : T.in;
+        ctx.globalAlpha = 0.045;
+        ctx.fillRect(0, b.y, S.codeRight + 100, b.h);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = T.line;
+        ctx.lineWidth = 1 / k;
+        ctx.setLineDash([6 / k, 6 / k]);
+        ctx.beginPath();
+        ctx.moveTo(0, b.y);
+        ctx.lineTo(S.codeRight + 100, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+
+      drawConcepts(ctx, k, world, screen, sx, sy, vis, W);
+      world();
+
+      // dependency + ownership edges (static)
+      if (S.ov.deps) {
+        ctx.lineWidth = 1.1 / k;
+        for (const e of SC.depEdges) {
+          if (e.bb.x0 > vx1 || e.bb.x1 < vx0 || e.bb.y0 > vy1 || e.bb.y1 < vy0) continue;
+          const dim = dimSet && !(dimSet.has(e.from) && dimSet.has(e.to));
+          ctx.globalAlpha = dim ? 0.12 : e.up ? 0.9 : 0.5;
+          ctx.strokeStyle = e.up ? T.heat : (T.ink3 ?? T["ink-3"]);
+          if (e.up) ctx.setLineDash([6 / k, 4 / k]);
+          ctx.stroke(e.p);
+          if (e.up) ctx.setLineDash([]);
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (S.ov.runtime) {
+        for (const e of SC.rtEdges) {
+          if (e.bb.x0 > vx1 || e.bb.x1 < vx0 || e.bb.y0 > vy1 || e.bb.y1 < vy0) continue;
+          ctx.lineWidth = (e.kind === "own" ? 2 : 1.2) / k;
+          ctx.strokeStyle = e.issue ? T.heat : T.own;
+          ctx.globalAlpha = 0.75;
+          if (e.kind !== "own") ctx.setLineDash([2 / k, 5 / k]);
+          ctx.stroke(e.p);
+          ctx.setLineDash([]);
+          arrowHead(ctx, e, k, e.issue ? T.heat : T.own);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // packages and files
+      for (const p of S.sys.packages) {
+        const b = S.boxes.get(p.id);
+        if (!vis(b, 20)) continue;
+        const dim = dimSet && !dimSet.has(p.id);
+        ctx.globalAlpha = dim ? 0.3 : 1;
+        world();
+        rr(ctx, b.x, b.y, b.w, b.h, 10);
+        ctx.fillStyle = T.block;
+        ctx.fill();
+        const isSel = sel?.kind === "pkg" && sel.id === p.id;
+        ctx.lineWidth = (isSel ? 2.5 : 1) / k;
+        ctx.strokeStyle = isSel ? T.accent : hover?.id === p.id ? T["ink-3"] : T.line;
+        ctx.stroke();
+        if (S.ov.heat && p.crossings) {
+          ctx.fillStyle = T.heat;
+          ctx.globalAlpha = (dim ? 0.3 : 1) * Math.min(1, 0.2 + p.crossings * 0.05);
+          ctx.fillRect(b.x, b.y + 8, 6, b.h - 16);
+          ctx.globalAlpha = dim ? 0.3 : 1;
+        }
+        const name = p.id.replace("@agentick/", "");
+        if (l === 0) {
+          screen();
+          const w = b.w * k;
+          if (w > 26) {
+            const f1 = `600 ${Math.max(10, Math.min(15, w / 6))}px ${FONT.cond}`,
+              f2 = `11px ${FONT.mono}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = T.ink;
+            ctx.font = f1;
+            ctx.fillText(fitText(ctx, f1, name, w - 8), sx(b.x + b.w / 2), sy(b.y + b.h / 2) - 7);
+            if (w > 60) {
+              ctx.font = f2;
+              ctx.fillStyle = T["ink-3"];
+              ctx.fillText(
+                fitText(ctx, f2, `${fmt(p.loc.prod)} · ${p.crossings}×`, w - 8),
+                sx(b.x + b.w / 2),
+                sy(b.y + b.h / 2) + 9,
+              );
+            }
+            ctx.textAlign = "start";
+          }
+        } else {
+          world();
+          ctx.strokeStyle = T.line;
+          ctx.lineWidth = 1 / k;
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y + 46);
+          ctx.lineTo(b.x + b.w, b.y + 46);
+          ctx.stroke();
+          screen();
+          const fs = 17 * k;
+          if (fs >= 6) {
+            const f1 = `600 ${Math.min(fs, 28)}px ${FONT.cond}`,
+              f2 = `${Math.min(12 * k, 16)}px ${FONT.mono}`;
+            ctx.textBaseline = "alphabetic";
+            ctx.fillStyle = T.ink;
+            ctx.font = f1;
+            const tx = sx(b.x + 14),
+              ty = sy(b.y + 30);
+            const nm = fitText(ctx, f1, name, b.w * k - 28);
+            ctx.fillText(nm, tx, ty);
+            if (12 * k >= 6) {
+              ctx.font = f2;
+              ctx.fillStyle = T["ink-3"];
+              const used = measure(ctx, f1, nm) + 10;
+              ctx.fillText(
+                fitText(
+                  ctx,
+                  f2,
+                  `${fmt(p.loc.prod)} loc · ${p.files} files · ${p.crossings} crossings · ${p.tests} tests`,
+                  b.w * k - 28 - used,
+                ),
+                tx + used,
+                ty,
+              );
+            }
+          }
+          drawFiles(ctx, p, k, l, vis, world, screen, sx, sy, dim);
+        }
+        const nf = SC.findCount.get(p.id);
+        if (nf) badge(ctx, sx(b.x + b.w), sy(b.y), nf);
+        ctx.globalAlpha = 1;
+      }
+
+      // runtime objects
+      if (S.ov.runtime && S.rtBoxes?.size) {
+        screen();
+        ctx.font = `600 13px ${FONT.cond}`;
+        ctx.fillStyle = T["ink-2"];
+        ctx.textBaseline = "alphabetic";
+        if (S.runtimeX * k + cam.x < W)
+          ctx.fillText(
+            "RUNTIME OBJECTS · WHO CREATES AND CLOSES WHAT",
+            Math.max(8, sx(S.runtimeX)),
+            Math.max(70, sy(100)),
+          );
+        for (const [id, b] of S.rtBoxes) {
+          if (!vis(b)) continue;
+          const dim = dimSet && !dimSet.has(id);
+          ctx.globalAlpha = dim ? 0.3 : 1;
+          world();
+          rr(ctx, b.x, b.y, b.w, b.h, 8);
+          ctx.fillStyle = T.block;
+          ctx.fill();
+          const isSel = sel?.kind === "rt" && sel.id === id;
+          ctx.lineWidth = (isSel ? 2.5 : 1) / k;
+          ctx.strokeStyle = isSel ? T.accent : hover?.id === id ? T["ink-3"] : T.line;
+          ctx.stroke();
+          screen();
+          const w = b.w * k;
+          if (w > 40) {
+            const f1 = `600 ${Math.min(15 * k, 20)}px ${FONT.cond}`;
+            if (15 * k >= 6) {
+              ctx.fillStyle = T.ink;
+              ctx.font = f1;
+              ctx.fillText(fitText(ctx, f1, b.n.label ?? id, w - 20), sx(b.x + 10), sy(b.y + 22));
+              const f2 = `${Math.min(11 * k, 14)}px ${FONT.sans}`;
+              if (11 * k >= 6) {
+                ctx.fillStyle = T["ink-3"];
+                ctx.font = f2;
+                wrap(ctx, f2, b.n.lifetime ?? "", w - 20, 3).forEach((ln, i) =>
+                  ctx.fillText(ln, sx(b.x + 10), sy(b.y + 42 + i * 14)),
+                );
+              }
+            }
+          }
+          const nf = SC.findCount.get(id);
+          if (nf) badge(ctx, sx(b.x + b.w), sy(b.y), nf);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // highlighted edges (animated)
+      world();
+      const off = reducedMotion ? 0 : (-((t ?? 0) / 1000) * 60) / k;
+      for (const h of SC.hl) {
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 2.6 / k;
+        ctx.globalAlpha = 0.95;
+        ctx.setLineDash([10 / k, 8 / k]);
+        ctx.lineDashOffset = off;
+        ctx.stroke(h.p);
+        ctx.setLineDash([]);
+        arrowHead(ctx, h, k, h.color);
+      }
+      ctx.globalAlpha = 1;
+
+      // request path
+      if (SC.flow) {
+        const F = SC.flow;
+        F.segs.forEach((s) => {
+          const active = s.i === S.step - 1 || s.i === S.step;
+          ctx.strokeStyle = T.accent;
+          ctx.lineWidth = (active ? 3.4 : 1.6) / k;
+          ctx.globalAlpha = s.i < S.step ? 0.85 : active ? 1 : 0.35;
+          if (active && !reducedMotion) {
+            ctx.setLineDash([14 / k, 10 / k]);
+            ctx.lineDashOffset = (-((t ?? 0) / 1000) * 80) / k;
+          }
+          ctx.stroke(s.p);
+          ctx.setLineDash([]);
+          arrowHead(ctx, s, k, T.accent);
+        });
+        ctx.globalAlpha = 1;
+        screen();
+        F.pts.forEach((pt, i) => {
+          if (!pt) return;
+          const x = sx(pt[0]),
+            y = sy(pt[1]);
+          if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
+          if (i === S.step && !reducedMotion) {
+            const ph = ((t ?? 0) % 1200) / 1200;
+            ctx.beginPath();
+            ctx.arc(x, y, 13 + ph * 10, 0, Math.PI * 2);
+            ctx.fillStyle = T.accent;
+            ctx.globalAlpha = 0.35 * (1 - ph);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+          }
+          ctx.beginPath();
+          ctx.arc(x, y, 13, 0, Math.PI * 2);
+          ctx.fillStyle = F.flow.steps[i].crossing ? T.heat : T.accent;
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = T.ground;
+          ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.font = `600 12px ${FONT.cond}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(i + 1), x, y + 0.5);
+          ctx.textAlign = "start";
+          ctx.textBaseline = "alphabetic";
+        });
+      }
+
+      // note leaders
+      if (S.ov.notes) {
+        screen();
+        ctx.strokeStyle = T.warn;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        for (const n of S.notes.values()) {
+          const ab = n.anchor && anchorBox(n.anchor);
+          if (!ab) continue;
+          ctx.beginPath();
+          ctx.moveTo(sx(n.x), sy(n.y));
+          ctx.lineTo(sx(ab.x + ab.w / 2), sy(ab.y + ab.h / 2));
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+
+      // sticky band labels
+      screen();
+      for (const b of S.bandRects) {
+        const y0 = sy(b.y),
+          y1 = sy(b.y + b.h);
+        if (y1 < 0 || y0 > H) continue;
+        const y = Math.max(y0 + 20, Math.min(52, y1 - 30));
+        ctx.font = `600 13px ${FONT.cond}`;
+        ctx.fillStyle = T["ink-2"];
+        const label = b.L.name.toUpperCase();
+        const x = Math.max(12, sx(0) + 12);
+        if (x > W) continue;
+        ctx.fillText(label, x, y);
+        if (b.h * k > 80) {
+          ctx.font = `11px ${FONT.sans}`;
+          ctx.fillStyle = T["ink-3"];
+          ctx.fillText(fitText(ctx, `11px ${FONT.sans}`, b.L.description ?? "", 340), x, y + 15);
+        }
+      }
+
+      positionOverlays(l);
+      drawMinimap();
+      if (!reducedMotion && (SC.hl.length || SC.flow)) requestRender();
+    }
+    function drawFiles(ctx, p, k, l, vis, world, screen, sx, sy, dim) {
+      const files = S.filesByPkg.get(p.id);
+      for (const f of files) {
+        const b = S.boxes.get(f.id);
+        if (!vis(b) || b.w * k < 3) continue;
+        world();
+        const isSel = S.sel?.kind === "file" && S.sel.id === f.id;
+        const inFlow = SC.flowFiles?.has(f.id);
+        ctx.globalAlpha = dim ? 0.3 : SC.keepFiles && !SC.keepFiles.has(f.id) ? 0.35 : 1;
+        if (b.w * k > 10) {
+          rr(ctx, b.x, b.y, b.w, b.h, 5);
+        } else {
+          ctx.beginPath();
+          ctx.rect(b.x, b.y, b.w, b.h);
+        }
+        ctx.fillStyle = T["block-2"];
+        ctx.fill();
+        if (b.w * k > 8) {
+          ctx.lineWidth = (isSel ? 2.4 : inFlow ? 1.8 : 1) / k;
+          ctx.strokeStyle = isSel
+            ? T.accent
+            : inFlow
+              ? T.accent
+              : hover?.id === f.id
+                ? T["ink-3"]
+                : T.line;
+          ctx.stroke();
+        }
+        const heat = SC.fileHeat.get(f.id);
+        if (S.ov.heat && heat) {
+          ctx.fillStyle = T.heat;
+          const a = ctx.globalAlpha;
+          ctx.globalAlpha = a * Math.min(1, 0.35 + heat * 0.12);
+          ctx.fillRect(b.x, b.y + b.h - 3, b.w, 3);
+          ctx.globalAlpha = a;
+        }
+        if (S.ov.dirty && f.dirty) {
+          ctx.fillStyle = T.warn;
+          ctx.beginPath();
+          ctx.arc(b.x + b.w - 6, b.y + 6, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (codeIds.has(f.id)) continue;
+        const fsz = (l >= 2 ? 6.5 : 9) * k;
+        if (fsz < 6) continue;
+        screen();
+        const fnt = `500 ${Math.min(fsz, 14)}px ${FONT.mono}`;
+        ctx.fillStyle = T.ink;
+        ctx.font = fnt;
+        ctx.textBaseline = "top";
+        ctx.fillText(
+          fitText(ctx, fnt, f.id.split("/").slice(3).join("/"), b.w * k - 10),
+          sx(b.x + 5),
+          sy(b.y) + 4,
+        );
+        if (l >= 2) {
+          const rsz = Math.min(5 * k, 12);
+          if (rsz >= 5.5) {
+            const rf = `${rsz}px ${FONT.mono}`;
+            ctx.font = rf;
+            let y = sy(b.y) + 6 + Math.min(fsz, 14) + 2;
+            const maxY = sy(b.y + b.h) - 4,
+              maxW = b.w * k - 10;
+            for (const row of detailRows(f)) {
+              if (y + rsz > maxY) break;
+              ctx.fillStyle = row.c === "x" ? T.heat : row.c === "c" ? T.own : T["ink-3"];
+              const tag = row.t + " ";
+              ctx.fillText(tag, sx(b.x + 5), y);
+              ctx.fillStyle = row.c === "x" ? T.heat : row.c === "c" ? T.own : T["ink-2"];
+              const tw = measure(ctx, rf, tag);
+              ctx.fillText(fitText(ctx, rf, row.v, maxW - tw), sx(b.x + 5) + tw, y);
+              y += rsz * 1.4;
+            }
+          }
+        }
+        ctx.textBaseline = "alphabetic";
+      }
+    }
+    const rowsCache = new Map();
+    function detailRows(f) {
+      let r = rowsCache.get(f.id);
+      if (r) return r;
+      r = [];
+      for (const c of f.classes.slice(0, 3))
+        r.push({
+          t: "class",
+          v: `${c.name}${c.extends ? " ← " + c.extends.replace(/<[\s\S]*/, "") : ""}`,
+        });
+      for (const c of f.commands.slice(0, 8)) r.push({ t: "cmd", v: c.name, c: "c" });
+      if (f.crossings.length)
+        r.push({
+          t: "cross",
+          v: `${f.crossings.length} at ${f.crossings
+            .slice(0, 5)
+            .map((c) => c.line)
+            .join(", ")}${f.crossings.length > 5 ? "…" : ""}`,
+          c: "x",
+        });
+      for (const e of f.exports.filter((e) => !e.kind.startsWith("re-export")).slice(0, 14))
+        r.push({ t: e.kind, v: e.name });
+      if (f.todos.length) r.push({ t: "todo", v: String(f.todos.length) });
+      r.push({ t: "loc", v: String(f.loc) });
+      rowsCache.set(f.id, r);
+      return r;
+    }
+    function wrap(ctx, font, text, max, lines) {
+      const words = text.split(/\s+/),
+        out = [];
+      let cur = "";
+      for (const w of words) {
+        const next = cur ? cur + " " + w : w;
+        if (measure(ctx, font, next) > max && cur) {
+          out.push(cur);
+          cur = w;
+          if (out.length === lines) break;
+        } else cur = next;
+      }
+      if (out.length < lines && cur) out.push(cur);
+      if (out.length === lines && words.length)
+        out[lines - 1] = fitText(ctx, font, out[lines - 1] + " …", max);
+      return out.slice(0, lines);
+    }
+    function badge(ctx, x, y, n) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.beginPath();
+      ctx.arc(x - 2, y + 2, 10, 0, Math.PI * 2);
+      ctx.fillStyle = T.heat;
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = `600 11px ${FONT.cond}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(n), x - 2, y + 2.5);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+    function arrowHead(ctx, e, k, color) {
+      const [x, y] = e.end,
+        [cx, cy] = e.ctrl;
+      const a = Math.atan2(y - cy, x - cx),
+        s = 9 / k;
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - s * Math.cos(a - 0.4), y - s * Math.sin(a - 0.4));
+      ctx.lineTo(x - s * Math.cos(a + 0.4), y - s * Math.sin(a + 0.4));
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* ───────── minimap ───────── */
+    let mmDirty = true,
+      mmCache = null;
+    function drawMinimap() {
+      const m = $("#mm");
+      if (!m || !S.world) return;
+      const r = m.getBoundingClientRect();
+      if (!r.width) return;
+      const W = Math.round(r.width * dpr),
+        H = Math.round(r.height * dpr);
+      if (m.width !== W || m.height !== H) {
+        m.width = W;
+        m.height = H;
+        mmDirty = true;
+      }
+      const s = Math.min(W / S.world.w, H / S.world.h);
+      const ox = (W - S.world.w * s) / 2,
+        oy = (H - S.world.h * s) / 2;
+      S.mm = { s, ox, oy };
+      if (mmDirty) {
+        mmCache = document.createElement("canvas");
+        mmCache.width = W;
+        mmCache.height = H;
+        const c = mmCache.getContext("2d");
+        S.bandRects.forEach((b, i) => {
+          c.fillStyle = i % 2 ? T.out : T.in;
+          c.globalAlpha = 0.08;
+          c.fillRect(ox, oy + b.y * s, S.codeRight * s, b.h * s);
+        });
+        c.globalAlpha = 1;
+        for (const p of S.sys.packages) {
+          const b = S.boxes.get(p.id);
+          c.fillStyle = p.crossings > 10 ? T.heat : T["ink-3"];
+          c.globalAlpha = p.crossings > 10 ? 0.7 : 0.45;
+          c.fillRect(ox + b.x * s, oy + b.y * s, Math.max(1, b.w * s), Math.max(1, b.h * s));
+        }
+        for (const b of S.cBoxes.values()) {
+          c.fillStyle = T.accent;
+          c.globalAlpha = 0.75;
+          c.fillRect(ox + b.x * s, oy + b.y * s, Math.max(1, b.w * s), Math.max(1, b.h * s));
+        }
+        if (S.ov.runtime)
+          for (const b of S.rtBoxes?.values() ?? []) {
+            c.fillStyle = T.own;
+            c.globalAlpha = 0.6;
+            c.fillRect(ox + b.x * s, oy + b.y * s, Math.max(1, b.w * s), Math.max(1, b.h * s));
+          }
+        mmDirty = false;
+      }
+      const ctx = m.getContext("2d");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.drawImage(mmCache, 0, 0);
+      const v = viewRect();
+      ctx.strokeStyle = T.accent;
+      ctx.lineWidth = 2 * dpr;
+      ctx.strokeRect(
+        ox + (-cam.x / cam.k) * s,
+        oy + (-cam.y / cam.k) * s,
+        (v.w / cam.k) * s,
+        (v.h / cam.k) * s,
+      );
+    }
+
+    /* ───────── overlays: code windows + notes, placed in screen space ───────── */
+    const codeIds = new Set();
+    const codeWins = new Map();
+    function positionOverlays(l) {
+      const v = viewRect(),
+        k = cam.k;
+      const want = [];
+      if (l === 3) {
+        for (const f of S.sys.files) {
+          const b = S.boxes.get(f.id);
+          const x = cam.x + b.x * k,
+            y = cam.y + b.y * k,
+            w = b.w * k,
+            h = b.h * k;
+          if (x > v.w || y > v.h || x + w < 0 || y + h < 0 || w < 220) continue;
+          const vw = Math.min(x + w, v.w) - Math.max(x, 0),
+            vh = Math.min(y + h, v.h) - Math.max(y, 0);
+          want.push({ f, area: vw * vh });
+        }
+        want.sort((a, b) => b.area - a.area);
+        want.length = Math.min(want.length, 6);
+      }
+      const keep = new Set(want.map((x) => x.f.id));
+      for (const [id, node] of codeWins)
+        if (!keep.has(id)) {
+          node.remove();
+          codeWins.delete(id);
+          codeIds.delete(id);
+        }
+      for (const { f } of want) {
+        if (!codeWins.has(f.id)) {
+          const node = el(
+            "div",
+            { class: "codewin", "data-id": f.id },
+            el(
+              "div",
+              { class: "cap" },
+              f.id.split("/").slice(3).join("/"),
+              el("span", { text: `${f.loc} loc` }),
+              el("a", {
+                class: "ed",
+                href: editorHref(f.id),
+                title: "Open in your editor",
+                text: "open ↗",
+              }),
+            ),
+          );
+          codeWins.set(f.id, node);
+          codeIds.add(f.id);
+          $("#codes").append(node);
+          loadSource(f.pkg).then((src) => {
+            if (codeWins.get(f.id) === node)
+              node.append(
+                codeView(src?.[f.id] ?? "// source unavailable", f, {
+                  compact: true,
+                  hit: S.sel?.kind === "file" && S.sel.id === f.id ? S.sel.line : undefined,
+                }),
+              );
+          });
+        }
+        const b = S.boxes.get(f.id),
+          node = codeWins.get(f.id);
+        node.style.transform = `translate(${cam.x + b.x * k}px,${cam.y + b.y * k}px)`;
+        node.style.width = `${b.w * k}px`;
+        node.style.height = `${b.h * k}px`;
+      }
+      for (const n of S.notes.values()) {
+        const node = noteNodes.get(n.id);
+        if (!node) continue;
+        node.style.transform = `translate(${cam.x + n.x * k}px,${cam.y + n.y * k}px)`;
+      }
+    }
+
+    /* ───────── selection ───────── */
+    function select(sel, { fly = false } = {}) {
+      if (fly || sel?.kind !== S.sel?.kind || sel?.id !== S.sel?.id) pushHistory();
+      S.sel = sel;
+      computeHighlights();
+      updateCrumbs();
+      showTab("inspect");
+      if (fly && sel) {
+        const b =
+          sel.kind === "rt"
+            ? S.rtBoxes.get(sel.id)
+            : sel.kind === "note"
+              ? null
+              : S.boxes.get(sel.id);
+        if (b)
+          flyTo(
+            b,
+            sel.kind === "file" ? Math.max(sel.line ? 4.6 : 2, Math.min(cam.k, 8)) : undefined,
+            { remember: false },
+          );
+      }
+      requestRender();
+    }
+    function computeHighlights() {
+      SC.hl = [];
+      SC.keep = null;
+      SC.keepFiles = null;
+      const sel = S.sel;
+      if (!sel || !S.sys) return;
+      const lines = [];
+      if (sel.kind === "pkg") {
+        const p = S.pkgs.get(sel.id);
+        SC.keep = new Set([sel.id, ...p.deps, ...(S.dependents.get(sel.id) ?? [])]);
+        for (const d of p.deps)
+          lines.push({ a: S.boxes.get(sel.id), z: S.boxes.get(d), color: T.out });
+        for (const d of S.dependents.get(sel.id) ?? [])
+          lines.push({ a: S.boxes.get(d), z: S.boxes.get(sel.id), color: T.in });
+      } else if (sel.kind === "file") {
+        const f = S.files.get(sel.id);
+        const importers = S.sys.files.filter((x) => x.localImports.includes(f.id));
+        SC.keepFiles = new Set([f.id, ...f.localImports, ...importers.map((x) => x.id)]);
+        for (const t of f.localImports)
+          if (S.boxes.has(t))
+            lines.push({ a: S.boxes.get(f.id), z: S.boxes.get(t), color: T.out, local: true });
+        for (const x of importers)
+          lines.push({ a: S.boxes.get(x.id), z: S.boxes.get(f.id), color: T.in, local: true });
+        for (const d of f.imports)
+          if (S.boxes.has(d)) lines.push({ a: S.boxes.get(f.id), z: S.boxes.get(d), color: T.out });
+      } else if (sel.kind === "rt" && S.cur?.ownership) {
+        SC.keep = new Set([sel.id]);
+        for (const e of S.cur.ownership.edges) {
+          if (e.from === sel.id && S.rtBoxes.has(e.to)) {
+            lines.push({
+              a: S.rtBoxes.get(e.from),
+              z: S.rtBoxes.get(e.to),
+              color: e.kind === "own" ? T.own : T.out,
+            });
+            SC.keep.add(e.to);
+          }
+          if (e.to === sel.id && S.rtBoxes.has(e.from)) {
+            lines.push({ a: S.rtBoxes.get(e.from), z: S.rtBoxes.get(e.to), color: T.in });
+            SC.keep.add(e.from);
+          }
+        }
+        for (const id of S.pkgs.keys()) SC.keep.add(id);
+      } else if (sel.kind === "concept" && S.concepts.has(sel.id)) {
+        const c = S.concepts.get(sel.id),
+          cb = S.cBoxes.get(sel.id),
+          pk = conceptPackages(c);
+        SC.keep = new Set(pk);
+        SC.keepFiles = conceptFiles(c);
+        for (const p of pk) lines.push({ a: cb, z: S.boxes.get(p), color: T.accent });
+      }
+      SC.hl = lines
+        .filter((l) => l.a && l.z)
+        .map((l) => ({
+          ...(l.local ? localPath(l.a, l.z) : edgeBetween(l.a, l.z)),
+          color: l.color,
+        }));
+    }
+
+    /* ───────── breadcrumbs ───────── */
+    function updateCrumbs() {
+      const c = $("#crumbs");
+      c.textContent = "";
+      const parts = [
+        el("button", {
+          onclick: () => {
+            select(null);
+            goHome();
+          },
+          text: "Concepts",
+        }),
+      ];
+      if (sel?.kind === "concept")
+        parts.push(
+          el("button", {
+            onclick: () => select(sel, { fly: true }),
+            text: S.concepts.get(sel.id)?.name ?? sel.id,
+          }),
+        );
+      const sel = S.sel;
+      const pkgId =
+        sel?.kind === "pkg" ? sel.id : sel?.kind === "file" ? S.files.get(sel.id)?.pkg : null;
+      if (pkgId) {
+        const L = S.layers.find((x) => x.id === S.layerOf.get(pkgId));
+        const band = S.bandRects.find((b) => b.L === L);
+        parts.push(
+          el("button", {
+            onclick: () => flyTo({ x: 300, y: band.y, w: S.codeRight - 300, h: band.h }),
+            text: L.name,
+          }),
+        );
+        parts.push(
+          el("button", {
+            onclick: () => select({ kind: "pkg", id: pkgId }, { fly: true }),
+            text: pkgId.replace("@agentick/", ""),
+          }),
+        );
+      }
+      if (sel?.kind === "file")
+        parts.push(
+          el("button", {
+            onclick: () => select({ kind: "file", id: sel.id }, { fly: true }),
+            text: sel.id.split("/").slice(3).join("/") + (sel.line ? ":" + sel.line : ""),
+          }),
+        );
+      if (sel?.kind === "rt")
+        parts.push(
+          el("button", { text: "Runtime objects" }),
+          el("button", {
+            onclick: () => select(sel, { fly: true }),
+            text: S.cur.ownership.nodes.find((n) => n.id === sel.id)?.label ?? sel.id,
+          }),
+        );
+      parts.forEach((p, i) => {
+        if (i) c.append(el("i", { text: "›" }));
+        c.append(p);
+      });
+      if (history.length)
+        c.append(el("button", { onclick: goBack, title: "Back (Backspace)", text: "← Back" }));
+    }
+
+    /* ───────── flows ───────── */
+    function flowAnchor(step) {
+      if (step.file && S.boxes.has(step.file)) return S.boxes.get(step.file);
+      if (step.file) {
+        const pk = S.sys.packages.find((p) => step.file.startsWith(`packages/${p.dir}/`));
+        if (pk) return S.boxes.get(pk.id);
+      }
+      if (step.actor && S.boxes.has(step.actor)) return S.boxes.get(step.actor);
+      if (step.actor && S.rtBoxes?.has(step.actor)) return S.rtBoxes.get(step.actor);
+      return null;
+    }
+    function renderFlow() {
+      const flow = S.flow && S.cur?.flows?.find((f) => f.id === S.flow);
+      $("#stepper").hidden = !flow;
+      SC.flow = null;
+      SC.flowFiles = null;
+      if (!flow) {
+        requestRender();
+        return;
+      }
+      const pts = flow.steps.map((s) => {
+        const b = flowAnchor(s);
+        return b ? [b.x + b.w / 2, b.y + b.h / 2] : null;
+      });
+      const segs = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (!pts[i] || !pts[i + 1]) continue;
+        const [ax, ay] = pts[i],
+          [zx, zy] = pts[i + 1];
+        if (ax === zx && ay === zy) continue;
+        const mx = (ax + zx) / 2 + (ay === zy ? 0 : 60),
+          my = (ay + zy) / 2 - (ax === zx ? 80 : 0);
+        const p = new Path2D();
+        p.moveTo(ax, ay);
+        p.quadraticCurveTo(mx, my, zx, zy);
+        segs.push({ p, i, end: [zx, zy], ctrl: [mx, my] });
+      }
+      SC.flow = { flow, pts, segs };
+      SC.flowFiles = new Set(flow.steps.map((s) => s.file).filter(Boolean));
+      const s = flow.steps[S.step];
+      $("#stNum").textContent = `${S.step + 1}/${flow.steps.length}`;
+      $("#stAct").textContent = `${s.actor ?? ""} — ${s.action}`;
+      $("#stOpen").hidden = !s.file;
+      if (s.file) $("#stOpen").href = editorHref(s.file, s.line ?? 1);
+      $("#stNote").textContent = [
+        s.crossing ? `crossing: ${s.crossing}` : "",
+        s.file ? `${s.file}:${s.line ?? ""}` : "",
+        s.note ?? "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      requestRender();
+    }
+    function goStep(i, fly = true) {
+      const flow = S.cur.flows.find((f) => f.id === S.flow);
+      S.step = Math.max(0, Math.min(flow.steps.length - 1, i));
+      renderFlow();
+      const s = flow.steps[S.step];
+      const b = flowAnchor(s);
+      if (s.file && S.files.has(s.file)) {
+        S.sel = { kind: "file", id: s.file, line: s.line };
+        computeHighlights();
+        updateCrumbs();
+        showTab("inspect");
+      }
+      if (fly && b) flyTo(b, s.file && S.boxes.has(s.file) ? 4.8 : undefined);
+    }
+
+    /* ───────── notes (screen-space overlay) ───────── */
+    const NOTE_STATUS = ["question", "complexity", "fix", "keep", "decided", "note"];
+    const noteNodes = new Map();
+    function renderNotes() {
+      const layer = $("#notes");
+      layer.textContent = "";
+      noteNodes.clear();
+      if (!S.ov.notes) {
+        requestRender();
+        return;
+      }
+      for (const n of S.notes.values()) {
+        const node = el(
+          "div",
+          {
+            class: "note" + (S.sel?.kind === "note" && S.sel.id === n.id ? " sel" : ""),
+            "data-id": n.id,
+          },
+          el(
+            "header",
+            {},
+            el("span", { class: "st", text: n.status ?? "note" }),
+            el("span", { text: n.anchor ? anchorLabel(n.anchor) : "" }),
+            el("button", {
+              "aria-label": "Change status",
+              title: "Cycle status",
+              "data-act": "status",
+              text: "◐",
+            }),
+            el("button", {
+              "aria-label": "Delete note",
+              title: "Delete",
+              "data-act": "del",
+              text: "✕",
+            }),
+          ),
+          el("textarea", { "aria-label": "Note text", placeholder: "Write a note…" }),
+          el("div", {
+            class: "by",
+            text: `${n.author === "claude" ? "Claude" : "You"} · ${n.updatedAt ? new Date(n.updatedAt).toLocaleDateString() : ""}`,
+          }),
+        );
+        node.querySelector("textarea").value = n.text ?? "";
+        layer.append(node);
+        noteNodes.set(n.id, node);
+      }
+      requestRender();
+    }
+
+    /* ───────── hit testing ───────── */
+    let hover = null;
+    function hitTest(sxp, syp) {
+      const k = cam.k,
+        wx = (sxp - cam.x) / k,
+        wy = (syp - cam.y) / k,
+        l = lod(k);
+      if (SC.flow)
+        for (let i = SC.flow.pts.length - 1; i >= 0; i--) {
+          const p = SC.flow.pts[i];
+          if (p && Math.hypot(cam.x + p[0] * k - sxp, cam.y + p[1] * k - syp) <= 14)
+            return { kind: "step", i };
+        }
+      for (const [id, b] of S.cBoxes)
+        if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h)
+          return { kind: "concept", id };
+      if (S.ov.runtime)
+        for (const [id, b] of S.rtBoxes ?? [])
+          if (wx >= b.x && wx <= b.x + b.w && wy >= b.y && wy <= b.y + b.h)
+            return { kind: "rt", id };
+      for (const p of S.sys.packages) {
+        const b = S.boxes.get(p.id);
+        if (wx < b.x || wx > b.x + b.w || wy < b.y || wy > b.y + b.h) continue;
+        if (l >= 1) {
+          if (wy <= b.y + 46) return { kind: "pkg", id: p.id, header: true };
+          for (const f of S.filesByPkg.get(p.id)) {
+            const fb = S.boxes.get(f.id);
+            if (wx >= fb.x && wx <= fb.x + fb.w && wy >= fb.y && wy <= fb.y + fb.h)
+              return { kind: "file", id: f.id };
+          }
+        }
+        return { kind: "pkg", id: p.id };
+      }
+      return null;
+    }
+
+    /* ───────── interaction ───────── */
+    let dragging = null,
+      inertia = null;
+    const pointers = new Map();
+    let pending = { dx: 0, dy: 0, zoom: 1, ax: 0, ay: 0 },
+      inputRaf = 0;
+    function queueInput() {
+      if (inputRaf) return;
+      inputRaf = requestAnimationFrame(() => {
+        inputRaf = 0;
+        const p = pending;
+        pending = { dx: 0, dy: 0, zoom: 1, ax: p.ax, ay: p.ay };
+        if (p.zoom !== 1) zoomAt(p.ax, p.ay, p.zoom);
+        if (p.dx || p.dy) {
+          cam.x += p.dx;
+          cam.y += p.dy;
+          applyCam();
+        }
+      });
+    }
+    function stagePoint(e) {
+      const r = stage().getBoundingClientRect();
+      return [e.clientX - r.left, e.clientY - r.top];
+    }
+    function worldPoint(e) {
+      const [x, y] = stagePoint(e);
+      return [(x - cam.x) / cam.k, (y - cam.y) / cam.k];
+    }
+    const UI = ".codewin,.note,.minimap,.crumbs,.legend,.help";
+    function wire() {
+      const st = stage();
+      new ResizeObserver(sizeCanvas).observe(st);
+      sizeCanvas();
+      document.fonts?.ready.then(() => {
+        textW.clear();
+        requestRender();
+      });
+      st.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.target.closest(".codewin") && !e.ctrlKey && !e.metaKey) return;
+          if (e.target.closest(".note,.crumbs,.legend,.help")) return;
+          e.preventDefault();
+          cancelAnimationFrame(flyRaf);
+          inertia = null;
+          const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+          const [x, y] = stagePoint(e);
+          if (e.ctrlKey || e.metaKey) {
+            const dy = e.deltaY * unit;
+            pending.zoom *= Math.exp(-dy * (Math.abs(dy) < 40 ? 0.013 : 0.0028));
+            pending.ax = x;
+            pending.ay = y;
+          } else {
+            pending.dx -= e.deltaX * unit;
+            pending.dy -= e.deltaY * unit;
+          }
+          queueInput();
+        },
+        { passive: false },
+      );
+      let gScale = 1;
+      st.addEventListener("gesturestart", (e) => {
+        e.preventDefault();
+        gScale = 1;
+      });
+      st.addEventListener("gesturechange", (e) => {
+        e.preventDefault();
+        const [x, y] = stagePoint(e);
+        pending.zoom *= e.scale / gScale;
+        gScale = e.scale;
+        pending.ax = x;
+        pending.ay = y;
+        queueInput();
+      });
+      st.addEventListener("gestureend", (e) => e.preventDefault());
+
+      st.addEventListener("pointerdown", (e) => {
+        if (e.target.closest(UI) && !e.target.closest(".note header")) return;
+        pointers.set(e.pointerId, stagePoint(e));
+        cancelAnimationFrame(flyRaf);
+        inertia = null;
+        if (pointers.size === 2) {
+          const [a, b] = [...pointers.values()];
+          dragging = {
+            kind: "pinch",
+            d0: Math.hypot(a[0] - b[0], a[1] - b[1]),
+            k0: cam.k,
+            mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+            cam0: { ...cam },
+          };
+          return;
+        }
+        if (e.button !== 0) return;
+        const noteHead = e.target.closest(".note header");
+        if (noteHead) {
+          if (e.target.closest("button")) return;
+          const id = noteHead.parentElement.dataset.id,
+            n = S.notes.get(id);
+          dragging = {
+            kind: "note",
+            id,
+            sx: e.clientX,
+            sy: e.clientY,
+            ox: n.x,
+            oy: n.y,
+            moved: false,
+          };
+        } else {
+          const [x, y] = stagePoint(e),
+            hit = hitTest(x, y);
+          if (hit?.kind === "concept") {
+            const b = S.cBoxes.get(hit.id);
+            dragging = {
+              kind: "concept",
+              id: hit.id,
+              sx: e.clientX,
+              sy: e.clientY,
+              ox: b.x,
+              oy: b.y,
+              moved: false,
+              hit,
+            };
+          } else if (hit?.header) {
+            const b = S.boxes.get(hit.id);
+            dragging = {
+              kind: "pkg",
+              id: hit.id,
+              sx: e.clientX,
+              sy: e.clientY,
+              ox: b.x,
+              oy: b.y,
+              moved: false,
+              hit,
+            };
+          } else {
+            dragging = {
+              kind: "pan",
+              sx: e.clientX,
+              sy: e.clientY,
+              ox: cam.x,
+              oy: cam.y,
+              moved: false,
+              hit,
+              trail: [[performance.now(), e.clientX, e.clientY]],
+            };
+            st.classList.add("panning");
+          }
+        }
+        st.setPointerCapture(e.pointerId);
+      });
+      st.addEventListener("pointermove", (e) => {
+        if (pointers.has(e.pointerId)) pointers.set(e.pointerId, stagePoint(e));
+        if (dragging?.kind === "pinch" && pointers.size === 2) {
+          const [a, b] = [...pointers.values()],
+            d = Math.hypot(a[0] - b[0], a[1] - b[1]),
+            mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+          const k = clampK((dragging.k0 * d) / dragging.d0),
+            c0 = dragging.cam0;
+          const wx = (dragging.mid[0] - c0.x) / c0.k,
+            wy = (dragging.mid[1] - c0.y) / c0.k;
+          cam.k = k;
+          cam.x = mid[0] - wx * k;
+          cam.y = mid[1] - wy * k;
+          applyCam();
+          return;
+        }
+        if (!dragging) {
+          if (e.target.closest(UI)) return;
+          const [x, y] = stagePoint(e),
+            h = hitTest(x, y);
+          const id = h?.id ?? null;
+          if (id !== hover?.id) {
+            hover = h;
+            requestRender();
+          }
+          st.classList.toggle("over", !!h && !h.header);
+          st.classList.toggle("move", !!h?.header);
+          return;
+        }
+        const dx = e.clientX - dragging.sx,
+          dy = e.clientY - dragging.sy;
+        if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true;
+        if (!dragging.moved) return;
+        if (dragging.kind === "pan") {
+          cam.x = dragging.ox + dx;
+          cam.y = dragging.oy + dy;
+          dragging.trail.push([performance.now(), e.clientX, e.clientY]);
+          if (dragging.trail.length > 6) dragging.trail.shift();
+          applyCam();
+        } else if (dragging.kind === "pkg") {
+          const b = S.boxes.get(dragging.id),
+            nx = dragging.ox + dx / cam.k,
+            ny = dragging.oy + dy / cam.k;
+          moveBlock(dragging.id, nx - b.x, ny - b.y);
+        } else if (dragging.kind === "concept") {
+          const b = S.cBoxes.get(dragging.id),
+            c = S.concepts.get(dragging.id);
+          b.x = c.x = dragging.ox + dx / cam.k;
+          b.y = c.y = dragging.oy + dy / cam.k;
+          buildConceptEdges();
+          computeHighlights();
+          requestRender();
+        } else if (dragging.kind === "note") {
+          const n = S.notes.get(dragging.id);
+          n.x = dragging.ox + dx / cam.k;
+          n.y = dragging.oy + dy / cam.k;
+          requestRender();
+        }
+      });
+      const end = (e) => {
+        pointers.delete(e.pointerId);
+        const d = dragging;
+        if (d?.kind === "pinch") {
+          if (pointers.size < 2) dragging = null;
+          return;
+        }
+        dragging = null;
+        st.classList.remove("panning");
+        if (!d) return;
+        if (d.kind === "pkg" && d.moved) {
+          const p = S.pkgs.get(d.id),
+            b = S.boxes.get(d.id),
+            pin = { x: Math.round(b.x), y: Math.round(b.y) };
+          S.pinned[p.dir] = pin;
+          render();
+          api.put("layout", p.dir, pin).catch(() => toast("Couldn't save the position."));
+          return;
+        }
+        if (d.kind === "concept") {
+          if (!d.moved) {
+            select({ kind: "concept", id: d.id });
+            return;
+          }
+          const c = S.concepts.get(d.id);
+          c.x = Math.round(c.x);
+          c.y = Math.round(c.y);
+          api
+            .patch("concepts", d.id, { x: c.x, y: c.y })
+            .catch(() => toast("Couldn't save the position."));
+          relayout();
+          return;
+        }
+        if (d.kind === "note" && d.moved) {
+          const n = S.notes.get(d.id);
+          n.x = Math.round(n.x);
+          n.y = Math.round(n.y);
+          api
+            .patch("notes", d.id, { x: n.x, y: n.y, updatedAt: Date.now() })
+            .catch(() => toast("Couldn't move the note."));
+          return;
+        }
+        if (d.kind === "pan" && d.moved && !reducedMotion) {
+          const tr = d.trail,
+            a = tr[0],
+            z = tr[tr.length - 1],
+            dt = z[0] - a[0];
+          if (dt > 0 && performance.now() - z[0] < 60) {
+            inertia = { vx: (z[1] - a[1]) / dt, vy: (z[2] - a[2]) / dt, t: performance.now() };
+            const glide = (t) => {
+              if (!inertia) return;
+              const dtt = t - inertia.t;
+              inertia.t = t;
+              cam.x += inertia.vx * dtt;
+              cam.y += inertia.vy * dtt;
+              const decay = Math.pow(0.992, dtt);
+              inertia.vx *= decay;
+              inertia.vy *= decay;
+              applyCam();
+              if (Math.hypot(inertia.vx, inertia.vy) > 0.02) requestAnimationFrame(glide);
+              else inertia = null;
+            };
+            requestAnimationFrame(glide);
+          }
+          return;
+        }
+        if (d.kind === "pan" && !d.moved) {
+          const h = d.hit;
+          if (!h) select(null);
+          else if (h.kind === "step") goStep(h.i);
+          else select({ kind: h.kind, id: h.id });
+        }
+      };
+      st.addEventListener("pointerup", end);
+      st.addEventListener("pointercancel", end);
+      st.addEventListener("pointerleave", () => {
+        if (hover) {
+          hover = null;
+          requestRender();
+        }
+      });
+      st.addEventListener("dblclick", (e) => {
+        if (e.target.closest(UI)) return;
+        const [x, y] = stagePoint(e),
+          [wx, wy] = worldPoint(e),
+          h = hitTest(x, y);
+        if (h?.kind === "pkg" && lod(cam.k) === 0) {
+          select(h, { fly: true });
+          return;
+        }
+        const anchor = h && h.kind !== "step" ? { kind: h.kind, id: h.id } : null;
+        addNote(Math.round(wx + (anchor ? 30 / cam.k : 0)), Math.round(wy), anchor);
+      });
+      const mm = $("#minimap");
+      const mmJump = (e) => {
+        if (!S.mm) return;
+        const r = mm.getBoundingClientRect(),
+          { s, ox, oy } = S.mm;
+        const wx = ((e.clientX - r.left) * dpr - ox) / s,
+          wy = ((e.clientY - r.top) * dpr - oy) / s,
+          v = viewRect();
+        cam.x = v.w / 2 - wx * cam.k;
+        cam.y = v.h / 2 - wy * cam.k;
+        applyCam();
+      };
+      mm.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        mm.setPointerCapture(e.pointerId);
+        mmJump(e);
+        mm.onpointermove = mmJump;
+      });
+      mm.addEventListener("pointerup", () => {
+        mm.onpointermove = null;
+      });
+      $("#notes").addEventListener("input", (e) => {
+        const ta = e.target.closest("textarea");
+        if (!ta) return;
+        const id = ta.closest(".note").dataset.id;
+        const n = S.notes.get(id);
+        n.text = ta.value;
+        saveText(id, ta.value);
+      });
+      $("#notes").addEventListener("click", async (e) => {
+        const b = e.target.closest("button[data-act]");
+        if (!b) return;
+        const id = b.closest(".note").dataset.id,
+          n = S.notes.get(id);
+        if (b.dataset.act === "del") {
+          if (b.dataset.armed !== "1") {
+            b.dataset.armed = "1";
+            b.textContent = "delete?";
+            setTimeout(() => {
+              b.dataset.armed = "";
+              b.textContent = "✕";
+            }, 2500);
+            return;
+          }
+          S.notes.delete(id);
+          renderNotes();
+          api.del("notes", id).catch(() => toast("Couldn't delete the note."));
+        } else {
+          const next = NOTE_STATUS[(NOTE_STATUS.indexOf(n.status) + 1) % NOTE_STATUS.length];
+          n.status = next;
+          renderNotes();
+          api.patch("notes", id, { status: next, updatedAt: Date.now() }).catch(() => {});
+        }
+      });
+      document.querySelectorAll("[data-ov]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(!!S.ov[b.dataset.ov]));
+        b.addEventListener("click", () => {
+          const k = b.dataset.ov;
+          S.ov[k] = !S.ov[k];
+          b.setAttribute("aria-pressed", String(S.ov[k]));
+          store.set("ov", S.ov);
+          render();
+        });
+      });
+      document
+        .querySelectorAll(".tabs button")
+        .forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+      const zc = (f) => {
+        const v = viewRect();
+        flyTo(boxAround(v.w / 2, v.h / 2), clampK(cam.k * f), { remember: false });
+      };
+      $("#zin").onclick = () => zc(1.8);
+      $("#zout").onclick = () => zc(1 / 1.8);
+      $("#zfit").onclick = () => {
+        pushHistory();
+        const k0 = { ...cam };
+        fit();
+        const k1 = { ...cam };
+        Object.assign(cam, k0);
+        const v = viewRect();
+        flyTo(boxAround(v.w / 2, v.h / 2, k1), k1.k, { remember: false });
+      };
+      $("#sideBtn").onclick = () => setSide(!$("#side").hidden ? 0 : store.get("sideW", 440));
+      wireSplit();
+      wireDockSplit();
+      const q = $("#q");
+      q.addEventListener("input", () => doSearch(q.value));
+      q.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") $("#results button")?.click();
+        if (e.key === "Escape") {
+          q.value = "";
+          doSearch("");
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.target.closest("input,textarea,select")) return;
+        if (e.key === "/") {
+          e.preventDefault();
+          q.focus();
+        }
+        if (S.flow && (e.key === "ArrowRight" || e.key === "ArrowLeft"))
+          goStep(S.step + (e.key === "ArrowRight" ? 1 : -1));
+        if (e.key === "Escape") {
+          if (S.flow) closeFlow();
+          else select(null);
+        }
+        if (e.key === "Backspace") {
+          e.preventDefault();
+          goBack();
+        }
+        if (e.key === "0") $("#zfit").click();
+        if (e.key === "+" || e.key === "=") $("#zin").click();
+        if (e.key === "-") $("#zout").click();
+      });
+      $("#flowSel").addEventListener("change", (e) => {
+        if (!e.target.value) return closeFlow();
+        S.flow = e.target.value;
+        S.step = 0;
+        goStep(0);
+      });
+      $("#stPrev").onclick = () => goStep(S.step - 1);
+      $("#stNext").onclick = () => goStep(S.step + 1);
+      $("#stClose").onclick = closeFlow;
+      readTheme();
+      updateCrumbs();
+    }
+    function setSide(w) {
+      const side = $("#side"),
+        gut = $("#gutter");
+      const max = Math.max(280, innerWidth - 240);
+      if (!w) {
+        side.hidden = true;
+        gut.hidden = true;
+        $("#sideBtn").setAttribute("aria-expanded", "false");
+        return;
+      }
+      w = Math.max(280, Math.min(max, Math.round(w)));
+      side.hidden = false;
+      gut.hidden = false;
+      document.documentElement.style.setProperty("--side-w", w + "px");
+      $("#sideBtn").setAttribute("aria-expanded", "true");
+      $("#gutter").setAttribute("aria-valuenow", String(w));
+      store.set("sideW", w);
+    }
+    function wireSplit() {
+      const gut = $("#gutter");
+      setSide(store.get("sideOpen", true) ? store.get("sideW", 440) : 0);
+      let drag = null;
+      gut.addEventListener("pointerdown", (e) => {
+        drag = { x: e.clientX, w: $("#side").getBoundingClientRect().width };
+        gut.setPointerCapture(e.pointerId);
+        gut.classList.add("drag");
+        document.body.classList.add("resizing");
+      });
+      gut.addEventListener("pointermove", (e) => {
+        if (drag) setSide(drag.w - (e.clientX - drag.x));
+      });
+      const end = () => {
+        drag = null;
+        gut.classList.remove("drag");
+        document.body.classList.remove("resizing");
+      };
+      gut.addEventListener("pointerup", end);
+      gut.addEventListener("pointercancel", end);
+      gut.addEventListener("dblclick", () => setSide(440));
+      gut.addEventListener("keydown", (e) => {
+        const w = $("#side").getBoundingClientRect().width;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setSide(w + (e.shiftKey ? 80 : 20));
+        }
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setSide(w - (e.shiftKey ? 80 : 20));
+        }
+        if (e.key === "Home") setSide(Math.max(280, innerWidth - 240));
+        if (e.key === "End") setSide(0);
+      });
+      new MutationObserver(() => store.set("sideOpen", !$("#side").hidden)).observe($("#side"), {
+        attributes: true,
+        attributeFilter: ["hidden"],
+      });
+    }
+    function boxAround(sxp, syp, c = cam) {
+      const wx = (sxp - c.x) / c.k,
+        wy = (syp - c.y) / c.k;
+      return { x: wx - 1, y: wy - 1, w: 2, h: 2 };
+    }
+    function moveBlock(id, dx, dy) {
+      const b = S.boxes.get(id);
+      b.x += dx;
+      b.y += dy;
+      for (const f of S.filesByPkg.get(id)) {
+        const fb = S.boxes.get(f.id);
+        fb.x += dx;
+        fb.y += dy;
+      }
+      render();
+    }
+    function closeFlow() {
+      S.flow = null;
+      $("#flowSel").value = "";
+      renderFlow();
+    }
+
+    /* ───────── concepts ───────── */
+    const C_W = 560,
+      C_H = 230,
+      C_GX = 170,
+      C_GY = 300;
+    async function loadConcepts() {
+      const all = (await getJson("api/concepts")) ?? {};
+      S.concepts.clear();
+      for (const [id, c] of Object.entries(all)) S.concepts.set(id, { id, ...c });
+    }
+    function layoutConcepts(x0, y0, width) {
+      S.cBoxes = new Map();
+      const tiers = [];
+      for (const c of S.concepts.values()) (tiers[c.tier ?? 0] ??= []).push(c);
+      let y = y0;
+      for (const tier of tiers) {
+        if (!tier) continue;
+        tier.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+        const rowW = tier.length * C_W + (tier.length - 1) * C_GX;
+        let x = x0 + Math.max(0, (width - rowW) / 2);
+        for (const c of tier) {
+          const has = Number.isFinite(c.x) && Number.isFinite(c.y);
+          S.cBoxes.set(c.id, {
+            kind: "concept",
+            x: has ? c.x : x,
+            y: has ? c.y : y,
+            w: C_W,
+            h: C_H,
+            c,
+          });
+          x += C_W + C_GX;
+        }
+        y += C_H + C_GY;
+      }
+      const boxes = [...S.cBoxes.values()];
+      if (!boxes.length) {
+        S.conceptRect = null;
+        return y0;
+      }
+      const minX = Math.min(...boxes.map((b) => b.x)),
+        maxX = Math.max(...boxes.map((b) => b.x + b.w));
+      const minY = Math.min(...boxes.map((b) => b.y)),
+        maxY = Math.max(...boxes.map((b) => b.y + b.h));
+      S.conceptRect = { x: minX - 120, y: minY - 140, w: maxX - minX + 240, h: maxY - minY + 260 };
+      return maxY + 140;
+    }
+    function resolveAnchor(a) {
+      const own = S.files.get(a.file);
+      const find = (f) =>
+        f.exports.find((e) => e.name === a.symbol && !e.kind.startsWith("re-export")) ??
+        f.classes.find((c) => c.name === a.symbol);
+      const hit = own && find(own);
+      if (hit) return { status: "ok", file: a.file, line: hit.line };
+      for (const f of S.sys.files) {
+        const h = find(f);
+        if (h) return { status: "moved", file: f.id, line: h.line };
+      }
+      return { status: "missing" };
+    }
+    function conceptHealth(c) {
+      const rs = (c.anchors ?? []).map(resolveAnchor);
+      return {
+        missing: rs.filter((r) => r.status === "missing").length,
+        moved: rs.filter((r) => r.status === "moved").length,
+        total: rs.length,
+      };
+    }
+    function conceptPackages(c) {
+      const set = new Set(c.packages ?? []);
+      for (const a of c.anchors ?? []) {
+        const r = resolveAnchor(a);
+        if (r.file) {
+          const f = S.files.get(r.file);
+          if (f) set.add(f.pkg);
+        }
+      }
+      return [...set].filter((p) => S.pkgs.has(p));
+    }
+    function conceptFiles(c) {
+      return new Set(
+        (c.anchors ?? [])
+          .map(resolveAnchor)
+          .filter((r) => r.file)
+          .map((r) => r.file),
+      );
+    }
+    function buildConceptEdges() {
+      SC.cEdges = [];
+      for (const c of S.concepts.values())
+        for (const r of c.relations ?? []) {
+          const a = S.cBoxes.get(c.id),
+            z = S.cBoxes.get(r.to);
+          if (!a || !z || a === z) continue;
+          const e = edgeBetween(a, z);
+          const [ex, ey] = e.end,
+            [cx, cy] = e.ctrl;
+          const s = center(a, a.y + a.h < z.y ? "bottom" : z.y + z.h < a.y ? "top" : "mid");
+          SC.cEdges.push({
+            ...e,
+            from: c.id,
+            to: r.to,
+            label: r.label ?? "",
+            mid: [(s[0] + cx + ex + cx) / 4, (s[1] + cy + ey + cy) / 4],
+          });
+        }
+    }
+    function drawConcepts(ctx, k, world, screen, sx, sy, vis, W) {
+      if (!S.conceptRect) return;
+      const R = S.conceptRect,
+        sel = S.sel;
+      world();
+      ctx.fillStyle = T.accent;
+      ctx.globalAlpha = 0.05;
+      ctx.fillRect(R.x, R.y, R.w, R.h);
+      ctx.globalAlpha = 1;
+      screen();
+      if (sy(R.y) < innerHeight && sy(R.y + R.h) > 0) {
+        ctx.font = `600 13px ${FONT.cond}`;
+        ctx.fillStyle = T.accent;
+        ctx.fillText(
+          "CONCEPTS · WHAT AGENTICK IS MADE OF",
+          Math.max(12, sx(R.x) + 12),
+          Math.max(52, sy(R.y) + 24),
+        );
+      }
+      const focus = sel?.kind === "concept" ? sel.id : null;
+      const related = focus
+        ? new Set([
+            focus,
+            ...(S.concepts.get(focus)?.relations ?? []).map((r) => r.to),
+            ...[...S.concepts.values()]
+              .filter((c) => (c.relations ?? []).some((r) => r.to === focus))
+              .map((c) => c.id),
+          ])
+        : null;
+      world();
+      for (const e of SC.cEdges) {
+        const on = focus && (e.from === focus || e.to === focus);
+        ctx.globalAlpha = focus && !on ? 0.15 : 0.8;
+        ctx.strokeStyle = on ? (e.from === focus ? T.out : T.in) : T["ink-3"];
+        ctx.lineWidth = (on ? 2.6 : 1.5) / k;
+        ctx.stroke(e.p);
+        arrowHead(ctx, e, k, ctx.strokeStyle);
+      }
+      ctx.globalAlpha = 1;
+      for (const [id, b] of S.cBoxes) {
+        if (!vis(b, 40)) continue;
+        const c = b.c,
+          dim = related && !related.has(id);
+        ctx.globalAlpha = dim ? 0.3 : 1;
+        world();
+        rr(ctx, b.x, b.y, b.w, b.h, 16);
+        ctx.fillStyle = T.block;
+        ctx.fill();
+        const isSel = focus === id;
+        ctx.lineWidth = (isSel ? 3 : 1.5) / k;
+        ctx.strokeStyle = isSel ? T.accent : hover?.id === id ? T["ink-2"] : T.line;
+        ctx.stroke();
+        ctx.fillStyle = T.accent;
+        ctx.fillRect(b.x, b.y + 16, 6, b.h - 32);
+        screen();
+        const w = b.w * k;
+        const nameSize = Math.max(11, Math.min(34 * k, 30));
+        if (w > 40) {
+          const f1 = `600 ${nameSize}px ${FONT.cond}`;
+          ctx.fillStyle = T.ink;
+          ctx.font = f1;
+          ctx.textBaseline = "alphabetic";
+          ctx.fillText(
+            fitText(ctx, f1, c.name ?? id, w - 40),
+            sx(b.x + 24),
+            sy(b.y) + Math.max(nameSize + 8, 54 * k),
+          );
+          const ss = 15 * k;
+          if (ss >= 7) {
+            const f2 = `${Math.min(ss, 16)}px ${FONT.sans}`;
+            ctx.fillStyle = T["ink-2"];
+            ctx.font = f2;
+            wrap(ctx, f2, c.summary ?? "", w - 48, 4).forEach((ln, i) =>
+              ctx.fillText(ln, sx(b.x + 24), sy(b.y + 96) + i * Math.min(ss, 16) * 1.35),
+            );
+          }
+          const h = conceptHealth(c);
+          const ms = 12 * k;
+          if (ms >= 7) {
+            const f3 = `${Math.min(ms, 13)}px ${FONT.mono}`;
+            ctx.font = f3;
+            const label = `${h.total} anchors${h.missing ? ` · ${h.missing} broken` : ""}${h.moved ? ` · ${h.moved} moved` : ""} · ${conceptPackages(c).length} pkgs`;
+            ctx.fillStyle = h.missing ? T.heat : h.moved ? T.warn : T.own;
+            ctx.fillText(fitText(ctx, f3, label, w - 48), sx(b.x + 24), sy(b.y + b.h - 22));
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+      screen();
+      for (const e of SC.cEdges) {
+        if (!e.label) continue;
+        const on = focus && (e.from === focus || e.to === focus);
+        if (focus && !on) continue;
+        const x = sx(e.mid[0]),
+          y = sy(e.mid[1]);
+        if (x < -100 || x > W + 100 || y < -20 || y > innerHeight + 20) continue;
+        if (k < 0.04 && !on) continue;
+        const f = `500 11px ${FONT.sans}`;
+        const tw = measure(ctx, f, e.label);
+        ctx.fillStyle = T.panel;
+        ctx.globalAlpha = 0.92;
+        rr(ctx, x - tw / 2 - 6, y - 9, tw + 12, 18, 9);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = on ? T.ink : T["ink-2"];
+        ctx.font = f;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(e.label, x, y + 0.5);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+    }
+    function showConceptInCode(id) {
+      const c = S.concepts.get(id);
+      const pkgs = conceptPackages(c),
+        files = conceptFiles(c);
+      const boxes = [
+        ...pkgs.map((p) => S.boxes.get(p)),
+        ...[...files].map((f) => S.boxes.get(f)),
+      ].filter(Boolean);
+      if (!boxes.length) {
+        toast("This concept has no anchors that resolve to code yet.");
+        return;
+      }
+      const x0 = Math.min(...boxes.map((b) => b.x)),
+        y0 = Math.min(...boxes.map((b) => b.y));
+      const x1 = Math.max(...boxes.map((b) => b.x + b.w)),
+        y1 = Math.max(...boxes.map((b) => b.y + b.h));
+      flyTo({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+    function goHome() {
+      if (S.conceptRect) flyTo(S.conceptRect);
+      else {
+        fit();
+        applyCam();
+      }
+    }
+
+    /* concept panel */
+    function inspectConcept(pane, id) {
+      const c = S.concepts.get(id);
+      if (!c) {
+        pane.append(el("p", { text: "This concept was removed." }));
+        return;
+      }
+      const save = debounce(
+        (patch) =>
+          api.patch("concepts", id, patch).catch(() => toast("Couldn't save the concept.")),
+        500,
+      );
+      const field = (key, label, tag = "input", rows) => {
+        const n = el(tag, { class: "edit " + key, "aria-label": label, placeholder: label, rows });
+        n.value = c[key] ?? "";
+        n.addEventListener("input", () => {
+          c[key] = n.value;
+          save({ [key]: n.value });
+          buildConceptEdges();
+          requestRender();
+        });
+        return n;
+      };
+      pane.append(
+        field("name", "Concept name"),
+        field("summary", "One-sentence summary", "textarea", 2),
+        field("definition", "Definition", "textarea", 7),
+      );
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          el("button", {
+            class: "btn primary",
+            onclick: () => showConceptInCode(id),
+            text: "Show in code",
+          }),
+          el("button", {
+            class: "btn",
+            onclick: () => {
+              const b = S.cBoxes.get(id);
+              addNote(b.x + b.w + 30, b.y, { kind: "concept", id });
+            },
+            text: "Add note",
+          }),
+          el("button", {
+            class: "btn",
+            onclick: (e) => {
+              const b = e.currentTarget;
+              if (b.dataset.armed !== "1") {
+                b.dataset.armed = "1";
+                b.textContent = "Delete? click again";
+                setTimeout(() => {
+                  b.dataset.armed = "";
+                  b.textContent = "Delete concept";
+                }, 2500);
+                return;
+              }
+              api.del("concepts", id).then(() => {
+                S.concepts.delete(id);
+                select(null);
+                relayout();
+              });
+            },
+            text: "Delete concept",
+          }),
+        ),
+      );
+      const h = conceptHealth(c);
+      pane.append(el("h3", { text: `Anchors in code (${h.total})` }));
+      (c.anchors ?? []).forEach((a, i) => {
+        const r = resolveAnchor(a);
+        const mark = r.status === "ok" ? "✓" : r.status === "moved" ? "moved" : "broken";
+        const row = el(
+          "div",
+          { class: "lnk anchor-row" },
+          el("button", {
+            class: "t",
+            style:
+              "border:0;background:none;padding:0;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis",
+            onclick: r.file ? goFile(r.file, r.line) : null,
+            text: `${a.symbol}  ${(r.file ?? a.file).split("/").slice(1).join("/")}${r.line ? ":" + r.line : ""}`,
+            title: a.role ?? "",
+          }),
+          el("span", {
+            class: "m",
+            style: `color:${r.status === "ok" ? "var(--own)" : r.status === "moved" ? "var(--warn)" : "var(--heat)"}`,
+            text: mark,
+          }),
+          r.status === "moved"
+            ? el("button", {
+                class: "btn",
+                onclick: () => {
+                  c.anchors[i] = { ...a, file: r.file };
+                  api.patch("concepts", id, { anchors: c.anchors });
+                  showTab("inspect");
+                },
+                text: "fix path",
+              })
+            : null,
+          el("button", {
+            class: "btn",
+            "aria-label": "Remove anchor",
+            onclick: () => {
+              c.anchors.splice(i, 1);
+              api.patch("concepts", id, { anchors: c.anchors });
+              showTab("inspect");
+            },
+            text: "✕",
+          }),
+        );
+        pane.append(row);
+      });
+      const anchorIn = el("input", {
+        class: "edit",
+        placeholder: "Add an anchor: type an exported symbol and press Enter",
+        "aria-label": "Add anchor",
+      });
+      anchorIn.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter") return;
+        const sym = anchorIn.value.trim();
+        const hit = S.sys.files.find(
+          (f) =>
+            f.exports.some((x) => x.name === sym && !x.kind.startsWith("re-export")) ||
+            f.classes.some((x) => x.name === sym),
+        );
+        if (!hit) {
+          toast(`No exported symbol named ${sym}`);
+          return;
+        }
+        c.anchors = [...(c.anchors ?? []), { symbol: sym, file: hit.id, role: "implementation" }];
+        api.patch("concepts", id, { anchors: c.anchors });
+        showTab("inspect");
+      });
+      pane.append(anchorIn);
+      pane.append(el("h3", { text: "Relationships" }));
+      for (const [i, r] of (c.relations ?? []).entries()) {
+        pane.append(
+          el(
+            "div",
+            { class: "lnk" },
+            el("button", {
+              class: "t",
+              style: "border:0;background:none;padding:0;text-align:left",
+              onclick: () => select({ kind: "concept", id: r.to }, { fly: true }),
+              text: `→ ${r.label} → ${S.concepts.get(r.to)?.name ?? r.to}`,
+            }),
+            r.ref?.file
+              ? el("button", {
+                  class: "btn",
+                  onclick: goFile(r.ref.file, r.ref.line),
+                  text: "code",
+                })
+              : null,
+            el("button", {
+              class: "btn",
+              "aria-label": "Remove relationship",
+              onclick: () => {
+                c.relations.splice(i, 1);
+                api.patch("concepts", id, { relations: c.relations });
+                buildConceptEdges();
+                requestRender();
+                showTab("inspect");
+              },
+              text: "✕",
+            }),
+          ),
+        );
+      }
+      for (const o of S.concepts.values())
+        for (const r of o.relations ?? [])
+          if (r.to === id)
+            pane.append(
+              lnk(`← ${o.name} ${r.label}`, null, () =>
+                select({ kind: "concept", id: o.id }, { fly: true }),
+              ),
+            );
+      const tgt = el(
+        "select",
+        { class: "sel", "aria-label": "Relationship target" },
+        [...S.concepts.values()]
+          .filter((o) => o.id !== id)
+          .map((o) => el("option", { value: o.id, text: o.name })),
+      );
+      const lbl = el("input", {
+        class: "edit",
+        placeholder: "verb, e.g. runs",
+        "aria-label": "Relationship label",
+        style: "flex:1;min-width:120px",
+      });
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          lbl,
+          tgt,
+          el("button", {
+            class: "btn",
+            onclick: () => {
+              if (!lbl.value.trim()) return toast("Give the relationship a verb.");
+              c.relations = [...(c.relations ?? []), { to: tgt.value, label: lbl.value.trim() }];
+              api.patch("concepts", id, { relations: c.relations });
+              buildConceptEdges();
+              requestRender();
+              showTab("inspect");
+            },
+            text: "Add",
+          }),
+        ),
+      );
+      if (c.questions?.length) {
+        pane.append(el("h3", { text: "Open questions" }));
+        for (const q of c.questions) pane.append(el("p", { text: "? " + q }));
+      }
+      const pk = conceptPackages(c);
+      pane.append(
+        el("h3", { text: `Packages (${pk.length})` }),
+        el(
+          "div",
+          { class: "list" },
+          pk.map((p) => lnk(p.replace("@agentick/", ""), null, goPkg(p))),
+        ),
+      );
+      const subs = (S.cur?.subsystems ?? []).filter((s) => (c.subsystems ?? []).includes(s.id));
+      if (subs.length) {
+        pane.append(el("h3", { text: "Subsystems" }));
+        for (const s of subs)
+          pane.append(
+            el(
+              "div",
+              { class: "card" },
+              el("h4", { text: s.name }),
+              el("p", { text: s.description }),
+              ...(s.complexity ?? []).map((x) =>
+                el("p", { style: "color:var(--heat)", text: "⚑ " + x }),
+              ),
+            ),
+          );
+      }
+      const flows = (S.cur?.flows ?? []).filter((f) => (c.flows ?? []).includes(f.id));
+      if (flows.length) {
+        pane.append(el("h3", { text: "Request paths" }));
+        for (const f of flows)
+          pane.append(
+            lnk(f.name, `${f.steps.length} steps`, () => {
+              $("#flowSel").value = f.id;
+              S.flow = f.id;
+              S.step = 0;
+              goStep(0);
+            }),
+          );
+      }
+      const fs = (S.cur?.findings ?? []).filter((f) => (c.findings ?? []).includes(f.id));
+      if (fs.length) {
+        pane.append(el("h3", { text: "Findings" }));
+        for (const f of fs) pane.append(findingCard(f));
+      }
+    }
+    function conceptsHome(pane) {
+      pane.append(
+        el("h2", { text: "Concepts" }),
+        el("p", {
+          text: "What agentick is made of, top to bottom. Click one to read it, edit it, and follow it into the code. Everything here is stored in docs/site/atlas/concepts.json.",
+        }),
+      );
+      const tiers = [];
+      for (const c of S.concepts.values()) (tiers[c.tier ?? 0] ??= []).push(c);
+      for (const t of tiers)
+        if (t)
+          for (const c of t.sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+            const h = conceptHealth(c);
+            pane.append(
+              lnk(c.name, h.missing ? `${h.missing} broken` : `${h.total} anchors`, () =>
+                select({ kind: "concept", id: c.id }, { fly: true }),
+              ),
+            );
+          }
+      const name = el("input", {
+        class: "edit",
+        placeholder: "New concept name",
+        "aria-label": "New concept name",
+      });
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          name,
+          el("button", {
+            class: "btn",
+            onclick: () => {
+              const n = name.value.trim();
+              if (!n) return;
+              const id =
+                n
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-|-$/g, "") || "c" + Date.now().toString(36);
+              if (S.concepts.has(id)) return toast("A concept with that id exists.");
+              const tier = Math.max(0, ...[...S.concepts.values()].map((c) => c.tier ?? 0));
+              const c = {
+                name: n,
+                summary: "",
+                definition: "",
+                tier,
+                order: 99,
+                anchors: [],
+                relations: [],
+              };
+              api.put("concepts", id, c).then(() => {
+                S.concepts.set(id, { id, ...c });
+                relayout();
+                select({ kind: "concept", id }, { fly: true });
+              });
+            },
+            text: "Add concept",
+          }),
+        ),
+      );
+    }
+    function relayout() {
+      layout();
+      render();
+    }
+
+    /* ───────── editor links ───────── */
+    function editorHref(file, line = 1) {
+      const abs = `${S.sys.root}/${file}`;
+      switch (S.sys.editor) {
+        case "cursor":
+          return `cursor://file${abs}:${line}:1`;
+        case "zed":
+          return `zed://file${abs}:${line}`;
+        case "webstorm":
+          return `webstorm://open?file=${encodeURIComponent(abs)}&line=${line}`;
+        case "idea":
+          return `idea://open?file=${encodeURIComponent(abs)}&line=${line}`;
+        default:
+          return `vscode://file${abs}:${line}:1`;
+      }
+    }
+    const openInEditor = (file, line) => {
+      location.href = editorHref(file, line);
+    };
+
+    /* ───────── source + folding ───────── */
+    function loadSource(pkgId) {
+      const dir = S.pkgs.get(pkgId).dir;
+      if (!S.sources.has(dir))
+        S.sources.set(
+          dir,
+          fetch(`source/${dir}.json`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        );
+      return S.sources.get(dir);
+    }
+    function splitHighlighted(html) {
+      const out = [];
+      let open = [];
+      for (const line of html.split("\n")) {
+        const prefix = open.join("");
+        const tags = line.match(/<span[^>]*>|<\/span>/g) ?? [];
+        for (const t of tags) t.startsWith("</") ? open.pop() : open.push(t);
+        out.push(prefix + line + "</span>".repeat(open.length));
+      }
+      return out;
+    }
+    function foldRanges(lines) {
+      const ind = lines.map((l) => (l.trim() ? l.match(/^\s*/)[0].length : -1));
+      const ranges = new Map();
+      for (let i = 0; i < lines.length; i++) {
+        if (ind[i] < 0) continue;
+        let j = i + 1;
+        while (j < lines.length && ind[j] < 0) j++;
+        if (j >= lines.length || ind[j] <= ind[i]) continue;
+        let end = j;
+        for (let m = j; m < lines.length; m++) {
+          if (ind[m] < 0) continue;
+          if (ind[m] <= ind[i]) break;
+          end = m;
+        }
+        if (end - i >= 2) ranges.set(i, end);
+      }
+      return ranges;
+    }
+    function codeView(text, file, { compact = false, hit } = {}) {
+      const raw = text.split("\n");
+      let html;
+      try {
+        html = window.hljs
+          ? hljs.highlight(text, { language: "typescript", ignoreIllegals: true }).value
+          : null;
+      } catch {
+        html = null;
+      }
+      const lines = html
+        ? splitHighlighted(html)
+        : raw.map((l) =>
+            l.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]),
+          );
+      const folds = foldRanges(raw);
+      const xing = new Set((file?.crossings ?? []).map((c) => c.line));
+      const box = el("div", { class: compact ? "" : "codeview" });
+      const rows = lines.map((h, i) => {
+        const r = el("div", {
+          class: "cl" + (xing.has(i + 1) ? " xing" : "") + (hit === i + 1 ? " hit" : ""),
+          "data-l": i + 1,
+        });
+        const ln = el("span", { class: "ln", text: i + 1 });
+        if (folds.has(i)) ln.prepend(el("span", { class: "fold", text: "▾", "data-f": i }));
+        const tx = el("span", { class: "tx" });
+        tx.innerHTML = h || " ";
+        r.append(ln, tx);
+        return r;
+      });
+      box.append(...rows);
+      box.addEventListener("click", (e) => {
+        const f = e.target.closest(".fold,.ellip");
+        if (!f) {
+          const ln = e.target.closest(".ln");
+          if (ln && file) openInEditor(file.id, Number(ln.closest(".cl").dataset.l));
+          return;
+        }
+        e.stopPropagation();
+        const i = Number(f.dataset.f),
+          end = folds.get(i),
+          row = rows[i];
+        const folded = row.dataset.folded === "1";
+        row.dataset.folded = folded ? "" : "1";
+        row.querySelector(".fold").textContent = folded ? "▾" : "▸";
+        row.querySelector(".ellip")?.remove();
+        if (!folded)
+          row
+            .querySelector(".tx")
+            .append(el("span", { class: "ellip", "data-f": i, text: `… ${end - i} lines` }));
+        for (let m = i + 1; m <= end; m++) {
+          if (folded) {
+            rows[m].classList.remove("hidden");
+            if (rows[m].dataset.folded === "1") m = folds.get(m);
+          } else rows[m].classList.add("hidden");
+        }
+      });
+      return box;
+    }
+
+    function anchorBox(a) {
+      return a.kind === "rt"
+        ? S.rtBoxes?.get(a.id)
+        : a.kind === "concept"
+          ? S.cBoxes.get(a.id)
+          : S.boxes.get(a.id);
+    }
+    function anchorLabel(a) {
+      if (a.kind === "concept") return S.concepts.get(a.id)?.name ?? a.id;
+      return a.kind === "pkg"
+        ? a.id.replace("@agentick/", "")
+        : a.kind === "file"
+          ? a.id.split("/").pop() + (a.line ? ":" + a.line : "")
+          : a.id;
+    }
+    const CLIENT = Math.random().toString(36).slice(2);
+    const fromMe = (e) => {
+      try {
+        return JSON.parse(e.data).from === CLIENT;
+      } catch {
+        return false;
+      }
+    };
+    const api = {
+      send(method, coll, id, body) {
+        return fetch(`api/${coll}/${encodeURIComponent(id)}`, {
+          method,
+          headers: { "content-type": "application/json", "x-atlas-client": CLIENT },
+          body: body ? JSON.stringify(body) : undefined,
+        }).then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+        });
+      },
+      put: (c, id, b) => api.send("PUT", c, id, b),
+      patch: (c, id, b) => api.send("PATCH", c, id, b),
+      del: (c, id) => api.send("DELETE", c, id),
+    };
+    async function loadNotes() {
+      const all = (await getJson("api/notes")) ?? {};
+      S.notes.clear();
+      for (const [id, n] of Object.entries(all)) S.notes.set(id, { id, ...n });
+      renderNotes();
+      if (currentTab === "notes") showTab("notes");
+    }
+    async function loadLayout() {
+      const pins = (await getJson("api/layout")) ?? {};
+      if (JSON.stringify(pins) === JSON.stringify(S.pinned) || dragging) return;
+      S.pinned = pins;
+      layout();
+      render();
+    }
+    async function reloadSystem(dirs = []) {
+      const [sys, cur] = await Promise.all([
+        getJson("data/system.json"),
+        getJson("data/curated.json"),
+      ]);
+      if (!sys) return;
+      for (const d of dirs) S.sources.delete(d);
+      if (!dirs.length) S.sources.clear();
+      for (const [, node] of codeWins) node.remove();
+      codeWins.clear();
+      codeIds.clear();
+      ingest(sys, cur);
+      if (currentTab === "inspect" && S.sel) showTab("inspect");
+      toast(dirs.length ? `Updated from ${dirs.join(", ")}` : "Updated");
+    }
+    function connectLocal() {
+      loadNotes();
+      const es = new EventSource("events");
+      es.addEventListener("system", (e) => reloadSystem(JSON.parse(e.data).dirs ?? []));
+      es.addEventListener("curated", () => reloadSystem([]));
+      es.addEventListener("notes", (e) => {
+        if (!fromMe(e)) loadNotes();
+      });
+      es.addEventListener("layout", (e) => {
+        if (!fromMe(e)) loadLayout();
+      });
+      es.addEventListener("concepts", async (e) => {
+        if (fromMe(e)) return;
+        await loadConcepts();
+        relayout();
+        if (currentTab === "inspect") showTab("inspect");
+      });
+      es.onerror = () => {
+        $("#meta").textContent =
+          "Disconnected from the local atlas server. Restart it with: node tools/atlas/serve.mjs";
+      };
+      es.onopen = () => {
+        if (S.sys)
+          $("#meta").textContent =
+            `${S.sys.branch} @ ${S.sys.commit} · ${S.sys.dirtyCount} uncommitted · live`;
+      };
+    }
+    async function addNote(wx, wy, anchor) {
+      const id = "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const note = {
+        x: wx,
+        y: wy,
+        text: "",
+        status: "question",
+        author: "you",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      if (anchor) note.anchor = anchor;
+      S.notes.set(id, { id, ...note });
+      renderNotes();
+      setTimeout(() => document.querySelector(`.note[data-id="${id}"] textarea`)?.focus(), 30);
+      try {
+        await api.put("notes", id, note);
+      } catch {
+        toast("Couldn't save the note. Is the atlas server running?");
+      }
+    }
+    const saveText = debounce(
+      (id, text) =>
+        api
+          .patch("notes", id, { text, updatedAt: Date.now() })
+          .catch(() => toast("Couldn't save the note.")),
+      500,
+    );
+    function debounce(fn, ms) {
+      let t;
+      return (...a) => {
+        clearTimeout(t);
+        t = setTimeout(() => fn(...a), ms);
+      };
+    }
+    /* ───────── findings ───────── */
+    function findingsFor(id) {
+      const fs = S.cur?.findings ?? [];
+      return fs.filter(
+        (f) =>
+          (f.nodes ?? []).includes(id) ||
+          (f.refs ?? []).some(
+            (r) =>
+              r.file &&
+              (r.file === id ||
+                (S.pkgs.get(id) && r.file.startsWith(`packages/${S.pkgs.get(id).dir}/`))),
+          ),
+      );
+    }
+
+    /* ───────── side panel ───────── */
+    let currentTab = "inspect";
+    function showTab(tab) {
+      currentTab = tab;
+      store.set("tab", tab);
+      document
+        .querySelectorAll(".tabs button")
+        .forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+      const pane = $("#pane");
+      pane.textContent = "";
+      pane.scrollTop = 0;
+      ({
+        inspect: paneInspect,
+        hot: paneHot,
+        findings: paneFindings,
+        notes: paneNotes,
+        systems: paneSystems,
+      })[tab](pane);
+      updateDock();
+    }
+    const lnk = (label, meta, onclick, title) =>
+      el(
+        "button",
+        { class: "lnk", onclick, title: title ?? label },
+        el("span", { class: "t", text: label }),
+        meta != null ? el("span", { class: "m", text: meta }) : null,
+      );
+    const goPkg = (id) => () => select({ kind: "pkg", id }, { fly: true });
+    const goFile = (id, line) => () => {
+      select({ kind: "file", id, line }, { fly: true });
+    };
+    function paneInspect(pane) {
+      const sel = S.sel;
+      if (sel?.kind === "concept") return inspectConcept(pane, sel.id);
+      if (!sel) {
+        conceptsHome(pane);
+        const sys = S.sys;
+        pane.append(
+          el("h2", { text: "The whole system" }),
+          el("p", {
+            text: "Click any package, file or runtime object. Zoom in to open packages into files, files into symbols, and symbols into source. Double-click anywhere to pin a note.",
+          }),
+        );
+        const tot = sys.packages.reduce(
+          (a, p) => ({
+            loc: a.loc + p.loc.prod,
+            test: a.test + p.loc.test,
+            x: a.x + p.crossings,
+            t: a.t + p.tests,
+          }),
+          { loc: 0, test: 0, x: 0, t: 0 },
+        );
+        pane.append(
+          el(
+            "div",
+            { class: "stats" },
+            stat(sys.packages.length, "packages"),
+            stat(fmt(tot.loc), "prod loc"),
+            stat(sys.harnesses.length, "harnesses"),
+            stat(tot.x, "crossings"),
+            stat(sys.files.length, "files"),
+            stat(fmt(tot.t), "tests"),
+            stat(sys.wire.length, "wire methods"),
+            stat(sys.dirtyCount, "uncommitted"),
+          ),
+        );
+        pane.append(el("h3", { text: "Layers, top to bottom" }));
+        for (const L of S.layers)
+          pane.append(
+            lnk(L.name, `${L.pkgs.length} pkgs`, () => {
+              const r = S.bandRects.find((b) => b.L === L);
+              flyTo({ x: 300, y: r.y, w: S.codeRight - 300, h: r.h });
+            }),
+          );
+        return;
+      }
+      if (sel.kind === "pkg") return inspectPkg(pane, S.pkgs.get(sel.id));
+      if (sel.kind === "file") return inspectFile(pane, S.files.get(sel.id), sel.line);
+      if (sel.kind === "rt") return inspectRt(pane, sel.id);
+    }
+    const stat = (v, l) =>
+      el("div", { class: "stat" }, el("b", { text: v }), el("span", { text: l }));
+    function inspectPkg(pane, p) {
+      pane.append(
+        el("h2", { text: p.id }),
+        el("div", {
+          class: "sub",
+          text: `packages/${p.dir} · layer: ${S.layers.find((l) => l.id === S.layerOf.get(p.id))?.name}`,
+        }),
+      );
+      if (p.description || p.readme) pane.append(el("p", { text: p.readme || p.description }));
+      pane.append(
+        el(
+          "div",
+          { class: "stats" },
+          stat(fmt(p.loc.prod), "prod loc"),
+          stat(fmt(p.loc.test), "test loc"),
+          stat(p.tests, "tests"),
+          stat(p.crossings, "crossings"),
+          stat(p.files, "files"),
+          stat(p.deps.length, "uses"),
+          stat((S.dependents.get(p.id) ?? []).length, "used by"),
+          stat(p.todos, "TODOs"),
+        ),
+      );
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          el("button", {
+            class: "btn",
+            onclick: () => flyTo(S.boxes.get(p.id)),
+            text: "Zoom to it",
+          }),
+          el("button", {
+            class: "btn",
+            onclick: () =>
+              addNote(S.boxes.get(p.id).x + S.boxes.get(p.id).w + 40, S.boxes.get(p.id).y, {
+                kind: "pkg",
+                id: p.id,
+              }),
+            text: "Add note",
+          }),
+        ),
+      );
+      const fs = findingsFor(p.id);
+      if (fs.length) {
+        pane.append(el("h3", { text: "Findings" }));
+        for (const f of fs) pane.append(findingCard(f));
+      }
+      const hs = S.sys.harnesses.filter((h) => h.pkg === p.id);
+      if (hs.length) {
+        pane.append(el("h3", { text: "Harness classes" }));
+        for (const h of hs)
+          pane.append(
+            lnk(`${h.id} ← ${h.extends}`, `${h.commands.length} cmds`, goFile(h.file, h.line)),
+          );
+      }
+      const sl = S.sys.slots.filter((s) => s.pkg === p.id),
+        cs = S.sys.ctxSlots.filter((s) => s.pkg === p.id),
+        ws = S.sys.wire.filter((s) => s.pkg === p.id);
+      if (sl.length) {
+        pane.append(el("h3", { text: "Bridge slots (HookBridges)" }));
+        for (const s of sl)
+          pane.append(lnk(`${s.name}: ${s.type}`, s.file.split("/").pop(), goFile(s.file, s.line)));
+      }
+      if (cs.length) {
+        pane.append(el("h3", { text: "Handler ctx slots" }));
+        for (const s of cs)
+          pane.append(lnk(`ctx.${s.name}`, s.file.split("/").pop(), goFile(s.file, s.line)));
+      }
+      if (ws.length) {
+        pane.append(el("h3", { text: `Wire (${ws.length})` }));
+        for (const s of ws) pane.append(lnk(s.name, s.kind, goFile(s.file, s.line)));
+      }
+      pane.append(
+        el("h3", { text: `Uses (${p.deps.length})` }),
+        el(
+          "div",
+          { class: "list" },
+          p.deps.map((d) => lnk(d.replace("@agentick/", ""), upwardLabel(p.id, d), goPkg(d))),
+        ),
+      );
+      const by = S.dependents.get(p.id) ?? [];
+      pane.append(
+        el("h3", { text: `Used by (${by.length})` }),
+        el(
+          "div",
+          { class: "list" },
+          by.map((d) => lnk(d.replace("@agentick/", ""), null, goPkg(d))),
+        ),
+      );
+      pane.append(
+        el("h3", { text: "Files" }),
+        el(
+          "div",
+          { class: "list" },
+          [...S.filesByPkg.get(p.id)]
+            .sort((a, b) => b.loc - a.loc)
+            .map((f) =>
+              lnk(
+                f.id.split("/").slice(3).join("/"),
+                `${f.loc} · ${f.crossings.length}×`,
+                goFile(f.id),
+              ),
+            ),
+        ),
+      );
+    }
+    function upwardLabel(from, to) {
+      return S.layerIndex.get(S.layerOf.get(to)) < S.layerIndex.get(S.layerOf.get(from))
+        ? "points up a layer"
+        : null;
+    }
+    function inspectFile(pane, f, line) {
+      pane.append(
+        el("h2", { text: f.id.split("/").pop() }),
+        el("div", { class: "sub", text: f.id + (f.dirty ? " · uncommitted changes" : "") }),
+      );
+      pane.append(
+        el(
+          "div",
+          { class: "stats" },
+          stat(f.loc, "loc"),
+          stat(f.crossings.length, "crossings"),
+          stat(f.exports.length, "exports"),
+          stat(f.todos.length, "TODOs"),
+        ),
+      );
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          el("button", { class: "btn", onclick: goPkg(f.pkg), text: "Package" }),
+          el("button", {
+            class: "btn",
+            onclick: () => flyTo(S.boxes.get(f.id), 6),
+            text: "Read on canvas",
+          }),
+          el("a", {
+            class: "btn primary",
+            href: editorHref(f.id, line ?? 1),
+            text: "Open in editor",
+          }),
+          el("button", {
+            class: "btn",
+            onclick: () => {
+              const b = S.boxes.get(f.id);
+              addNote(b.x + b.w + 20, b.y, { kind: "file", id: f.id, line: S.sel?.line });
+            },
+            text: "Add note",
+          }),
+        ),
+      );
+      const fs = findingsFor(f.id);
+      if (fs.length) {
+        pane.append(el("h3", { text: "Findings" }));
+        for (const x of fs) pane.append(findingCard(x));
+      }
+      const jump = (l) => () => {
+        S.sel = { kind: "file", id: f.id, line: l };
+        updateCrumbs();
+        updateDock();
+      };
+      if (f.classes.length) {
+        pane.append(el("h3", { text: "Classes" }));
+        for (const c of f.classes)
+          pane.append(
+            lnk(
+              `${c.name}${c.extends ? " ← " + c.extends.replace(/<[\s\S]*/, "") : ""}`,
+              c.line,
+              jump(c.line),
+            ),
+          );
+      }
+      if (f.commands.length) {
+        pane.append(el("h3", { text: "Commands declared" }));
+        for (const c of f.commands) pane.append(lnk(c.name, c.line, jump(c.line)));
+      }
+      if (f.crossings.length) {
+        pane.append(el("h3", { text: "Effect ↔ Promise crossings" }));
+        for (const c of f.crossings) pane.append(lnk(c.kind, c.line, jump(c.line)));
+      }
+      if (f.todos.length) {
+        pane.append(el("h3", { text: "TODOs" }));
+        for (const t of f.todos)
+          pane.append(lnk(`${t.tag ? t.tag + ": " : ""}${t.text}`, t.line, jump(t.line)));
+      }
+      const ex = f.exports.filter((e) => !e.kind.startsWith("re-export"));
+      if (ex.length) {
+        pane.append(el("h3", { text: `Exports (${ex.length})` }));
+        for (const e of ex) pane.append(lnk(`${e.kind} ${e.name}`, e.line, jump(e.line)));
+      }
+      const importers = S.sys.files.filter((x) => x.localImports.includes(f.id));
+      if (f.localImports.length || importers.length || f.imports.length) {
+        pane.append(el("h3", { text: "Imports" }));
+        for (const d of f.imports)
+          pane.append(lnk(d.replace("@agentick/", ""), "package", goPkg(d)));
+        for (const t of f.localImports)
+          pane.append(lnk(t.split("/").slice(3).join("/"), "file", goFile(t)));
+        if (importers.length) {
+          pane.append(el("h3", { text: "Imported by" }));
+          for (const x of importers)
+            pane.append(lnk(x.id.split("/").slice(3).join("/"), null, goFile(x.id)));
+        }
+      }
+    }
+    let dockKey = "";
+    function updateDock() {
+      const sel = S.sel,
+        dock = $("#dock"),
+        gut = $("#hgutter");
+      const f = sel?.kind === "file" ? S.files.get(sel.id) : null;
+      if (!f) {
+        dock.hidden = true;
+        gut.hidden = true;
+        dockKey = "";
+        return;
+      }
+      dock.hidden = false;
+      gut.hidden = false;
+      const key = f.id + ":" + (sel.line ?? "");
+      if (key === dockKey) return;
+      const sameFile = dockKey.split(":")[0] === f.id;
+      dockKey = key;
+      if (sameFile) {
+        const view = dock.querySelector(".codeview");
+        view?.querySelectorAll(".cl.hit").forEach((n) => n.classList.remove("hit"));
+        const row = sel.line && view?.querySelector(`.cl[data-l="${sel.line}"]`);
+        if (row) {
+          row.classList.add("hit");
+          row.scrollIntoView({ block: "center" });
+        }
+        return;
+      }
+      dock.textContent = "";
+      dock.append(
+        el(
+          "div",
+          { class: "dh" },
+          f.id.split("/").pop(),
+          el("span", { text: f.id }),
+          el("a", { href: editorHref(f.id, sel.line ?? 1), text: "open ↗" }),
+        ),
+      );
+      const holder = el("div", { class: "sub", style: "padding:12px", text: "loading source…" });
+      dock.append(holder);
+      loadSource(f.pkg).then((src) => {
+        if (!dockKey.startsWith(f.id + ":")) return;
+        const view = codeView(src?.[f.id] ?? "// source unavailable", f, { hit: sel.line });
+        holder.replaceWith(view);
+        if (sel.line)
+          requestAnimationFrame(() =>
+            view.querySelector(`.cl[data-l="${sel.line}"]`)?.scrollIntoView({ block: "center" }),
+          );
+      });
+    }
+    function wireDockSplit() {
+      const gut = $("#hgutter");
+      const set = (h) => {
+        const side = $("#side").getBoundingClientRect().height;
+        h = Math.max(120, Math.min(side - 160, Math.round(h)));
+        document.documentElement.style.setProperty("--dock-h", h + "px");
+        store.set("dockH", h);
+      };
+      const saved = store.get("dockH", null);
+      if (saved) document.documentElement.style.setProperty("--dock-h", saved + "px");
+      let drag = null;
+      gut.addEventListener("pointerdown", (e) => {
+        drag = { y: e.clientY, h: $("#dock").getBoundingClientRect().height };
+        gut.setPointerCapture(e.pointerId);
+        gut.classList.add("drag");
+        document.body.classList.add("resizing-v");
+      });
+      gut.addEventListener("pointermove", (e) => {
+        if (drag) set(drag.h - (e.clientY - drag.y));
+      });
+      const end = () => {
+        drag = null;
+        gut.classList.remove("drag");
+        document.body.classList.remove("resizing-v");
+      };
+      gut.addEventListener("pointerup", end);
+      gut.addEventListener("pointercancel", end);
+      gut.addEventListener("dblclick", () => {
+        document.documentElement.style.removeProperty("--dock-h");
+        store.set("dockH", null);
+      });
+      gut.addEventListener("keydown", (e) => {
+        const h = $("#dock").getBoundingClientRect().height;
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          set(h + (e.shiftKey ? 80 : 20));
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          set(h - (e.shiftKey ? 80 : 20));
+        }
+      });
+    }
+    function inspectRt(pane, id) {
+      const n = S.cur.ownership.nodes.find((x) => x.id === id);
+      pane.append(
+        el("h2", { text: n.label ?? id }),
+        el("div", { class: "sub", text: `runtime object · ${n.kind ?? ""}` }),
+        el("p", { text: n.lifetime ?? "" }),
+      );
+      pane.append(
+        el(
+          "div",
+          { class: "btnrow" },
+          el("button", {
+            class: "btn",
+            onclick: () => {
+              const b = S.rtBoxes.get(id);
+              addNote(b.x + b.w + 20, b.y, { kind: "rt", id });
+            },
+            text: "Add note",
+          }),
+        ),
+      );
+      refsList(pane, n.refs);
+      const fs = findingsFor(id);
+      if (fs.length) {
+        pane.append(el("h3", { text: "Findings" }));
+        for (const x of fs) pane.append(findingCard(x));
+      }
+      const edges = S.cur.ownership.edges.filter((e) => e.from === id || e.to === id);
+      if (edges.length) {
+        pane.append(el("h3", { text: "Couplings" }));
+        for (const e of edges) {
+          const other = e.from === id ? e.to : e.from;
+          pane.append(
+            el(
+              "div",
+              { class: "card" },
+              el(
+                "h4",
+                {},
+                `${e.from === id ? "→" : "←"} ${other} `,
+                el("span", { class: "pill", text: e.kind }),
+              ),
+              el("p", { text: e.label ?? "" }),
+              e.issue ? el("p", { style: "color:var(--heat)", text: e.issue }) : null,
+              el(
+                "div",
+                { class: "btnrow" },
+                el("button", {
+                  class: "btn",
+                  onclick: () => select({ kind: "rt", id: other }, { fly: true }),
+                  text: "Go",
+                }),
+              ),
+            ),
+          );
+        }
+      }
+    }
+    function refsList(pane, refs) {
+      if (!refs?.length) return;
+      pane.append(el("h3", { text: "In the code" }));
+      for (const r of refs)
+        pane.append(
+          lnk(
+            `${r.label ? r.label + " — " : ""}${r.file.split("/").slice(-2).join("/")}`,
+            r.line ?? "",
+            S.files.has(r.file) ? goFile(r.file, r.line) : null,
+            `${r.file}:${r.line ?? ""}`,
+          ),
+        );
+    }
+    function findingCard(f) {
+      return el(
+        "div",
+        { class: "card" },
+        el("h4", {}, el("span", { class: `pill ${f.status}`, text: f.status }), " ", f.title),
+        el("p", { text: f.summary }),
+        el(
+          "div",
+          { class: "list" },
+          (f.refs ?? [])
+            .slice(0, 6)
+            .map((r) =>
+              lnk(
+                `${r.file.split("/").slice(-2).join("/")}${r.line ? ":" + r.line : ""}`,
+                r.label ?? "",
+                S.files.has(r.file) ? goFile(r.file, r.line) : null,
+              ),
+            ),
+        ),
+      );
+    }
+    let hotSort = store.get("hotSort", "crossings");
+    function paneHot(pane) {
+      pane.append(
+        el("h2", { text: "Where the complexity is" }),
+        el("p", {
+          text: "Ranked by the measure you pick. Points up a layer counts dependencies that run against the layer order: the edges to look at first.",
+        }),
+      );
+      const metrics = {
+        crossings: (p) => p.crossings,
+        loc: (p) => p.loc.prod,
+        "fan-in": (p) => (S.dependents.get(p.id) ?? []).length,
+        "fan-out": (p) => p.deps.length,
+        "up-layer": (p) => p.deps.filter((d) => upwardLabel(p.id, d)).length,
+        todos: (p) => p.todos,
+        "test ratio": (p) => (p.loc.prod ? +(p.loc.test / p.loc.prod).toFixed(2) : 0),
+        "crossings / kloc": (p) =>
+          p.loc.prod ? +((p.crossings * 1000) / p.loc.prod).toFixed(1) : 0,
+      };
+      const seg = el("div", { class: "seg" });
+      for (const m of Object.keys(metrics))
+        seg.append(
+          el("button", {
+            class: "chip",
+            "aria-pressed": String(m === hotSort),
+            onclick: () => {
+              hotSort = m;
+              store.set("hotSort", m);
+              showTab("hot");
+            },
+            text: m,
+          }),
+        );
+      pane.append(seg);
+      const rows = [...S.sys.packages]
+        .map((p) => ({ p, v: metrics[hotSort](p) }))
+        .sort((a, b) => (hotSort === "test ratio" ? a.v - b.v : b.v - a.v));
+      const max = Math.max(1, ...rows.map((r) => r.v));
+      const t = el(
+        "table",
+        { class: "hot" },
+        el(
+          "thead",
+          {},
+          el(
+            "tr",
+            {},
+            el("th", { text: "package" }),
+            el("th", { text: hotSort }),
+            el("th", { text: "loc" }),
+            el("th", { text: "cross" }),
+          ),
+        ),
+      );
+      const tb = el("tbody");
+      for (const r of rows.slice(0, 40))
+        tb.append(
+          el(
+            "tr",
+            { onclick: goPkg(r.p.id) },
+            el("td", { text: r.p.id.replace("@agentick/", "") }),
+            el(
+              "td",
+              { class: "bar-cell" },
+              el("i", { style: `width:${(r.v / max) * 100}%` }),
+              String(r.v),
+            ),
+            el("td", { text: fmt(r.p.loc.prod) }),
+            el("td", { text: r.p.crossings }),
+          ),
+        );
+      t.append(tb);
+      pane.append(t);
+      pane.append(el("h3", { text: "Files with the most crossings" }));
+      const files = [...S.sys.files]
+        .sort((a, b) => b.crossings.length - a.crossings.length)
+        .slice(0, 25);
+      pane.append(
+        el(
+          "div",
+          { class: "list" },
+          files.map((f) =>
+            lnk(f.id.replace("packages/", ""), `${f.crossings.length}×`, goFile(f.id)),
+          ),
+        ),
+      );
+      const up = [];
+      for (const p of S.sys.packages)
+        for (const d of p.deps) if (upwardLabel(p.id, d)) up.push([p.id, d]);
+      if (up.length) {
+        pane.append(el("h3", { text: `Dependencies that point up a layer (${up.length})` }));
+        for (const [a, b] of up)
+          pane.append(
+            lnk(`${a.replace("@agentick/", "")} → ${b.replace("@agentick/", "")}`, null, goPkg(a)),
+          );
+      }
+    }
+    function paneFindings(pane) {
+      const fs = S.cur?.findings ?? [];
+      pane.append(el("h2", { text: "Findings" }));
+      if (!fs.length) {
+        pane.append(
+          el("p", {
+            text: "The curated layer with findings, ownership and request paths hasn't been published yet.",
+          }),
+        );
+        return;
+      }
+      const by = {};
+      for (const f of fs) (by[f.status] ??= []).push(f);
+      for (const st of ["open", "fixed-uncommitted", "decided"].concat(
+        Object.keys(by).filter((k) => !["open", "fixed-uncommitted", "decided"].includes(k)),
+      )) {
+        if (!by[st]) continue;
+        pane.append(el("h3", { text: `${st} (${by[st].length})` }));
+        for (const f of by[st]) pane.append(findingCard(f));
+      }
+    }
+    function paneNotes(pane) {
+      pane.append(
+        el("h2", { text: "Notes" }),
+        el("p", {
+          text: "Stored in docs/site/atlas/notes.json. Claude reads and writes the same file. Double-click the canvas to add one; double-click a package, file or runtime object to pin it there.",
+        }),
+      );
+      const ns = [...S.notes.values()].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+      if (!ns.length) pane.append(el("p", { class: "sub", text: "No notes yet." }));
+      for (const n of ns)
+        pane.append(
+          el(
+            "div",
+            { class: "card" },
+            el(
+              "h4",
+              {},
+              el("span", { class: `pill ${n.status}`, text: n.status ?? "note" }),
+              " ",
+              n.anchor ? anchorLabel(n.anchor) : "on the canvas",
+            ),
+            el("p", { text: n.text || "(empty)" }),
+            el("div", {
+              class: "sub",
+              text: `${n.author === "claude" ? "Claude" : "You"} · ${n.updatedAt ? new Date(n.updatedAt).toLocaleString() : ""}`,
+            }),
+            el(
+              "div",
+              { class: "btnrow" },
+              el("button", {
+                class: "btn",
+                onclick: () => flyTo({ x: n.x - 100, y: n.y - 60, w: 420, h: 300 }),
+                text: "Show",
+              }),
+            ),
+          ),
+        );
+    }
+    function paneSystems(pane) {
+      const subs = S.cur?.subsystems ?? [],
+        lcs = S.cur?.lifecycles ?? [];
+      pane.append(el("h2", { text: "Subsystems & lifecycles" }));
+      if (!subs.length && !lcs.length) {
+        pane.append(el("p", { text: "Arrives with the curated layer." }));
+        return;
+      }
+      for (const s of subs) {
+        const members = (s.members ?? [])
+          .map((m) =>
+            S.pkgs.has(m)
+              ? lnk(m.replace("@agentick/", ""), "package", goPkg(m))
+              : S.files.has(m)
+                ? lnk(m.replace("packages/", ""), "file", goFile(m))
+                : null,
+          )
+          .filter(Boolean);
+        pane.append(
+          el(
+            "div",
+            { class: "card" },
+            el("h4", { text: s.name }),
+            el("p", { text: s.description }),
+            ...(s.couplings ?? []).map((c) => el("p", { class: "sub", text: "↔ " + c })),
+            ...(s.complexity ?? []).map((c) =>
+              el("p", { style: "color:var(--heat)", text: "⚑ " + c }),
+            ),
+            el("div", { class: "list" }, members),
+          ),
+        );
+      }
+      if (lcs.length) pane.append(el("h3", { text: "Lifecycles" }));
+      for (const l of lcs) {
+        const card = el(
+          "div",
+          { class: "card" },
+          el("h4", { text: l.name }),
+          el("p", { text: l.description }),
+        );
+        if (l.mermaid)
+          card.append(
+            el("pre", {
+              class: "sub",
+              style:
+                "white-space:pre-wrap;font-size:11px;background:var(--panel-2);padding:8px;border-radius:6px",
+              text: l.mermaid,
+            }),
+          );
+        pane.append(card);
+        refsList(card, l.refs);
+      }
+    }
+
+    /* ───────── search ───────── */
+    let searchIndex = null;
+    function buildIndex() {
+      const ix = [];
+      for (const p of S.sys.packages)
+        ix.push({ k: "pkg", n: p.id.replace("@agentick/", ""), s: p.description, go: goPkg(p.id) });
+      for (const f of S.sys.files) {
+        ix.push({ k: "file", n: f.id.split("/").pop(), s: f.id, go: goFile(f.id) });
+        for (const e of f.exports)
+          if (!e.kind.startsWith("re-export"))
+            ix.push({ k: e.kind, n: e.name, s: `${f.id}:${e.line}`, go: goFile(f.id, e.line) });
+        for (const c of f.commands)
+          ix.push({ k: "command", n: c.name, s: `${f.id}:${c.line}`, go: goFile(f.id, c.line) });
+      }
+      for (const w of S.sys.wire)
+        ix.push({
+          k: "wire " + w.kind,
+          n: w.name,
+          s: `${w.file}:${w.line}`,
+          go: goFile(w.file, w.line),
+        });
+      for (const s of S.sys.slots)
+        ix.push({ k: "slot", n: s.name, s: `${s.file}:${s.line}`, go: goFile(s.file, s.line) });
+      for (const s of S.sys.ctxSlots)
+        ix.push({
+          k: "ctx slot",
+          n: "ctx." + s.name,
+          s: `${s.file}:${s.line}`,
+          go: goFile(s.file, s.line),
+        });
+      for (const c of S.concepts.values())
+        ix.push({
+          k: "concept",
+          n: c.name,
+          s: c.summary ?? "",
+          go: () => select({ kind: "concept", id: c.id }, { fly: true }),
+        });
+      for (const n of S.cur?.ownership?.nodes ?? [])
+        ix.push({
+          k: "runtime",
+          n: n.label ?? n.id,
+          s: n.lifetime ?? "",
+          go: () => select({ kind: "rt", id: n.id }, { fly: true }),
+        });
+      return ix;
+    }
+    function doSearch(q) {
+      const box = $("#results");
+      q = q.trim().toLowerCase();
+      if (!q) {
+        box.hidden = true;
+        return;
+      }
+      searchIndex ??= buildIndex();
+      const hits = [];
+      for (const it of searchIndex) {
+        const n = it.n.toLowerCase();
+        const score =
+          n === q
+            ? 0
+            : n.startsWith(q)
+              ? 1
+              : n.includes(q)
+                ? 2
+                : (it.s ?? "").toLowerCase().includes(q)
+                  ? 3
+                  : -1;
+        if (score >= 0) hits.push([score, it]);
+        if (hits.length > 400) break;
+      }
+      hits.sort((a, b) => a[0] - b[0] || a[1].n.length - b[1].n.length);
+      box.textContent = "";
+      for (const [, it] of hits.slice(0, 40))
+        box.append(
+          el(
+            "button",
+            {
+              onclick: () => {
+                box.hidden = true;
+                it.go();
+              },
+            },
+            el("span", { class: "k", text: it.k }),
+            el("span", { class: "n", text: it.n }),
+            el("span", { class: "s", text: it.s ?? "" }),
+          ),
+        );
+      if (!hits.length)
+        box.append(el("div", { class: "sub", style: "padding:8px 10px", text: "No matches." }));
+      box.hidden = false;
+    }
+
+    boot().catch((e) => {
+      console.error(e);
+      $("#meta").textContent = "The system data didn't load. Reload the page.";
+    });
+  })();
+</script>
