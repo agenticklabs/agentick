@@ -722,6 +722,13 @@ export interface TickResult extends TickInfo {
    */
   readonly shouldContinue: boolean;
   /**
+   * The names of the tools this tick showed the model: after any allowlist,
+   * before a structured-output terminal tool. What an out-of-tick request has
+   * to show the model to share this tick's cache prefix, since a provider's
+   * cache keys on the tools ahead of the conversation.
+   */
+  readonly advertisedTools?: readonly string[];
+  /**
    * Consecutive failed ticks INCLUDING this one — 0 whenever the executor
    * terminal succeeded. Every decide participant reads its
    * own retry budget off this rather than keeping private per-execution state

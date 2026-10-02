@@ -1744,20 +1744,40 @@ export class SessionHarness<P = unknown>
    * One more turn of this session, with an extra instruction at the end.
    *
    * Compaction, episodic memory and thread titling are this operation under
-   * different instructions. Appending at the END keeps the prefix
-   * byte-identical to the next tick's, so the provider reads it from cache
-   * rather than charging for it twice — and the model sees the system prompt,
-   * the grounding and the whole conversation, because it IS that turn.
+   * different instructions. The request shows the model the tools the last
+   * tick showed it and appends the instruction at the END, so the prefix is
+   * byte-identical to that tick's and the provider reads it from cache rather
+   * than charging for it twice — and the model sees the system prompt, the
+   * grounding and the whole conversation, because it IS that turn.
    *
    * Nothing is appended to the timeline: a reflection is a question ABOUT the
    * conversation, not a move within it.
    */
+  /** What the last tick showed the model; see {@link TickResult.advertisedTools}. */
+  private lastAdvertisedTools: readonly string[] | undefined;
+
+  /**
+   * The tool declarations the last tick advertised, in the order it advertised
+   * them. Before any tick has run there is no cache to share and no allowlist
+   * to honour, so the answer is everything the model may see.
+   */
+  private async lastTickTools(): Promise<readonly ToolDeclaration[]> {
+    const compiled = await this.toolExecutor.compileForTick({ exposure: "model" });
+    if (this.lastAdvertisedTools === undefined) return compiled;
+    const advertised = new Set(this.lastAdvertisedTools);
+    return compiled.filter((tool) => advertised.has(tool.name));
+  }
+
   async reflect<T = unknown>(input: ReflectInput<T>): Promise<ReflectResult<T>> {
     const { tree, model } = await this.compileResolved();
     if (!model) throw new NoModelForExecutionError();
     const executor = model.modelExecutor;
     const scope = { sessionId: this.id };
-    const { spec, tools, parameters } = reflectionRequest(input, model.target);
+    const { spec, tools, parameters } = reflectionRequest(
+      input,
+      model.target,
+      await this.lastTickTools(),
+    );
     // The executor's own three phases, run by hand. `run` projects internally,
     // so it has no seam to append an instruction through — which is the one
     // thing this needs.
@@ -2377,6 +2397,7 @@ export class SessionHarness<P = unknown>
       // loop's own resolution): stop-force > continue-force > abstain. The
       // loop still enforces `maxTicks` as the tier-1 hard cap on top.
       const result = input.result as TickResult | undefined;
+      if (result?.advertisedTools !== undefined) this.lastAdvertisedTools = result.advertisedTools;
 
       // (a) Gates — evaluate the unified registry against the settled
       // `TickResult`. This drives arming / satisfied / fail-closed /

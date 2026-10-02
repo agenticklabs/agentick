@@ -30,6 +30,7 @@ import {
   type LanguageModelExecutionResult,
   type ProtocolEvent,
   type StandardSchemaV1,
+  TerminalToolNameCollision,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { waitFor } from "@agentick/utils/testing";
@@ -314,6 +315,39 @@ const textReply = (text: string): LanguageModelExecutionResult => ({
   output: [{ type: "text", text }],
   stopReason: "end",
   usage: USAGE,
+});
+
+describe("reflectionRequest, with the last tick's tools", () => {
+  const shown = [
+    { name: "search", description: "", inputSchema: { type: "object" as const } },
+    { name: "calc", description: "", inputSchema: { type: "object" as const } },
+  ] as never[];
+
+  it("sends them unchanged and refuses tool calls when no shape is asked for", () => {
+    const { tools, parameters } = reflectionRequest({}, target, shown);
+    expect(tools).toBe(shown);
+    expect(parameters.toolChoice).toBe("none");
+  });
+
+  it("appends the terminal tool after them and forces it when a shape is asked for", () => {
+    const { tools, parameters, spec } = reflectionRequest(
+      { output: foldSchema },
+      jsonSchemaTarget,
+      shown,
+    );
+    expect(tools.map((t) => t.name)).toEqual(["search", "calc", spec!.toolName]);
+    expect(parameters.toolChoice).toEqual({ tool: spec!.toolName });
+    expect(parameters.responseFormat).toBeUndefined();
+  });
+
+  it("fails loud when a shown tool already has the terminal tool's name", () => {
+    const clash = [
+      { name: "submit_result", description: "", inputSchema: { type: "object" as const } },
+    ] as never[];
+    expect(() => reflectionRequest({ output: foldSchema }, target, clash)).toThrow(
+      TerminalToolNameCollision,
+    );
+  });
 });
 
 describe("a reflection asked for a shape", () => {
