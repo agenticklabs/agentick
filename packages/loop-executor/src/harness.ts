@@ -1393,32 +1393,32 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
 
       const result = executorTerminal.result;
 
-      // ── usage-cost.md §5 — STAMP, once, here ────────────────────────
+      // ── usage-cost.md §5 — the tick's cost, settled once ────────────
       //
-      // This is the earliest point at which the tick's settled `usage` and
-      // the RESOLVED target (`tickTarget`, after the `<Model>` cascade
-      // tick-IR > send > session) are both in hand — which is why the
-      // stamp lives in the loop and not in the model executor, which
-      // produces a result without knowing which model produced it.
+      // The model executor stamps `result.cost` and `result.model` against
+      // the model that SERVED, which it alone knows when a fallback answered.
+      // The loop adds the one thing the executor has no view of: the app's
+      // resolver, which wins whenever it answers. An executor that stamps
+      // nothing is priced from the target's declared `rates`, and with none
+      // the tick is unpriced — a recorded fact, not a zero (§6).
       //
-      // Cost is computed HERE and never again. The tick carries a number
-      // and a `rateRef`, not a recipe, so a price published tomorrow
-      // cannot reach it. Resolution order is the resolver (wins whenever
-      // it returns anything), then the target's declared `rates`, then
-      // NOTHING — an unpriced tick, which is a recorded fact and not a
-      // zero (§6). `resolveTickCost` is pure and total; the loop does no
-      // arithmetic of its own.
+      // The tick carries a number and a `rateRef`, not a recipe, so a price
+      // published tomorrow cannot reach it. `resolveTickCost` holds the
+      // order; the loop does no arithmetic of its own.
+      const servedTarget: ExecutionTarget =
+        result.model !== undefined ? { ...tickTarget, ...result.model } : tickTarget;
       const tickCost =
         result.usage !== undefined
           ? resolveTickCost(
               {
-                target: tickTarget,
+                target: servedTarget,
                 usage: result.usage,
                 sessionId: input.sessionId,
                 executionId,
                 tickId,
               },
               input.costResolver,
+              result.cost,
             )
           : undefined;
       // WHICH model produced it. Threaded out on the `TickResult` rather
@@ -1432,9 +1432,9 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
       // `modelKey` reads both as `"unknown"`, so the only difference is a
       // meaningless empty object on every event.
       const tickModel: Pick<ExecutionTarget, "provider" | "modelId"> | undefined =
-        tickTarget.provider === undefined && tickTarget.modelId === undefined
+        servedTarget.provider === undefined && servedTarget.modelId === undefined
           ? undefined
-          : omitUndefined({ provider: tickTarget.provider, modelId: tickTarget.modelId });
+          : omitUndefined({ provider: servedTarget.provider, modelId: servedTarget.modelId });
 
       // Non-streaming path: synthesize summary model events from the
       // result so consumers subscribed to `message` / `content` /

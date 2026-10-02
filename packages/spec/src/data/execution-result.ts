@@ -9,6 +9,8 @@
  */
 
 import type { ContentBlock } from "./content-blocks.js";
+import type { ExecutionTarget } from "./execution-target.js";
+import type { Cost } from "./usage-cost.js";
 
 // ============================================================================
 // UsageStats — `[V1-INHERITED]` from packages/shared/src/models.ts
@@ -249,6 +251,17 @@ export interface LanguageModelExecutionResult extends ExecutionResult {
    * provider-specific prose.
    */
   readonly stopMessage?: string;
+  /**
+   * The model that SERVED the call — not the one asked for. They differ when a
+   * fallback adapter answered (usage-cost.md §5).
+   */
+  readonly model?: Pick<ExecutionTarget, "provider" | "modelId">;
+  /**
+   * {@link usage} priced against the serving model's declared rates. Absent
+   * when the call reported no usage or the serving model declares none — an
+   * unpriced call is a fact, not a zero (usage-cost.md §6).
+   */
+  readonly cost?: Cost;
   /** Pass-through raw provider response. Debug only — MUST NOT be load-bearing. */
   readonly raw?: unknown;
 }

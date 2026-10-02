@@ -409,6 +409,21 @@ describe("a reflection asked for a shape", () => {
     await rig.close();
   });
 
+  it("returns the model that served and what the call cost, as the executor stamped them", async () => {
+    const stamp = {
+      model: { provider: "mock", modelId: "reflect-served" },
+      cost: { amountMicros: 420, currency: "USD", rateRef: "mock:reflect@1" },
+    };
+    const rig = await makeSession(2, {
+      executor: scriptedExecutor({ ...terminalCall(FOLD), ...stamp }),
+    });
+
+    const result = await rig.session.reflect({ instructions: "fold it", output: foldSchema });
+
+    expect(result).toMatchObject(stamp);
+    await rig.close();
+  });
+
   it("reports a capped reply as truncated, keeping the usage it was billed for", async () => {
     const rig = await makeSession(2, {
       executor: scriptedExecutor({

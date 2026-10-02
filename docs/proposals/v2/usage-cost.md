@@ -301,25 +301,46 @@ again.** This is the whole answer to D3. A price change published
 tomorrow cannot reach yesterday's records, because yesterday's records
 hold a number and a `rateRef`, not a recipe.
 
-The stamping site is **`LoopExecutorHarness`, at tick settlement**
-(`packages/loop-executor/src/harness.ts`, where `accumulateUsage(acc.usage,
-result.usage)` runs).
+The stamp is made in two layers, each holding what the other cannot see.
 
-> **Correction to the original plan.** The brief specified
-> model-executor. That is the wrong site: the model-executor produces a
-> result but does not know _which model produced it_. The per-tick
-> `<Model>` cascade resolves in the loop (`tickTarget`, harness.ts:964),
-> so the loop is the earliest place where usage and the resolved target
-> are both in hand — and it is also where the run-level fold lives, so
-> stamping and rolling up stay in one place.
+**The model executor prices every result it produces**
+(`LanguageModelExecutor.settle`). `LanguageModelExecutionResult.cost` is
+the usage priced at the declared rates of the model that _served_, and
+`.model` names that model. Every door that turns a raw response into a
+result comes through it: a non-streamed `run`, the `normalize` a streamed
+tick ends on, and a bare call such as `session.reflect`.
 
-Resolution order at settlement:
+**The loop settles the tick** (`LoopExecutorHarness`, where
+`accumulateUsage(acc.usage, result.usage)` runs). It adds the one thing
+the executor has no view of, the app's `costResolver`, and folds the
+rollup.
+
+> **Second correction (2026-10).** The first correction moved the stamp
+> from the model executor to the loop, on the grounds that the executor
+> "does not know which model produced" a result. That stopped being true
+> in both directions. The executor is handed the resolved target on every
+> call, and with `withFallback` it is the loop that does not know: it
+> priced a tick a fallback served at the primary's rates and attributed
+> it to the primary in `byModel`. Only the adapter knows which inner
+> adapter answered (`LanguageModelAdapter.servedTarget`). A bare model
+> call, which never reaches the loop, also had no cost at all. The same
+> change found the streamed path never merged `extractMetadata`, so a
+> streamed tick carried no `finishMetadata.fallback` either.
+
+Resolution order at settlement (`resolveTickCost`):
 
 1. `costResolver(input)` → a `Cost` (used verbatim) or a `RateCard`
-   (priced by §4.1).
-2. `tickTarget.rates` → priced by §4.1.
-3. Neither → **no cost**. The tick is _unpriced_, which is a recorded
+   (priced by §4.1). `input.target` carries the serving model's identity.
+2. The executor's stamped `result.cost`.
+3. `tickTarget.rates` → priced by §4.1, for an executor that stamps
+   nothing (a host-supplied one).
+4. None → **no cost**. The tick is _unpriced_, which is a recorded
    fact (§6), not a zero.
+
+A bare call gets step 2 only: the resolver's input names a session, an
+execution and a tick, and a bare call has no tick. A host whose resolver
+prices differently from its declared rates will see that difference on
+bare calls.
 
 ### 5.1 One stamp, two planes
 

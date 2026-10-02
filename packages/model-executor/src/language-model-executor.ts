@@ -68,11 +68,12 @@ import type {
 } from "@agentick/spec";
 import {
   HandlerError,
+  isExecuteError,
   NormalizationFailed,
+  priceUsage,
   ProjectionFailed,
   ProviderAborted,
   StreamFailed,
-  isExecuteError,
 } from "@agentick/spec";
 
 import {
@@ -423,6 +424,38 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
     return this.adapter.normalize(raw);
   }
 
+  /**
+   * The whole result of one model call: the adapter's normalized answer, its
+   * provider metadata, the model that served, and what the call cost
+   * (usage-cost.md §5). Every path that turns a raw response into a result
+   * comes through here, so a streamed tick, a non-streamed one and a bare call
+   * all carry the same facts.
+   *
+   * Priced against the SERVING target's declared rates: the adapter is the one
+   * layer that knows a fallback answered, and each inner adapter carries its
+   * own card. No rates, or no usage, stamps no cost.
+   */
+  private settle(raw: TRaw, requested: ExecutionTarget): LanguageModelExecutionResult {
+    const result = this.normalizeRaw(raw);
+    const extracted = this.extractMetadata(raw);
+    const served = this.adapter.servedTarget?.(raw) ?? requested;
+    const cost =
+      result.usage !== undefined && served.rates !== undefined
+        ? priceUsage(result.usage, served.rates)
+        : undefined;
+    const model =
+      served.provider === undefined && served.modelId === undefined
+        ? undefined
+        : omitUndefined({ provider: served.provider, modelId: served.modelId });
+    return {
+      ...result,
+      ...(extracted !== undefined
+        ? { finishMetadata: { ...(result.finishMetadata ?? {}), ...extracted } }
+        : {}),
+      ...omitUndefined({ model, cost }),
+    };
+  }
+
   // ──────────────────────────────────────────────────────────────────
   // Optional hooks — sensible defaults; override when needed
   // ──────────────────────────────────────────────────────────────────
@@ -754,7 +787,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
     };
     return this.runOperation(op, (i) =>
       Effect.try({
-        try: () => this.normalizeRaw(i.targetOutput as TRaw),
+        try: () => this.settle(i.targetOutput as TRaw, i.target),
         catch: (cause): NormalizeError => new NormalizationFailed({ cause }),
       }),
     );
@@ -1275,7 +1308,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
 
       // 4. normalize (deterministic)
       const result = yield* Effect.try({
-        try: () => this.normalizeRaw(rawForNormalize),
+        try: () => this.settle(rawForNormalize, input.target),
         // An adapter that raises an already-classified failure (Google's
         // malformed-function-call finish reason) keeps its class; anything else
         // is a normalization defect.
@@ -1283,18 +1316,12 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
           isExecuteError(cause) ? cause : new NormalizationFailed({ cause }),
       });
 
-      // 5. merge provider-specific metadata (v1 extractMetadata parity).
-      //    Default `extractMetadata` returns undefined → no-op.
-      const extracted = this.extractMetadata(rawForNormalize);
       const finalResult: LanguageModelExecutionResult = {
         ...result,
         // Measured off the SAME projection that was sent, so the estimate and
         // the provider's reported usage describe one request and can be
         // compared to calibrate the heuristic.
         estimate: this.estimateInput(projected, input.target),
-        ...(extracted !== undefined
-          ? { finishMetadata: { ...(result.finishMetadata ?? {}), ...extracted } }
-          : {}),
       };
 
       const terminal: ExecutorTerminal<LanguageModelExecutionResult> = {

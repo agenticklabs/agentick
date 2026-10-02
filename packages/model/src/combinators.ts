@@ -286,6 +286,9 @@ function withLanguageModelFallback(
 
     normalize: (raw: FallbackRaw): LanguageModelExecutionResult => raw.adapter.normalize(raw.raw),
 
+    servedTarget: (raw: FallbackRaw): ExecutionTarget =>
+      raw.adapter.servedTarget?.(raw.raw) ?? raw.adapter.target,
+
     // Forward the serving adapter's metadata, and stamp the degradation when a
     // non-first adapter served: the executor merges this into the result's
     // `finishMetadata`, which is where an adopter audits (or renders) that a

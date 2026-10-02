@@ -141,7 +141,10 @@ export function priceUsage(usage: UsageStats, card: RateCard): Cost {
 // ============================================================================
 
 export interface CostResolverInput {
-  /** The model this tick actually ran against, after the `<Model>` cascade. */
+  /**
+   * The model this tick actually ran against: the `<Model>` cascade's target,
+   * carrying the SERVING model's identity when a fallback answered.
+   */
   readonly target: ExecutionTarget;
   readonly usage: UsageStats;
   readonly sessionId: string;
@@ -171,18 +174,22 @@ export function isCost(value: RateCard | Cost): value is Cost {
 }
 
 /**
- * Resolve + price one tick. Returns `undefined` when neither the
- * resolver nor the target supplies rates — the tick is UNPRICED, which
- * is a fact to record, not a zero to fabricate.
+ * Resolve + price one tick. The resolver wins whenever it answers; then the
+ * cost the model executor already `stamped` against the model that served;
+ * then the target's declared rates, for an executor that stamps nothing.
+ * Returns `undefined` when none applies — the tick is UNPRICED, which is a
+ * fact to record, not a zero to fabricate.
  */
 export function resolveTickCost(
   input: CostResolverInput,
   resolver?: CostResolver,
+  stamped?: Cost,
 ): Cost | undefined {
   const resolved = resolver?.(input);
   if (resolved !== undefined) {
     return isCost(resolved) ? resolved : priceUsage(input.usage, resolved);
   }
+  if (stamped !== undefined) return stamped;
   const declared = input.target.rates;
   return declared !== undefined ? priceUsage(input.usage, declared) : undefined;
 }
