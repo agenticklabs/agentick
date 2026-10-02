@@ -3302,7 +3302,16 @@ export class SessionHarness<P = unknown>
       opId: `session:${verb}:${generateId()}`,
       surface: "session",
       name: `session:command:${verb}`,
-      scope: {},
+      // The command's scope is this session's: who owns it and where it sits in
+      // its spawn tree. A guard or hook on the command reads them off its ctx —
+      // an app-level `sessionSend` guard that admits by tenant has nothing else
+      // to go on, and with an empty scope it could only ever abstain.
+      scope: omitUndefined({
+        sessionId: this.runtime.id,
+        principal: this.principal,
+        parentSessionId: this.parentSessionId,
+        spawnPath: this.spawnPath.length > 0 ? this.spawnPath : undefined,
+      }),
       input,
     };
     return this.runOperation(op, body);

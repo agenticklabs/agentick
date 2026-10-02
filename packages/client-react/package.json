@@ -1,6 +1,6 @@
 {
   "name": "@agentick/client-react",
-  "version": "1.0.0-next.223",
+  "version": "1.0.0-next.224",
   "description": "React UI hooks for the agentick wire client: `<AgentickProvider>`, `useChat` over the `@agentick/client` chat store, `useSession`, and `useHandle` / `useView` / `useValue` — thin `useSyncExternalStore` bindings over framework-agnostic stores. The BROWSER binding for the wire client (not the server-side JSX surface — that is @agentick/compiler-react).",
   "keywords": [
     "agent",
