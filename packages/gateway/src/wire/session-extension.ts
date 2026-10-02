@@ -105,6 +105,16 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
     // so it is undefined for the send that did the remounting — `fanIn` loses
     // descendant progress frames for that one turn, then behaves normally.
     "session/send": async (params, ctx) => {
+      const progressToken = params._meta?.progressToken;
+      // A send that is refused before it becomes an execution — a guard's veto,
+      // a session that cannot be opened, an input the door rejects — never
+      // reaches the fan-out below, which is what ends the caller's progress
+      // stream. The caller opened that stream before it sent, so end it here:
+      // otherwise its event iterator waits forever on a turn that never began.
+      const refused = (cause: unknown): never => {
+        if (progressToken !== undefined) ctx.wire.progress(progressToken).close();
+        throw cause;
+      };
       // Creation stamps the caller's principal from the authenticated identity,
       // exactly as `app/create_session` does — the params carry no `principal`
       // slot, so ownership is never the caller's to claim.
@@ -114,33 +124,34 @@ export const sessionWireExtension: WireExtension = defineWireExtension({
             ctx,
             params.sessionId,
             omitUndefined({ create: true, appId: params.appId, principal: ctx.principal }),
-          );
-      const progressToken = params._meta?.progressToken;
+          ).catch(refused);
 
-      const handle = await sess.send({
-        // The asking connection, straight off the wire ctx — the one fact a
-        // session cannot derive and the tool relay later needs.
-        ...pick(ctx, ["connectionId", "clientId"]),
-        // Who the turn acts AS — the authenticated caller. Same string as the
-        // owner under the default target rule; the initiator when an
-        // authorizer admits someone else.
-        ...pick(ctx, ["identity"]),
-        messages: params.messages,
-        props: params.props,
-        metadata: params.metadata,
-        maxTicks: params.maxTicks,
-        stream: params.stream,
-        // 4b — busy-send behavior (steer/queue). A JSON-clean string enum
-        // threads straight through; the session owns the semantics.
-        ...(params.onBusy !== undefined ? { onBusy: params.onBusy } : {}),
-        // Telemetry rung 2 — per-call functionId + metadata. JSON-clean bag,
-        // threaded straight through; the session stamps it on every span.
-        ...(params.telemetry !== undefined ? { telemetry: params.telemetry } : {}),
-        // trail-response-format-send — the declarative `responseFormat`
-        // directive. Wire-safe JSON; the wire caller parses the returned
-        // `response` text client-side.
-        ...(params.responseFormat !== undefined ? { responseFormat: params.responseFormat } : {}),
-      });
+      const handle = await sess
+        .send({
+          // The asking connection, straight off the wire ctx — the one fact a
+          // session cannot derive and the tool relay later needs.
+          ...pick(ctx, ["connectionId", "clientId"]),
+          // Who the turn acts AS — the authenticated caller. Same string as the
+          // owner under the default target rule; the initiator when an
+          // authorizer admits someone else.
+          ...pick(ctx, ["identity"]),
+          messages: params.messages,
+          props: params.props,
+          metadata: params.metadata,
+          maxTicks: params.maxTicks,
+          stream: params.stream,
+          // 4b — busy-send behavior (steer/queue). A JSON-clean string enum
+          // threads straight through; the session owns the semantics.
+          ...(params.onBusy !== undefined ? { onBusy: params.onBusy } : {}),
+          // Telemetry rung 2 — per-call functionId + metadata. JSON-clean bag,
+          // threaded straight through; the session stamps it on every span.
+          ...(params.telemetry !== undefined ? { telemetry: params.telemetry } : {}),
+          // trail-response-format-send — the declarative `responseFormat`
+          // directive. Wire-safe JSON; the wire caller parses the returned
+          // `response` text client-side.
+          ...(params.responseFormat !== undefined ? { responseFormat: params.responseFormat } : {}),
+        })
+        .catch(refused);
 
       // Register cancellation seam — `notifications/cancelled` from
       // the client aborts the underlying execution handle. The
