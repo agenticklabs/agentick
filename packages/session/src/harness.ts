@@ -1742,6 +1742,8 @@ export class SessionHarness<P = unknown>
     return omitUndefined({
       text: textOf(result.output),
       usage: result.usage,
+      model: result.model,
+      cost: result.cost,
       truncated,
       data,
     }) as ReflectResult<T>;

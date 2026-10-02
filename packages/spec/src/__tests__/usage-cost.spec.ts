@@ -221,6 +221,23 @@ describe("resolveTickCost", () => {
     expect(cost?.rateRef).toBe(SONNET.id);
   });
 
+  it("takes the executor's stamped cost over the target's declared rates", () => {
+    const stamped: Cost = { amountMicros: 7, currency: "USD", rateRef: "served:fallback@1" };
+    const cost = resolveTickCost(
+      input({ target: { kind: "language-model", rates: SONNET } }),
+      undefined,
+      stamped,
+    );
+    expect(cost).toBe(stamped);
+  });
+
+  it("lets the resolver WIN over the stamped cost, and falls back to it when the resolver declines", () => {
+    const stamped: Cost = { amountMicros: 7, currency: "USD", rateRef: "served:fallback@1" };
+    const tenant: RateCard = { id: "tenant-a@1", currency: "USD", perMTok: { input: 1_000_000 } };
+    expect(resolveTickCost(input(), () => tenant, stamped)?.rateRef).toBe("tenant-a@1");
+    expect(resolveTickCost(input(), () => undefined, stamped)).toBe(stamped);
+  });
+
   it("uses a resolver-returned Cost verbatim, without re-running arithmetic", () => {
     const flat: Cost = { amountMicros: 42, currency: "EUR", rateRef: "marketplace:seat@1" };
     const cost = resolveTickCost(

@@ -161,6 +161,12 @@ export interface LanguageModelAdapter<TRaw = unknown, TChunk = unknown, TRequest
   postProcessForNormalize?(raw: TRaw): TRaw;
   /** Provider-specific metadata surfaced on the execution result. */
   extractMetadata?(raw: TRaw): Readonly<Record<string, unknown>> | undefined;
+  /**
+   * The target that SERVED this response, when it can differ from
+   * {@link target} — a composite whose inner adapters each carry their own
+   * identity and rates. Absent means this adapter's own target served.
+   */
+  servedTarget?(raw: TRaw): ExecutionTarget;
   /** Provider-specific abort detection (SDK error classes). */
   isAbortError?(cause: unknown): boolean;
   /**

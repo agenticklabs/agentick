@@ -118,7 +118,6 @@ describe("withFallback", () => {
     const healthy = scriptedAdapter("aaaa", {
       provider: "alpha",
       tagOutput: true,
-      repeatLast: true,
     });
     const primary = {
       ...healthy,
@@ -132,7 +131,6 @@ describe("withFallback", () => {
     const secondary = scriptedAdapter("pong", {
       provider: "beta",
       tagOutput: true,
-      repeatLast: true,
     });
     const model = withFallback(withRetry(primary, { backoffMs: 0 }), withRetry(secondary));
 

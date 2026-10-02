@@ -59,8 +59,12 @@ export interface ReflectInput<T = unknown> {
 
 export interface ReflectResult<T = unknown> {
   readonly text: string;
-  /** What the call cost. Absent when the provider reports none. */
+  /** The tokens the call used. Absent when the provider reports none. */
   readonly usage?: UsageStats;
+  /** The model that served the call, as on any model execution result. */
+  readonly model?: LanguageModelExecutionResult["model"];
+  /** {@link usage} priced at the serving model's declared rates; absent when it declares none. */
+  readonly cost?: LanguageModelExecutionResult["cost"];
   /**
    * The cap was hit — the text stops mid-thought and should not be persisted.
    * {@link data} is absent even when a shape was asked for: half a terminal call

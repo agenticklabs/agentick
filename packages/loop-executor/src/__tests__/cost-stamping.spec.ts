@@ -397,6 +397,56 @@ describe("cost stamping (usage-cost.md §5)", () => {
 // §6 — the honesty rule
 // ============================================================================
 
+describe("the model executor's own stamp (usage-cost.md §5)", () => {
+  /** A result the executor already settled: served by another model, at another price. */
+  const servedByFallback = (): LanguageModelExecutionResult => ({
+    ...ended(),
+    model: { provider: "mock", modelId: "mock-fallback" },
+    cost: { amountMicros: ALT_MICROS, currency: "USD", rateRef: ALT_CARD.id },
+  });
+
+  it("is the tick's cost and model, over the asked-for target's declared rates", async () => {
+    const { terminal, events } = await runCosted({
+      scripted: [servedByFallback()],
+      target: mkTarget("mock", "mock-v1", DECLARED_CARD),
+    });
+
+    expect(tickCosts(events)).toEqual([
+      { amountMicros: ALT_MICROS, currency: "USD", rateRef: ALT_CARD.id },
+    ]);
+    const [tick] = events.filter((e) => e.kind === "tick");
+    expect(tick?.model).toEqual({ provider: "mock", modelId: "mock-fallback" });
+    expect(Object.keys(terminal.result?.byModel ?? {})).toEqual(["mock/mock-fallback"]);
+  });
+
+  it("yields to the resolver, which is told which model served", async () => {
+    const asked: (string | undefined)[] = [];
+    const { events } = await runCosted({
+      scripted: [servedByFallback()],
+      target: mkTarget("mock", "mock-v1", DECLARED_CARD),
+      costResolver: ({ target }) => {
+        asked.push(target.modelId);
+        return RESOLVER_CARD;
+      },
+    });
+
+    expect(asked).toEqual(["mock-fallback"]);
+    expect(tickCosts(events)).toEqual([
+      { amountMicros: RESOLVER_MICROS, currency: "USD", rateRef: RESOLVER_CARD.id },
+    ]);
+  });
+
+  it("stands when the resolver declines", async () => {
+    const { events } = await runCosted({
+      scripted: [servedByFallback()],
+      target: mkTarget("mock", "mock-v1", DECLARED_CARD),
+      costResolver: () => undefined,
+    });
+
+    expect(tickCosts(events)[0]?.rateRef).toBe(ALT_CARD.id);
+  });
+});
+
 describe("the honesty rule (usage-cost.md §6)", () => {
   it("no resolver and no rates: the tick is UNPRICED and the run rolls up `partial`", async () => {
     const { terminal, events } = await runCosted({
