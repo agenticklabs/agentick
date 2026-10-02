@@ -1,6 +1,6 @@
 {
   "name": "@agentick/spec-conformance",
-  "version": "1.0.0-next.221",
+  "version": "1.0.0-next.222",
   "description": "Runnable conformance suites for @agentick/spec protocols: transports, stores, journals, compilers, executors. vitest is a peer.",
   "license": "UNLICENSED",
   "repository": {

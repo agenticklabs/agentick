@@ -323,10 +323,10 @@ describe("reflectionRequest, with the last tick's tools", () => {
     { name: "calc", description: "", inputSchema: { type: "object" as const } },
   ] as never[];
 
-  it("sends them unchanged and refuses tool calls when no shape is asked for", () => {
+  it("with no shape asked for, is the tick's request untouched: same tools, no tool choice, no format", () => {
     const { tools, parameters } = reflectionRequest({}, target, shown);
     expect(tools).toBe(shown);
-    expect(parameters.toolChoice).toBe("none");
+    expect(parameters).toEqual({});
   });
 
   it("appends the terminal tool after them and forces it when a shape is asked for", () => {

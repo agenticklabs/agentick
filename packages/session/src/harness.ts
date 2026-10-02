@@ -1744,11 +1744,16 @@ export class SessionHarness<P = unknown>
    * One more turn of this session, with an extra instruction at the end.
    *
    * Compaction, episodic memory and thread titling are this operation under
-   * different instructions. The request shows the model the tools the last
-   * tick showed it and appends the instruction at the END, so the prefix is
-   * byte-identical to that tick's and the provider reads it from cache rather
-   * than charging for it twice — and the model sees the system prompt, the
-   * grounding and the whole conversation, because it IS that turn.
+   * different instructions. Without `output` the request is the last tick's
+   * request with the instruction appended at the END: the same tools, no tool
+   * choice, no response format. The prefix is then byte-identical to that
+   * tick's and the provider reads it from cache rather than charging for it
+   * twice — and the model sees the system prompt, the grounding and the whole
+   * conversation, because it IS that turn. With `output` the request changes
+   * and the cache is given up; see {@link reflectionRequest}.
+   *
+   * The model is shown its tools and may answer with a call instead of text.
+   * Nothing dispatches it: `text` comes back empty and the caller decides.
    *
    * Nothing is appended to the timeline: a reflection is a question ABOUT the
    * conversation, not a move within it.
