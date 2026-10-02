@@ -301,3 +301,53 @@ describe("SendInput.allowedTools — interaction with structured output (§B2)",
     await dispose();
   });
 });
+
+describe("a reflection shows the model the tools the last tick showed it", () => {
+  const lastSeen = (executor: FakeLanguageModelExecutor): string[] =>
+    (executor.seenRuns.at(-1)!.tools ?? []).map((t) => t.name);
+  const mounted = [sessionTool("calc", ["model", "dispatch"]), sessionTool("search", ["model"])];
+
+  it("carries a restricted tick's allowlist, so the cached prefix still matches", async () => {
+    const { session, executor, dispose } = await mkSession({
+      sessionTools: mounted,
+      scripts: [textResult("done"), textResult("a recap")],
+    });
+    await (
+      await session.send({ messages: [{ role: "user", content: "go" }], allowedTools: ["search"] })
+    ).result;
+
+    await session.reflect({ instructions: "recap it" });
+
+    expect(seenNames(executor, 0)).toEqual(["search"]);
+    expect(lastSeen(executor)).toEqual(["search"]);
+    await dispose();
+  });
+
+  it("asks for a shape as a structured tick does: the terminal tool at the tail", async () => {
+    const { session, executor, dispose } = await mkSession({
+      sessionTools: mounted,
+      scripts: [textResult("done"), terminalCallResult({ answer: "42" })],
+    });
+    await (
+      await session.send({ messages: [{ role: "user", content: "go" }], allowedTools: ["search"] })
+    ).result;
+
+    const result = await session.reflect({ instructions: "answer it", output: answerSchema });
+
+    expect(lastSeen(executor)).toEqual(["search", "submit_result"]);
+    expect(result.data).toEqual({ answer: "42" });
+    await dispose();
+  });
+
+  it("before any tick has run, shows everything the model may see", async () => {
+    const { session, executor, dispose } = await mkSession({
+      sessionTools: mounted,
+      scripts: [textResult("a recap")],
+    });
+
+    await session.reflect({ instructions: "recap it" });
+
+    expect(lastSeen(executor).sort()).toEqual(["calc", "search"]);
+    await dispose();
+  });
+});

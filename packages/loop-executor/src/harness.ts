@@ -1752,6 +1752,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         shouldContinue: provisionalContinue,
         consecutiveFailures: 0,
         stopReason: result.stopReason,
+        advertisedTools: modelTools.map((tool) => tool.name),
         // usage-cost.md §5 — the stamp, surfaced for the run-execution
         // continuation to fold (§7) and emit on the tick events. Absent
         // `cost` = UNPRICED; the fold counts it, never zeroes it.

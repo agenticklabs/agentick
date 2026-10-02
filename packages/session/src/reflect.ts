@@ -33,6 +33,7 @@ import type {
 import {
   DEFAULT_TERMINAL_TOOL_NAME,
   StructuredOutputIncomplete,
+  TerminalToolNameCollision,
   resolveAutoStrategy,
   responseFormatDirective,
   terminalToolDeclaration,
@@ -103,14 +104,20 @@ export function withInstruction(
 }
 
 /**
- * What a reflection shows the model and asks of it. Passing `0` tools to
- * `resolveAutoStrategy` is the literal truth — a reflection advertises none —
- * and the choice is forced on the only tick there is, where the loop would have
- * spent a second one on a wrap-up.
+ * What a reflection shows the model and asks of it.
+ *
+ * `shown` is the tool list the session's last tick advertised, and it is sent
+ * unchanged: a provider's cache keys on the tools AHEAD of the conversation,
+ * so a reflection that advertised none paid full price for a context the tick
+ * before it had just cached. The reflection still cannot act. A shape is
+ * asked for exactly as a structured tick asks (the terminal tool at the tail,
+ * its choice forced on the only tick there is); with no shape, tool calls are
+ * refused outright.
  */
 export function reflectionRequest(
   input: Pick<ReflectInput, "maxOutputTokens" | "output">,
   target: ExecutionTarget,
+  shown: readonly ToolDeclaration[] = [],
 ): {
   readonly spec?: OutputSpec;
   readonly tools: readonly ToolDeclaration[];
@@ -122,16 +129,20 @@ export function reflectionRequest(
       : {
           toolName: DEFAULT_TERMINAL_TOOL_NAME,
           schema: input.output,
-          strategy: resolveAutoStrategy(0, target.capabilities),
+          strategy: resolveAutoStrategy(shown.length, target.capabilities),
         };
+  if (spec?.strategy === "tool" && shown.some((tool) => tool.name === spec.toolName)) {
+    throw new TerminalToolNameCollision({ toolName: spec.toolName });
+  }
+  const refused = shown.length > 0 ? ("none" as const) : undefined;
   return {
     ...(spec !== undefined ? { spec } : {}),
-    tools: spec?.strategy === "tool" ? [terminalToolDeclaration(spec)] : [],
+    tools: spec?.strategy === "tool" ? [...shown, terminalToolDeclaration(spec)] : shown,
     parameters: omitUndefined({
       maxOutputTokens: input.maxOutputTokens,
       responseFormat:
         spec?.strategy === "responseFormat" ? responseFormatDirective(spec) : undefined,
-      toolChoice: spec?.strategy === "tool" ? ({ tool: spec.toolName } as const) : undefined,
+      toolChoice: spec?.strategy === "tool" ? ({ tool: spec.toolName } as const) : refused,
     }),
   };
 }
