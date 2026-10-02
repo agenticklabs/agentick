@@ -297,6 +297,53 @@ describe("declarative bags accept a LIST — collisions compose instead of clobb
     await app.closeApp();
   });
 
+  it("a sessionSend guard reads the session's own scope: its id, principal and lineage", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      guards: {
+        sessionSend: (_input, ctx) => {
+          seen.push({
+            sessionId: ctx.sessionId,
+            principal: ctx.principal,
+            parentSessionId: ctx.parentSessionId,
+            spawnPath: ctx.spawnPath,
+          });
+          return ctx.principal === "tenant-9:user-2"
+            ? { kind: "veto" as const, reason: "quota" }
+            : undefined;
+        },
+      },
+    });
+
+    const admitted = await app.createSession({ sessionId: "s-ok", principal: "tenant-1:user-1" });
+    await (
+      await admitted.send({ messages: [{ role: "user", content: "hi" }] })
+    ).result;
+
+    const refused = await app.createSession({ sessionId: "s-no", principal: "tenant-9:user-2" });
+    await expect(refused.send({ messages: [{ role: "user", content: "hi" }] })).rejects.toThrow(
+      /veto/,
+    );
+
+    expect(seen).toEqual([
+      {
+        sessionId: "s-ok",
+        principal: "tenant-1:user-1",
+        parentSessionId: undefined,
+        spawnPath: undefined,
+      },
+      {
+        sessionId: "s-no",
+        principal: "tenant-9:user-2",
+        parentSessionId: undefined,
+        spawnPath: undefined,
+      },
+    ]);
+
+    await app.closeApp();
+  });
+
   it("createSession({ hooks: [...] }) composes app-outer, exactly as one bag does", async () => {
     const seen: { value?: unknown } = {};
     const app = await createApp(React.createElement(Agent), {
