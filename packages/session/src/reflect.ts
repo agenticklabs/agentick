@@ -46,7 +46,10 @@ import { omitUndefined } from "@agentick/utils";
 export interface ReflectInput<T = unknown> {
   /** What to think about. Appended after everything the next tick would send. */
   readonly instructions: string | readonly ContentBlock[];
-  /** Ceiling on the reply. Also the denominator of any progress a caller reports. */
+  /**
+   * Ceiling on the reply. Also the denominator of any progress a caller reports.
+   * An overlay on the request's parameters, not part of the cached prefix.
+   */
   readonly maxOutputTokens?: number;
   readonly onDelta?: (d: { readonly text: string; readonly outputTokens: number }) => void;
   readonly signal?: AbortSignal;
@@ -106,13 +109,19 @@ export function withInstruction(
 /**
  * What a reflection shows the model and asks of it.
  *
- * `shown` is the tool list the session's last tick advertised, and it is sent
- * unchanged: a provider's cache keys on the tools AHEAD of the conversation,
- * so a reflection that advertised none paid full price for a context the tick
- * before it had just cached. The reflection still cannot act. A shape is
- * asked for exactly as a structured tick asks (the terminal tool at the tail,
- * its choice forced on the only tick there is); with no shape, tool calls are
- * refused outright.
+ * `shown` is the tool list the session's last tick advertised. With no shape
+ * asked for, the request is that tick's request and nothing else: the same
+ * tools, no tool choice, no response format. That is the only form that reads
+ * the tick's prefix from cache. A provider keys its cache on the tools and
+ * their settings as well as the conversation, so adding a tool (even at the
+ * tail), refusing calls, forcing one, or attaching a response schema each
+ * re-bills the whole context. Measured on Gemini; Anthropic documents the same
+ * for tools and tool choice. A caller that needs a shape and the cache asks
+ * for it in the instruction and validates the text itself.
+ *
+ * `output` asks for a shape the provider enforces, as a structured tick does
+ * (the terminal tool at the tail, its choice forced on the only tick there is,
+ * or a response format). It alters the request, so it gives the cache up.
  */
 export function reflectionRequest(
   input: Pick<ReflectInput, "maxOutputTokens" | "output">,
@@ -134,7 +143,6 @@ export function reflectionRequest(
   if (spec?.strategy === "tool" && shown.some((tool) => tool.name === spec.toolName)) {
     throw new TerminalToolNameCollision({ toolName: spec.toolName });
   }
-  const refused = shown.length > 0 ? ("none" as const) : undefined;
   return {
     ...(spec !== undefined ? { spec } : {}),
     tools: spec?.strategy === "tool" ? [...shown, terminalToolDeclaration(spec)] : shown,
@@ -142,7 +150,7 @@ export function reflectionRequest(
       maxOutputTokens: input.maxOutputTokens,
       responseFormat:
         spec?.strategy === "responseFormat" ? responseFormatDirective(spec) : undefined,
-      toolChoice: spec?.strategy === "tool" ? ({ tool: spec.toolName } as const) : refused,
+      toolChoice: spec?.strategy === "tool" ? ({ tool: spec.toolName } as const) : undefined,
     }),
   };
 }

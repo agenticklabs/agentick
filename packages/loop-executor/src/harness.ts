@@ -1189,8 +1189,10 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
       // effective spec (send-level `input.outputSpec` wins over the tree-level
       // `<Output>` declaration), resolve `"auto"` against the model-visible
       // tool count, and — for the `"tool"` strategy — APPEND the synthetic
-      // terminal tool at the TAIL of `modelTools` (after the cache-stable
-      // prefix; the registry already tail-sorts execution bindings). A
+      // terminal tool at the TAIL of `modelTools` (the registry already
+      // tail-sorts execution bindings). The tail is NOT cache-stable: a
+      // provider keys on the whole tool list, so a structured tick re-bills
+      // its context (measured on Gemini — see `reflectionRequest`). A
       // collision with a model-exposed tool of the same name fails loud rather
       // than shadowing. The `"responseFormat"` strategy synthesizes a
       // json_schema directive folded into the config overlay below.
