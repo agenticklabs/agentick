@@ -30,7 +30,10 @@ import type { HandlerVerdict, Middleware } from "@agentick/spec";
 /** Raised by a guard interceptor to DENY the operation → terminal `vetoed`. */
 export class OperationVeto {
   readonly _signal = "veto" as const;
-  constructor(readonly reason?: string) {}
+  constructor(
+    readonly reason?: string,
+    readonly code?: string,
+  ) {}
 }
 
 /** Raised by a guard interceptor to DEFER the operation → terminal `deferred`. */
@@ -68,7 +71,7 @@ export function isOperationSignal(value: unknown): value is OperationSignal {
 export function signalFromVerdict<R>(verdict: HandlerVerdict<R>): OperationSignal<R> {
   switch (verdict.kind) {
     case "veto":
-      return new OperationVeto(verdict.reason);
+      return new OperationVeto(verdict.reason, verdict.code);
     case "defer":
       return new OperationDefer(verdict.retryAfter);
     case "replace":

@@ -310,7 +310,7 @@ describe("declarative bags accept a LIST — collisions compose instead of clobb
             spawnPath: ctx.spawnPath,
           });
           return ctx.principal === "tenant-9:user-2"
-            ? { kind: "veto" as const, reason: "quota" }
+            ? { kind: "veto" as const, reason: "Quota reached for this tenant.", code: "quota" }
             : undefined;
         },
       },
@@ -322,9 +322,14 @@ describe("declarative bags accept a LIST — collisions compose instead of clobb
     ).result;
 
     const refused = await app.createSession({ sessionId: "s-no", principal: "tenant-9:user-2" });
-    await expect(refused.send({ messages: [{ role: "user", content: "hi" }] })).rejects.toThrow(
-      /veto/,
-    );
+    // The guard's reason and code ride the veto's terminal: a client that must
+    // act on WHICH policy refused switches on the code, never on the prose.
+    await expect(
+      refused.send({ messages: [{ role: "user", content: "hi" }] }),
+    ).rejects.toMatchObject({
+      outcome: "vetoed",
+      terminal: { outcome: "vetoed", reason: "Quota reached for this tenant.", code: "quota" },
+    });
 
     expect(seen).toEqual([
       {
