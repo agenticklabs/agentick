@@ -1,6 +1,6 @@
 {
   "name": "@agentick/session-store-postgres",
-  "version": "1.0.0-next.224",
+  "version": "1.0.0-next.225",
   "description": "postgresSessionStore — Postgres SessionStore adapter. Session records, owners included, survive an app restart: the owner record the gateway's target rule reads stays true beside a durable timeline. BYO pg.Pool; jsonb payloads; indexed keyset paging.",
   "keywords": [
     "agent",
