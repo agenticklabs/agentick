@@ -594,7 +594,10 @@ class OperationRunnerImpl implements OperationRunner {
   ): Effect.Effect<R, OperationOutcomeError | JournalError, never> {
     switch (signal._signal) {
       case "veto":
-        return this.terminate<R>(op, scope, "vetoed", { reason: signal.reason });
+        return this.terminate<R>(op, scope, "vetoed", {
+          reason: signal.reason,
+          code: signal.code,
+        });
       case "replace":
         return this.terminate<R>(op, scope, "replaced", {
           result: (signal as OperationReplace<R>).result,
@@ -617,7 +620,11 @@ class OperationRunnerImpl implements OperationRunner {
       case "canceled":
         return { outcome, reason: payload.reason as string | undefined };
       case "vetoed":
-        return { outcome, reason: payload.reason as string | undefined };
+        return {
+          outcome,
+          reason: payload.reason as string | undefined,
+          code: payload.code as string | undefined,
+        };
       case "replaced":
         return {
           outcome,

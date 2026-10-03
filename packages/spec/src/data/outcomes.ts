@@ -36,7 +36,12 @@ export type CommandOutcome =
 export type HandlerVerdict<R = unknown> =
   | { readonly kind: "proceed" }
   | { readonly kind: "defer"; readonly retryAfter?: number }
-  | { readonly kind: "veto"; readonly reason?: string }
+  /**
+   * `reason` is for a person; `code` is for a program. A client that must act
+   * on WHICH policy refused — show a subscribe link, a confirmation, a login —
+   * switches on the code the guard chose, and never parses the reason.
+   */
+  | { readonly kind: "veto"; readonly reason?: string; readonly code?: string }
   | { readonly kind: "replace"; readonly result: R; readonly reason?: string };
 
 /**
@@ -51,7 +56,7 @@ export type TerminalEvent<R = unknown, E = unknown> =
   | { readonly outcome: "succeeded"; readonly result: R }
   | { readonly outcome: "failed"; readonly error: E }
   | { readonly outcome: "canceled"; readonly reason?: string }
-  | { readonly outcome: "vetoed"; readonly reason?: string }
+  | { readonly outcome: "vetoed"; readonly reason?: string; readonly code?: string }
   | { readonly outcome: "replaced"; readonly result: R; readonly reason?: string }
   | { readonly outcome: "deferred"; readonly retryAfter?: number };
 
