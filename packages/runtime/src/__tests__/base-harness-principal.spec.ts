@@ -25,8 +25,10 @@ import type {
   MessageHandlerError,
   Operation,
   ProtocolEvent,
+  RuntimeContext,
 } from "@agentick/spec";
 import { BaseHarness } from "../substrate/base-harness.js";
+import { getContext } from "../substrate/runtime-context.js";
 import { LocalEventBus } from "../substrate/local-event-bus.js";
 import { LocalInbox } from "../substrate/local-inbox.js";
 import { MemoryJournal } from "../substrate/memory-journal.js";
@@ -66,6 +68,18 @@ class PrincipalTestHarness extends BaseHarness<"tool"> {
   /** Publish a notify frame — the fire-and-forget twin of {@link ask}. */
   async tell(scope?: EventScope): Promise<void> {
     await Effect.runPromise(this.notifyChannel(CHANNEL, { n: 1 }, scope ? { scope } : {}));
+  }
+
+  /** Run a trivial op and hand back the context its body read. */
+  async runAndRead(opId: string): Promise<RuntimeContext> {
+    const op: Operation<undefined, RuntimeContext> = {
+      opId,
+      surface: "tool",
+      name: OP_NAME,
+      scope: { sessionId: "s1" },
+      input: undefined,
+    };
+    return Effect.runPromise(this.runOperation(op, () => getContext));
   }
 
   /** Run a trivial op whose scope optionally carries its OWN principal. */
@@ -148,6 +162,23 @@ describe("BaseHarness — principal (ADR 48)", () => {
 
     expect(principals.length).toBeGreaterThan(0);
     expect(principals.every((p) => p === "acme/user-42")).toBe(true);
+  });
+
+  it("is on the context the op's body, guards and hooks read — not only on the events", async () => {
+    const h = new PrincipalTestHarness(
+      "h5",
+      new MemoryJournal(),
+      new LocalEventBus({ batch: {} }),
+      new LocalInbox(),
+      "acme/user-42",
+    );
+
+    const ctx = await h.runAndRead("op-ctx");
+
+    // The same coordinate the events carry, read from inside the op: a guard
+    // admitting by principal has nothing else to go on.
+    expect(ctx.principal).toBe("acme/user-42");
+    expect(ctx.sessionId).toBe("s1");
   });
 
   it("is AUTHORITATIVE — an op cannot override the harness principal", async () => {

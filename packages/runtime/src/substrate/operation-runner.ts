@@ -328,12 +328,19 @@ class OperationRunnerImpl implements OperationRunner {
       // the envelope would give a guard a different answer than a subscriber — two
       // authorities for one coordinate, which is the bug class this whole seam
       // exists to remove.
-      const scope: EventScope = inheritScope(
-        ambient,
-        this.parentScope !== undefined
-          ? { ...this.parentScope, ...omitUndefined(resolvedOp.scope ?? {}) }
-          : resolvedOp.scope,
-      );
+      // The construction-bound principal (ADR 48) folds in HERE for the same
+      // reason: a guard admitting by tenant reads it off its ctx, and an op
+      // cannot claim another principal than its harness (ADR 45) — so it goes
+      // on last, over whatever the op or the ambient crossing carried.
+      const scope: EventScope = omitUndefined({
+        ...inheritScope(
+          ambient,
+          this.parentScope !== undefined
+            ? { ...this.parentScope, ...omitUndefined(resolvedOp.scope ?? {}) }
+            : resolvedOp.scope,
+        ),
+        ...(this.principal !== undefined ? { principal: this.principal } : {}),
+      });
       const ctxScope: RuntimeContext = {
         ...scope,
         // The op's authorization identity (ADR 51) — `"host"` / `"wire"` /
@@ -487,10 +494,12 @@ class OperationRunnerImpl implements OperationRunner {
       // carries — an op cannot emit an event claiming a different principal than its
       // harness (no per-op identity spoofing, ADR 45).
       //
-      // The harness's `parentScope` is NOT merged here: `runOperation` already
-      // folded it into the resolved scope this receives, so both the
-      // `RuntimeContext` a handler reads and every envelope built from it agree by
-      // construction. One coordinate, one authority.
+      // Neither the harness's `parentScope` nor its `principal` is merged here:
+      // `runOperation` already folded both into the resolved scope this
+      // receives, so the `RuntimeContext` a handler reads and every envelope
+      // built from it agree by construction. One coordinate, one authority. The
+      // principal is re-asserted for the emitters that build events without
+      // running an op (signals, channel frames), which hand in a bare scope.
       scope:
         this.principal !== undefined
           ? omitUndefined({ ...scope, principal: this.principal })
