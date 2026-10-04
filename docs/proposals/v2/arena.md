@@ -220,6 +220,31 @@ two agents resonate). ⁇ how a bridge attributes multi-human batches in
 the agent session's input (draft: one forwarded message per batch,
 speaker-labeled inline, source.arena carrying the room ref).
 
+### 4c. Decided 2026-10-04 (Ryan + Fable) — the agent reads the room by REFERENCE, not by copy
+
+§4b forwards room batches into the agent session as copied input. Superseded:
+the agent's root PLACES the room transcript — `roomTranscript({ room, from, upTo })`
+(the render rule: only what the root places reaches the model) — rendered live
+from the room's log at compile time; the agent's own timeline holds only its
+own turns, tool results and summaries. The bridge is a wake-only connector
+(subscribe to the room's appends, debounce, never wake on the agent's own
+posts). One log, N projections — event-sourcing canon.
+
+What this buys: live semantics (a redaction in the room disappears from every
+agent's view), one stored transcript instead of N, the join horizon as a `from`
+seq on the placement, and an audit record of exactly what the agent read as the
+`(room, from, upTo)` window stamped on the execution. Compaction becomes a
+summary entry in the agent's timeline that stands in for a seq range of the
+placement.
+
+What it needs: a cross-session read at compile time authorized by room
+membership (`authorizeSessionOp`, §3.2 — the same seam, one more verb), and
+the two prerequisites that do not move either way: a principal per agent
+participant (so an agent's turns are attributed to the agent, not the room's
+owner) and an author stamp per entry (identity-axes F3). Token cost is
+identical to copying — the model reads the room either way; the saving is
+storage, consistency and bookkeeping.
+
 ## 5. Adjacent wire work this rides on
 
 `app/destroy_session` + `gateway/destroy_session` (**landed 2026-07-31** —
