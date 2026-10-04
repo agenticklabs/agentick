@@ -24,7 +24,16 @@
  * ```
  */
 
+import "./augment.js";
+
 export { defineConnector } from "./define-connector.js";
+export {
+  sessionRelay,
+  type RelayRequest,
+  type RelayVerdict,
+  type SessionRelay,
+  type SessionRelayOptions,
+} from "./relay.js";
 
 // The machinery — constructed by the gateway as its own child (ADR 104).
 // Adopters normally never touch this class; it's exported for the gateway

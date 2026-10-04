@@ -4372,11 +4372,10 @@ export class SessionHarness<P = unknown>
 
   private appendEntryBody(
     input: AppendEntryInput,
-  ): Effect.Effect<ApplyResult, TimelineWriteFailed | SubstrateError, never> {
-    return this.appendMessageEntryFx({
-      role: input.entry.role,
-      content: input.entry.content,
-    }).pipe(Effect.map((id) => ({ appendedEntryIds: [id] })));
+  ): Effect.Effect<ApplyResult, TimelineWriteFailed | SubstrateError | InvalidMediaSource, never> {
+    return this.appendInputMessageFx(input.entry).pipe(
+      Effect.map((id) => ({ appendedEntryIds: [id] })),
+    );
   }
 
   /**
@@ -4407,7 +4406,7 @@ export class SessionHarness<P = unknown>
   private appendInputMessageFx(
     m: SendMessageInput,
     executionId?: string,
-  ): Effect.Effect<void, TimelineWriteFailed | SubstrateError | InvalidMediaSource, never> {
+  ): Effect.Effect<string, TimelineWriteFailed | SubstrateError | InvalidMediaSource, never> {
     const content = typeof m.content === "string" ? [blocks.text(m.content)] : m.content;
     // Rejected AT THE DOOR: past it the block is durable and replays into a
     // provider rejection on every later turn of the session.
@@ -4434,7 +4433,7 @@ export class SessionHarness<P = unknown>
       content,
       ...omitUndefined({ visibility }),
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
-    }).pipe(Effect.asVoid);
+    });
   }
 
   /**
@@ -4444,7 +4443,7 @@ export class SessionHarness<P = unknown>
    * `sendBody` is Effect-native it should compose the twin instead.
    */
   private appendInputMessage(m: SendMessageInput, executionId?: string): Promise<void> {
-    return runHarnessProtocol(this.appendInputMessageFx(m, executionId));
+    return runHarnessProtocol(this.appendInputMessageFx(m, executionId).pipe(Effect.asVoid));
   }
 
   /**

@@ -923,6 +923,9 @@ importers:
       '@agentick/spec':
         specifier: workspace:*
         version: link:../spec
+      '@agentick/tool':
+        specifier: workspace:*
+        version: link:../tool
       '@agentick/utils':
         specifier: workspace:*
         version: link:../utils

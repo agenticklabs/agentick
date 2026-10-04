@@ -93,6 +93,31 @@ describe("SessionHarness + timeline — state applicators", () => {
     await session.end();
   });
 
+  it("appendEntry keeps the entry's metadata and visibility", async () => {
+    const session = await mkSession("tl-int-apply-meta");
+    await session.appendEntry({
+      sessionId: "tl-int-apply-meta",
+      entry: {
+        role: "user",
+        content: "relayed",
+        visibility: "internal",
+        metadata: { source: { relay: { fromSessionId: "s-a", fromActor: "staff-1" } } },
+      },
+    });
+    const relayed = persisted(session).find(
+      (e) =>
+        e.kind === "message" &&
+        e.message.content.some((b) => b.type === "text" && b.text === "relayed"),
+    );
+    expect(relayed).toMatchObject({
+      visibility: "internal",
+      message: {
+        metadata: { source: { relay: { fromSessionId: "s-a", fromActor: "staff-1" } } },
+      },
+    });
+    await session.end();
+  });
+
   it("applyExecutorResult appends an assistant message carrying the output", async () => {
     const session = await mkSession("tl-int-apply-2");
     await session.applyExecutorResult({

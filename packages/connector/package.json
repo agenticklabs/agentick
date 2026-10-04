@@ -82,6 +82,7 @@
     "@agentick/formatters": "workspace:*",
     "@agentick/runtime": "workspace:*",
     "@agentick/spec": "workspace:*",
+    "@agentick/tool": "workspace:*",
     "@agentick/utils": "workspace:*",
     "effect": "^3.22.0"
   },

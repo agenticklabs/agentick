@@ -60,6 +60,8 @@ export interface InboundMessage {
    * connector author's job; this field carries the result, never a credential.
    */
   readonly identity?: IngressIdentity;
+  /** `false`: record the messages, run no turn. Default `true`. */
+  readonly wake?: boolean;
   /** Merged into `createSession` when this event opens the session. */
   readonly session?: InboundSessionInit;
   /**

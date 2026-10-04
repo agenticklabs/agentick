@@ -574,6 +574,11 @@ export class ConnectorsHarness
     const door = this.resolveDoor(spec, msg);
 
     if (spec.ephemeral) {
+      if (msg.wake === false) {
+        throw new Error(
+          `connector "${spec.name}": wake: false has no session to append to in ephemeral mode`,
+        );
+      }
       const { result, sessionId } = await door.runOnce({
         send: { ...plan.send, ...pick(msg, ["identity"]), messages },
         ...(plan.sessionInit.metadata !== undefined ? { metadata: plan.sessionInit.metadata } : {}),
@@ -595,8 +600,18 @@ export class ConnectorsHarness
 
     const { sessionId } = plan;
     const session =
-      door.getSession(sessionId) ?? (await door.createSession({ sessionId, ...plan.sessionInit }));
+      door.getSession(sessionId) ??
+      (await door.createSession({
+        sessionId,
+        ...plan.sessionInit,
+        ...(msg.wake === false ? { eager: true } : {}),
+      }));
     entry.managedSessions.add(session.id);
+
+    if (msg.wake === false) {
+      for (const m of messages) await session.appendEntry({ sessionId: session.id, entry: m });
+      return;
+    }
 
     // `msg.identity` opened the session (ADR 100); it also names who this
     // turn acts AS, so the execution's `ctx.principal` is the replier's, not

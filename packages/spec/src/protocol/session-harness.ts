@@ -738,10 +738,7 @@ export interface ApplyToolResultsInput {
 
 export interface AppendEntryInput {
   readonly sessionId: string;
-  readonly entry: {
-    readonly role: SessionMessageRole;
-    readonly content: readonly ContentBlock[];
-  };
+  readonly entry: SendMessageInput;
 }
 
 export interface ApplyResult {

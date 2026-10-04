@@ -251,6 +251,47 @@ start({ inbound, confirmed }) {
 "yes"/"ok"/"go ahead" approve; anything else declines with the raw text as the
 reason. Omit `confirm` and confirmation routing is never wired.
 
+## Session to session
+
+`sessionRelay` is a connector whose source is other sessions' agents. It ships
+one tool, `send_message_to_session`, and asks your `authorize` before every
+message:
+
+```ts
+import { sessionRelay } from "@agentick/connector";
+
+const relay = sessionRelay({
+  authorize: async ({ from, to }) => {
+    if (await sessions.samePrincipal(from.sessionId, to)) return { kind: "proceed" };
+    if (await participants.has(to, from.actor)) return { kind: "proceed" };
+    if (await links.joined(from.sessionId, to)) return { kind: "proceed", visibility: "internal" };
+    return { kind: "veto", reason: "no path between these sessions" };
+  },
+});
+
+createGateway({ connectors: [slack(…), sms(…), relay] });
+createApp({ tools: [relay.tool] }); // send_message_to_session
+```
+
+The target's user message carries `metadata.source.relay = { fromSessionId,
+fromActor }`. `wake: false` records it without running the target's agent. The
+other agent answers by calling the same tool back; nothing routes replies
+automatically.
+
+- **`authorize` is required.** There is no default policy. A veto comes back to
+  the sending model as an error result with your `reason`. A session messaging
+  itself is vetoed before `authorize` runs.
+- **The target's turn acts as the sender.** The relay passes the sender as
+  `send.identity`, not top-level `identity`, so `authorize` is the admission and
+  the owner-only `as()` door never runs.
+- **A non-owner turn cannot call the tool by default.** Under principals, the
+  relayed turn in the target IS a non-owner turn (its actor is the sender), as
+  is a staff reply started with `identity`. Both are speak-only until the app's
+  `toolExecutor.dispatchPolicy` admits `send_message_to_session` — so the reply
+  back needs that policy, not just the first hop.
+- **The target must live in the relay's app.** An id that names no session
+  there opens a new one, so veto unknown targets in `authorize`.
+
 ## Testing
 
 `connectorProbe()` stands in for your source: spread `probe.spec` into the
@@ -293,6 +334,7 @@ and the operation facets — `log` / `trace` / `metrics` / `run`.
 | `session`            | `createSession` contribution: `title`, `metadata`, `initialProps`. |
 | `send`               | Per-event send options (`output`, `allowedTools`, `tools`, …).     |
 | `source`             | Provenance, stamped at `metadata.source` on the user message.      |
+| `wake`               | `false` records the messages and runs no turn. Default `true`.     |
 
 ## Reaching connectors from the host
 
