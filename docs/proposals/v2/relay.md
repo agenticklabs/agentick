@@ -1,6 +1,6 @@
 # Relay — a session as a connector target
 
-**Status: BRIEF** — 2026-10-04. Phase 3 of knowify `PARTICIPANTS-AND-RELAY.md`;
+**Status: BRIEF** — 2026-10-04; slices 1+2 LANDED `0236813a6` (feat/crossings); slice 3 preconditions verified against knowify master + dev DB 2026-10-04. Phase 3 of knowify `PARTICIPANTS-AND-RELAY.md`;
 rows F3/F5/F6 of `identity-axes.md` are NOT prerequisites (see "What this does
 not build"). Lands in `@agentick/connector`, no new package.
 
@@ -163,11 +163,51 @@ Consumer only; the Knowify design is already in `PARTICIPANTS-AND-RELAY.md`:
 - `authorize` = the three-clause messaging rule over `sessions.principal`,
   `session_participants`, `session_links` (both directions, customer-side read
   scoped to the customer tenant via `target_tenant_id`). One test per clause +
-  default deny.
+  default deny. A target id with no row matches no clause ⇒ veto, which also
+  closes the create-or-resume trap (an unknown id would open a session).
+- `toolExecutor.dispatchPolicy` admitting `send_message_to_session` for a
+  participant actor. Knowify sets no policy today, so every non-owner turn is
+  speak-only — including the relayed turn in the target, whose actor is the
+  sender. Without this the reply back is vetoed.
 - Phase 2 (support-thread session for feedback) rides on it: the Slack
   connector binds the thread to a NEW session owned by the admin tenant's
-  apibot; the relayed message into the customer session is `internal`.
+  apibot (passed as `identity`; the trusted-pole fallback is the connection's
+  principal, then the store's `defaultScope`); the relayed message into the
+  customer session is `internal`.
 - Timeline renders `source.relay` as a message tag with `from`.
+
+### Identity — the model, and what is true in the code (verified 2026-10-04)
+
+Six facts, each written once, everything else a query:
+
+| fact           | canonical name                                        | home                                              | status                                                                                                                                                           |
+| -------------- | ----------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| owner          | resource owner (DAC)                                  | `sessions.principal`, set once at `createSession` | one writer: `user_id`/`tenant_id` and the owner participant row DERIVE from it (`knowify-session-store.ts:174,287`); 0/60 dev rows disagree                      |
+| participant    | role assignment (RBAC)                                | `session_participants(actor, role, via, …)`       | written only by the registrar (owner, agent) and the Slack reply (`member`); SMS and relay write none; 57/60 dev sessions have NO owner row (backfill never ran) |
+| entity + ids   | Party + identifiers; linking = identity proofing      | `actors`, `identities(verified_at, consent)`      | `PartiesService.resolve(uri)` exists, tested, NOT wired in `module.ts`; Slack uses `ActorsRepository.resolveIdentity` — a second lookup                          |
+| authentication | boundary assertion (federation); channel = possession | connector host adapter → `IngressIdentity`        | SMS: comms `user_id` → minted kauth; Slack: profile email → one admin-tenant user; registry `verify: reply\|oauth\|trusted` is the assurance level               |
+| actor          | delegation `sub`/`act` (RFC 8693)                     | `EventScope.actor`, `executions.actor`            | built (F1/F2/F7); 0/289 dev executions carry one — unexercised                                                                                                   |
+| author         | attribution (PROV `wasAttributedTo`)                  | `metadata.author` per entry                       | NOT built (identity-axes F3); entries carry only `executionId` + `source`                                                                                        |
+
+Preconditions for slice 3, in the order they bite:
+
+1. **Owner projection.** Run the participant backfill; backfill the 4 legacy
+   `NULL` principals; one test: every session has exactly one owner row and it
+   equals `principal`.
+2. **One directory.** Wire `PartiesService`; the Slack resolver becomes a
+   provisioner behind `resolve(uri)`; delete `resolveIdentity`'s second path.
+3. **Join at the enforcement point.** Every connector host adapter calls
+   `parties.join(session, actor, role, via)` on inbound — SMS `member`, relay
+   `member` / `counterparty` — never inside the connector lib.
+4. **F3 author stamp (agentick).** Stamp `metadata.author` = the turn's actor
+   (or the inbound's identity) on every appended entry, before any session
+   holds two humans. Small; same discipline as slices 1–2.
+
+Found while verifying, unrelated to the relay: two knowify migrations share
+timestamp `1788200000000` (`ExecutionPrincipalAndGrantActor…`,
+`StoredObjectsDocumentSnapshotIndex…`); TypeORM orders by that number, so their
+relative order is file-enumeration luck. Rename one before a dependent migration
+lands.
 
 ## What this does not build (and why it can wait)
 
