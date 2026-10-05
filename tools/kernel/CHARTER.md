@@ -32,6 +32,9 @@ intersection plus `using`.
   tool results. Target ≤ 700 LOC.
 - `substrate/` — memory inbox, bus, journal. One inbox per harness; a message is an
   operation invocation.
+- `connector/`, `scheduler/` (2b) — connectors are the only door: host code and the scheduler
+  are connectors like Slack or the wire; the scheduler is the clock over a `SchedulerStore`
+  (memory driver; Postgres/BullMQ/DO alarms admitted by the interface). See `BRIEF-2b.md`.
 - `stores/` — memory implementations of the **existing** Store protocols; spec types
   (ContentBlock, Usage, StreamEvent, model adapters) reused unchanged.
 - `compiler/` — `agent((ctx) => IR)` over the existing IR; one-shot per tick.
