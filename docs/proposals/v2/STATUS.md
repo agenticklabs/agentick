@@ -2,6 +2,33 @@
 
 **Branch:** `feat/v2`
 
+**2026-10-05 — relay landed; kernel experiment opened; posture: cut losses, no bets (`feat/crossings`).**
+
+`@agentick/connector` gained `InboundMessage.wake` (`false` records, runs no turn; `AppendEntryInput.entry`
+widened to a `SendMessageInput` so metadata and visibility survive) and `sessionRelay({ authorize })` —
+a connector whose source is a tool call, vetoed by default — commit `0236813a6`, 12 tests on the real
+gateway. Judged: slice 1 is framework; slice 2 is userland convenience that moves to its first consumer
+(Knowify) when slice 3 lands. Brief + verified identity preconditions: `docs/proposals/v2/relay.md`.
+Arena §4c decided: an agent reads a room by REFERENCE (a placement over the room's log), not by copy.
+
+Diagnosis ratified: v2's pain is the Effect/native split (~600 lift sites, 105 `Effect.gen` handlers,
+39 Effect-typed spec signatures), not Effect itself and not durability. Rewriting is off the table.
+Instead: `tools/kernel/CHARTER.md` — a three-week experiment, kill point each week, nothing under
+`packages/`, asking whether five runtime interfaces (Owner, Context, Procedure, Outcome, Stream) +
+`operation()` descriptors + `step()` memoization carry the loop in plain Node 24. Design in
+`docs/proposals/v2/kernel-walkthrough.md`. Decisions fixed there: stateless loop (an ask ends the
+drive; the answer starts a new drive of the same execution), one input record per operation,
+`use`/`guard`/`hook` as one middleware shape, durability = step memoization only, idempotency from MCP
+annotations (the `replay: "safe"` flag was rejected), `outputSchema` required on tools, tasks owned by
+the session or host never the execution. If it passes: neutralize the spec, then strangle package by
+package, leaves first, each swap a complete end state judged by existing conformance.
+
+Lane facts: local `feat/v2` is next.226 and Knowify consumes it; `origin/feat/v2` is 10 bumps behind
+(push it). `feat/site-launch` (117 commits: metapackage, one `createTool`, render rule, global
+`Agentick` namespace, …) is NOT in the lane — a Knowify migration, not a bump; its wire-row change breaks
+Knowify's four `declare module "@agentick/spec"` blocks when it ships. Base-harness-on-Owner and
+render-purity slice 1 remain uncommitted on `feat/crossings` by choice.
+
 **2026-09-21 — the ask is a command: `tool:confirm` (blueprint 114, uncommitted, `feat/v2`).**
 
 The confirmation step of a dispatch — decide whether to ask, then ask — was private to the dispatch body, so every attempt to shape it grew an executor option (`confirmationPolicy`, `toolVerdict`). It is now `tool:confirm`, an `exposure: "internal"` command registered beside `tool:dispatch` and invoked from the body via `commandEffect` so its envelope parents under the dispatch op (opId `tool:confirm:<toolCallId>`, so a replayed dispatch replays the same ask). Input: the declaration, the validated input, `toolCallId`, the scope dims, `message` / `preview` / `timeoutMs` resolved before any hook runs (so a hook rewrites what the user sees as plain fields), `ask` projected by `askFromAnnotations` (declared flag, else hints) and `declared` saying which filled it. No ctx on the input: a hook's own `InterceptorCtx` already carries identity plus the observability and ops facets. The body is dumb: `ask: false` resolves approved without asking; `ask: true` is the old elicit flow verbatim. Policy is `onToolConfirm` — `(confirm, next, ctx)` — or `guards.toolConfirm`; `createApp({ hooks })` carries them mechanically. `ToolConfirmationResolution` gains `asked` (the command's output says whether anyone was); `result.confirmation` semantics are unchanged. Deleted: `confirmationPolicy`, `ToolConfirmationPolicy`, `ToolConfirmationDecision`, `hintedConfirmationVerdict`; the moved helpers live in `tool-executor/src/confirm.ts`. `dispatchPolicy` (admission) untouched.
