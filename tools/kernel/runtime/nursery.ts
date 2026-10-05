@@ -52,3 +52,25 @@ export class Nursery implements AsyncDisposable {
     if (this.#childFailure) throw this.#childFailure.reason;
   }
 }
+
+/**
+ * A normal exit awaits children, then releases. A throw aborts children, awaits them, releases,
+ * and rethrows the block's error unwrapped.
+ */
+export async function nursery<T>(
+  label: string,
+  block: (nursery: Nursery) => Promise<T>,
+  options: OwnerOptions = {},
+): Promise<T> {
+  const n = new Nursery(label, options);
+  let value: T;
+  try {
+    value = await block(n);
+  } catch (error) {
+    n.abort(error);
+    await n[Symbol.asyncDispose]().catch(() => {});
+    throw error;
+  }
+  await n[Symbol.asyncDispose]();
+  return value;
+}

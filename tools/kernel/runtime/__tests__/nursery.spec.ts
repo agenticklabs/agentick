@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Nursery } from "../nursery.ts";
+import { Nursery, nursery } from "../nursery.ts";
 import { tick, untilAborted } from "./fixtures.ts";
 
 describe("Nursery", () => {
@@ -117,5 +117,39 @@ describe("Nursery", () => {
     };
     await expect(run()).rejects.toThrow("block threw");
     expect(childFinished).toBe(true);
+  });
+});
+
+describe("nursery()", () => {
+  it("a block that returns awaits every child, releases, and resolves with the block's value", async () => {
+    const order: string[] = [];
+    const value = await nursery("n", async (n) => {
+      n.spawn(async () => {
+        await tick(5);
+        order.push("child");
+      });
+      n.spawn(async (signal) => {
+        await tick(10);
+        order.push(`aborted=${signal.aborted}`);
+      });
+      return "block value";
+    });
+    expect(value).toBe("block value");
+    expect(order).toEqual(["child", "aborted=false"]);
+  });
+
+  it("a block that throws aborts its children, awaits them, and rethrows the block's error unwrapped", async () => {
+    const failure = new Error("block threw");
+    const observed: string[] = [];
+    const run = nursery("n", async (n) => {
+      n.spawn(async (signal) => {
+        await untilAborted(signal).catch(() => tick(5));
+        observed.push(`child saw aborted=${signal.aborted}`);
+      }).catch(() => {});
+      await tick(1);
+      throw failure;
+    });
+    await expect(run).rejects.toBe(failure);
+    expect(observed).toEqual(["child saw aborted=true"]);
   });
 });

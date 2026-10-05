@@ -4,7 +4,7 @@ import { operation } from "../operation.ts";
 import { proceed, veto, Vetoed } from "../outcome.ts";
 import { OwnerClosed, Owner } from "../owner.ts";
 import { asMiddleware, procedure, type Middleware } from "../procedure.ts";
-import { SchemaViolation } from "../schema.ts";
+import { OutputInvalid, SchemaViolation } from "../schema.ts";
 import { memorySubstrate, rootContext } from "../../substrate/memory.ts";
 import { anything, schema, tick, untilAborted } from "./fixtures.ts";
 
@@ -183,5 +183,17 @@ describe("procedure", () => {
     await expect(late({}, root)).rejects.toBeInstanceOf(OwnerClosed);
     expect(ran).toBe(false);
     expect(journal.entries[0]?.outcome).toMatchObject({ kind: "interrupted" });
+  });
+
+  it("an output that violates op.output ends the record failed with OutputInvalid and rethrows it", async () => {
+    const { root, journal } = setup();
+    const lies = procedure(Echo, async () => 42 as unknown as string);
+    const call = lies({ text: "x" }, root);
+    await expect(call).rejects.toBeInstanceOf(OutputInvalid);
+    await expect(call).rejects.not.toBeInstanceOf(SchemaViolation);
+    expect(journal.entries[0]?.outcome).toMatchObject({
+      kind: "failed",
+      error: { name: "OutputInvalid" },
+    });
   });
 });

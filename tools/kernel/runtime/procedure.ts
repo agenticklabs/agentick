@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Context, type OpRef } from "./context.ts";
 import type { Operation } from "./operation.ts";
 import { failed, interrupted, succeeded, Vetoed, type Verdict } from "./outcome.ts";
-import { validate } from "./schema.ts";
+import { OutputInvalid, validate } from "./schema.ts";
 
 export type Middleware<I, O> = (
   input: I,
@@ -29,12 +29,13 @@ export function procedure<I, O>(
   const call = async (input: I, parent: Context): Promise<O> => {
     const ref = childOp(op.name, parent.op);
     const ctx = Context.child(parent, { op: ref });
-    const record = ctx.journal.start(ref, digest(input));
+    const record = ctx.journal.start(ref, digest(input), parent.execution?.id);
     try {
       const valid = await validate(op.input, input);
-      const value = await Context.run(ctx, () =>
+      const raw = await Context.run(ctx, () =>
         ctx.owner.run(() => runChain(chain, valid, ctx, (i) => handler(i, ctx))),
       );
+      const value = await validate(op.output, raw, OutputInvalid);
       ctx.journal.end(record, succeeded(value));
       return value;
     } catch (cause) {
@@ -58,7 +59,7 @@ export const asMiddleware =
     return next(input);
   };
 
-function runChain<I, O>(
+export function runChain<I, O>(
   chain: readonly Middleware<I, O>[],
   input: I,
   ctx: Context,

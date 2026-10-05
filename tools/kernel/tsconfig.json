@@ -14,5 +14,18 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["runtime", "substrate", "vitest.config.ts"]
+  "include": [
+    "runtime",
+    "substrate",
+    "types",
+    "harness",
+    "stores",
+    "tools",
+    "compiler",
+    "model",
+    "loop",
+    "host",
+    "__conformance__",
+    "vitest.config.ts"
+  ]
 }

@@ -22,11 +22,13 @@ export interface JournalRecord {
   readonly seq: number;
   readonly op: OpRef;
   readonly digest: string;
+  readonly startedAt: number;
+  readonly executionId?: string;
 }
 
 /** Append-only operation records: the audit, not the checkpoint. */
 export interface Journal {
-  start(op: OpRef, digest: string): JournalRecord;
+  start(op: OpRef, digest: string, executionId?: string): JournalRecord;
   end(record: JournalRecord, outcome: Outcome<unknown>): void;
 }
 
