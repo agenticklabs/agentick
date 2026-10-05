@@ -1,6 +1,6 @@
 # Kernel experiment — charter
 
-**Status:** OPEN 2026-10-05. **Budget:** three weeks, three kill points. **Owner:** Ryan; built by Fable.
+**Status:** OPEN 2026-10-05 · week 1 PASSED 2026-10-05 (kill point not hit). **Budget:** three weeks, three kill points. **Owner:** Ryan; built by Fable.
 
 ## The question
 
@@ -86,3 +86,32 @@ by pathspec, this folder only. Verdict written at the end whatever the outcome.
 `AsyncContext` when it lands (same semantics as ALS; no design change). Pausing
 sandboxes for code mode (v1 re-runs scripts with memoized bindings; scripts must be
 deterministic w.r.t. binding results). Whether `Harness` is a class or `harness({…})`.
+
+## Week 1 verdict (2026-10-05)
+
+`runtime/` landed at 389 LOC (target 400): Owner, Nursery, InFlight, Context, `operation()`,
+`procedure()`, Outcome/Verdict; 50 tests; `Owner.tla` checked by TLC on a chain and on siblings
+(106k / 152k states), with two negative controls that violate as required. Owner over
+`AsyncDisposableStack` expresses cancel → wait → release cleanly. Not a kill point.
+
+Decisions taken at the gate:
+
+- Children are tracked in a Set and pushed onto the parent's stack only at close (the stack has
+  no removal; a session-lived owner must forget closed children). Order: all open children, newest
+  first, then resources.
+- `Nursery` gets a function form, `nursery(label, async (n) => …)`, as the primary API: only the
+  function form can see the block's throw and abort children; the class stays for composition.
+- `procedure()` validates **output** as well as input; a bad output is a `failed` record
+  (`OutputInvalid`). `outputSchema` is required on tools, so the kernel enforces it.
+- The oracle is the **46 claims** of the inbox (9), journal (12), event-bus (6), loop-executor (5)
+  and session-harness (14) conformance suites, **ported as kernel-native tests with the same `it`
+  names** — the suites themselves are Effect-typed and certify the v2 protocol, which the kernel is
+  not. Claims that are v2-API-specific rather than loop-semantic are dropped by name with a reason.
+- `tools/kernel` stays self-contained: the few spec data types it needs (ContentBlock subset,
+  Usage, ToolAnnotations) are copied with their source named, as `schema.ts` already is. Resolving
+  `@agentick/spec` from here would pull Effect's types in transitively; that is the spec-
+  neutralization step's job, not this folder's.
+- Noted, not fixed: a child's release failure is reported by the child and again by the parent's
+  aggregate; Node 24.16 keeps the most recently removed `{ signal }` listener reachable (Owner
+  removes explicitly); TLC 1.7.4's default fingerprint set intermittently fails after a complete
+  run (`check.sh` selects OffHeapDiskFPSet).
