@@ -1,0 +1,88 @@
+# Kernel experiment — charter
+
+**Status:** OPEN 2026-10-05. **Budget:** three weeks, three kill points. **Owner:** Ryan; built by Fable.
+
+## The question
+
+Do five runtime interfaces — **Owner, Context, Procedure, Outcome, Stream** — plus
+`operation()` descriptors and `step()` memoization carry agentick's execution loop in
+plain Node 24 (`using`, `AsyncDisposableStack`, `AbortSignal`, `AsyncLocalStorage`,
+Web Streams), with no Effect and no second runtime?
+
+If yes, the spec is neutralized against these proven shapes and the framework is
+converted package by package, each swap a complete end state. If no, the spec stays
+as it is and this folder is a study.
+
+## Thesis
+
+The pain in agentick v2 is the Effect/native split: ~600 lift sites, 105 generator
+handlers, 39 Effect-typed protocol signatures, every boundary a crossing. The model
+underneath — stores as checkpoints, memoize-and-re-drive, the render rule, one IR,
+one door — is right and converges with aidk (procedures, boundaries, ALS context) and
+pi-durable (checkpoint per step, lease, idempotent rerun). The kernel is their
+intersection plus `using`.
+
+## In scope
+
+- `runtime/` — `Owner`, `Nursery`, `InFlight`, `Context`, `operation()`, `procedure()`,
+  `Outcome`. Target ≤ 400 LOC.
+- `loop/` — execution and drive, `step()` memoization, render fixpoint with tracked
+  reads, asks with linger, early tool dispatch, idempotency from MCP annotations
+  (`readOnlyHint`/`idempotentHint`), `ctx.callId`, supersede-on-new-send with synthetic
+  tool results. Target ≤ 700 LOC.
+- `substrate/` — memory inbox, bus, journal. One inbox per harness; a message is an
+  operation invocation.
+- `stores/` — memory implementations of the **existing** Store protocols; spec types
+  (ContentBlock, Usage, StreamEvent, model adapters) reused unchanged.
+- `compiler/` — `agent((ctx) => IR)` over the existing IR; one-shot per tick.
+- `__conformance__/` — the loop and session conformance subset, run against this kernel.
+- `specs/` — TLA+ models checked locally with TLC: owner tree + InFlight (close
+  terminates, nothing outlives its owner); step + lease (an effect runs at most once
+  across crash/re-drive, never skipped); one door; render fixpoint termination.
+- `page/` — served view like the atlas: nouns, call graph of a run, journal replay,
+  spec results.
+
+## Out of scope
+
+React/Solid/Angular compilers (contract only), MCP client/server, gateway and wire,
+tasks beyond the record shape and spawn/complete, rooms, Knowify, any change under
+`packages/`, any publish. Lean. Effection.
+
+## Decisions imported (not re-opened here)
+
+Stateless loop: an ask ends the drive, the answer starts a new drive of the same
+execution. Tick / execution / drive / turn vocabulary. Trees live for a tick; state
+lives in stores. Every operation takes one input record; `use`/`guard`/`hook` are one
+middleware shape with three types; interceptors compose app-outer. Durability is
+step memoization only; no replay engine; the journal is audit, not state.
+`outputSchema` required on tools. Tasks are owned by the session or host, never the
+execution; durable context is data on the record. Effect appears nowhere in the kernel.
+
+## Oracle
+
+1. The loop + session conformance subset passes unmodified (list fixed in week 1).
+2. The TLA+ models check with TLC for small bounds (2 hosts, 3 steps, 2 asks).
+3. The incident list replays: Aug-18 teardown leak (no subscription survives its
+   owner), lost aborts (every await takes the signal), `input_required` resume (an
+   answered ask re-drives), knobs render order (declarations commit after render).
+
+## Kill points
+
+- **Week 1:** `Owner` over `AsyncDisposableStack` cannot express cancel → wait → release
+  cleanly, or the owner-tree TLA+ model fails. Stop.
+- **Week 2:** memoize-and-re-drive needs a replay engine, or asks with linger cannot be
+  made exactly-once under the lease model. Stop.
+- **Week 3:** conformance subset not green, or the kernel exceeds 2× its LOC target. Stop
+  and write the verdict anyway.
+
+## Rules
+
+No changes under `packages/`; no publish; no Knowify. Every claim in `CHARTER.md` and
+the walkthrough gets a test or a TLA+ property or is listed under "not shown". Commits
+by pathspec, this folder only. Verdict written at the end whatever the outcome.
+
+## Open
+
+`AsyncContext` when it lands (same semantics as ALS; no design change). Pausing
+sandboxes for code mode (v1 re-runs scripts with memoized bindings; scripts must be
+deterministic w.r.t. binding results). Whether `Harness` is a class or `harness({…})`.
