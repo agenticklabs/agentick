@@ -1,0 +1,19 @@
+{
+  "name": "@agentick-kernel/experiment",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "pnpm typecheck && pnpm test",
+    "tla": "sh specs/check.sh"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.0.18"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
