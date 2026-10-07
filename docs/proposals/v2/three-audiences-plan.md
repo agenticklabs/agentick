@@ -809,7 +809,7 @@ handle must not collide with the existing `clientToolCalls` slot.
 
 Sequencing: B3 lands → **G-prep** → F + G (parallelizable per package)
 → C2 → onBusy redesign (supersedes steer-verb extraction) → §D naming
-sweep (knob*set, session_tasks*_ → task\__).
+sweep (knob*set, session_tasks*\_ → task\_\_).
 
 ---
 

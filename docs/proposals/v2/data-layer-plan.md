@@ -447,7 +447,7 @@ _invent_. Reuse targets (do NOT reinvent — grep first):
       No framework query language beyond this; `raw` escape for backend-specific needs.
 - [ ] **P4 — Implement the in-memory base.** Parameterize `MemoryLog<T>` (log) or
       `MemoryCollection<T,Q>` (collection) with `{ backend, keyOf, matchQuery,
-    prunePredicate? }`. The ONLY store-specific code is the matcher/keyOf. This is
+prunePredicate? }`. The ONLY store-specific code is the matcher/keyOf. This is
       the default backing; conformance-green = done.
 - [ ] **P5 — Wire to BaseHarness + choose the projection.** Mount on the `store?`
       slot; hydration via the `hydrate()`-into-`ready` hook (§2.3). A harness needs a

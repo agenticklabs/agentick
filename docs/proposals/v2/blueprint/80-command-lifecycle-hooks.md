@@ -115,7 +115,8 @@ export type CommandHooks = {
   [K in keyof CommandRegistry as `onBefore${Pascal<K & string>}`]?: BeforeHook<
     CommandRegistry[K] extends { input: infer I } ? I : never
   >;
-} & { // before ← op INPUT
+} & {
+  // before ← op INPUT
   [K in keyof CommandRegistry as `onAfter${Pascal<K & string>}`]?: AfterHook<
     CommandRegistry[K] extends { output: infer O } ? O : never
   >;

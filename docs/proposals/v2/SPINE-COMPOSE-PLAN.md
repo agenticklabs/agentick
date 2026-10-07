@@ -56,7 +56,7 @@ consumer composes it).
       `base-harness.spec` (fx.add composes; plain method is a Promise; fx twins nest in one gen).
 - [x] **Per-harness typed `get fx()`** over `fxProxy()` — **knobs is the reference harness**.
       `KnobsFx` (spec) declares the Effect twins; `get fx(): KnobsFx { return this.fxProxy() as
-    unknown as KnobsFx; }`. The typed getter (over an index-signature base) sidesteps the
+unknown as KnobsFx; }`. The typed getter (over an index-signature base) sidesteps the
       getter-override/contravariance friction. Proven in `knobs/fx-surface.spec`.
 - [x] **`PromiseView<T>`** mapped type (spec) — homomorphic; rewrites each Effect-returning method
       to its awaited Promise form, drops `E`/`Ctx`. **Effect is canonical, Promise derived** — the
@@ -193,7 +193,7 @@ the run — telemetry nesting is low-value there); only the two _awaited_ lifecy
       one `Effect.gen` fiber; `runExecutionBody` composes every downstream call via its `.fx` twin
       (`yield* reconciler.fx.renderTree`, `executor.fx.{project,run,executeStream,normalize}`,
       `toolExecutor.fx.{replaceReconcilerTools,compileForTick,dispatch}`, `stateApplicator.fx
-    .apply*`). **Zero internal `tryPromise` islands.** The imperative control flow (while/break/
+.apply*`). **Zero internal `tryPromise` islands.** The imperative control flow (while/break/
       accumulate) is UNCHANGED — `Effect.gen` preserves it; only `await facade()` → `yield* fx()`.
       The two locally-handled failures (streaming `.result` reject, hard tool throw) are caught
       in-body via `Effect.either`; everything else folds to `ExecutionError` via a boundary
@@ -211,8 +211,8 @@ the run — telemetry nesting is low-value there); only the two _awaited_ lifecy
       tier) — but it's a real contract the fx surface now enforces.
 - [x] **Session** — DONE. `send` runs the COMPOSED loop (`loop.fx.runExecution`, one fiber) on the
       telemetry runtime. The facade `loop.runExecution` IS `runHarnessProtocol(loop.fx
-    .runExecution(...))` on the DEFAULT runtime; the session now calls `runHarnessProtocol(loop.fx
-    .runExecution(...), this.telemetryRuntime)` — a one-line swap that routes the whole execution's
+.runExecution(...))` on the DEFAULT runtime; the session now calls `runHarnessProtocol(loop.fx
+.runExecution(...), this.telemetryRuntime)` — a one-line swap that routes the whole execution's
       span tree to the adopter's tracer. `undefined` runtime → default → behavior-preserving.
       `notifyTickEnd` stays a session callback (awaited in-fiber via `awaitBridge` in the loop — no
       separate Effect variant needed; the loop rewrite already handles it). NOTE: the loop runs
@@ -245,7 +245,7 @@ takes the runtime, spans already emit via `Effect.withSpan` in `runOperation`, a
       construction — and the spine harness constructors (loop/executor/tool/reconciler) don't even
       accept it, so a whole-spine whitelabel needs the namespace read from FIBER CONTEXT (ADR 78 brick
       #2) rather than per-harness fields. Orthogonal to nesting; its own small change. `TODO(stage-4:
-    fiber-context-namespace)`.
+fiber-context-namespace)`.
 - [x] **Verify end-to-end — DONE.** `session/__tests__/telemetry.spec.ts`: a `session.send` under a
       collecting tracer produces a **nested** trace tree — `loop:command:run-execution` (root) >
       `{executor:command:project/normalize/run, reconciler:command:render-tree, tool:command:*}`,
@@ -280,7 +280,7 @@ Not required to land the spine; enabled by it. Each is its own decision:
       opens; sequential would deadlock, parallel completes) + call-order assertion + a
       `toolConcurrency: 1` sequential opt-out.
 - [x] **`Effect.timeout` (execution timeout)** — DONE, opt-in. `input.timeoutMs` / `SendInput
-    .timeoutMs`, **NO default** (mechanism not policy). A per-execution timer fires the SAME
+.timeoutMs`, **NO default** (mechanism not policy). A per-execution timer fires the SAME
       structured-abort path (controller + aborted map) so in-flight work tears down; the terminal
       lands `canceled` with `stopReason: "timeout"` (new stop reason, threaded through
       `ExecutionRunResult` + `SendResult`). Timer cleared on every exit via `Effect.ensuring`. Proof
