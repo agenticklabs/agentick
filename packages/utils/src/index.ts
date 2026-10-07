@@ -1,8 +1,6 @@
 export * from "./abort-signals.js";
 export * from "./backoff.js";
 export * from "./cartesian.js";
-export * from "./cause.js";
-export * from "./effect-lift.js";
 export * from "./json-patch.js";
 export * from "./map-concurrent.js";
 export * from "./match-filter.js";
@@ -13,6 +11,7 @@ export * from "./pick.js";
 export * from "./paginate.js";
 export * from "./positional-input.js";
 export * from "./predicates.js";
+export * from "./reason-of.js";
 export * from "./resolvable.js";
 export * from "./split-message.js";
 export * from "./streaming.js";

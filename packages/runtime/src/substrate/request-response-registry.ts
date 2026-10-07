@@ -14,7 +14,7 @@
  */
 
 import { Deferred, Effect, Fiber } from "effect";
-import { unwrapExit } from "@agentick/utils";
+import { unwrapExit } from "@agentick/utils/effect";
 
 /**
  * Error union surfaced by `RequestResponseRegistry.register(...).promise`.

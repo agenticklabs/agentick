@@ -191,11 +191,12 @@ const bodies = await mapConcurrent(paths, 4, (path) => fetchOne(path, signal));
 
 ## Errors, causes, and Effect interop
 
-Four functions that collapse "unknown thrown thing" into something a log line, a terminal event, or a `catch` block can use — with one deliberate asymmetry: the string reducers stringify, `unwrapExit` does not.
+Four functions that collapse "unknown thrown thing" into something a log line, a terminal event, or a `catch` block can use — with one deliberate asymmetry: the string reducers stringify, `unwrapExit` does not. The Effect-typed helpers live on `@agentick/utils/effect`; the root entry loads no Effect.
 
 ```ts
 import { Cause, Exit } from "effect";
-import { causeValue, reasonOf, reasonOfCause, unwrapExit } from "@agentick/utils";
+import { reasonOf } from "@agentick/utils";
+import { causeValue, reasonOfCause, unwrapExit } from "@agentick/utils/effect";
 
 reasonOf("boom"); // "boom"
 reasonOf(new Error("boom")); // "boom"
@@ -221,7 +222,7 @@ try {
 
 ```ts
 import { Effect } from "effect";
-import { liftToEffect } from "@agentick/utils";
+import { liftToEffect } from "@agentick/utils/effect";
 
 class FetchFailed {
   readonly _tag = "FetchFailed";
@@ -428,11 +429,11 @@ await pending.catch((e) => e.name); // "OwnerClosed"
 await reading.catch((e) => e.name); // "OwnerClosed": a close is never a silent end
 ```
 
-Many cheap owners can share one runtime; an owner given a `runtime` never disposes it.
+Many cheap owners can share one runtime; an owner given a `runtime` is created synchronously and never disposes it.
 
 ```ts
 const shared = await ManagedRuntime.make(Layer.succeed(Clock, { now: () => 42 })).runtime();
-const perRequest = await createOwner({ runtime: shared }); // ~22µs with close, vs ~70µs building a layer
+const perRequest = createOwner({ runtime: shared }); // ~22µs with close, vs ~70µs building a layer
 ```
 
 At the Promise edge, `run` resolves the success value by reference and rejects with the typed failure itself (identity and `instanceof` intact). An `Error` defect rejects as itself; any other defect is wrapped in an `Error` with it as `cause`. Close interrupting a run rejects `OwnerClosed`; the caller's signal rejects `Aborted` with `signal.reason`. When several failures happen at once, `run` rejects with the first typed failure; the error object is never modified. `runResult` returns the same outcomes as a value, so `E` stays typed, and its failed and defect results carry the full `cause`.
@@ -444,7 +445,7 @@ Backpressure in `iterate` and `readable` is **exact at Effect-chunk granularity*
 
 Owner close ends `iterate` and `readable` with `OwnerClosed`: a pending `next()` rejects with it once (then `done`), and a readable errors with it the moment close starts. A stream that ends, or that the consumer ends with `break` / `return()` / `cancel()`, is `done`. `iterate` and `readable` take `{ context }` like `run`; every pull runs with it.
 
-`fork` failures, every failed release (a typed `Effect.fail`, a defect, a thrown or rejected `defer`) and callbacks still unsettled after the grace period go to `onFailure`, once each. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure, and neither is a release rejecting `OwnerClosed`. `close()` never rejects.
+`fork` failures (carrying the fork's `label`, if it was given one), every failed release (a typed `Effect.fail`, a defect, a thrown or rejected `defer`) and callbacks still unsettled after the grace period go to `onFailure`, once each. Without it, they are logged at error level on the owner's runtime, so the layer's logger receives them. Interruption is never reported as a failure, and neither is a release rejecting `OwnerClosed`. `close()` never rejects.
 
 `close()` runs once. Called while the owner is already closing, it resolves at once, because the caller may be part of that close (a release, or a finalizer, awaiting it); `whenClosed()` waits for the end from anywhere. Fibers start on Effect's scheduler, never on the caller's stack, so `fork` and `run` return at once whatever the effect does.
 
@@ -504,10 +505,6 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 | `mapConcurrent(items, n, fn)`                                                               | function  | bounded-concurrency map; input order preserved                      |
 | `mergeAbortSignals(...signals)`                                                             | function  | one signal that fires on the first source abort                     |
 | `reasonOf(value)`                                                                           | function  | unknown → single-line reason string                                 |
-| `reasonOfCause<E>(cause)`                                                                   | function  | Effect `Cause` → single-line reason string                          |
-| `causeValue<E>(cause)`                                                                      | function  | Effect `Cause` → the originating value, unstringified               |
-| `unwrapExit<A, E>(exit)`                                                                    | function  | `Exit` → value, or rethrow preserving typed-failure identity        |
-| `liftToEffect(fn, errorMap?)`                                                               | function  | sync/async/Effect function → Effect-returning; idempotent           |
 | `applyJsonPatch<T>(doc, ops)`                                                               | function  | RFC 6902 apply, copy-on-write                                       |
 | `JsonPatchOp` · `JsonPatchError`                                                            | type      | one operation; the throw on an inapplicable patch                   |
 | `matchesScope<S>(filter, scope)`                                                            | function  | partial-filter match over any object shape                          |
@@ -521,6 +518,15 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 | `readableFromAsyncIterable<T>(iterable)`                                                    | function  | async iterable → WHATWG `ReadableStream`, pull-based backpressure   |
 | `pipeAsyncIterableTo<T>(iterable, dest, opts?)` · `PipeAsyncIterableOptions`                | function  | drain an async iterable into a `WritableStream`; `throttleMs` paces |
 | `throttle<T>(ms)`                                                                           | function  | pass-through `TransformStream` enforcing a min gap between chunks   |
+
+### `@agentick/utils/effect`
+
+| Export                        | Kind     | Purpose                                                      |
+| ----------------------------- | -------- | ------------------------------------------------------------ |
+| `reasonOfCause<E>(cause)`     | function | Effect `Cause` → single-line reason string                   |
+| `causeValue<E>(cause)`        | function | Effect `Cause` → the originating value, unstringified        |
+| `unwrapExit<A, E>(exit)`      | function | `Exit` → value, or rethrow preserving typed-failure identity |
+| `liftToEffect(fn, errorMap?)` | function | sync/async/Effect function → Effect-returning; idempotent    |
 
 ### `@agentick/utils/testing`
 
@@ -536,17 +542,17 @@ expect(await drained).toMatchObject({ status: "cancelled" });
 
 ### `@agentick/utils/crossings`
 
-| Export                                                         | Purpose                                                                                                                                |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `createOwner({ layer?, onFailure?, carry?, gracePeriodMs? })`  | Build the runtime once; a failing layer rejects and releases what it acquired                                                          |
-| `createOwner({ runtime, onFailure?, carry?, gracePeriodMs? })` | Share a built runtime; the owner adds only its scope and fibers, and never disposes the runtime                                        |
-| `Owner<R, C>`                                                  | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `whenClosed` · `state`; `AsyncDisposable`      |
-| `Forked<A, E>`                                                 | What `fork` returns: `interrupt()` this fiber alone · `whenDone()` its `Result`                                                        |
-| `RunOptions<C>` · `ForkOptions<C>`                             | `signal` (run only) and `context` (only when the owner has a carry); `ForkOptions` also for `iterate` / `readable`                     |
-| `Carry<C>`                                                     | `read` the context in a fiber; `within(context, effect)` restore it                                                                    |
-| `fromPromise(fn)` · `fromPromise(fn, carry)`                   | JavaScript → Effect; interruption aborts `signal` and the owner's close waits for the promise; with a carry, `fn` receives the context |
-| `Result<A, E>`                                                 | `ok` · `error` + `cause` · `interrupted` + `reason` · `defect` + `cause`                                                               |
-| `OwnerClosed` · `Aborted` · `OwnerFailure`                     | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                                           |
+| Export                                                         | Purpose                                                                                                                                 |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `createOwner({ layer?, onFailure?, carry?, gracePeriodMs? })`  | `Promise<Owner>`: build the runtime once; a failing layer rejects and releases what it acquired                                         |
+| `createOwner({ runtime, onFailure?, carry?, gracePeriodMs? })` | `Owner`, synchronously: share a built runtime; the owner adds only its scope and fibers, and never disposes the runtime                 |
+| `Owner<R, C>`                                                  | `run` · `runResult` · `fork` · `acquire` · `defer` · `iterate` · `readable` · `close` · `whenClosed` · `state`; `AsyncDisposable`       |
+| `Forked<A, E>`                                                 | What `fork` returns: `interrupt()` this fiber alone · `whenDone()` its `Result`                                                         |
+| `RunOptions<C>` · `DetachOptions<C>` · `ForkOptions<C>`        | `signal` (run only), `label` (fork only) and `context` (only when the owner has a carry); `ForkOptions` also for `iterate` / `readable` |
+| `Carry<C>`                                                     | `read` the context in a fiber; `within(context, effect)` restore it                                                                     |
+| `fromPromise(fn)` · `fromPromise(fn, carry)`                   | JavaScript → Effect; interruption aborts `signal` and the owner's close waits for the promise; with a carry, `fn` receives the context  |
+| `Result<A, E>`                                                 | `ok` · `error` + `cause` · `interrupted` + `reason` · `defect` + `cause`                                                                |
+| `OwnerClosed` · `Aborted` · `OwnerFailure`                     | Use after close / close interrupting a run · the caller's signal · what `onFailure` receives                                            |
 
 ### `@agentick/utils/loaders`
 

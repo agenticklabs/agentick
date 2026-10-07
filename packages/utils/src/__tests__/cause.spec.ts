@@ -1,7 +1,8 @@
 import { Cause, Effect, Exit, FiberId } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { reasonOf, reasonOfCause, unwrapExit } from "../cause.js";
+import { reasonOfCause, unwrapExit } from "../cause.js";
+import { reasonOf } from "../reason-of.js";
 
 describe("reasonOf", () => {
   it("passes through string values verbatim", () => {

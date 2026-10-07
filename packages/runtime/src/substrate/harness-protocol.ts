@@ -11,7 +11,7 @@
  */
 
 import { Cause, Effect, Exit, Fiber, ManagedRuntime, Option, Queue, Runtime } from "effect";
-import { unwrapExit } from "@agentick/utils";
+import { unwrapExit } from "@agentick/utils/effect";
 import type { AsyncStream } from "@agentick/spec";
 
 /**

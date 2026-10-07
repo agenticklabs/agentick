@@ -18,7 +18,7 @@
  */
 
 import { Effect, Fiber, FiberRef, Runtime } from "effect";
-import { unwrapExit } from "@agentick/utils";
+import { unwrapExit } from "@agentick/utils/effect";
 import type {
   AfterHook,
   BeforeHook,

@@ -25,7 +25,8 @@
  */
 
 import { Cause, Effect, Fiber } from "effect";
-import { causeValue, reasonOf } from "@agentick/utils";
+import { reasonOf } from "@agentick/utils";
+import { causeValue } from "@agentick/utils/effect";
 import { createProgressBegin } from "@agentick/spec";
 import type {
   ProgressUpdate,

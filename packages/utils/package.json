@@ -1,7 +1,7 @@
 {
   "name": "@agentick/utils",
   "version": "1.0.0-next.226",
-  "description": "Framework-agnostic bedrock utilities for Agentick v2 — type predicates, deep equality, the `mergeLayered` cascade primitive, Effect Cause helpers (`reasonOf` / `reasonOfCause` / `unwrapExit`), and the `drainRejection` test helper. No compiler, harness, or protocol coupling. The in-process observer primitives (`Notifier` / `KeyedNotifier` / `LocalPubSub`) live in `@agentick/pubsub`.",
+  "description": "Framework-agnostic bedrock utilities for Agentick v2 — type predicates, deep equality, the `mergeLayered` cascade primitive, `reasonOf`, the Effect Cause helpers (`reasonOfCause` / `unwrapExit`) under `@agentick/utils/effect`, and the `drainRejection` test helper. No compiler, harness, or protocol coupling. The in-process observer primitives (`Notifier` / `KeyedNotifier` / `LocalPubSub`) live in `@agentick/pubsub`.",
   "keywords": [
     "agentick",
     "cause",
@@ -38,6 +38,11 @@
       "import": "./src/crossings/index.ts",
       "default": "./src/crossings/index.ts"
     },
+    "./effect": {
+      "types": "./src/effect.ts",
+      "import": "./src/effect.ts",
+      "default": "./src/effect.ts"
+    },
     "./loaders": {
       "types": "./src/loaders/index.ts",
       "import": "./src/loaders/index.ts",
@@ -72,6 +77,11 @@
         "import": "./dist/crossings/index.js",
         "default": "./dist/crossings/index.js"
       },
+      "./effect": {
+        "types": "./dist/effect.d.ts",
+        "import": "./dist/effect.js",
+        "default": "./dist/effect.js"
+      },
       "./loaders": {
         "types": "./dist/loaders/index.d.ts",
         "import": "./dist/loaders/index.js",
@@ -97,6 +107,9 @@
         ],
         "crossings": [
           "./dist/crossings/index.d.ts"
+        ],
+        "effect": [
+          "./dist/effect.d.ts"
         ],
         "loaders": [
           "./dist/loaders/index.d.ts"
