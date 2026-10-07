@@ -29,8 +29,10 @@ messages are the IR's unit in render order, no misplacement error. Constraint 2:
 spec's `RenderedTree`; the drive projects with `defaultProject`; `Model.Generate` takes a
 `LanguageModelInput` and streams through `generateStream` over a real `LanguageModelAdapter`; the
 kernel's `ModelRequest`/`ModelAdapter` are deleted. Kernel gates: 268 tests, TLC clean, root typecheck
-122/122. Still uncommitted by choice: base-harness-on-Owner + render-purity (2026-10-02) and the three
-ADR drafts 103/113/115 + research notes in `docs/site/specs/`.
+122/122. The 2026-10-02 work held back under cut-losses landed the same day: `fdcb7361c` (every
+harness runs its JavaScript edge on an Owner), `1472ad95d` (the render pass: a render declares, a
+commit applies), `9ed862a6f` (ADR drafts 103/113/115 + the research notes in `docs/site/specs/`).
+The tree is clean; `feat/v2` (next.226) remains the merge base, 180 commits behind.
 
 **2026-10-05 — relay landed; kernel experiment opened; posture: cut losses, no bets (`feat/crossings`).**
 
