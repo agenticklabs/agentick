@@ -182,7 +182,7 @@ describe("useKnob — types, setter, registration", () => {
     expect(textOf((tree.context.entries[0] as MessageEntry).content)).toBe("count=20");
   });
 
-  it("registers once, not on every render", async () => {
+  it("declares through the render's commit, never the register command", async () => {
     const knobs = stubKnobsHarness();
     const register = vi.spyOn(knobs, "register");
     const bridges: HookBridges = { ...fakeBridges(), knobs };
@@ -204,7 +204,8 @@ describe("useKnob — types, setter, registration", () => {
     const { tree } = await harness.renderTree({ mountId: "m_once", sessionId: "s" });
 
     expect(textOf((tree.context.entries[0] as MessageEntry).content)).toBe("verbose=true");
-    expect(register).toHaveBeenCalledTimes(1);
+    expect(knobs.list().map((knob) => knob.id)).toEqual(["verbose"]);
+    expect(register).not.toHaveBeenCalled();
   });
 });
 

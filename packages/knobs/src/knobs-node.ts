@@ -10,10 +10,10 @@ export interface KnobsOptions {
   readonly render?: (placed: { readonly groups: readonly KnobGroup[] }) => AgentNodes;
 }
 
-/** Places the knobs section at this position and gives the model `knob_set`. Nothing while no knob is registered. */
+/** Places the knobs section at this position and gives the model `knob_set`. Nothing while no knob is declared. */
 export function knobs(options: KnobsOptions = {}): AgentDeferred {
   return deferred("knobs", (ctx) => {
-    const descriptors = ctx.bridges.knobs.list();
+    const descriptors = ctx.knob.list();
     if (descriptors.length === 0) return null;
     const grouped = buildGroups(descriptors);
     return [

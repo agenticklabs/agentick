@@ -218,6 +218,7 @@ export {
 export { assembleAgentContext } from "./agent-context.js";
 export { materialize, PositionTable, type Materialized } from "./materialize.js";
 export { unplacedContent } from "./placement.js";
+export { createRenderPass, type RecordingRenderPass } from "./render-pass.js";
 
 // The function compiler and its node builders
 export {

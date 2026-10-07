@@ -54,6 +54,7 @@ describe("KnobsHarness — onChange notify seam", () => {
 
   it("fires on a model dispatch that mutates a knob (dispatch rides applySet)", async () => {
     const harness = await makeHarness();
+    await harness.register({ id: "mode", descriptor: { valueType: "string" } });
     await harness.set({ id: "mode", value: "slow" });
     const seen: ChangeEvent<KnobPrimitive>[] = [];
     harness.onChange((c) => seen.push(c));

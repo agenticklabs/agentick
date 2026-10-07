@@ -1,4 +1,5 @@
 import type {
+  KnobDescriptor,
   KnobPrimitive,
   KnobRegistration,
   KnobValueType,
@@ -25,15 +26,17 @@ export interface KnobOptions {
 }
 
 /**
- * `ctx.knob(id, initial, options)`: registers the knob the first time, then
- * returns its current value. A literal `initial` reads as its primitive type
- * (`false` → `boolean`); name a union explicitly to narrow it.
+ * `ctx.knob(id, initial, options)`: declares the knob in this render and
+ * returns its committed value, or `initial`. A literal `initial` reads as its
+ * primitive type (`false` → `boolean`); name a union explicitly to narrow it.
  */
 export interface KnobReader {
   (id: string, initial: boolean, options?: KnobOptions): boolean;
   (id: string, initial: number, options?: KnobOptions): number;
   (id: string, initial: string, options?: KnobOptions): string;
   <T extends KnobPrimitive>(id: string, initial: T, options?: KnobOptions): T;
+  /** Committed knobs, and those this render declares before this point in tree order. */
+  list(): readonly KnobDescriptor[];
 }
 
 // TODO(fn-momentary-knob): `momentary` resets on execution end, which only React's useKnob observes.

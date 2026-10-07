@@ -6,6 +6,7 @@
  * {@link AgentContextContributor} on their bridge.
  */
 
+import type { ReconcileDiagnostic } from "../data/compiler-diagnostics.js";
 import type { OperationCtx } from "../data/runtime-context.js";
 import type { ToolHandlerCtxExtensions } from "../data/tool-handler.js";
 import type { HookBridges, LoopBridge, SessionBridge } from "./hook-bridges.js";
@@ -33,8 +34,18 @@ export type TreeHandlerCtx = Omit<AgentContext, keyof ToolHandlerCtxExtensions> 
   ToolHandlerCtxExtensions &
   OperationCtx;
 
+/** One render attempt. What contributors record in it applies only if the render commits. */
+export interface RenderPass {
+  /** `owner`'s record for this pass, created on first use. */
+  record<T>(owner: object, create: () => T): T;
+  report(diagnostic: ReconcileDiagnostic): void;
+}
+
 export interface AgentContextContributor {
-  agentContext(): object;
+  /** Members a render reads; given the render's pass, they record declarations into it. */
+  agentContext(pass?: RenderPass): object;
+  /** Applies what a committed render recorded. */
+  commitRender?(pass: RenderPass): void;
 }
 
 export function isAgentContextContributor(bridge: unknown): bridge is AgentContextContributor {

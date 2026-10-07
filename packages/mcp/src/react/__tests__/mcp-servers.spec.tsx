@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "@agentick/app";
 import { createApp as createReactApp } from "@agentick/app/react";
-import { system } from "@agentick/compiler";
+import { createRenderPass, system } from "@agentick/compiler";
 import { Project, System } from "@agentick/compiler-react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
@@ -152,7 +152,7 @@ describe("the MCP bridge as a placement source", () => {
     const { mcp } = (session as unknown as { bridges: HookBridges }).bridges;
 
     expect(mcp?.placement.key).toBe("mcpServers");
-    expect(mcp?.placement.unplaced()).toMatchObject({ count: 1 });
+    expect(mcp?.placement.unplaced(createRenderPass())).toMatchObject({ count: 1 });
     await app.closeApp();
     await server.close();
   });

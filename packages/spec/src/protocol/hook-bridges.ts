@@ -17,6 +17,7 @@
  */
 import type { SessionFrom } from "./session-store.js";
 
+import type { RenderPass } from "./agent-context.js";
 import type { Unsubscribe } from "./inbox.js";
 import type { ExecutorProtocol } from "./executor.js";
 import type { StoreCtx } from "./store-ctx.js";
@@ -201,7 +202,7 @@ export function isDropCapable(x: unknown): x is DropCapable {
 export interface PlacementSource {
   readonly placement: {
     readonly key: string;
-    unplaced(): { readonly message: string; readonly count: number } | undefined;
+    unplaced(pass: RenderPass): { readonly message: string; readonly count: number } | undefined;
   };
 }
 

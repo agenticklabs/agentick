@@ -1,6 +1,6 @@
 /**
  * `useSessionState` — verifies:
- *   - Initial value registers on first render
+ *   - The initial value reads on first render and is never stored by it
  *   - `set()` triggers re-render of subscribed components
  *   - Bridge survives unmount → remount with the same bridge instance
  *     (the session-owns-the-bridge contract)
@@ -8,13 +8,13 @@
  */
 
 import React, { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { extractText } from "@agentick/spec";
 
-import { fakeBridges } from "@agentick/compiler";
-import type { HookBridges } from "@agentick/spec";
+import { fakeBridges, functionCompiler, message } from "@agentick/compiler";
+import type { AgentContext, HookBridges } from "@agentick/spec";
 import { stubStateHarness } from "@agentick/state/testing";
 import { CompilerHarness } from "@agentick/compiler-react";
 import { useSessionState } from "@agentick/state/react";
@@ -34,10 +34,11 @@ function bridgesWithState(): HookBridges {
   };
 }
 
-describe("useSessionState — initial registration", () => {
-  it("registers the initial value on first render", async () => {
+describe("useSessionState — initial value", () => {
+  it("reads the initial value on first render without storing it", async () => {
     const harness = await makeHarness();
     const bridges = bridgesWithState();
+    const set = vi.spyOn(bridges.state, "set");
 
     function Counter() {
       const [count] = useSessionState("count", 5);
@@ -57,10 +58,27 @@ describe("useSessionState — initial registration", () => {
     const m = tree.context.entries[0]!;
     if (m.kind !== "message") throw new Error("expected message");
     expect(textOf(m.content)).toBe("count=5");
-    // useSessionState's seeding fires fire-and-forget via async set;
-    // give it a microtask to land.
     await new Promise((r) => setImmediate(r));
-    expect(bridges.state.get("count")).toBe(5);
+    expect(bridges.state.has("count")).toBe(false);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("ctx.state in a function root reads the initial value without storing it", async () => {
+    const bridges = bridgesWithState();
+    const set = vi.spyOn(bridges.state, "set");
+    const compiler = functionCompiler()();
+    await compiler.mount({
+      mountId: "m1",
+      sessionId: "s1",
+      element: (ctx: AgentContext) => message({ role: "user" }, `count=${ctx.state("count", 5)}`),
+      bridges,
+    });
+    const { tree } = await compiler.renderTree({ mountId: "m1", sessionId: "s1" });
+    const m = tree.context.entries[0]!;
+    if (m.kind !== "message") throw new Error("expected message");
+    expect(textOf(m.content)).toBe("count=5");
+    expect(bridges.state.has("count")).toBe(false);
+    expect(set).not.toHaveBeenCalled();
   });
 
   it("does NOT overwrite an existing value when re-mounting", async () => {

@@ -36,6 +36,7 @@ import type {
   ReconcileDiagnostic,
   ReconcileErrorChannel,
   RenderContext,
+  RenderPass,
   RenderToStringInput,
   RenderToStringResult,
   RenderTreeInput,
@@ -63,7 +64,7 @@ import {
 } from "@agentick/formatters";
 import { omitUndefined } from "@agentick/utils";
 
-import { assembleAgentContext } from "../agent-context.js";
+import { assembleAgentContext, assembleHandlerCtx } from "../agent-context.js";
 import { CommandInterceptorRegistry } from "../command-interceptor-registry.js";
 import type { DeclarationTargets } from "../declarations.js";
 import { LifecycleDispatch } from "../lifecycle-dispatch.js";
@@ -74,6 +75,7 @@ import { createBuiltInRegistry } from "../collect/contributors/built-ins.js";
 import { createHostScope, type HostScope } from "../host/host-context.js";
 import type { HostInstance } from "../host/host-instance.js";
 import { unplacedContent } from "../placement.js";
+import { commitRenderPass, createRenderPass } from "../render-pass.js";
 import {
   applyFormatters,
   mimeForFormatter,
@@ -148,12 +150,14 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   }
 
   protected abstract createMount(mount: CompilerMount, input: MountInput, ctx: AgentContext): M;
+  /** `startPass` begins a render attempt and returns its context; the last attempt started is the one that commits. */
   protected abstract renderHost(
     state: M,
-    ctx: AgentContext,
+    startPass: () => AgentContext,
     input: RenderTreeInput,
   ): Promise<HostRender>;
-  protected abstract replaceRoot(state: M, root: unknown): void;
+  /** `startPass` gives a render outside `renderTree` a pass that never commits. */
+  protected abstract replaceRoot(state: M, root: unknown, startPass: () => AgentContext): void;
   protected abstract release(state: M): void;
 
   registerContributor(contributor: Contributor): void {
@@ -197,7 +201,10 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
         };
         return this.runOperation(op, (i) =>
           Effect.try({
-            try: () => this.replaceRoot(state, i.element),
+            try: () =>
+              this.replaceRoot(state, i.element, () =>
+                assembleAgentContext(state.bridges, state.renderContext, createRenderPass()),
+              ),
             catch: (e: unknown) => e,
           }),
         );
@@ -334,7 +341,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   ): TreeHandlerCtx {
     const state = this.tryMountState(mountId);
     if (!state) throw new NotMounted({ mountId });
-    return assembleAgentContext(state.bridges, state.renderContext, operation, ctxProviders);
+    return assembleHandlerCtx(state.bridges, state.renderContext, operation, ctxProviders);
   }
 
   private renderTreeFx(
@@ -372,10 +379,24 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
     pinned?: DefinedFormatter,
   ): Promise<RenderTreeResult> {
     if (input.renderContext !== undefined) state.renderContext = input.renderContext;
-    const ctx = assembleAgentContext(state.bridges, state.renderContext);
-    const rendered = await this.renderHost(state, ctx, input);
-    const tree = this.compileHostTree(state, rendered.roots, [...rendered.diagnostics], pinned);
+    let pass = createRenderPass();
+    const rendered = await this.renderHost(
+      state,
+      () => {
+        pass = createRenderPass();
+        return assembleAgentContext(state.bridges, state.renderContext, pass);
+      },
+      input,
+    );
+    const tree = this.compileHostTree(
+      state,
+      rendered.roots,
+      [...rendered.diagnostics, ...pass.diagnostics],
+      pass,
+      pinned,
+    );
     rendered.commit?.();
+    commitRenderPass(state.bridges, pass);
     return {
       tree: tree.tree,
       diagnostics: tree.diagnostics,
@@ -388,6 +409,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
     state: M,
     roots: readonly HostInstance[],
     diagnostics: ReconcileDiagnostic[],
+    pass: RenderPass,
     pinned?: DefinedFormatter,
   ): { readonly tree: RenderedTree; readonly diagnostics: readonly ReconcileDiagnostic[] } {
     const collected = collect({
@@ -406,7 +428,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
         }),
       });
     }
-    diagnostics.push(...unplacedContent(state.bridges, collected.placed));
+    diagnostics.push(...unplacedContent(state.bridges, collected.placed, pass));
     const tree = applyFormatters(collected.tree, {
       formatters: this.formatters,
       defaultFormatterId: this.defaultFormatterId,

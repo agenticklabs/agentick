@@ -1,4 +1,4 @@
-import type { HookBridges, ReconcileDiagnostic } from "@agentick/spec";
+import type { HookBridges, ReconcileDiagnostic, RenderPass } from "@agentick/spec";
 import { isPlacementSource } from "@agentick/spec";
 
 /**
@@ -8,13 +8,14 @@ import { isPlacementSource } from "@agentick/spec";
 export function unplacedContent(
   bridges: HookBridges,
   placed: ReadonlySet<string>,
+  pass: RenderPass,
 ): readonly ReconcileDiagnostic[] {
   const diagnostics: ReconcileDiagnostic[] = [];
   for (const bridge of Object.values(bridges)) {
     if (!isPlacementSource(bridge)) continue;
     const { key } = bridge.placement;
     if (placed.has(key)) continue;
-    const unplaced = bridge.placement.unplaced();
+    const unplaced = bridge.placement.unplaced(pass);
     if (unplaced === undefined) continue;
     diagnostics.push({
       severity: "warning",

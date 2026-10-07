@@ -232,14 +232,8 @@ export class StateHarness
     return { state: this.readState };
   }
 
-  private readonly readState = ((key: string, initial: unknown) => {
-    if (this.has(key)) return this.get(key);
-    void this.set({
-      key,
-      value: initial,
-    });
-    return initial;
-  }) as StateReader;
+  private readonly readState = ((key: string, initial: unknown) =>
+    this.has(key) ? this.get(key) : initial) as StateReader;
 
   // ─────────── Sync surface ───────────
 

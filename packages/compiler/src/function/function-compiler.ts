@@ -51,8 +51,12 @@ export class FunctionCompilerHarness extends BaseCompilerHarness<FunctionMount> 
     };
   }
 
-  protected async renderHost(state: FunctionMount, ctx: AgentContext): Promise<HostRender> {
+  protected async renderHost(
+    state: FunctionMount,
+    startPass: () => AgentContext,
+  ): Promise<HostRender> {
     try {
+      const ctx = startPass();
       const nodes = await state.root(ctx, state.props);
       const { roots, diagnostics, touched, declarations } = materialize(
         nodes,

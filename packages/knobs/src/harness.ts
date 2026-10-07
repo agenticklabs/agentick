@@ -79,12 +79,14 @@ import type {
   OperationJournal,
   PersistCtx,
   PlacementSource,
+  ReconcileDiagnostic,
+  RenderPass,
   Store,
   StoreCtx,
 } from "@agentick/spec";
 import { HandlerError, ValidationFailed } from "@agentick/spec";
 import { changeKind, type ChangeEvent } from "@agentick/pubsub";
-import { generateId, positionalInput, type JsonPatchOp } from "@agentick/utils";
+import { generateId, isEqual, positionalInput, type JsonPatchOp } from "@agentick/utils";
 import { View } from "@agentick/store";
 import type { ChannelSnapshotProvider } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
@@ -183,7 +185,11 @@ export class KnobsHarness
    * only — descriptors are tree-derived and merged over them at read time.
    */
   private readonly view: View<KnobEntry, KnobEntry, KnobStoreQuery, CollectionMutation<KnobEntry>>;
-  private readonly descriptors = new Map<string, KnobRegistration>();
+  private descriptors = new Map<string, KnobRegistration>();
+  /** The ids the last committed render declared. */
+  private treeDeclared: ReadonlySet<string> = new Set();
+  /** Those of them declared after a knobs placement; a placement lists them from the next render. */
+  private trailing: ReadonlySet<string> = new Set();
 
   /**
    * Optional read-only fallback LAYER. Reads fall
@@ -307,8 +313,8 @@ export class KnobsHarness
 
   readonly placement = {
     key: "knobs",
-    unplaced: () => {
-      const ids = this.list()
+    unplaced: (pass: RenderPass) => {
+      const ids = this.visible(this.withTree(pass.record(this, renderedKnobs).declared))
         .filter((knob) => knob.inline !== true)
         .map((knob) => knob.id);
       if (ids.length === 0) return undefined;
@@ -319,19 +325,41 @@ export class KnobsHarness
     },
   };
 
-  agentContext(): Pick<AgentContext, "knob"> {
-    return { knob: this.knob };
+  agentContext(pass?: RenderPass): Pick<AgentContext, "knob"> {
+    const rendered = pass?.record(this, renderedKnobs);
+    const knob = (id: string, initial: KnobPrimitive, options?: KnobOptions) => {
+      if (pass !== undefined && rendered !== undefined) {
+        declare(rendered, pass, id, knobRegistration(initial, options));
+      }
+      return this.get(id) ?? initial;
+    };
+    const list = () => {
+      if (rendered === undefined) return this.list();
+      rendered.readers.push({ after: [...rendered.declared.keys()].at(-1) });
+      const seen = this.withTree(rendered.declared);
+      for (const id of this.trailing) {
+        const descriptor = this.descriptors.get(id);
+        if (descriptor !== undefined && !seen.has(id)) seen.set(id, descriptor);
+      }
+      return this.visible(seen);
+    };
+    return { knob: Object.assign(knob, { list }) as KnobReader };
   }
 
-  private readonly knob = ((id: string, initial: KnobPrimitive, options?: KnobOptions) => {
-    if (!this.descriptors.has(id)) {
-      void this.register({
-        id,
-        descriptor: knobRegistration(initial, options),
-      });
+  commitRender(pass: RenderPass): void {
+    const { declared, trailing } = pass.record(this, renderedKnobs);
+    const previous = this.descriptors;
+    const released = [...this.treeDeclared].filter((id) => !declared.has(id));
+    this.descriptors = this.withTree(declared);
+    this.treeDeclared = new Set(declared.keys());
+    this.trailing = trailing;
+    this.listCache = null;
+    const ctx = this.storeCtx();
+    for (const id of released) this.view.deleteSync(id, ctx);
+    for (const [id, descriptor] of declared) {
+      if (!isEqual(previous.get(id), descriptor)) this.applyRegister({ id, descriptor }, ctx);
     }
-    return this.get(id) ?? initial;
-  }) as KnobReader;
+  }
 
   get(id: string): KnobPrimitive | undefined {
     // Self shadows parent; fall through only when self has no cell.
@@ -343,7 +371,18 @@ export class KnobsHarness
   }
 
   list(): readonly KnobDescriptor[] {
-    if (this.listCache !== null) return this.listCache;
+    this.listCache ??= this.visible(this.descriptors);
+    return this.listCache;
+  }
+
+  /** Committed out-of-tree descriptors, then `declared` in tree order. */
+  private withTree(declared: ReadonlyMap<string, KnobRegistration>): Map<string, KnobRegistration> {
+    const out = new Map([...this.descriptors].filter(([id]) => !this.treeDeclared.has(id)));
+    for (const [id, descriptor] of declared) out.set(id, descriptor);
+    return out;
+  }
+
+  private visible(descriptors: ReadonlyMap<string, KnobRegistration>): KnobDescriptor[] {
     // Ordered layer chain `[parent, self]`: parent rows first, then self
     // rows override in place (self shadows parent by id, self wins). A
     // Map keyed by id preserves the parent's position on override and
@@ -352,18 +391,11 @@ export class KnobsHarness
     if (this.parentLayer) {
       for (const descriptor of this.parentLayer.list()) byId.set(descriptor.id, descriptor);
     }
-    // Descriptor-known ids first (registration order), then value-only
-    // ids (set without a prior descriptor registration).
-    for (const [id, descriptor] of this.descriptors) {
-      byId.set(id, { id, value: this.view.getSync(id)?.value, ...descriptor });
+    // A value cell with no descriptor (seeded, or hydrated for a knob no render declares yet) is not a knob.
+    for (const [id, descriptor] of descriptors) {
+      byId.set(id, { id, value: this.get(id) ?? descriptor.defaultValue, ...descriptor });
     }
-    for (const { id, value } of this.view.listSync()) {
-      if (this.descriptors.has(id)) continue;
-      byId.set(id, { id, value });
-    }
-    const out = [...byId.values()];
-    this.listCache = out;
-    return out;
+    return [...byId.values()];
   }
 
   subscribe(id: string, listener: () => void): Unsubscribe {
@@ -532,9 +564,8 @@ export class KnobsHarness
   /**
    * The single StateDelta subscriber on the view's change stream (wired in the
    * constructor). The stream is ENTRY-typed (`{ id, value }`); classify via
-   * `changeKind` (the entry object is present on add/update, absent on remove —
-   * knobs never remove today, but the mapping is total) and unwrap the
-   * primitive from the entry for the op value.
+   * `changeKind` (the entry object is present on add/update, absent on the
+   * remove a released knob emits) and unwrap the primitive for the op value.
    */
   private projectStateDelta(change: ChangeEvent<KnobEntry>): void {
     const path = knobPointer(change.key);
@@ -745,3 +776,68 @@ function validateValue(desc: KnobDescriptor, value: KnobPrimitive): string | nul
   }
   return null;
 }
+
+/** A reader of the render's knobs, positioned by the knob declared just before it in tree order. */
+interface KnobsReader {
+  readonly after: string | undefined;
+}
+
+interface RenderedKnobs {
+  readonly declared: Map<string, KnobRegistration>;
+  readonly readers: KnobsReader[];
+  readonly trailing: Set<string>;
+}
+
+function renderedKnobs(): RenderedKnobs {
+  return { declared: new Map(), readers: [], trailing: new Set() };
+}
+
+/**
+ * A reader sees the declarations that precede it in tree order (parent before
+ * children, siblings in order). The first declaration of an id wins, as with
+ * duplicate tool names.
+ */
+function declare(
+  rendered: RenderedKnobs,
+  pass: RenderPass,
+  id: string,
+  registration: KnobRegistration,
+): void {
+  const first = rendered.declared.get(id);
+  if (first === undefined) {
+    // TODO(async-materialize): assumes execution order is tree order; concurrent siblings must make a reader wait for the declarations that precede it.
+    const reader = rendered.readers.length;
+    if (reader > 0) {
+      pass.report(declaredAfterPlacement(id, reader, rendered.readers[reader - 1]!));
+      rendered.trailing.add(id);
+    }
+    rendered.declared.set(id, registration);
+    return;
+  }
+  if (!isEqual(first, registration)) pass.report(duplicateKnob(id));
+}
+
+const declaredAfterPlacement = (
+  id: string,
+  reader: number,
+  { after }: KnobsReader,
+): ReconcileDiagnostic => ({
+  severity: "warning",
+  code: "KNOB_DECLARED_AFTER_PLACEMENT",
+  message:
+    `Knob "${id}" is declared after knobs placement ${reader} ` +
+    `(${after === undefined ? "before any knob" : `after knob "${after}"`}) in tree order, ` +
+    "so this request does not list it; it lists from the next render, one render behind its declaration. Place the knobs after every component that declares one.",
+  metadata: {
+    id,
+    reader,
+    after,
+  },
+});
+
+const duplicateKnob = (id: string): ReconcileDiagnostic => ({
+  severity: "error",
+  code: "DUPLICATE_KNOB",
+  message: `Knob "${id}" is declared twice in one render with different options; the first in tree order is kept and the rest are dropped.`,
+  metadata: { id },
+});

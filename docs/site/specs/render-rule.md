@@ -75,7 +75,7 @@ Covers A-18, A-21, D-07, D-16, D-17, D-18, F-12 and L5/L20 (`research/authoring.
 > );
 > ```
 >
-> `ctx.knob` registers the knob the first time it runs and returns its current value. `knobs()` places the knobs section and gives the model `knob_set`. When the model (or your code, through `session.knobs`) sets `verbose`, the next step renders with the new value.
+> `ctx.knob` declares the knob in this render and returns its committed value, or the initial one. `knobs()` places the knobs section and gives the model `knob_set`. When the model (or your code, through `session.knobs`) sets `verbose`, the next step renders with the new value.
 >
 > The root may be `async`: `await` what the step needs before returning nodes. There is no `useData`.
 >

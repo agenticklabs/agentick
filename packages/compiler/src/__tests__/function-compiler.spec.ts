@@ -4,7 +4,8 @@ import { deferred, element, MissingNodeKey, RenderFailed, UnsupportedRoot } from
 
 import { detachedInterceptorCtx } from "@agentick/runtime";
 
-import { assembleAgentContext } from "../agent-context.js";
+import { assembleAgentContext, assembleHandlerCtx } from "../agent-context.js";
+import { createRenderPass } from "../render-pass.js";
 import { collect } from "../collect/collect.js";
 import { createBuiltInRegistry } from "../collect/contributors/built-ins.js";
 import { component } from "../component.js";
@@ -197,18 +198,18 @@ describe("assembleAgentContext", () => {
     expect(() => assembleAgentContext(bridges, {})).toThrow(/"dup".*bridges\.b.*bridges\.a/);
   });
 
-  it("lands an operation's members flat, and throws when one collides with an agent member", () => {
+  it("lands an operation's members flat in the handler ctx, and throws when one collides with an agent member", () => {
     const bridges = {
       ...fakeBridges(),
       knobs: { agentContext: () => ({ knob: () => 1 }) },
     } as unknown as HookBridges;
     const operation = detachedInterceptorCtx({ sessionId: "s1", op: "ToolDispatch" });
-    const merged = assembleAgentContext(bridges, {}, operation);
+    const merged = assembleHandlerCtx(bridges, {}, operation);
     expect(merged.op).toBe("ToolDispatch");
     expect(merged.loop).toBe(bridges.loop);
 
     expect(() =>
-      assembleAgentContext(bridges, {}, { ...operation, knob: 1 } as typeof operation),
+      assembleHandlerCtx(bridges, {}, { ...operation, knob: 1 } as typeof operation),
     ).toThrow(/"knob".*the operation.*bridges\.knobs/);
   });
 
@@ -225,8 +226,8 @@ describe("assembleAgentContext", () => {
     };
 
     type Provided = Record<keyof typeof providers, unknown>;
-    const first = assembleAgentContext(bridges, {}, operation, providers) as unknown as Provided;
-    const second = assembleAgentContext(bridges, {}, operation, providers) as unknown as Provided;
+    const first = assembleHandlerCtx(bridges, {}, operation, providers) as unknown as Provided;
+    const second = assembleHandlerCtx(bridges, {}, operation, providers) as unknown as Provided;
     const render = assembleAgentContext(bridges, {}) as AgentContext & Record<string, unknown>;
 
     expect([first.decisions, second.decisions]).toEqual([{ call: 1 }, { call: 2 }]);
@@ -238,9 +239,9 @@ describe("assembleAgentContext", () => {
   it("throws when a provided slot collides with a compiler member or the operation", () => {
     const operation = detachedInterceptorCtx({ sessionId: "s1", op: "ToolDispatch" });
     expect(() =>
-      assembleAgentContext(fakeBridges(), {}, operation, { session: () => "shadow" }),
+      assembleHandlerCtx(fakeBridges(), {}, operation, { session: () => "shadow" }),
     ).toThrow(/"session".*the provided slot "session".*the compiler/);
-    expect(() => assembleAgentContext(fakeBridges(), {}, operation, { op: () => "x" })).toThrow(
+    expect(() => assembleHandlerCtx(fakeBridges(), {}, operation, { op: () => "x" })).toThrow(
       /"op".*the operation.*the provided slot "op"/,
     );
   });
@@ -267,7 +268,7 @@ describe("placement", () => {
       resources: source("resources", 0),
       mcp: source("mcpServers", 2),
     } as unknown as HookBridges;
-    const diagnostics = unplacedContent(bridges, new Set(["mcpServers"]));
+    const diagnostics = unplacedContent(bridges, new Set(["mcpServers"]), createRenderPass());
     expect(diagnostics).toEqual([
       {
         severity: "warning",

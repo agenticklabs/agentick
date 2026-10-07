@@ -361,12 +361,18 @@ describe("KnobsHarness — layered resolution over a parent", () => {
       id: "shared",
       descriptor: { defaultValue: "parent", valueType: "string", description: "from parent" },
     });
-    await parent.set({ id: "parent-only", value: "p" });
+    await parent.register({
+      id: "parent-only",
+      descriptor: { defaultValue: "p", valueType: "string" },
+    });
     await child.register({
       id: "shared",
       descriptor: { defaultValue: "child", valueType: "string", description: "from child" },
     });
-    await child.set({ id: "child-only", value: "c" });
+    await child.register({
+      id: "child-only",
+      descriptor: { defaultValue: "c", valueType: "string" },
+    });
 
     const byId = new Map(child.list().map((k) => [k.id, k]));
     expect([...byId.keys()].sort()).toEqual(["child-only", "parent-only", "shared"]);

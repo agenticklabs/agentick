@@ -6,7 +6,7 @@
  *   2. `SessionHarnessProtocol.knobs`   → curated user-facing handle,
  *                                          exposed at the top of every
  *                                          session.
- *   3. `AgentContext.knob`              → register-and-read, what a
+ *   3. `AgentContext.knob`              → declare-and-read, what a
  *                                          render calls.
  *
  * Each harness package augments the spec's empty seeds with its own slot.
@@ -31,7 +31,7 @@ declare module "@agentick/spec" {
   }
 
   interface AgentContext {
-    /** Registers the knob the first time, then returns its current value. `useKnob` in React. */
+    /** Declares the knob in this render and returns its value. `useKnob` in React. */
     readonly knob: KnobReader;
   }
 

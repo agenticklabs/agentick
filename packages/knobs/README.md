@@ -36,7 +36,7 @@ export function Agent() {
 }
 ```
 
-`<Knobs />` renders both halves of the contract: a `<Section id="knobs">` listing every registered knob, and the `knob_set` tool declaration. The model reads the section, calls the tool, the cell changes, the component re-renders, and the next tick's context reflects the new value.
+`<Knobs />` renders both halves of the contract: a `<Section id="knobs">` listing every knob declared before it in tree order (parent before children, siblings in order), and the `knob_set` tool declaration. The model reads the section, calls the tool, the cell changes, the component re-renders, and the next tick's context reflects the new value.
 
 A function root reads the same cell through `ctx.knob` and places the section with `knobs()`:
 
@@ -58,10 +58,10 @@ const app = await createApp(
 );
 ```
 
-`ctx.knob` registers the knob the first time and returns its current value; a literal initial reads as its primitive type (`false` → `boolean`), and an explicit type argument narrows it (`ctx.knob<"fast" | "careful">("mode", "fast")`). `useKnob` reads its value through the same call, then adds the subscription, the setter, and `momentary`.
+`ctx.knob` declares the knob in this render and returns its committed value, or `initial`. Declarations apply after the render succeeds: a knob no render declares any more leaves the section, and its value is dropped. A stored value with no declaration (seeded, or restored on resume for a knob that is currently off) is not a knob: `list()`, the section and `knob_set` ignore it until something declares it, and it keeps its value for that moment. A knob declared after `<Knobs />` in tree order misses that request, lists from the next render, and reports `KNOB_DECLARED_AFTER_PLACEMENT` (naming the knob and the placement) once per render; two different declarations of one id keep the first and report `DUPLICATE_KNOB`; a literal initial reads as its primitive type (`false` → `boolean`), and an explicit type argument narrows it (`ctx.knob<"fast" | "careful">("mode", "fast")`). `useKnob` reads its value through the same call, then adds the subscription, the setter, and `momentary`.
 
 > [!NOTE]
-> `<Knobs />` and `knobs()` render nothing when nothing is registered. Drop it from the tree and `useKnob` still gives you a live, subscribable cell — it just stops being model-visible and model-settable.
+> `<Knobs />` and `knobs()` render nothing when no knob is declared or registered. Drop it from the tree and `useKnob` still gives you a live, subscribable cell — it just stops being model-visible and model-settable.
 
 ## What the model sees
 
@@ -359,13 +359,14 @@ Types: `KnobsState`, `KnobsClient`, `KnobsCommandClient`, `KnobsHandle`, `WireKn
 ## Verified by
 
 - `src/__tests__/harness.spec.ts` — operation envelopes for `set` / `register` / `dispatch`, inbox addressability over `knobs:{scopeId}`, the construction seed upserting rather than replacing, read-only enforcement by name and in group writes, and layered resolution over a parent (fall-through, self shadowing, self-only writes, a self-only state frame).
-- `src/__tests__/placement.spec.ts` — the harness as a placement source (registered non-inline knobs nothing placed) and `ctx.knob` registering the first time, then returning the current value.
+- `src/__tests__/placement.spec.ts` — the harness as a placement source (a render's declared non-inline knobs nothing placed) and `ctx.knob` returning `initial` until its render commits, then the stored value.
+- `src/__tests__/render-commit.spec.tsx` — in the function, agentick JSX and React compilers: knobs that precede the placement in tree order listed with `knob_set` in that render with no knobs command run, release when a declarer stops rendering, nothing committed from a render that throws, a resumed knob no render declares kept off the section and restored when declared again, a React rerender outside `renderTree` committing nothing, a knob after the placement listed from the next render with `KNOB_DECLARED_AFTER_PLACEMENT` once per render, `DUPLICATE_KNOB` keeping the first, and identical requests (diagnostic messages included) across the three.
 - `knobs()` with `ctx.knob` and `<Knobs />` with `useKnob` send identical requests in both compilers, and a knob the model sets with `knob_set` changes the next step — [@agentick/app](../app) (`render-rule-context.spec.tsx`).
-- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: the literal-widening and updater types, the updater setter, one registration across renders, descriptor registration and `valueType` inference, value preservation on re-registration, momentary reset at execution end, `<Knobs />` default rendering (including the formatter output and the `knob_set` declaration), inline knobs hidden, the render prop suppressing the default section, and re-render on an external `set`.
+- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: the literal-widening and updater types, the updater setter, declaration without the register command, descriptor registration and `valueType` inference, value preservation on re-registration, momentary reset at execution end, `<Knobs />` default rendering (including the formatter output and the `knob_set` declaration), inline knobs hidden, the render prop suppressing the default section, and re-render on an external `set`.
 - `src/__tests__/state-channel.spec.ts` — `add` vs `replace` deltas, monotonic gap-free `version`, defaulted `register` emitting while descriptor-only does not, `hydrate` emitting a fresh snapshot frame, `stateSnapshotFrame()` not advancing the version, RFC 6901 id escaping, and a snapshot seed plus applied deltas reconstructing the live store.
 - `src/__tests__/descriptors-wire.spec.ts` — the snapshot frame carries declared metadata, strips `validate`/`schema`, and the channel-snapshot provider path returns the descriptor-carrying frame.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update, defaulted register, dispatch riding the same write path, unsubscribe, and multiple projections on one stream.
-- `src/__tests__/store-backing.spec.ts` — every write path reaching the store, scope partitioning across two harnesses on one store, `hydrate()` repopulating and pinging subscribers, `persist()` awaiting in-flight writes, the values lost when the default per-harness store is used, the construction seed writing through and upserting over a hydrated knob, and `hydrate`/`persist` driving a seam-only store.
+- `src/__tests__/store-backing.spec.ts` — every write path reaching the store, scope partitioning across two harnesses on one store, `hydrate()` repopulating values (which are not knobs until declared) and pinging subscribers, `persist()` awaiting in-flight writes, the values lost when the default per-harness store is used, the construction seed writing through and upserting over a hydrated knob, and `hydrate`/`persist` driving a seam-only store.
 - `src/__tests__/fx-surface.spec.ts` — `fx.set` returns an un-run Effect, the plain method is the Promise facade, both drive the same command, twins nest in one `Effect.gen`, and `fx.dispatch` yields the `knob_set` blocks.
 - `src/__tests__/wire.spec.ts` — `knobs/set` resolves the session and calls `set({ id, value })`; an unresolved session id throws.
 - `src/conformance.ts` positional section + `src/__tests__/harness.spec.ts` — `set(id, value)` behaving like `set({ id, value })` and journaling the identical command input; a positional call missing the value rejects with a `TypeError`.

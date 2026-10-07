@@ -31,7 +31,7 @@ import { DeclarationTargetsContext } from "../react/declarations.js";
 
 interface ReactMount extends CompilerMount {
   element: ReactNode;
-  /** The context the last render was given; a rerender reuses it. */
+  /** The context of the last render pass. */
   ctx: AgentContext;
   readonly container: CompilerContainer;
   readonly compiler: Compiler;
@@ -93,10 +93,9 @@ export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
 
   protected async renderHost(
     state: ReactMount,
-    ctx: AgentContext,
+    startPass: () => AgentContext,
     input: RenderTreeInput,
   ): Promise<HostRender> {
-    state.ctx = ctx;
     const maxIterations = input.maxIterations ?? DEFAULT_MAX_ITERATIONS;
     const diagnostics: ReconcileDiagnostic[] = [];
     // Render-until-stable ends when the data bridge has no pending fetch,
@@ -114,6 +113,7 @@ export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
     let iterations = 0;
     for (; iterations < maxIterations; iterations++) {
       state.renderError = null;
+      state.ctx = startPass();
       this.renderOnce(state);
       reportErrorBoundary();
 
@@ -160,8 +160,9 @@ export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
     };
   }
 
-  protected replaceRoot(state: ReactMount, root: unknown): void {
+  protected replaceRoot(state: ReactMount, root: unknown, startPass: () => AgentContext): void {
     state.element = reactRoot(state.mountId, root, undefined);
+    state.ctx = startPass();
     this.renderOnce(state);
     this.maybeWarnSuspense(state);
   }

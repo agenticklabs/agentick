@@ -7,14 +7,15 @@
  *   3. `<Knobs.Provider>` + `<Knobs.Controls />` + `useKnobsContext()`
  *      for full custom rendering; the tool registers unconditionally.
  *
- * Renders nothing while no knob is registered (Provider mode excepted).
+ * Renders nothing while no knob is declared (Provider mode excepted). Lists
+ * the knobs declared before it in tree order.
  *
  * @see ../knobs-node.ts
  */
 
-import React, { createContext, useContext, useMemo, useSyncExternalStore } from "react";
+import React, { createContext, useContext, useMemo } from "react";
 import type { KnobDescriptor, KnobsDispatchInput } from "@agentick/spec";
-import { Project, Section, Tool, useBridges } from "@agentick/compiler-react";
+import { Project, Section, Tool, useAgentContext, useBridges } from "@agentick/compiler-react";
 
 import {
   buildGroups,
@@ -60,14 +61,8 @@ function knobsSection(grouped: KnobGroups): React.ReactElement {
 }
 
 function useKnobsSnapshot(): KnobGroups & { readonly descriptors: readonly KnobDescriptor[] } {
-  const { knobs } = useBridges();
-  const subscribe = React.useCallback(
-    (listener: () => void) => knobs.subscribeAll(listener),
-    [knobs],
-  );
-  const getSnapshot = React.useCallback(() => knobs.list(), [knobs]);
-  const descriptors = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  return useMemo(() => ({ descriptors, ...buildGroups(descriptors) }), [descriptors]);
+  const descriptors = useAgentContext().knob.list();
+  return { descriptors, ...buildGroups(descriptors) };
 }
 
 interface KnobsComponent extends React.FC<KnobsProps> {

@@ -1,8 +1,8 @@
 /**
  * `useKnob` — `ctx.knob` as a hook, plus a setter and `momentary`.
  *
- * The value comes from `useAgentContext().knob(...)`, which registers the knob
- * the first time and reads the harness. The subscription re-renders the caller
+ * The value comes from `useAgentContext().knob(...)`, which declares the knob
+ * in this render and reads the committed value. The subscription re-renders the caller
  * when the value changes from anywhere (`knob_set`, `session.knobs`, another
  * component). `momentary` resets the value to `initial` at execution end.
  *
@@ -59,11 +59,15 @@ export function useKnob(
 
   const initialRef = useRef(initial);
   initialRef.current = initial;
+  const lastWrite = useRef<Promise<void>>(Promise.resolve());
   const set = useCallback<KnobSetter<KnobPrimitive>>(
     (next) => {
-      const resolved =
-        typeof next === "function" ? next(knobs.get(id) ?? initialRef.current) : next;
-      void knobs.set(id, resolved);
+      const write = () =>
+        knobs.set(
+          id,
+          typeof next === "function" ? next(knobs.get(id) ?? initialRef.current) : next,
+        );
+      lastWrite.current = lastWrite.current.then(write, write);
     },
     [knobs, id],
   );

@@ -4,34 +4,55 @@ import type {
   HookBridges,
   OperationCtx,
   RenderContext,
+  RenderPass,
   TreeHandlerCtx,
 } from "@agentick/spec";
 import { isAgentContextContributor } from "@agentick/spec";
 
 /**
  * One render's {@link AgentContext}: the core fields from the render context
- * and the session bridge, plus every member a bridge contributes. Given an
- * operation, the handler ctx ({@link TreeHandlerCtx}) adds the session's provided
- * slots, resolved now, and the operation's runtime facets. A provided slot
- * replaces the render member a bridge contributed under its name (`state`);
- * any other member two sources define is an error, not a silent override.
+ * and the session bridge, plus every member a bridge contributes. Given the
+ * render's pass, contributed members record their declarations into it.
  */
 export function assembleAgentContext(
   bridges: HookBridges,
   renderContext: RenderContext,
-): AgentContext;
-export function assembleAgentContext(
+  pass?: RenderPass,
+): AgentContext {
+  return assemble(bridges, renderContext, pass).ctx as unknown as AgentContext;
+}
+
+/**
+ * The handler ctx ({@link TreeHandlerCtx}): the agent context plus the
+ * session's provided slots, resolved now, and the operation's runtime facets.
+ * A provided slot replaces the render member a bridge contributed under its
+ * name (`state`); any other member two sources define is an error, not a
+ * silent override.
+ */
+export function assembleHandlerCtx(
   bridges: HookBridges,
   renderContext: RenderContext,
   operation: OperationCtx,
-  ctxProviders?: CtxProviders,
-): TreeHandlerCtx;
-export function assembleAgentContext(
+  ctxProviders: CtxProviders = {},
+): TreeHandlerCtx {
+  const { ctx, owners, claim } = assemble(bridges, renderContext, undefined);
+  for (const [slot, resolve] of Object.entries(ctxProviders)) {
+    if (owners.get(slot)?.startsWith("bridges.")) {
+      delete ctx[slot];
+      owners.delete(slot);
+    }
+    const value = resolve(operation);
+    if (value !== undefined) claim({ [slot]: value }, `the provided slot "${slot}"`);
+  }
+  claim(operation, "the operation");
+  return ctx as unknown as TreeHandlerCtx;
+}
+
+function assemble(
   bridges: HookBridges,
   renderContext: RenderContext,
-  operation?: OperationCtx,
-  ctxProviders: CtxProviders = {},
-): AgentContext | TreeHandlerCtx {
+  pass: RenderPass | undefined,
+) {
   const ctx: Record<string, unknown> = {
     session: bridges.session,
     loop: bridges.loop,
@@ -55,17 +76,7 @@ export function assembleAgentContext(
     }
   };
   for (const [slot, bridge] of Object.entries(bridges)) {
-    if (isAgentContextContributor(bridge)) claim(bridge.agentContext(), `bridges.${slot}`);
+    if (isAgentContextContributor(bridge)) claim(bridge.agentContext(pass), `bridges.${slot}`);
   }
-  if (operation === undefined) return ctx as unknown as AgentContext;
-  for (const [slot, resolve] of Object.entries(ctxProviders)) {
-    if (owners.get(slot)?.startsWith("bridges.")) {
-      delete ctx[slot];
-      owners.delete(slot);
-    }
-    const value = resolve(operation);
-    if (value !== undefined) claim({ [slot]: value }, `the provided slot "${slot}"`);
-  }
-  claim(operation, "the operation");
-  return ctx as unknown as TreeHandlerCtx;
+  return { ctx, owners, claim };
 }

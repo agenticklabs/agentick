@@ -24,8 +24,8 @@ import { withHandlerState, type HandlerState } from "./handler-state.js";
 import { createStateStore, type StateDefinition } from "./store.js";
 
 /**
- * `ctx.state(key, initial)`: seeds `initial` when the key is absent, then
- * returns the value. Read-only; tool handlers write through their own
+ * `ctx.state(key, initial)`: the stored value, or `initial` when the key is
+ * absent. A render never writes it; tool handlers write through their own
  * `ctx.state`. A literal `initial` reads as its primitive type (`0` →
  * `number`); name a type explicitly to narrow it.
  */

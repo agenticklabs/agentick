@@ -29,7 +29,7 @@ export function DraftStatus() {
 }
 ```
 
-`useSessionState` is a `useSyncExternalStore` binding over the session's cells, not a `useState` cell. Unmount the component, remount it, resume the session in another process — the value is still there. It seeds `initial` with a fire-and-forget write only when the key is absent, so a remount never clobbers what's already stored.
+`useSessionState` is a `useSyncExternalStore` binding over the session's cells, not a `useState` cell. Unmount the component, remount it, resume the session in another process — the value is still there. It returns `initial` while the key is absent and never writes it: a render stores nothing, so a remount never clobbers what's already stored.
 
 ## Choosing between state and knobs
 
@@ -69,7 +69,7 @@ Each write verb also takes its command input whole: `set({ key, value })`, `upda
 > [!IMPORTANT]
 > `get` cannot distinguish "absent" from "present, holding `undefined`" — like `Map.get`. Presence is a `has()` question, and `has()` is a key-membership check all the way down to the stored cell. An `undefined`-valued key survives write-through and `hydrate()` as a _present_ key.
 
-That distinction is why `useSessionState` checks `has()` before seeding, instead of testing the value it reads back.
+That distinction is why `useSessionState` checks `has()` before falling back to `initial`, instead of testing the value it reads back.
 
 ## Host code and the render tree meet on a key
 
@@ -130,7 +130,7 @@ function Todos() {
 
 ## A function root reads through `ctx.state`
 
-`ctx.state(key, initial)` is `useSessionState` without the setter: it seeds `initial` when the key is absent, then returns the value. It is read-only; writes go through a handler's `ctx.state` or `session.state`.
+`ctx.state(key, initial)` is `useSessionState` without the setter: it returns the stored value, or `initial` when the key is absent, and writes nothing. It is read-only; writes go through a handler's `ctx.state` or `session.state`.
 
 ```ts
 const Todos = component((_props, ctx) =>
@@ -257,7 +257,7 @@ On a `StateHarness` instance, additionally: `onChange(fn)` (typed `ChangeEvent` 
 - `src/__tests__/harness.spec.ts` — `set` and `delete` emitting `requested → terminal` envelopes, inbox addressability for both verbs, and the conformance suite: the sync surface, set/subscribe, delete, the construction seed, the checkpoint section (persist → hydrate on a fresh instance sharing the store, replace semantics, scope partitioning, persist rejection) and branch section (copying the source scope, leaving the parent untouched, no-op into a non-empty scope, an empty source resolving inert).
 - `src/__tests__/store-backing.spec.ts` — every `set` / `delete` / `seed` reaching the store, upsert on re-set, `hydrate()` replacing the read cache and pinging subscribers without emitting deltas, a sibling scope's cells staying invisible, cells set on one harness reading back on a second sharing the store, `persist()` surfacing a failed store write, the construction seed upserting over a hydrated cell rather than wiping it, and the `undefined`-value round-trip staying a present key.
 - `src/__tests__/change-stream.spec.ts` — the `onChange` seam: add vs update on `set`, remove on `delete`, nothing for a no-op delete, the presence-based discriminator (`set(undefined)` then `set(value)` reads as add then update), unsubscribe, and multiple projections on one stream.
-- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` seeding on first render, not overwriting an existing value on remount, surviving unmount → remount, re-rendering on an external `set`, and two updater calls in a row both landing.
+- `src/__tests__/integration-with-compiler.spec.tsx` — against the real compiler: `useSessionState` and `ctx.state` reading `initial` on first render without storing it, not overwriting an existing value on remount, surviving unmount → remount, re-rendering on an external `set`, and two updater calls in a row both landing.
 - The conformance suite's positional section + `src/__tests__/harness.spec.ts` — `set(key, value)` / `update(key, fn)` / `delete(key)` behaving like the object form and journaling the identical command input, and a positional call missing a field rejecting with a `TypeError`.
 - `src/__tests__/handler-state.spec.ts` — `ctx.state` taking both call shapes for `set` / `update` / `delete`.
 - The conformance suite's update section — `update` writing `fn(current)`, receiving `undefined` for an absent key, and ten concurrent updates on one key all landing.

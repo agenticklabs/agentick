@@ -1,8 +1,8 @@
 /**
  * `useSessionState` — `ctx.state` as a hook, plus a setter.
  *
- * The value comes from `useAgentContext().state(key, initial)`, which seeds
- * `initial` when the key is absent. The subscription re-renders the caller
+ * The value comes from `useAgentContext().state(key, initial)`: the stored
+ * value, or `initial` when the key is absent. The subscription re-renders the caller
  * when the key changes from anywhere (a tool handler's `ctx.state`,
  * `session.state`, another component). Not model-visible.
  *

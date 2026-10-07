@@ -146,8 +146,7 @@ describe("KnobsHarness — hydrate() from a pre-seeded store", () => {
     expect(harness.get("alpha")).toBe(1);
     expect(harness.get("beta")).toBe("two");
     expect(harness.get("gamma")).toBe(false);
-    const byId = Object.fromEntries(harness.list().map((k) => [k.id, k.value]));
-    expect(byId).toEqual({ alpha: 1, beta: "two", gamma: false });
+    expect(harness.list()).toEqual([]);
     await harness.close();
   });
 

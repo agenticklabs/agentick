@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fakeBridges, functionCompiler, system, user } from "@agentick/compiler";
+import { createRenderPass, fakeBridges, functionCompiler, system, user } from "@agentick/compiler";
 import { reactCompiler, System, User } from "@agentick/compiler-react";
 import type { CompilerFactory, HookBridges, MessageEntry, RenderedTree } from "@agentick/spec";
 
@@ -145,9 +145,9 @@ describe("ResourcesHarness as a placement source", () => {
   it("reports what an unplaced catalog would lose, and nothing when empty", async () => {
     bundle = await fakeResources();
     expect(bundle.harness.placement.key).toBe("resources");
-    expect(bundle.harness.placement.unplaced()).toBeUndefined();
+    expect(bundle.harness.placement.unplaced(createRenderPass())).toBeUndefined();
 
     bundle.harness.register("app://a", async () => [], { name: "a" });
-    expect(bundle.harness.placement.unplaced()).toMatchObject({ count: 1 });
+    expect(bundle.harness.placement.unplaced(createRenderPass())).toMatchObject({ count: 1 });
   });
 });
