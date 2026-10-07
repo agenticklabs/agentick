@@ -30,6 +30,7 @@
 import { describe, expect, it } from "vitest";
 import { Effect, Either, Stream } from "effect";
 import { waitFor } from "@agentick/utils/testing";
+import { Aborted, OwnerClosed } from "@agentick/utils/crossings";
 import { HandlerError } from "@agentick/spec";
 import type {
   MessageEnvelope,
@@ -449,6 +450,34 @@ describe("commandStream — abort / kill mid-stream", () => {
         e.outcome === "succeeded",
     );
     expect(succeeded).toHaveLength(0);
+  });
+});
+
+describe("commandStream — abort and close end the stream", () => {
+  it("abort drops the chunks already buffered; .result rejects Aborted", async () => {
+    const { h } = await mkHarness();
+    const tokens = Array.from({ length: 40 }, (_, i) => `t${i}`);
+    const stream = h.generate({ tokens });
+    const it = stream[Symbol.asyncIterator]();
+    expect(await it.next()).toEqual({ value: "t0", done: false });
+    // One chunk taken, 16 buffered, the 18th parked on the full queue.
+    await waitFor(() => h.trace.length === 18);
+
+    stream.abort("cancel");
+
+    expect(await it.next()).toEqual({ value: undefined, done: true });
+    await expect(stream.result).rejects.toBeInstanceOf(Aborted);
+  });
+
+  it("a stream opened after close rejects OwnerClosed from iteration and .result", async () => {
+    const { h } = await mkHarness();
+    await h.close();
+
+    const stream = h.generate({ tokens: ["a"] });
+
+    await expect(drain(stream)).rejects.toBeInstanceOf(OwnerClosed);
+    await expect(stream.result).rejects.toBeInstanceOf(OwnerClosed);
+    expect(h.trace).toEqual([]);
   });
 });
 

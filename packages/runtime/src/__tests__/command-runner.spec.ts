@@ -19,7 +19,8 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { Effect } from "effect";
+import { Effect, Runtime } from "effect";
+import { createOwner } from "@agentick/utils/crossings";
 import type { ChunkInterceptor, Operation, StandardSchemaV1 } from "@agentick/spec";
 import { CommandDeclarationError, deriveChunkHookName } from "@agentick/spec";
 import { createCommandRunner, type CommandRunner } from "../substrate/command-runner.js";
@@ -67,7 +68,8 @@ function fixture(surface = "tool"): {
   ops: Operation<unknown, unknown, unknown>[];
 } {
   const { runOperation, ops } = fakeRunOperation();
-  return { runner: createCommandRunner({ surface, runOperation }), ops };
+  const owner = createOwner({ runtime: Runtime.defaultRuntime });
+  return { runner: createCommandRunner({ surface, runOperation, owner }), ops };
 }
 
 describe("CommandRunner — declaration rules", () => {

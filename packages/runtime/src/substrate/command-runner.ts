@@ -38,7 +38,8 @@ import type {
 import { CommandDeclarationError, deriveChunkHookName } from "@agentick/spec";
 import { getContext, type RuntimeContext } from "./runtime-context.js";
 import { generateId } from "@agentick/utils";
-import { runHarnessProtocol, runHarnessStream } from "./harness-protocol.js";
+import type { Owner } from "@agentick/utils/crossings";
+import { runHarnessStream } from "./harness-protocol.js";
 import type { RunOperation } from "./operation-runner.js";
 
 // ============================================================================
@@ -184,6 +185,8 @@ export interface CommandRunnerDeps {
   readonly surface: string;
   /** The bound operation executor (see {@link RunOperation}). */
   readonly runOperation: RunOperation;
+  /** The declaring harness's owner: every Promise and stream face runs on it. */
+  readonly owner: Owner;
 }
 
 /**
@@ -362,6 +365,7 @@ type RunOpts = {
 class CommandRunnerImpl implements CommandRunner {
   private readonly surface: string;
   private readonly runOperation: RunOperation;
+  private readonly owner: Owner;
 
   /**
    * The command registry — canonical name → {@link RegisteredCommand}.
@@ -389,13 +393,14 @@ class CommandRunnerImpl implements CommandRunner {
   constructor(deps: CommandRunnerDeps) {
     this.surface = deps.surface;
     this.runOperation = deps.runOperation;
+    this.owner = deps.owner;
   }
 
   command<I, R, E>(def: CommandDef<I, R, E>): (input: I, opts?: CommandInvokeOpts) => Promise<R> {
     const opName = this.declare(def.name);
     const run = this.manufactureCommandRun<I, R, E>(def.name, opName, def, def.handler);
     this.register(def, run as RegisteredCommand["run"]);
-    return (input, opts) => runHarnessProtocol(run(input, { origin: opts?.origin ?? "host" }));
+    return (input, opts) => this.owner.run(run(input, { origin: opts?.origin ?? "host" }));
   }
 
   commandStream<I, Chunk, R, E>(
@@ -462,6 +467,7 @@ class CommandRunnerImpl implements CommandRunner {
       fx: (input, sink, opts) => streamFx(input, sink, { origin: opts?.origin ?? "host" }),
       stream: (input, opts) =>
         runHarnessStream<Chunk, R>(
+          this.owner,
           (sink) => streamFx(input, sink, { origin: opts?.origin ?? "host" }),
           {
             ...(def.stream?.queueCapacity !== undefined
@@ -481,7 +487,7 @@ class CommandRunnerImpl implements CommandRunner {
               : {}),
           },
         ),
-      run: (input, opts) => runHarnessProtocol(run(input, { origin: opts?.origin ?? "host" })),
+      run: (input, opts) => this.owner.run(run(input, { origin: opts?.origin ?? "host" })),
     };
   }
 

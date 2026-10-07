@@ -22,6 +22,11 @@ export interface ForkOptions<C = never> {
   readonly context?: C;
 }
 
+export interface DetachOptions<C = never> extends ForkOptions<C> {
+  /** Names this fork in its failure report. */
+  readonly label?: string;
+}
+
 export interface RunOptions<C = never> extends ForkOptions<C> {
   readonly signal?: AbortSignal;
 }
@@ -39,7 +44,7 @@ export interface Owner<R = never, C = never> {
   /** `run` with the outcome as a value, so typed failures stay typed. */
   runResult<A, E>(effect: Effect.Effect<A, E, R>, options?: RunOptions<C>): Promise<Result<A, E>>;
   /** Background work held by this owner. Throws `OwnerClosed` after close. A failure is reported to `onFailure`. */
-  fork<A, E>(effect: Effect.Effect<A, E, R>, options?: ForkOptions<C>): Forked<A, E>;
+  fork<A, E>(effect: Effect.Effect<A, E, R>, options?: DetachOptions<C>): Forked<A, E>;
   /** Acquire a resource into this owner: released when the owner closes, in reverse order. */
   acquire<A, E>(effect: Effect.Effect<A, E, R | Scope.Scope>): Promise<A>;
   /** Register a release to run on close. Runs immediately if already closed. */
@@ -59,30 +64,45 @@ export interface Owner<R = never, C = never> {
   readonly state: "open" | "closing" | "closed";
 }
 
-export type CreateOwnerOptions<R, C> = {
+interface OwnerOptions<C> {
   /** Forked failures, failed releases and unsettled callbacks. Without it they go to the runtime's logger at error level. */
   readonly onFailure?: (failure: OwnerFailure) => void;
   /** How long close waits for interrupted `fromPromise` callbacks before reporting them `unsettled` and moving on. `Infinity` waits for them. */
   readonly gracePeriodMs?: number;
   readonly carry?: Carry<C>;
-} & (
-  | {
-      /** The owner's context, built once and disposed at close. A failing layer rejects `createOwner`. */
-      readonly layer?: Layer.Layer<R>;
-      readonly runtime?: never;
-    }
-  | {
-      /** A runtime shared by many owners. This owner never disposes it. */
-      readonly runtime: Runtime.Runtime<R>;
-      readonly layer?: never;
-    }
-);
+}
 
-export async function createOwner<R = never, C = never>(
+export interface LayerOwnerOptions<R, C> extends OwnerOptions<C> {
+  /** The owner's context, built once and disposed at close. A failing layer rejects `createOwner`. */
+  readonly layer?: Layer.Layer<R>;
+  readonly runtime?: never;
+}
+
+export interface RuntimeOwnerOptions<R, C> extends OwnerOptions<C> {
+  /** A runtime shared by many owners. This owner never disposes it. */
+  readonly runtime: Runtime.Runtime<R>;
+  readonly layer?: never;
+}
+
+export type CreateOwnerOptions<R, C> = LayerOwnerOptions<R, C> | RuntimeOwnerOptions<R, C>;
+
+/** Synchronous on a shared `runtime`; a `layer` has to be built first, so that form resolves once it is. */
+export function createOwner<R = never, C = never>(options: RuntimeOwnerOptions<R, C>): Owner<R, C>;
+export function createOwner<R = never, C = never>(
+  options?: LayerOwnerOptions<R, C>,
+): Promise<Owner<R, C>>;
+export function createOwner<R, C>(
   options: CreateOwnerOptions<R, C> = {},
-): Promise<Owner<R, C>> {
+): Owner<R, C> | Promise<Owner<R, C>> {
   if (options.runtime) return new RuntimeOwner(options.runtime, undefined, options);
-  const managed = ManagedRuntime.make(options.layer ?? (Layer.empty as Layer.Layer<R>));
+  return ownLayer(options.layer ?? (Layer.empty as Layer.Layer<R>), options);
+}
+
+async function ownLayer<R, C>(
+  layer: Layer.Layer<R>,
+  options: LayerOwnerOptions<R, C>,
+): Promise<Owner<R, C>> {
+  const managed = ManagedRuntime.make(layer);
   try {
     return new RuntimeOwner(await managed.runtime(), managed, options);
   } catch (error) {
@@ -148,13 +168,13 @@ class RuntimeOwner<R, C> implements Owner<R, C> {
     return toResult(exit, interruption);
   }
 
-  fork<A, E>(effect: Effect.Effect<A, E, R>, options?: ForkOptions<C>): Forked<A, E> {
+  fork<A, E>(effect: Effect.Effect<A, E, R>, options?: DetachOptions<C>): Forked<A, E> {
     this.assertOpen();
     const fiber = this.start(this.within(effect, options));
     let aborted: Aborted | undefined;
     fiber.addObserver((exit) => {
       if (Exit.isFailure(exit) && !Cause.isInterruptedOnly(exit.cause)) {
-        this.report({ kind: "fork", cause: exit.cause });
+        this.report({ kind: "fork", cause: exit.cause, label: options?.label });
       }
     });
     const done = exitOf(fiber).then((exit) =>

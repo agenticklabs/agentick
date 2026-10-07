@@ -4,6 +4,9 @@ export { fromPromise } from "./from-promise.js";
 export {
   createOwner,
   type CreateOwnerOptions,
+  type DetachOptions,
+  type LayerOwnerOptions,
+  type RuntimeOwnerOptions,
   type ForkOptions,
   type Forked,
   type Owner,

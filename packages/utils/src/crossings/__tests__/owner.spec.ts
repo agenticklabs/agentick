@@ -334,6 +334,13 @@ describe("onFailure", () => {
     expect(Cause.failures(causeOf(failure) as Cause.Cause<Typed>)).toContainEqual(error);
   });
 
+  it("a forked failure is reported with the fork's label", async () => {
+    const owner = await harness.open();
+    await owner.fork(Effect.fail(new Typed({ n: 4 })), { label: "fan-out" }).whenDone();
+    await owner.close();
+    expect(harness.failures).toMatchObject([{ kind: "fork", label: "fan-out" }]);
+  });
+
   it("a fork that interrupts itself is not reported", async () => {
     const owner = await harness.open();
     owner.fork(Effect.interrupt);
@@ -717,8 +724,8 @@ describe("createOwner({ runtime }): owners sharing one runtime", () => {
     ).pipe(Layer.merge(Layer.succeed(Greeting, "shared")));
     const managed = ManagedRuntime.make(Layer.merge(harness.leaks.layer, layer));
     const runtime = await managed.runtime();
-    const first = await createOwner({ runtime });
-    const second = await createOwner({ runtime });
+    const first = createOwner({ runtime });
+    const second = createOwner({ runtime });
     const pending = first.run(Effect.never);
     await first.close();
     await expect(pending).rejects.toBeInstanceOf(OwnerClosed);
@@ -731,6 +738,17 @@ describe("createOwner({ runtime }): owners sharing one runtime", () => {
 });
 
 describe("Effect's own scheduler and timers, which fc.scheduler cannot see", () => {
+  it("fork and run return before their effect starts: no user code runs on the caller's stack", async () => {
+    const owner = await harness.open();
+    const started: string[] = [];
+    const forked = owner.fork(Effect.sync(() => started.push("fork")));
+    const ran = owner.run(Effect.sync(() => started.push("run")));
+    expect(started).toEqual([]);
+    await forked.whenDone();
+    await ran;
+    expect(started).toEqual(["fork", "run"]);
+  });
+
   it("a run of Effect.sleep resolves after the sleep, within a bound", async () => {
     const owner = await harness.open();
     const started = performance.now();

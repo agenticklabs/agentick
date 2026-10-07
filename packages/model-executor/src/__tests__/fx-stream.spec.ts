@@ -22,6 +22,7 @@ import type {
   LanguageModelInput,
   RenderedTree,
 } from "@agentick/spec";
+import { StreamFailed } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 
@@ -145,5 +146,27 @@ describe("LanguageModelExecutor — .fx.executeStream (streaming edge twin)", ()
 
     expect(forwarded.some((d) => d.type === "content-delta")).toBe(true);
     expect(normalized.output).toEqual([blocks.text("Hi there")]);
+  });
+});
+
+describe("LanguageModelExecutor — executeStream on an adapter without streaming", () => {
+  it("the stream fails with StreamFailed from iteration and .result", async () => {
+    const exec = new LanguageModelExecutor<StubRaw, StubChunk>(
+      "exec-no-stream",
+      new MemoryJournal(),
+      new LocalEventBus(),
+      new LocalInbox(),
+      { adapter: { ...streamingAdapter([]), supportsStreaming: false } },
+    );
+    await exec.ready;
+
+    const stream = exec.executeStream({
+      targetInput: { messages: [] },
+      target,
+      scope: { executionId: "e3" },
+    });
+
+    await expect(stream[Symbol.asyncIterator]().next()).rejects.toBeInstanceOf(StreamFailed);
+    await expect(stream.result).rejects.toThrow(/does not support executeStream/);
   });
 });

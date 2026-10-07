@@ -106,10 +106,10 @@ describe("Owner types", () => {
     expectTypeOf(forks).toBeFunction();
   });
 
-  it("createOwner takes a layer or a shared runtime, not both", () => {
+  it("createOwner takes a layer or a shared runtime, not both; a runtime owner is synchronous", () => {
     function options(layer: Layer.Layer<Greeting>, runtime: Runtime.Runtime<Greeting>) {
       expectTypeOf(createOwner({ layer })).toEqualTypeOf<Promise<Owner<Greeting, never>>>();
-      expectTypeOf(createOwner({ runtime })).toEqualTypeOf<Promise<Owner<Greeting, never>>>();
+      expectTypeOf(createOwner({ runtime })).toEqualTypeOf<Owner<Greeting, never>>();
       // @ts-expect-error a layer or a runtime
       void createOwner({ layer, runtime });
     }

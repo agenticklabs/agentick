@@ -23,8 +23,9 @@
  * executionId, tickId, opId, parentOpId, correlationId via `getContext`.
  */
 
-import { Effect, Fiber, Runtime, type Tracer } from "effect";
+import { Cause, Effect, Fiber, Runtime, type Tracer } from "effect";
 import { omitUndefined, isThenable } from "@agentick/utils";
+import { createOwner, type Owner, type OwnerFailure } from "@agentick/utils/crossings";
 import type {
   AfterHook,
   BeforeHook,
@@ -76,8 +77,6 @@ import {
 import { resolveSyncSubstrateSlot } from "./resolve-slot.js";
 import { generateId } from "@agentick/utils";
 import { getBoundaryFacets, getContext, type RuntimeContext } from "./runtime-context.js";
-import { runHarnessProtocol, runHarnessStream } from "./harness-protocol.js";
-import { runDetached } from "./run-detached.js";
 import {
   createCommandRunner,
   type CommandRunner,
@@ -633,28 +632,43 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Run a genuinely fire-and-forget Effect — a signal emit, a wake, an
-   * interrupt — with this harness's identity on the failure sink instead
-   * of the process's unhandled-rejection handler. The instance door to
-   * the runtime's {@link runDetached}; readiness is NEVER detached work —
-   * that's {@link afterReady}.
+   * interrupt — as a fork of this harness's {@link owner}: interrupted at
+   * close, its failure reported with this harness's identity. After close the
+   * work is dropped and reported, never thrown. Readiness is NEVER detached
+   * work — that's {@link afterReady}.
    */
   protected runDetached<A, E>(effect: Effect.Effect<A, E, never>, context?: string): void {
-    runDetached(effect, (error) => {
-      console.error(
-        `[agentick] detached effect failed on ${this.surface}:${this.scopeId}` +
-          (context !== undefined ? ` (${context})` : ""),
-        error,
-      );
-      // Best-effort structured mirror for bus/telemetry subscribers; its own
-      // failure must not recurse — a forked fiber failure never rejects.
-      void Effect.runFork(
+    if (this.owner.state === "open") this.owner.fork(effect, { label: context });
+    else this.toConsole("detached effect dropped after close", context);
+  }
+
+  private toConsole(message: string, context?: string, detail?: unknown): void {
+    console.error(
+      `[agentick] ${message} on ${this.surface}:${this.scopeId}` +
+        (context !== undefined ? ` (${context})` : ""),
+      ...(detail !== undefined ? [detail] : []),
+    );
+  }
+
+  private reportFailure(failure: OwnerFailure): void {
+    const detail =
+      failure.kind === "fork"
+        ? Cause.squash(failure.cause)
+        : failure.kind === "release"
+          ? failure.cause
+          : `${failure.callbacks} callbacks unsettled`;
+    const context = failure.kind === "fork" ? failure.label : undefined;
+    this.toConsole(`${failure.kind} failed`, context, detail);
+    if (this.owner.state !== "open") return;
+    this.owner.fork(
+      Effect.ignoreLogged(
         this.emitLog(this.parentScope ?? {}, "error", {
-          message: "detached effect failed",
-          ...(context !== undefined ? { context } : {}),
-          error: String(error),
+          message: `${failure.kind} failed`,
+          ...omitUndefined({ context }),
+          error: String(detail),
         }),
-      );
-    });
+      ),
+    );
   }
 
   /**
@@ -1113,6 +1127,16 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   private readonly commandRunner: CommandRunner;
 
+  /**
+   * Everything this harness starts across the JavaScript edge — command runs,
+   * stream runs, detached forks — and every {@link onClose} release. Closed
+   * last by {@link close}.
+   */
+  protected readonly owner: Owner = createOwner({
+    runtime: Runtime.defaultRuntime,
+    onFailure: (failure) => this.reportFailure(failure),
+  });
+
   constructor(
     protected readonly surface: Surface,
     protected readonly scopeId: string,
@@ -1226,6 +1250,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
     this.commandRunner = createCommandRunner({
       surface,
       runOperation: this.operationRunner.runOperation,
+      owner: this.owner,
     });
 
     // Chunk carriers pull-seeded above could not register then — the command
@@ -1252,11 +1277,11 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
       // Register is async — cluster impls may negotiate across nodes.
       // Local impls resolve immediately. Either way, `ready` is the
       // deterministic readiness handle.
-      this._ready = Effect.runPromise(
-        this.inbox.register(this.address, (msg) => this.dispatchMessage(msg)),
-      ).then((unsub) => {
-        this.inboxUnsubscribe = unsub;
-      });
+      this._ready = this.owner
+        .run(this.inbox.register(this.address, (msg) => this.dispatchMessage(msg)))
+        .then((unsub) => {
+          this.inboxUnsubscribe = unsub;
+        });
       // `ready` is a DERIVED promise assigned for later awaiting, and nothing
       // guarantees a consumer attaches: a harness constructed and then never
       // awaited (a test double, a standalone `define*` construction) has no
@@ -1595,7 +1620,9 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
         : undefined;
     return {
       log: (level, data, logger, trace) => {
-        void Effect.runFork(this.emitLog(scope, level, data, logger, trace));
+        if (this.owner.state === "open")
+          this.owner.fork(this.emitLog(scope, level, data, logger, trace));
+        else this.toConsole(`${level} log after close`, logger, data);
       },
       namespace: this.telemetryNamespace,
       // Low-cardinality default labels: app identity (if any) + any surface
@@ -1962,7 +1989,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    *      interceptor path — this reuses `runOperation` verbatim.
    *   3. **Async-iterator machinery** — the public method projects the
    *      cascade-wrapped body onto the JS {@link AsyncStream} facade via
-   *      {@link runHarnessStream} (Queue / `forkDaemon` / `.result` / `abort`
+   *      {@link runHarnessStream} (Queue / owner run / `.result` / `abort`
    *      all live there, once).
    *
    * **The body-emits-to-sink contract.** `body(input, sink)` emits each chunk
@@ -2386,16 +2413,10 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
   // ──────── lifecycle ────────
 
   /**
-   * Close handlers registered via {@link onClose}. Fired in LIFO order
-   * during {@link close}; each handler is `await`ed; throws are
-   * caught + logged so one failure doesn't block subsequent cleanups.
-   */
-  private readonly closeHandlers: Array<() => void | Promise<void>> = [];
-
-  /**
-   * Register a teardown that runs at this harness's close. Fires LIFO
-   * against registration. Throws are error-isolated — one failure
-   * does not block subsequent cleanups.
+   * Register a teardown that runs at this harness's close, after its owned
+   * work is interrupted. Fires LIFO against registration; each is awaited, and
+   * a failure is reported without blocking the rest. Registered after close,
+   * it runs at once.
    *
    * Factories at slots inside this harness use `parent.onClose(h)` to
    * register cleanup that fires when the parent closes. The framework
@@ -2404,7 +2425,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * bus, close the inbox, close the journal, …) fires.
    */
   onClose(handler: () => void | Promise<void>): void {
-    this.closeHandlers.push(handler);
+    this.owner.defer(handler);
   }
 
   /** Latched at the top of {@link close} — teardown runs at most once. */
@@ -2432,8 +2453,9 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
 
   /**
    * Tear this harness down: run the subclass's {@link teardown}, detach from
-   * the interceptor parent and the inbox, then fire every registered
-   * {@link onClose} handler in LIFO order. Idempotent.
+   * the interceptor parent and the inbox, then close the {@link owner}
+   * (interrupt owned work, then every {@link onClose} handler in LIFO order).
+   * Idempotent.
    *
    * **Do not override.** Subclasses supply {@link teardown}; this method owns
    * the ordering and the isolation between steps — one failing step never
@@ -2491,18 +2513,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
       console.error("BaseHarness inbox detach failed:", err);
     }
 
-    // LIFO unwind. Each handler is awaited so async cleanup completes
-    // before the next runs. Errors logged but never propagated — one
-    // bad handler must not block the rest.
-    while (this.closeHandlers.length > 0) {
-      const h = this.closeHandlers.pop()!;
-      try {
-        await h();
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error("BaseHarness onClose handler failed:", err);
-      }
-    }
+    await this.owner.close();
 
     if (teardownFailed) throw teardownError;
   }

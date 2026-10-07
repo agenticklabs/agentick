@@ -752,7 +752,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
           `adapter '${this.adapter.provider}' does not support executeStream — use execute() instead`,
         ),
       });
-      return runHarnessStream<AdapterDelta, TRaw>(() => Effect.fail(err), {
+      return runHarnessStream<AdapterDelta, TRaw>(this.owner, () => Effect.fail(err), {
         queueCapacity: STREAM_QUEUE_CAPACITY,
       });
     }

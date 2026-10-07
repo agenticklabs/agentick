@@ -15,7 +15,7 @@
  * it, and the teardown failure re-thrown at the end rather than swallowed.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 
 import type { MessageEnvelope, MessageHandlerError, MessageInbox } from "@agentick/spec";
@@ -34,6 +34,14 @@ class TeardownHarness extends BaseHarness<"tool"> {
     private readonly onTeardown?: () => void | Promise<void>,
   ) {
     super("tool", scopeId, new MemoryJournal(), new LocalEventBus(), inbox);
+  }
+
+  detach(context: string): void {
+    this.runDetached(Effect.void, context);
+  }
+
+  log(data: unknown): void {
+    this.deriveOperationCtx({}).log("info", data);
   }
 
   protected override async teardown(): Promise<void> {
@@ -134,5 +142,34 @@ describe("BaseHarness.close — idempotence and the construction race", () => {
     await harness.close();
 
     expect(await addressFree(inbox, "tool:s6")).toBe(true);
+  });
+});
+
+describe("BaseHarness.close — work and logs after close", () => {
+  it("a log call after close goes to the console and never throws", async () => {
+    const console = vi.spyOn(globalThis.console, "error").mockImplementation(() => {});
+    const harness = new TeardownHarness("s7", new LocalInbox());
+    await harness.ready;
+    await harness.close();
+
+    expect(() => harness.log("late")).not.toThrow();
+
+    expect(console).toHaveBeenCalledWith(
+      expect.stringContaining("info log after close on tool:s7"),
+      "late",
+    );
+  });
+
+  it("detached work after close is dropped and reported, never thrown", async () => {
+    const console = vi.spyOn(globalThis.console, "error").mockImplementation(() => {});
+    const harness = new TeardownHarness("s8", new LocalInbox());
+    await harness.ready;
+    await harness.close();
+
+    expect(() => harness.detach("fan-out")).not.toThrow();
+
+    expect(console).toHaveBeenCalledWith(
+      "[agentick] detached effect dropped after close on tool:s8 (fan-out)",
+    );
   });
 });
