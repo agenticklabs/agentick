@@ -1,6 +1,6 @@
 # Kernel experiment — charter
 
-**Status:** OPEN 2026-10-05 · week 1 PASSED 2026-10-05 · week 2a PASSED 2026-10-05 (kill points not hit). **Budget:** three weeks, three kill points. **Owner:** Ryan; built by Fable.
+**Status:** OPEN 2026-10-05 · week 1 PASSED 2026-10-05 · week 2a PASSED · week 2b PASSED · week 3 DONE 2026-10-05 — verdict in `VERDICT.md` (yes, two qualifications; all of 2b–3 uncommitted by instruction). **Budget:** three weeks, three kill points. **Owner:** Ryan; built by Fable.
 
 ## The question
 
@@ -80,7 +80,13 @@ execution; durable context is data on the record. Effect appears nowhere in the 
 
 ## Rules
 
-No changes under `packages/`; no publish; no Knowify. Every claim in `CHARTER.md` and
+No changes under `packages/`; no publish; no Knowify. **Amended 2026-10-06:** additive, Effect-free
+changes under `packages/` that let the kernel import agentick directly are allowed; behavior changes
+are not. The kernel imports `@agentick/spec`, `@agentick/model` and `@agentick/utils` as workspace
+packages; the generated copies are gone. The thesis is carried by `scripts/__tests__/lint.spec.ts`
+(no `effect` import, `@agentick` imports only from Effect-free entries, erasable source) and
+`scripts/__tests__/plain-node.spec.ts` (a full drive in plain Node loads no module under `/effect/`).
+Every claim in `CHARTER.md` and
 the walkthrough gets a test or a TLA+ property or is listed under "not shown". Commits
 by pathspec, this folder only. Verdict written at the end whatever the outcome.
 
@@ -149,3 +155,76 @@ Findings:
 - Smell carried to 2b: `persistAssistant` rewrites the whole entry per chunk — right for the
   memory store, wrong for a real one (chunk appends). `runtime/` is 450 LOC against 400 (gate
   decisions + a schema helper); inside the 2× rule.
+
+## Week 2b verdict (2026-10-05, uncommitted by instruction)
+
+Connectors as the only door (host and scheduler are connectors; one `guard(Session.Receive)`
+governs both), `SchedulerStore` + memory driver, `ctx.sleep` as a durable wait, asks with linger
+and `Session.Answer`, supersede with provider-shaped synthetic results, leases with a fenced
+write and the two-host crash-resume test. 158 tests (33 new: 26 brief claims, 7 extras, plus two
+regression tests for bugs found in review). TLC: `Step.cfg` (107k distinct states) and
+`StepTwoAsks.cfg` (105k) pass `EffectAtMostOnce`, `NeverSkipped`, `OneWriter`,
+`StaleCommitsRejected`, `AnswerAcceptedOnce`, `AnswerDurable`; two negative controls violate
+`EffectAtMostOnce` as required. LOC 720 against a 600 cap — inside the 2× rule; `host.ts` carries
+the answer/wake handlers, supersede, the door and delivery.
+
+**Finding that corrects the design (TLC-found):** a compare-and-set on the _lease value_ is not
+enough for at-most-once. Counterexample: A's lease expires; B reads; A commits `started` and runs
+the effect; B's claim still matches the unchanged lease, lands, and writes back a snapshot in which
+the step never started; B runs the effect again. The fence is therefore a **record revision**
+(`putIf(record, expectedRevision)`); claim and release are fenced writes too. Recorded in
+`specs/README.md`.
+
+Decisions taken at the gate:
+
+- Forwarding to the lease holder is not built: `claim` throws `LeaseHeld { holder }` and routing is
+  the transport's job.
+- A parked drive releases its lease; with a pending ask the status is `input_required`, otherwise
+  `running` with no lease and result status `parked`. An answer that clears the last ask flips
+  `input_required → running`, so lease expiry can resume if the answering host dies first.
+- `abandoned` is a record status (supersede). Synthetic results append after the parked tick's
+  sibling results; `Execution.End` runs with `abandoned`.
+- Linger defaults in code: elicit 2 s, confirm / client-tool 30 s, 0 when the execution's source
+  is not `host`. "Connection lost" is not modelled until a wire exists.
+- `Fixpoint.tla` was replaced by a property test over the real `renderFixpoint` (500 seeded sets of
+  shrink-only steps converge in ≤ 2 passes; a grow/shrink step hits the cap).
+- The sleep deadline is memoized (`sleep:<tick>:<call>:<n>:until`): a handler recomputing
+  `Date.now() + ms` on re-run would otherwise re-park forever.
+
+Kill-point watch answered: (a) asks with linger are exactly-once for the _answer commit_ (one
+fenced write) and for stepped effects; unstepped code before an ask is at-least-once, the
+documented cost; no replay engine. (b) The scheduler fits `defineConnector` unchanged; `inbound`
+widened to carry an optional `op` and `principal` — one shape. (c) Supersede needed only `read` +
+upsert from the timeline store. (d) The drive cannot be written without the connectors harness:
+sleep, linger, deadlines and lease expiry all re-enter through the scheduler's `inbound` (test:
+"with connectors stopped, a sleeping execution is never re-driven") — so connectors are kernel.
+
+Smells carried to week 3: per-chunk entry rewrites now bump the record revision per step write;
+the inbox answer cache grows per scheduler firing; lease-expiry entries are never cancelled (a
+stale wake is a no-op).
+
+## Week 3 verdict (2026-10-05, uncommitted by instruction)
+
+See `VERDICT.md`. Gates: 244 tests / 29 files, `pnpm tla` green with four negative controls.
+Judge's notes on the verdict's qualifications and open items:
+
+- **`runtime/` at 768 against 400 (1.92×).** The 400 target was set for week 1's five interfaces;
+  the directory now also holds `Scope`, the moved registry, the stream output kind, the outcome
+  face and the error conversions. Re-baseline rather than golf; ~60 lines of type plumbing are a
+  fair cut. Not a kill point.
+- **The Node resolve hook** is an artifact of the experiment's self-containment rule (verbatim
+  copies carry `.js` specifiers), not of the design: it disappears when the kernel imports
+  `@agentick/spec` directly, and the spec-neutralization PR sets `rewriteRelativeImportExtensions`.
+- **The 39 vs 72 count:** both are right. 39 = protocol _method signatures_ returning
+  `Effect.Effect<…>` (`\): Effect\.Effect<`); 62–72 = _lines_ carrying an Effect or Stream type;
+  28 = files importing `effect`. The PR rewrites the 28 files; the 39 are the signatures callers
+  see.
+- **Decisions surfaced for Ryan** (added to inventory §7 as U21–U23): the tick as an operation
+  (so the journal is an op tree, not only a scope path) — done, uncommitted (`loop:drive` ›
+  `loop:tick`); `use` naming two
+  relationships — recommend `owner.own(resource)` so `use/guard/hook` keeps Express/Koa canon;
+  cancelled-with-partial-result rejects with `OwnerClosed` where v2's ratified ruling
+  (2026-07-27) resolves with `stopReason: "aborted"` — recommend carrying v2's ruling.
+- Five inventory rows marked "carried" are not in the kernel and not pinned (principal on store
+  calls, handle `status`, interceptor removal by identity, duplicate-copy guard, cost per tick):
+  all conversion-time items; the inventory statuses are corrected to "3".

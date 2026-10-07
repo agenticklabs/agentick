@@ -2,6 +2,36 @@
 
 **Branch:** `feat/v2`
 
+**2026-10-07 — kernel: weeks 2b–3 passed, direct `@agentick` imports, ground floor begun (`feat/crossings`).**
+
+Commits `379b5fad0` (utils: Effect Cause helpers move to `@agentick/utils/effect`; the root barrel loads
+no Effect), `eedff74f0` (spec/utils/model: erasable syntax + exact optional properties, behavior-neutral),
+`ce1dd2520` (model: `generateStream` carries `providerTools`/`providerOptions`), `a187ae201` (the kernel).
+The charter's "nothing under `packages/`" rule was overturned 2026-10-06: it had produced 7,284 lines
+of verbatim type copies and reinvented helpers. The kernel now joins the workspace under
+`versioning.ignore` and imports `@agentick/spec`, `@agentick/model` (zero-Effect, reused not rewritten)
+and `@agentick/utils` directly; the copies are deleted.
+
+Week 2b (asks with linger, connectors as the only door incl. host and scheduler, leases with a revision
+fence — TLC showed a lease-value CAS loses at-most-once — two-host resume) and week 3 (one `Scope` with
+`child()`, `bus.attach` fan-in, `journal.scoped`, streaming as an output kind via `pipeThrough`,
+`@agentick/spec/errors` adopted) both passed their kill points; `tools/kernel/VERDICT.md` answers the
+charter's question yes with two qualifications (runtime LOC 1.92× target; Node resolve hook). The v2
+behavior inventory — 735 rows, 81 surprises, 10/10 verified — is `docs/proposals/v2/kernel-inventory.md`
+(+ `kernel-inventory/`); its §7 lists what remains undecided (branching door, steer/queue, journaling vs
+bus, the align-to-spec table).
+
+Ground floor: Ryan assesses layer by layer and asserts constraints; tests and code follow; breakage is
+information. Landed so far: `Context` extends spec's `EventScope`/`Observability`/`Ops` (three smells
+flagged: context↔procedure import cycle, `run` arg cast, `tick` beside `tickId`). Constraint 1:
+`timeline()` is a render-time placement over a per-pass snapshot, `collect(ir)` is pure, entries not
+messages are the IR's unit in render order, no misplacement error. Constraint 2: `collect` lowers to
+spec's `RenderedTree`; the drive projects with `defaultProject`; `Model.Generate` takes a
+`LanguageModelInput` and streams through `generateStream` over a real `LanguageModelAdapter`; the
+kernel's `ModelRequest`/`ModelAdapter` are deleted. Kernel gates: 268 tests, TLC clean, root typecheck
+122/122. Still uncommitted by choice: base-harness-on-Owner + render-purity (2026-10-02) and the three
+ADR drafts 103/113/115 + research notes in `docs/site/specs/`.
+
 **2026-10-05 — relay landed; kernel experiment opened; posture: cut losses, no bets (`feat/crossings`).**
 
 `@agentick/connector` gained `InboundMessage.wake` (`false` records, runs no turn; `AppendEntryInput.entry`
