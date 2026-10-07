@@ -1,8 +1,8 @@
-import type { Middleware } from "../runtime/procedure.ts";
+import type { Middleware } from "./procedure.ts";
 
 type AnyMiddleware = Middleware<any, any>;
 
-/** Interceptors by operation name; a child's chain runs inside its parent's (app-outer). */
+/** Interceptors by operation name; an extended chain runs inside its parent's (app-outer). */
 export class InterceptorRegistry {
   readonly #parent: InterceptorRegistry | undefined;
   readonly #byOp = new Map<string, AnyMiddleware[]>();
@@ -11,7 +11,7 @@ export class InterceptorRegistry {
     this.#parent = parent;
   }
 
-  child(): InterceptorRegistry {
+  extend(): InterceptorRegistry {
     return new InterceptorRegistry(this);
   }
 

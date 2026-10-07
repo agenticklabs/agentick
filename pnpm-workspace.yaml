@@ -2,6 +2,7 @@ packages:
   - packages/*
   - example/*
   - website
+  - tools/kernel
 
 autoInstallPeers: true
 
@@ -178,6 +179,7 @@ versioning:
     - "example-v2-coding-agent"
     - "example-v2-otto"
     - "example-v2-otto-cluster"
+    - "@agentick-kernel/experiment"
   # Committed CHANGELOG.md per package. NOT registry storage: registry-composed
   # changelogs fetch the PREVIOUS version's tarball at publish time — for the 8
   # names v1 also published (client, gateway, mcp, sandbox×3, connector, eval)

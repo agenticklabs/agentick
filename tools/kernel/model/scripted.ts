@@ -1,48 +1,101 @@
-import type { ModelAdapter, ModelChunk, ModelRequest } from "./adapter.ts";
+import { defineLanguageModelAdapter, type LanguageModelAdapter } from "@agentick/model";
+import {
+  SPEC_VERSION,
+  type AdapterDelta,
+  type LanguageModelExecutionResult,
+  type LanguageModelInput,
+  type LanguageModelStopReason,
+  type UsageStats,
+} from "@agentick/spec";
+import { text } from "@agentick/spec/blocks";
 
+/** A delta, or a pause until `hold` settles, or a provider failure mid-stream. */
 export type ScriptStep =
-  | ModelChunk
+  | AdapterDelta
   | { readonly hold: Promise<unknown> }
   | { readonly fail: unknown };
 
-const usage = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
+const usage: UsageStats = { inputTokens: 1, outputTokens: 1, totalTokens: 2 };
 
-export const say = (text: string): ModelChunk => ({ type: "text_delta", text });
+/** What the round trip emits before the first provider delta. */
+export const started: AdapterDelta = { type: "message-start", role: "assistant" };
 
+export const say = (text: string): AdapterDelta => ({
+  type: "content-delta",
+  blockIndex: 0,
+  delta: text,
+});
+
+/** A streamed tool call as a provider adapter emits it: start, argument delta, end, then the call. */
 export const call = (
-  id: string,
+  callId: string,
   name: string,
-  input: Record<string, unknown> = {},
+  input: Readonly<Record<string, unknown>> = {},
 ): ScriptStep[] => [
-  { type: "tool_use_start", id, name },
-  { type: "tool_use_delta", id, json: JSON.stringify(input) },
-  { type: "tool_use_complete", id, name, input },
+  { type: "tool-call-start", callId, name, blockIndex: 1 },
+  { type: "tool-call-delta", callId, delta: JSON.stringify(input) },
+  { type: "tool-call-end", callId },
+  { type: "tool-call", callId, name, input },
 ];
 
-export const finish = (stopReason = "end"): ModelChunk => ({ type: "finish", usage, stopReason });
+export const finish = (stopReason: LanguageModelStopReason = "end"): AdapterDelta => ({
+  type: "message-end",
+  stopReason,
+  usage,
+});
 
-export interface ScriptedAdapter extends ModelAdapter {
-  readonly requests: ModelRequest[];
+interface Raw {
+  readonly text: string;
+  readonly stopReason: LanguageModelStopReason;
+  readonly usage: UsageStats;
+}
+
+/** A real `LanguageModelAdapter` whose provider stream is the script, delta for delta. */
+export interface ScriptedAdapter extends LanguageModelAdapter<
+  Raw,
+  AdapterDelta,
+  LanguageModelInput
+> {
+  readonly requests: LanguageModelInput[];
   readonly signals: AbortSignal[];
 }
 
+// TODO(kernel): fold mid-stream `hold`/`fail` into `@agentick/model/testing`'s scriptedAdapter and delete this double.
 /** One turn per model call; the last turn repeats once the script runs out. */
 export function scriptedAdapter(turns: readonly (readonly ScriptStep[])[]): ScriptedAdapter {
-  const requests: ModelRequest[] = [];
+  const requests: LanguageModelInput[] = [];
   const signals: AbortSignal[] = [];
-  return {
-    requests,
-    signals,
-    stream(request, signal) {
-      const turn = turns[Math.min(requests.length, turns.length - 1)] ?? [];
-      requests.push(request);
-      signals.push(signal);
-      return ReadableStream.from(play(turn, signal));
+  const adapter = defineLanguageModelAdapter<Raw, AdapterDelta, LanguageModelInput>({
+    provider: "scripted",
+    target: { kind: "language-model", provider: "scripted" },
+    prepareRequest: (input) => (requests.push(input.targetInput), input.targetInput),
+    send: async () => {
+      throw new Error("the scripted adapter streams only");
     },
-  };
+    openStream: (_request, signal = AbortSignal.any([])) => {
+      signals.push(signal);
+      return play(turns[Math.min(requests.length - 1, turns.length - 1)] ?? [], signal);
+    },
+    mapChunk: (chunk) => [chunk],
+    reconstructRaw: (accum) => ({
+      text: accum.totalText(),
+      stopReason: accum.stopReason,
+      usage: accum.usage,
+    }),
+    normalize: (raw): LanguageModelExecutionResult => ({
+      specVersion: SPEC_VERSION,
+      output: [text(raw.text)],
+      stopReason: raw.stopReason,
+      usage: raw.usage,
+    }),
+  });
+  return { ...adapter, requests, signals };
 }
 
-async function* play(turn: readonly ScriptStep[], signal: AbortSignal): AsyncGenerator<ModelChunk> {
+async function* play(
+  turn: readonly ScriptStep[],
+  signal: AbortSignal,
+): AsyncGenerator<AdapterDelta> {
   for (const step of turn) {
     signal.throwIfAborted();
     if ("hold" in step) await Promise.race([step.hold, aborted(signal)]);

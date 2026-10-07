@@ -1,39 +1,42 @@
-import type { ContentBlock } from "../types/content.ts";
-import type { ReadSet } from "./reads.ts";
+import type { SessionMessage, TimelineEntry } from "@agentick/spec";
 
-export interface TimelineEntry {
-  readonly id: string;
-  readonly seq: number;
-  readonly kind: "user" | "assistant" | "tool_result";
-  readonly content: readonly ContentBlock[];
-  readonly metadata: Readonly<Record<string, unknown>>;
-}
+export type { TimelineEntry };
 
-export type TimelineDraft = Omit<TimelineEntry, "seq">;
+export type Stored<T> = T & { readonly seq: number };
+export type StoredEntry = Stored<TimelineEntry>;
 
 export interface TimelineStore {
-  /** Appends, or replaces the entry with the same id in place (keeping its seq). */
-  put(sessionId: string, draft: TimelineDraft): Promise<TimelineEntry>;
-  read(sessionId: string, reads?: ReadSet): Promise<readonly TimelineEntry[]>;
+  /** Appends, or replaces the entry with the same message id or boundary executionId in place (keeping its seq). */
+  put(sessionId: string, entry: TimelineEntry): Promise<StoredEntry>;
+  read(sessionId: string): Promise<readonly StoredEntry[]>;
 }
 
 export const timelineKey = (sessionId: string): string => `timeline:${sessionId}`;
 
-export class MemoryTimelineStore implements TimelineStore {
-  readonly #logs = new Map<string, TimelineEntry[]>();
+export const entryId = (entry: TimelineEntry): string =>
+  entry.kind === "message" ? entry.message.id : entry.boundary.executionId;
 
-  async put(sessionId: string, draft: TimelineDraft): Promise<TimelineEntry> {
+const identity = (entry: TimelineEntry): string => `${entry.kind}:${entryId(entry)}`;
+
+export const messageEntry = (message: Omit<SessionMessage, "ts">): TimelineEntry => ({
+  kind: "message",
+  message: { ...message, ts: Date.now() },
+});
+
+export class MemoryTimelineStore implements TimelineStore {
+  readonly #logs = new Map<string, StoredEntry[]>();
+
+  async put(sessionId: string, entry: TimelineEntry): Promise<StoredEntry> {
     const log = this.#logs.get(sessionId) ?? [];
     this.#logs.set(sessionId, log);
-    const at = log.findIndex((entry) => entry.id === draft.id);
-    const entry = structuredClone({ ...draft, seq: at === -1 ? log.length : at });
-    if (at === -1) log.push(entry);
-    else log[at] = entry;
-    return entry;
+    const at = log.findIndex((stored) => identity(stored) === identity(entry));
+    const stored = structuredClone({ ...entry, seq: at === -1 ? log.length : at });
+    if (at === -1) log.push(stored);
+    else log[at] = stored;
+    return stored;
   }
 
-  async read(sessionId: string, reads?: ReadSet): Promise<readonly TimelineEntry[]> {
-    reads?.add(timelineKey(sessionId));
+  async read(sessionId: string): Promise<readonly StoredEntry[]> {
     return structuredClone(this.#logs.get(sessionId) ?? []);
   }
 }

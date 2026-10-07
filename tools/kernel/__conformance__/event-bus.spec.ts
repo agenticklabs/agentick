@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MemoryBus } from "../substrate/bus.ts";
+import { BusNode } from "../substrate/bus.ts";
 
 describe("event bus — fan-out", () => {
   it("delivers to matching subscribers; ignores non-matching", () => {
-    const bus = new MemoryBus();
+    const bus = new BusNode("root");
     const seen: unknown[] = [];
     bus.subscribe(
       (topic) => topic.startsWith("tool:"),
@@ -15,13 +15,13 @@ describe("event bus — fan-out", () => {
   });
 
   it("publish with no subscribers is a no-op", () => {
-    expect(() => new MemoryBus().publish("solo", 1)).not.toThrow();
+    expect(() => new BusNode("root").publish("solo", 1)).not.toThrow();
   });
 });
 
 describe("event bus — keeping-up subscriber receives every published event", () => {
   it("delivers a sequence in order", () => {
-    const bus = new MemoryBus();
+    const bus = new BusNode("root");
     const seen: unknown[] = [];
     bus.subscribe("t", (payload) => seen.push(payload));
     bus.publish("t", 1);
@@ -33,7 +33,7 @@ describe("event bus — keeping-up subscriber receives every published event", (
 
 describe("event bus — publishBatch + hasSubscriberFor", () => {
   it("publishBatch delivers each in order", () => {
-    const bus = new MemoryBus();
+    const bus = new BusNode("root");
     const seen: unknown[] = [];
     bus.subscribe(
       () => true,
@@ -48,11 +48,11 @@ describe("event bus — publishBatch + hasSubscriberFor", () => {
   });
 
   it("hasSubscriberFor false with none", () => {
-    expect(new MemoryBus().hasSubscriberFor("tool:x")).toBe(false);
+    expect(new BusNode("root").hasSubscriberFor("tool:x")).toBe(false);
   });
 
   it("hasSubscriberFor reflects a matching subscriber", () => {
-    const bus = new MemoryBus();
+    const bus = new BusNode("root");
     const subscription = bus.subscribe(
       (topic) => topic.startsWith("tool:"),
       () => {},

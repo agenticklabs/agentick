@@ -1,6 +1,5 @@
 # types
 
-`spec/` holds verbatim copies of spec data types (see `spec/README.md`). `content.ts`, `usage.ts`
-and `annotations.ts` re-export them under short paths; `text()` is the kernel's. `stream.ts` is
-kernel-native. `bindings.ts` supplies the kernel's own type for each spec name whose definition
-imports Effect.
+`stream.ts` is the kernel's stream event union: spec's lifecycle events plus the kernel-shaped
+`content-delta`, `tool-call`, `tool-dispatch-end`, `ask` and `tick-end`. Every other spec and model
+type is imported from `@agentick/spec` and `@agentick/model` directly.

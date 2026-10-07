@@ -1,30 +1,31 @@
-import { Context, type Log, type Metrics, type Tracer } from "../runtime/context.ts";
+import { NOOP_METRICS, OFF_TRACE, type Observability } from "@agentick/spec";
+import { Context } from "../runtime/context.ts";
 import type { Owner } from "../runtime/owner.ts";
-import { MemoryBus } from "./bus.ts";
+import { BusNode, busLog } from "./bus.ts";
 import { MemoryInbox } from "./inbox.ts";
 import { MemoryJournal } from "./journal.ts";
 
 export interface MemorySubstrate {
   readonly inbox: MemoryInbox;
   readonly journal: MemoryJournal;
-  readonly bus: MemoryBus;
-  readonly log: Log;
-  readonly trace: Tracer;
-  readonly metrics: Metrics;
+  /** The root of the bus tree. */
+  readonly bus: BusNode;
+  readonly trace: Observability["trace"];
+  readonly metrics: Observability["metrics"];
 }
 
 export function memorySubstrate(): MemorySubstrate {
   return {
     inbox: new MemoryInbox(),
     journal: new MemoryJournal(),
-    bus: new MemoryBus(),
-    log: () => {},
-    trace: { span: (_name, fn) => fn() },
-    metrics: { histogram: () => {} },
+    bus: new BusNode(""),
+    trace: OFF_TRACE,
+    metrics: NOOP_METRICS,
   };
 }
 
 export function rootContext(owner: Owner, substrate = memorySubstrate()): Context {
   const { inbox: _inbox, ...fields } = substrate;
-  return Context.root({ owner, ...fields });
+  const address = owner.label;
+  return Context.root({ ...fields, address, owner, log: busLog(fields.bus, address) });
 }

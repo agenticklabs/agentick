@@ -1,3 +1,7 @@
+import type { HandlerVerdict } from "@agentick/spec";
+import { omitUndefined } from "@agentick/utils";
+import { AgentickError, registerAgentickError } from "./errors.ts";
+
 export type Outcome<A, E = unknown> =
   | { readonly kind: "succeeded"; readonly value: A }
   | { readonly kind: "failed"; readonly error: E }
@@ -17,24 +21,25 @@ export const isFailed = <A, E>(o: Outcome<A, E>): o is Of<"failed", A, E> => o.k
 export const isInterrupted = <A, E>(o: Outcome<A, E>): o is Of<"interrupted", A, E> =>
   o.kind === "interrupted";
 
-export type Verdict =
-  | { readonly kind: "proceed" }
-  | { readonly kind: "veto"; readonly reason?: string; readonly code?: string };
+/** A guard admits or refuses; it never defers or replaces. */
+export type Verdict = Extract<HandlerVerdict, { readonly kind: "proceed" | "veto" }>;
 
 export const proceed: Verdict = Object.freeze({ kind: "proceed" });
 
 export const veto = (reason?: string, code?: string): Verdict =>
   Object.freeze({
     kind: "veto",
-    ...(reason === undefined ? {} : { reason }),
-    ...(code === undefined ? {} : { code }),
+    ...omitUndefined({ reason, code }),
   });
 
-export class Vetoed extends Error {
-  override readonly name = "Vetoed";
-  readonly code: string | undefined;
-  constructor(reason?: string, code?: string) {
-    super(reason ?? "vetoed");
-    this.code = code;
+export class Vetoed extends AgentickError {
+  readonly _tag = "Vetoed" as const;
+  readonly reason?: string;
+  declare readonly code?: string;
+  constructor(args: { readonly reason?: string; readonly code?: string } = {}) {
+    super(args.reason ?? "vetoed");
+    if (args.reason !== undefined) this.reason = args.reason;
+    if (args.code !== undefined) this.code = args.code;
   }
 }
+registerAgentickError("Vetoed", Vetoed);

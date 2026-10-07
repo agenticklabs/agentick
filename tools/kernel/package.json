@@ -8,6 +8,11 @@
     "check": "pnpm typecheck && pnpm test",
     "tla": "sh specs/check.sh"
   },
+  "dependencies": {
+    "@agentick/model": "workspace:*",
+    "@agentick/spec": "workspace:*",
+    "@agentick/utils": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^25.0.0",
     "typescript": "^7.0.2",

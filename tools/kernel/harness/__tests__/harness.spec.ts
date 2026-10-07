@@ -4,27 +4,29 @@ import { Owner } from "../../runtime/owner.ts";
 import { veto } from "../../runtime/outcome.ts";
 import { anything } from "../../runtime/__tests__/fixtures.ts";
 import { AddressNotFound, HandlerError } from "../../substrate/inbox.ts";
-import { memorySubstrate, rootContext } from "../../substrate/memory.ts";
+import { InterceptorRegistry } from "../../runtime/registry.ts";
+import { Scope } from "../../runtime/scope.ts";
+import { memorySubstrate } from "../../substrate/memory.ts";
 import { Harness, UnknownOperation } from "../harness.ts";
-import { InterceptorRegistry } from "../registry.ts";
 
-const Greet = operation("test:greet", { input: anything, output: anything });
+const Greet = operation("test:greet", { surface: "test", input: anything, output: anything });
 
 function setup() {
   const substrate = memorySubstrate();
   const owner = new Owner("app");
-  const app = new InterceptorRegistry();
-  const ctx = rootContext(owner, substrate);
-  const harness = new Harness("session:h1", { owner, registry: app, inbox: substrate.inbox });
+  const root = Scope.root({ address: "app", owner, substrate });
+  const app = root.interceptors;
+  const ctx = root.ctx;
+  const harness = new Harness(root.child("session:h1"));
   const deliver = (op: string, input: unknown, id = crypto.randomUUID()) =>
-    substrate.inbox.deliver("session:h1", { id, op, input, ctx });
+    substrate.inbox.deliver("app/session:h1", { id, op, input, ctx });
   return { substrate, owner, app, ctx, harness, deliver };
 }
 
 describe("InterceptorRegistry", () => {
-  it("chainFor returns the parent's chain first, then the child's, per operation name", () => {
+  it("extend() keeps parent interceptors outermost: chainFor returns the parent's chain first, per operation name", () => {
     const parent = new InterceptorRegistry();
-    const child = parent.child();
+    const child = parent.extend();
     const a = async () => "a";
     const b = async () => "b";
     const other = async () => "other";
@@ -75,14 +77,14 @@ describe("Harness", () => {
     const { harness, deliver, substrate } = setup();
     harness.define(Greet, async () => "hi");
     await harness[Symbol.asyncDispose]();
-    expect(harness.owner.signal.aborted).toBe(true);
+    expect(harness.scope.owner.signal.aborted).toBe(true);
     await expect(deliver(Greet.name, null)).rejects.toBeInstanceOf(AddressNotFound);
-    expect(() => substrate.inbox.open("session:h1", async () => {})).not.toThrow();
+    expect(() => substrate.inbox.open("app/session:h1", async () => {})).not.toThrow();
   });
 
-  it("the harness owner is a child of its parent's: closing the parent closes the harness", async () => {
+  it("the harness is placed in a sub-scope: closing the parent scope's owner closes the harness", async () => {
     const { harness, owner } = setup();
     await owner[Symbol.asyncDispose]();
-    expect(harness.owner.signal.aborted).toBe(true);
+    expect(harness.scope.owner.signal.aborted).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { call, finish, say } from "../model/scripted.ts";
-import { echoTool, setup } from "./fixtures.ts";
+import { echoTool, messagesOf, setup } from "./fixtures.ts";
 
 describe("loop executor — happy path", () => {
   it("runs one tick, returns a succeeded terminal", async () => {
@@ -16,7 +16,8 @@ describe("loop executor — happy path", () => {
     await (
       await session.send({ messages: "hello" })
     ).result;
-    const assistant = (await stores.timeline.read("s1")).filter((e) => e.kind === "assistant");
+    const messages = messagesOf(await stores.timeline.read("s1"));
+    const assistant = messages.filter((m) => m.role === "assistant");
     expect(assistant).toHaveLength(1);
     expect(assistant[0]?.content).toEqual([{ type: "text", text: "done" }]);
   });
@@ -39,7 +40,9 @@ describe("loop executor — tool-call round-trip", () => {
       content: [{ type: "text", text: "2" }],
     });
     expect(result.toolResults[0]?.isError).toBeUndefined();
-    const toolEntries = (await stores.timeline.read("s1")).filter((e) => e.kind === "tool_result");
+    const toolEntries = messagesOf(await stores.timeline.read("s1")).filter(
+      (m) => m.role === "tool",
+    );
     expect(toolEntries).toHaveLength(1);
   });
 });

@@ -1,66 +1,43 @@
-import type {
-  StandardSchemaIssue,
-  StandardSchemaV1 as Schema,
-} from "../types/spec/standard-schema.ts";
-
+import { AgentickError, registerAgentickError } from "./errors.ts";
+import type { Outcome } from "./outcome.ts";
+import type { StandardSchemaIssue, StandardSchemaV1 } from "@agentick/spec";
 export type {
-  StandardSchemaV1 as Schema,
   StandardSchemaIssue as SchemaIssue,
   StandardSchemaResult as SchemaResult,
-} from "../types/spec/standard-schema.ts";
+} from "@agentick/spec";
 
-export class SchemaViolation extends Error {
-  override readonly name = "SchemaViolation";
+/** A validator from any Standard Schema library: it accepts anything and yields a `T`. */
+export type Schema<T = unknown> = StandardSchemaV1<unknown, T>;
+
+type Issues = { readonly issues: readonly StandardSchemaIssue[] };
+const describe = ({ issues }: Issues) => issues.map((issue) => issue.message).join("; ");
+
+export class SchemaViolation extends AgentickError {
+  readonly _tag = "SchemaViolation" as const;
   readonly issues: readonly StandardSchemaIssue[];
-  constructor(issues: readonly StandardSchemaIssue[]) {
-    super(issues.map((issue) => issue.message).join("; "));
-    this.issues = issues;
+  constructor(args: Issues) {
+    super(describe(args));
+    this.issues = args.issues;
   }
 }
+registerAgentickError("SchemaViolation", SchemaViolation);
 
 /** A handler's output failed its operation's `output` schema: the handler's fault, not the caller's. */
-export class OutputInvalid extends Error {
-  override readonly name = "OutputInvalid";
+export class OutputInvalid extends AgentickError {
+  readonly _tag = "OutputInvalid" as const;
   readonly issues: readonly StandardSchemaIssue[];
-  constructor(issues: readonly StandardSchemaIssue[]) {
-    super(issues.map((issue) => issue.message).join("; "));
-    this.issues = issues;
+  constructor(args: Issues) {
+    super(describe(args));
+    this.issues = args.issues;
   }
 }
+registerAgentickError("OutputInvalid", OutputInvalid);
 
 export async function validate<T>(
   schema: Schema<T>,
   value: unknown,
-  Violation: new (issues: readonly StandardSchemaIssue[]) => Error = SchemaViolation,
-): Promise<T> {
+): Promise<Exclude<Outcome<T, SchemaViolation>, { kind: "interrupted" }>> {
   const result = await schema["~standard"].validate(value);
-  if (result.issues) throw new Violation(result.issues);
-  return result.value;
+  if (result.issues) return { kind: "failed", error: new SchemaViolation(result) };
+  return { kind: "succeeded", value: result.value };
 }
-
-export const predicate = <T>(
-  accepts: (value: unknown) => value is T,
-  expected: string,
-): Schema<T> => ({
-  "~standard": {
-    version: 1,
-    vendor: "kernel",
-    validate: (value) =>
-      accepts(value) ? { value } : { issues: [{ message: `expected ${expected}` }] },
-  },
-});
-
-type FieldType = "string" | "number" | "boolean" | "object" | "array";
-
-/** An object schema checking only the named fields' runtime types. */
-export const fields = <T>(spec: Readonly<Record<string, FieldType>>): Schema<T> =>
-  predicate(
-    (v): v is T =>
-      typeof v === "object" &&
-      v !== null &&
-      Object.entries(spec).every(([key, type]) => {
-        const field = (v as Record<string, unknown>)[key];
-        return type === "array" ? Array.isArray(field) : typeof field === type && field !== null;
-      }),
-    `{ ${Object.keys(spec).join(", ")} }`,
-  );

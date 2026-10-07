@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kernel</title>
+    <style>
+      :root {
+        --bg: #f7f6f3;
+        --panel: #ffffff;
+        --ink: #1d1d1b;
+        --muted: #6b6a66;
+        --line: #e3e1db;
+        --accent: #2f5bd3;
+        --ok: #1f7a4d;
+        --warn: #a86400;
+        --bad: #b3261e;
+        --soft: #eef1fb;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151514;
+          --panel: #1d1d1c;
+          --ink: #ecebe7;
+          --muted: #9b9a95;
+          --line: #2f2e2b;
+          --accent: #8aa8ff;
+          --ok: #5fc48f;
+          --warn: #e0a24a;
+          --bad: #ff8a80;
+          --soft: #22283a;
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      header {
+        padding: 20px 24px 0;
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--muted);
+        margin: 0 0 16px;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav button {
+        border: 0;
+        background: none;
+        color: var(--muted);
+        padding: 10px 14px;
+        font: inherit;
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+      }
+      nav button[aria-selected="true"] {
+        color: var(--ink);
+        border-bottom-color: var(--accent);
+        font-weight: 600;
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 20px 24px 60px;
+      }
+      section {
+        display: grid;
+        gap: 16px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      .panel h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .panel p.note {
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 16px;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 10px 6px 0;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-weight: 600;
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      code,
+      .mono {
+        font-family: var(--mono);
+        font-size: 12.5px;
+      }
+      .path {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid currentColor;
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      ul.tree,
+      ul.tree ul {
+        list-style: none;
+        margin: 0;
+        padding-left: 18px;
+      }
+      ul.tree {
+        padding-left: 0;
+      }
+      ul.tree li {
+        position: relative;
+        padding: 3px 0;
+      }
+      ul.tree ul li::before {
+        content: "";
+        position: absolute;
+        left: -12px;
+        top: 0;
+        height: 14px;
+        width: 8px;
+        border-left: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .node {
+        display: inline-flex;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .node b {
+        font-family: var(--mono);
+        font-weight: 600;
+      }
+      .stats {
+        display: flex;
+        gap: 28px;
+        flex-wrap: wrap;
+      }
+      .stat b {
+        display: block;
+        font-size: 22px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stat span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .lease {
+        display: flex;
+        gap: 2px;
+        align-items: flex-end;
+        height: 64px;
+        margin: 8px 0 4px;
+      }
+      .lease div {
+        flex: 1 1 0;
+        min-width: 3px;
+        border-radius: 2px 2px 0 0;
+      }
+      .lease .held {
+        background: var(--accent);
+        height: 100%;
+      }
+      .lease .free {
+        background: var(--line);
+        height: 35%;
+      }
+      .legend {
+        display: flex;
+        gap: 16px;
+        color: var(--muted);
+        font-size: 12px;
+        flex-wrap: wrap;
+      }
+      .legend i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      details summary {
+        cursor: pointer;
+        padding: 4px 0;
+      }
+      details ul {
+        margin: 4px 0 8px;
+        padding-left: 18px;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        padding-right: 14px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Kernel</h1>
+      <p class="sub" id="sub">Loading…</p>
+      <nav role="tablist">
+        <button role="tab" data-view="nouns" aria-selected="true">Nouns</button>
+        <button role="tab" data-view="run" aria-selected="false">A run</button>
+        <button role="tab" data-view="specs" aria-selected="false">Specs</button>
+      </nav>
+    </header>
+    <main>
+      <section id="nouns"></section>
+      <section id="run" hidden></section>
+      <section id="specs" hidden></section>
+    </main>
+    <script>
+      const esc = (v) =>
+        String(v ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const panel = (title, note, body) =>
+        `<div class="panel"><h2>${esc(title)}</h2>${note ? `<p class="note">${note}</p>` : ""}${body}</div>`;
+      const table = (heads, rows) =>
+        `<div class="scroll"><table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+      const tag = (text, kind) => `<span class="tag ${kind}">${esc(text)}</span>`;
+
+      function nouns({ scope, verbs, harnesses, placements }) {
+        const owners = new Map(harnesses.map((h) => [h.name, h]));
+        const ownerOf = (p) =>
+          owners.get(p.inType)?.name ??
+          harnesses.find((h) => h.implements.includes(p.inType))?.name;
+        const scopeOf = new Map(
+          placements.filter((p) => p.constructs).map((p) => [p.constructs, p]),
+        );
+        const childrenOf = (harness) => placements.filter((p) => !p.root && ownerOf(p) === harness);
+        const node = (p) => {
+          const kids = p.constructs ? childrenOf(p.constructs) : [];
+          return `<li><span class="node"><b>${esc(p.label)}</b>${p.constructs ? `<span>${esc(p.constructs)}</span>` : `<span class="muted">sub-scope of ${esc(p.inType)}</span>`}<span class="path">${esc(p.at)}</span></span>${kids.length ? `<ul>${kids.map(node).join("")}</ul>` : ""}</li>`;
+        };
+        const root = placements.find((p) => p.root);
+        return [
+          panel(
+            "Scope",
+            `Every harness is constructed from one. <span class="path">${esc(scope.at)}</span>`,
+            table(
+              ["field", "type"],
+              scope.fields.map(
+                (f) =>
+                  `<tr><td><code>${esc(f.name)}</code></td><td><code>${esc(f.type)}</code></td></tr>`,
+              ),
+            ) +
+              `<p class="note" style="margin-top:12px">${scope.methods.map((m) => `<code>${esc(m)}</code>`).join("<br>")}</p>`,
+          ),
+          panel(
+            "The six verbs",
+            "Where each verb is defined, found by scanning the source. <code>use</code> is defined on <code>Owner</code> (owning) and on <code>Harness</code> and <code>Procedure</code> (intercepting): one word, two relationships.",
+            table(
+              ["verb", "relationship", "defined on"],
+              verbs.map(
+                (v) =>
+                  `<tr><td><code>${esc(v.verb)}</code></td><td>${esc(v.relationship)}</td><td>${v.homes.map((h) => `<div class="path">${esc(h)}</div>`).join("")}</td></tr>`,
+              ),
+            ),
+          ),
+          `<div class="grid2">${panel("The scope tree", "Each node is a <code>Scope.root</code> or <code>scope.child</code> call site; the harness it constructs is named beside it.", `<ul class="tree">${root ? node(root) : ""}</ul>`)}${panel(
+            "Harness constructors",
+            "Each takes a <code>Scope</code> first.",
+            table(
+              ["harness", "constructor"],
+              harnesses.map(
+                (h) =>
+                  `<tr><td><b>${esc(h.name)}</b><div class="path">${esc(h.at)}</div></td><td><code>${esc(h.constructor.replace(/ \{$/, ""))}</code></td></tr>`,
+              ),
+            ),
+          )}</div>`,
+        ].join("");
+      }
+
+      function run(r) {
+        const [first, second] = r.drives;
+        const byAddress = new Map();
+        for (const e of r.journal)
+          byAddress.set(e.address, [...(byAddress.get(e.address) ?? []), e]);
+        const addresses = [...byAddress.keys()].sort();
+        const depth = (a) => a.split("/").length - 1;
+        const parented = r.journal.filter((e) => e.parentId).length;
+        const outcome = (e) =>
+          tag(
+            e.error ?? e.outcome,
+            e.outcome === "succeeded"
+              ? "ok"
+              : e.outcome === "failed"
+                ? e.error === "Parked"
+                  ? "warn"
+                  : "bad"
+                : "muted",
+          );
+        const journal = addresses
+          .map(
+            (a) =>
+              `<li style="margin-left:${depth(a) * 14}px"><span class="node"><b>${esc(a.split("/").at(-1))}</b><span class="path">${esc(a)}</span></span><ul>${byAddress
+                .get(a)
+                .map(
+                  (e) =>
+                    `<li style="margin-left:${e.depth * 18}px"><span class="node"><span class="mono muted">#${e.seq} +${e.at}ms</span><code>${esc(e.name)}</code>${outcome(e)}</span></li>`,
+                )
+                .join("")}</ul></li>`,
+          )
+          .join("");
+        const memo = r.steps.filter((s) => s.secondDrive === "memoized").length;
+        return [
+          panel(
+            "One execution, two drives",
+            `Fixture <span class="path">page/run.ts</span>: a model turn calls an idempotent <code>lookup</code> and an <code>approve</code> that asks. The ask parks the first drive; the answer starts the second.`,
+            `<div class="stats"><div class="stat"><b>${esc(first.status)}</b><span>drive 1 · ${first.ticks} tick</span></div><div class="stat"><b>${esc(second.status)}</b><span>drive 2 · ${second.ticks} ticks · “${esc(second.response)}”</span></div><div class="stat"><b>${r.journal.length}</b><span>journal records</span></div><div class="stat"><b>${memo} / ${r.steps.length}</b><span>steps memoized on drive 2</span></div><div class="stat"><b>${r.lease.length}</b><span>fenced record writes</span></div></div><p class="note" style="margin-top:12px">Execution <code>${esc(r.executionId)}</code></p>`,
+          ),
+          `<div class="grid2">${panel(
+            "Operations, by scope and cause",
+            `Headings are the scope path (containment); indentation is the operation parent (causality). ${parented} of ${r.journal.length} records name a parent.`,
+            `<ul class="tree">${journal}</ul>`,
+          )}${panel(
+            "Steps on the execution record",
+            "A step found <code>done</code> when the second drive started was skipped (memoized); the rest ran.",
+            table(
+              ["step", "second drive"],
+              r.steps.map(
+                (s) =>
+                  `<tr><td><code>${esc(s.id)}</code></td><td>${tag(s.secondDrive, s.secondDrive === "memoized" ? "ok" : "warn")}</td></tr>`,
+              ),
+            ),
+          )}</div>`,
+          `<div class="grid2">${panel(
+            "Asks",
+            "Raised by the first drive, answered between drives.",
+            table(
+              ["ask", "kind", "addressed to", "status"],
+              r.asks.map(
+                (a) =>
+                  `<tr><td><code>${esc(a.id)}</code><div class="muted">${esc(a.title)}</div></td><td>${esc(a.kind)}</td><td><code>${esc(JSON.stringify(a.address))}</code></td><td>${tag(a.status, a.status === "answered" ? "ok" : "warn")}</td></tr>`,
+              ),
+            ),
+          )}${panel(
+            "Lease timeline",
+            "One bar per fenced write (revision 1 → " +
+              r.lease.length +
+              "). Raised bars hold a lease; low bars are writes with none: the park, and the drive’s release.",
+            `<div class="lease">${r.lease.map((w) => `<div class="${w.lease ? "held" : "free"}" title="rev ${w.revision} · +${w.at}ms · ${esc(w.status)}${w.lease ? " · " + esc(w.lease) : " · no lease"}"></div>`).join("")}</div><div class="legend"><span><i style="background:var(--accent)"></i>lease held</span><span><i style="background:var(--line)"></i>no lease</span></div>` +
+              table(
+                ["rev", "+ms", "status", "lease"],
+                r.lease
+                  .filter(
+                    (w, i, all) =>
+                      i === 0 ||
+                      w.status !== all[i - 1].status ||
+                      Boolean(w.lease) !== Boolean(all[i - 1].lease),
+                  )
+                  .map(
+                    (w) =>
+                      `<tr><td class="num">${w.revision}</td><td class="num">${w.at}</td><td>${esc(w.status)}</td><td class="mono">${esc(w.lease ?? "—")}</td></tr>`,
+                  ),
+              ),
+          )}</div>`,
+        ].join("");
+      }
+
+      function specs(s) {
+        if (!s)
+          return panel(
+            "Specs",
+            "Extracted with <code>--no-specs</code>: TLC and vitest were not run.",
+            "",
+          );
+        const { tlc, vitest } = s;
+        const negative = (m) => m.role.startsWith("negative");
+        const property = vitest.suites.filter((x) => /property/.test(x.file));
+        return [
+          panel(
+            "TLC",
+            `<span class="path">specs/check.sh</span>, run at extraction. ${tlc.passed ? tag("all models as required", "ok") : tag("check.sh failed", "bad")}`,
+            table(
+              ["model", "role", "checks", "generated", "distinct", "result"],
+              tlc.models.map(
+                (m) =>
+                  `<tr><td><code>${esc(m.cfg)}</code></td><td>${esc(m.role)}</td><td class="mono">${m.checks.map(esc).join("<br>")}</td><td class="num">${m.generated?.toLocaleString() ?? "—"}</td><td class="num">${m.distinct?.toLocaleString() ?? "—"}</td><td>${tag(m.verdict, negative(m) ? "warn" : "ok")}</td></tr>`,
+              ),
+            ),
+          ),
+          panel(
+            "Tests",
+            `vitest, run at extraction. ${vitest.failed ? tag(`${vitest.failed} failed`, "bad") : tag("all passed", "ok")}`,
+            `<div class="stats"><div class="stat"><b>${vitest.total}</b><span>tests</span></div><div class="stat"><b>${vitest.suites.length}</b><span>files</span></div><div class="stat"><b>${property.reduce((n, x) => n + x.tests.length, 0)}</b><span>property tests</span></div></div>` +
+              `<div style="margin-top:12px">${vitest.suites
+                .toSorted((a, b) => a.file.localeCompare(b.file))
+                .map(
+                  (x) =>
+                    `<details${/property/.test(x.file) ? " open" : ""}><summary><span class="path">${esc(x.file)}</span> · ${x.tests.length}${x.tests.some((t) => t.status !== "passed") ? " " + tag("failing", "bad") : ""}</summary><ul>${x.tests.map((t) => `<li class="${t.status === "passed" ? "" : "bad"}">${esc(t.name)}</li>`).join("")}</ul></details>`,
+                )
+                .join("")}</div>`,
+          ),
+        ].join("");
+      }
+
+      const views = { nouns, run, specs };
+      fetch("/data.json")
+        .then((r) => r.json())
+        .then((data) => {
+          document.getElementById("sub").textContent =
+            `Extracted from tools/kernel at ${new Date(data.generatedAt).toLocaleString()} in ${data.ms} ms.`;
+          document.getElementById("nouns").innerHTML = nouns(data.nouns);
+          document.getElementById("run").innerHTML = run(data.run);
+          document.getElementById("specs").innerHTML = specs(data.specs);
+        })
+        .catch(
+          (error) =>
+            (document.getElementById("sub").textContent = `Could not load data.json: ${error}`),
+        );
+      for (const button of document.querySelectorAll("nav button")) {
+        button.addEventListener("click", () => {
+          for (const b of document.querySelectorAll("nav button"))
+            b.setAttribute("aria-selected", String(b === button));
+          for (const id of Object.keys(views))
+            document.getElementById(id).hidden = id !== button.dataset.view;
+        });
+      }
+    </script>
+  </body>
+</html>

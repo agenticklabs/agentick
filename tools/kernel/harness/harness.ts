@@ -1,5 +1,5 @@
+import { AgentickError, registerAgentickError } from "../runtime/errors.ts";
 import type { Operation } from "../runtime/operation.ts";
-import type { Owner } from "../runtime/owner.ts";
 import {
   asMiddleware,
   procedure,
@@ -9,63 +9,61 @@ import {
   type Middleware,
   type Procedure,
 } from "../runtime/procedure.ts";
-import type { Message, MemoryInbox } from "../substrate/inbox.ts";
-import { InterceptorRegistry } from "./registry.ts";
+import type { Scope } from "../runtime/scope.ts";
+import type { Message } from "../substrate/inbox.ts";
 
-export class UnknownOperation extends Error {
-  override readonly name = "UnknownOperation";
-  constructor(address: string, op: string) {
-    super(`${address} does not answer ${op}`);
-  }
-}
-
-export interface HarnessParent {
-  readonly owner: Owner;
-  readonly registry: InterceptorRegistry;
-  readonly inbox: MemoryInbox;
-}
-
-export class Harness implements AsyncDisposable {
+export class UnknownOperation extends AgentickError {
+  readonly _tag = "UnknownOperation" as const;
   readonly address: string;
-  readonly owner: Owner;
-  readonly registry: InterceptorRegistry;
-  readonly #ops = new Map<string, Procedure<any, any>>();
+  readonly op: string;
+  constructor(args: { readonly address: string; readonly op: string }) {
+    super(`${args.address} does not answer ${args.op}`);
+    this.address = args.address;
+    this.op = args.op;
+  }
+}
+registerAgentickError("UnknownOperation", UnknownOperation);
 
-  constructor(address: string, parent: HarnessParent) {
-    this.address = address;
-    this.owner = parent.owner.child(address);
-    this.registry = parent.registry.child();
-    this.owner.use(parent.inbox.open(address, (message) => this.#dispatch(message)));
+export type HarnessErrorChannel = UnknownOperation;
+
+/** Operations answered at the scope's address, under the scope's owner and interceptors. */
+export class Harness implements AsyncDisposable {
+  readonly scope: Scope;
+  readonly #ops = new Map<string, Procedure<any, any, unknown>>();
+
+  constructor(scope: Scope) {
+    this.scope = scope;
+    scope.owner.use(scope.inbox.open(scope.address, (message) => this.#dispatch(message)));
   }
 
-  define<I, O>(op: Operation<I, O>, handler: Handler<I, O>): Procedure<I, O> {
+  define<I, O, E>(op: Operation<I, O, E>, handler: Handler<I, O>): Procedure<I, O, E> {
     const proc = procedure(op, handler).use((input, ctx, next) =>
-      runChain(this.registry.chainFor(op.name), input, ctx, next),
+      runChain(this.scope.interceptors.chainFor(op.name), input, ctx, next),
     );
     this.#ops.set(op.name, proc);
     return proc;
   }
 
-  use<I, O>(op: Operation<I, O>, middleware: Middleware<I, O>): this {
-    this.registry.add(op.name, middleware);
+  use<I, O, E>(op: Operation<I, O, E>, middleware: Middleware<I, O>): this {
+    this.scope.interceptors.add(op.name, middleware);
     return this;
   }
 
-  guard<I, O>(op: Operation<I, O>, guard: Guard<I>): this {
+  guard<I, O, E>(op: Operation<I, O, E>, guard: Guard<I>): this {
     return this.use(op, asMiddleware<I, O>(guard));
   }
 
-  hook<I, O>(op: Operation<I, O>, middleware: Middleware<I, O>): this {
+  hook<I, O, E>(op: Operation<I, O, E>, middleware: Middleware<I, O>): this {
     return this.use(op, middleware);
   }
 
   #dispatch(message: Message): Promise<unknown> {
     const proc = this.#ops.get(message.op);
-    if (!proc) throw new UnknownOperation(this.address, message.op);
+    if (!proc) throw new UnknownOperation({ address: this.scope.address, op: message.op });
     return proc(message.input, message.ctx);
   }
 
   [Symbol.asyncDispose](): Promise<void> {
-    return this.owner[Symbol.asyncDispose]();
+    return this.scope[Symbol.asyncDispose]();
   }
 }

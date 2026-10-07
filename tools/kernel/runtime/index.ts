@@ -5,4 +5,6 @@ export * from "./operation.ts";
 export * from "./outcome.ts";
 export * from "./owner.ts";
 export * from "./procedure.ts";
+export * from "./registry.ts";
 export * from "./schema.ts";
+export * from "./scope.ts";

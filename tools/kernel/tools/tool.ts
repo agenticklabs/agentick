@@ -1,8 +1,18 @@
+import type { Parking } from "../loop/asks.ts";
+import { Parked } from "../loop/step.ts";
 import type { Context } from "../runtime/context.ts";
+import { AgentickError, registerAgentickError } from "../runtime/errors.ts";
 import { operation } from "../runtime/operation.ts";
-import { fields, OutputInvalid, validate, type Schema } from "../runtime/schema.ts";
-import type { ToolAnnotations } from "../types/annotations.ts";
-import { text, type ContentBlock } from "../types/content.ts";
+import { OutputInvalid, validate, type Schema, type SchemaIssue } from "../runtime/schema.ts";
+import {
+  type ContentBlock,
+  jsonSchema,
+  type ToolAnnotations,
+  ToolHandlerError,
+  ToolNotFoundError,
+  ToolValidationError,
+} from "@agentick/spec";
+import { text } from "@agentick/spec/blocks";
 
 export interface ToolFacet {
   /** The provider's tool_use id: stable across drives of the same call. */
@@ -11,7 +21,7 @@ export interface ToolFacet {
   step<T>(id: string, fn: () => Promise<T>): Promise<T>;
 }
 
-export type ToolContext = Context & { readonly tool: ToolFacet };
+export type ToolContext = Context & Parking & { readonly tool: ToolFacet };
 
 export interface ToolDefinition<I = any, O = any> {
   readonly name: string;
@@ -22,14 +32,26 @@ export interface ToolDefinition<I = any, O = any> {
   readonly handler: (input: I, ctx: ToolContext) => Promise<O>;
 }
 
-export class ToolDefinitionInvalid extends Error {
-  override readonly name = "ToolDefinitionInvalid";
+export class ToolDefinitionInvalid extends AgentickError {
+  readonly _tag = "ToolDefinitionInvalid" as const;
+  readonly toolName: string;
+  constructor(args: { readonly toolName: string }) {
+    super(`tool ${args.toolName} has no output schema`);
+    this.toolName = args.toolName;
+  }
 }
+registerAgentickError("ToolDefinitionInvalid", ToolDefinitionInvalid);
+
+/** Dispatch failures; a vetoed or invalid dispatch adds the procedure's own channel. */
+export type ToolErrorChannel =
+  | ToolNotFoundError
+  | ToolValidationError
+  | ToolHandlerError
+  | OutputInvalid
+  | Parked;
 
 export function createTool<I, O>(definition: ToolDefinition<I, O>): ToolDefinition<I, O> {
-  if (!definition.output) {
-    throw new ToolDefinitionInvalid(`tool ${definition.name} has no output schema`);
-  }
+  if (!definition.output) throw new ToolDefinitionInvalid({ toolName: definition.name });
   return Object.freeze({ ...definition });
 }
 
@@ -50,26 +72,41 @@ export interface DispatchOutput {
 
 export const Tool = {
   Dispatch: operation("tool:dispatch", {
-    input: fields<DispatchInput>({ callId: "string", name: "string", input: "object" }),
-    output: fields<DispatchOutput>({ content: "array" }),
+    surface: "tool",
+    input: jsonSchema<DispatchInput>({ type: "object", required: ["callId", "name", "input"] }),
+    output: jsonSchema<DispatchOutput>({ type: "object", required: ["content"] }),
+    errors: [ToolNotFoundError, ToolValidationError, ToolHandlerError, OutputInvalid, Parked],
   }),
 };
 
-export class UnknownTool extends Error {
-  override readonly name = "UnknownTool";
-}
+const wireKey = (key: PropertyKey) => (typeof key === "symbol" ? String(key) : key);
 
+/** v2's ToolValidationError carries wire-safe issues: a symbol path segment becomes its string. */
+const wireIssue = ({ message, path }: SchemaIssue) => ({
+  message,
+  ...(path && {
+    path: path.map((s) => (typeof s === "object" ? { key: wireKey(s.key) } : wireKey(s))),
+  }),
+});
+
+/** A handler's own throw is a ToolHandlerError; the kernel's errors (Parked, OwnerClosed) pass through. */
 export async function executeTool(
-  tool: ToolDefinition | undefined,
+  tools: ReadonlyMap<string, ToolDefinition>,
   call: DispatchInput,
   ctx: ToolContext,
 ): Promise<DispatchOutput> {
-  if (!tool) throw new UnknownTool(`unknown tool: ${call.name}`);
-  const input: unknown = await validate(tool.input, call.input);
-  const output: unknown = await validate(
-    tool.output,
-    await tool.handler(input, ctx),
-    OutputInvalid,
-  );
-  return { content: [text(typeof output === "string" ? output : JSON.stringify(output))] };
+  const toolName = call.name;
+  const tool = tools.get(toolName);
+  if (!tool) throw new ToolNotFoundError({ toolName, registered: [...tools.keys()] });
+  const input = await validate(tool.input, call.input);
+  if (input.kind === "failed") {
+    throw new ToolValidationError({ toolName, issues: input.error.issues.map(wireIssue) });
+  }
+  const raw = await tool.handler(input.value, ctx).catch((cause: unknown) => {
+    throw cause instanceof AgentickError ? cause : new ToolHandlerError({ toolName, cause });
+  });
+  const output = await validate(tool.output, raw);
+  if (output.kind === "failed") throw new OutputInvalid(output.error);
+  const value: unknown = output.value;
+  return { content: [text(typeof value === "string" ? value : JSON.stringify(value))] };
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SessionClosed } from "../host/host.ts";
+import { SessionClosedError } from "@agentick/spec";
+import { text } from "@agentick/spec/blocks";
 import { finish, say } from "../model/scripted.ts";
-import { text } from "../types/content.ts";
+import { messageEntry } from "../stores/index.ts";
 import { collectStream, setup } from "./fixtures.ts";
 
 describe("session harness — send happy path", () => {
@@ -28,12 +29,9 @@ describe("session harness — send happy path", () => {
 describe("session harness — state applicator", () => {
   it("appendEntry reports one appended id per entry", async () => {
     const { session } = await setup({ turns: [[finish()]] });
-    const res = await session.appendEntry({
-      id: "u1",
-      kind: "user",
-      content: [text("marker")],
-      metadata: {},
-    });
+    const res = await session.appendEntry(
+      messageEntry({ id: "u1", role: "user", content: [text("marker")] }),
+    );
     expect(res.appendedEntryIds).toEqual(["u1"]);
     await session.end();
   });
@@ -49,7 +47,7 @@ describe("session harness — end", () => {
   it("send after end rejects", async () => {
     const { session } = await setup({ turns: [[finish()]] });
     await session.end();
-    await expect(session.send({ messages: "x" })).rejects.toBeInstanceOf(SessionClosed);
+    await expect(session.send({ messages: "x" })).rejects.toBeInstanceOf(SessionClosedError);
   });
 });
 

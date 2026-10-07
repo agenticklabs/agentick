@@ -1,14 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_PASSES, RenderDidNotConverge } from "../compiler/fixpoint.ts";
-import { Execution } from "../loop/lifecycle.ts";
-import { call, finish, say } from "../model/scripted.ts";
+import { MAX_PASSES } from "../compiler/fixpoint.ts";
+import { Loop } from "../loop/lifecycle.ts";
+import { call, finish, say, started } from "../model/scripted.ts";
 import { veto } from "../runtime/outcome.ts";
-import { timelineKey, type TimelineEntry } from "../stores/index.ts";
+import { messageEntry, timelineKey, type StoredEntry } from "../stores/index.ts";
 import { Tool } from "../tools/tool.ts";
-import { echoTool, setup } from "./fixtures.ts";
+import { UnstableTree } from "@agentick/spec";
+import { echoTool, messagesOf, setup } from "./fixtures.ts";
 
-const kinds = (entries: readonly TimelineEntry[]) =>
-  entries.map((e) => `${e.kind}:${e.metadata["status"] ?? ""}`);
+const kinds = (entries: readonly StoredEntry[]) =>
+  entries.map((e) =>
+    e.kind === "boundary"
+      ? `boundary:${e.boundary.outcome}`
+      : `${e.message.role}:${e.message.metadata?.["status"] ?? ""}`,
+  );
 
 describe("kernel — streaming persistence", () => {
   it("a partial assistant entry exists the moment the first chunk lands, with the chunks verbatim", async () => {
@@ -20,14 +25,20 @@ describe("kernel — streaming persistence", () => {
     await vi.waitFor(async () =>
       expect(kinds(await stores.timeline.read("s1"))).toEqual(["user:", "assistant:streaming"]),
     );
-    const partial = (await stores.timeline.read("s1"))[1];
+    const partial = messagesOf(await stores.timeline.read("s1"))[1];
     expect(partial?.content).toEqual([{ type: "text", text: "hel" }]);
-    expect(partial?.metadata["chunks"]).toEqual([{ type: "text_delta", text: "hel" }]);
+    expect(partial?.metadata?.["chunks"]).toEqual([started, say("hel")]);
     release.resolve();
     await turn.result;
-    const sealed = (await stores.timeline.read("s1"))[1];
-    expect(sealed?.metadata["status"]).toBe("sealed");
-    expect(sealed?.metadata["chunks"]).toEqual([say("hel"), say("lo"), finish()]);
+    const sealed = messagesOf(await stores.timeline.read("s1"))[1];
+    expect(sealed?.metadata?.["status"]).toBe("sealed");
+    expect(sealed?.metadata?.["chunks"]).toEqual([
+      started,
+      say("hel"),
+      say("lo"),
+      finish(),
+      expect.objectContaining({ type: "message" }),
+    ]);
   });
 });
 
@@ -68,7 +79,9 @@ describe("kernel — early dispatch", () => {
     });
     const turn = await session.send({ messages: "go" });
     await vi.waitFor(async () =>
-      expect((await stores.timeline.read("s1"))[1]?.metadata["chunks"]).toHaveLength(6),
+      expect(messagesOf(await stores.timeline.read("s1"))[1]?.metadata?.["chunks"]).toHaveLength(
+        1 + 2 * call("c", "t").length,
+      ),
     );
     slow.resolve();
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -76,15 +89,12 @@ describe("kernel — early dispatch", () => {
     release.resolve();
     await turn.result;
     const entries = await stores.timeline.read("s1");
-    expect(kinds(entries).slice(1, 4)).toEqual([
-      "assistant:sealed",
-      "tool_result:",
-      "tool_result:",
-    ]);
-    expect(entries.slice(2, 4).map((e) => e.content[0])).toMatchObject([
-      { toolUseId: "c1" },
-      { toolUseId: "c2" },
-    ]);
+    expect(kinds(entries).slice(1, 4)).toEqual(["assistant:sealed", "tool:", "tool:"]);
+    expect(
+      messagesOf(entries)
+        .slice(2, 4)
+        .map((m) => m.content[0]),
+    ).toMatchObject([{ toolUseId: "c1" }, { toolUseId: "c2" }]);
   });
 
   it("generation is never cut by a tool outcome: a failing tool does not stop the stream", async () => {
@@ -100,11 +110,11 @@ describe("kernel — early dispatch", () => {
       ],
     });
     const result = await (await session.send({ messages: "go" })).result;
-    const assistant = (await stores.timeline.read("s1"))[1];
+    const assistant = messagesOf(await stores.timeline.read("s1"))[1];
     expect(assistant?.content.at(-1)).toEqual({ type: "text", text: "still talking" });
     expect(result.toolResults[0]).toMatchObject({
       isError: true,
-      content: [{ text: "Error: tool broke" }],
+      content: [{ text: "ToolHandlerError: tool breaks handler error: Error: tool broke" }],
     });
   });
 
@@ -115,14 +125,18 @@ describe("kernel — early dispatch", () => {
       tools: [echoTool("lookup", async () => "found")],
     });
     const turn = await session.send({ messages: "go" });
-    await expect(turn.result).rejects.toBe(providerDown);
+    await expect(turn.result).rejects.toMatchObject({ _tag: "StreamFailed", cause: providerDown });
     const entries = await stores.timeline.read("s1");
-    expect(kinds(entries)).toEqual(["user:", "assistant:interrupted", "tool_result:"]);
-    expect(entries[1]?.content).toEqual([
+    expect(kinds(entries)).toEqual(["user:", "assistant:interrupted", "tool:", "boundary:failed"]);
+    const messages = messagesOf(entries);
+    expect(messages[1]?.content).toEqual([
       { type: "tool_use", toolUseId: "c1", name: "lookup", input: {} },
       { type: "text", text: "partial" },
     ]);
-    expect(entries[2]?.content[0]).toMatchObject({ toolUseId: "c1", content: [{ text: "found" }] });
+    expect(messages[2]?.content[0]).toMatchObject({
+      toolUseId: "c1",
+      content: [{ text: "found" }],
+    });
     expect((await stores.executions.get(turn.executionId))?.status).toBe("failed");
   });
 });
@@ -138,15 +152,18 @@ describe("kernel — resume", () => {
       ],
     });
     const at = Date.now();
-    await stores.timeline.put("s1", {
-      id: "assistant:e1:0",
-      kind: "assistant",
-      content: [
-        { type: "tool_use", toolUseId: "c1", name: "weather", input: {} },
-        { type: "tool_use", toolUseId: "c2", name: "send_sms", input: {} },
-      ],
-      metadata: { status: "sealed" },
-    });
+    await stores.timeline.put(
+      "s1",
+      messageEntry({
+        id: "assistant:e1:0",
+        role: "assistant",
+        content: [
+          { type: "tool_use", toolUseId: "c1", name: "weather", input: {} },
+          { type: "tool_use", toolUseId: "c2", name: "send_sms", input: {} },
+        ],
+        metadata: { status: "sealed" },
+      }),
+    );
     await stores.executions.put({
       id: "e1",
       sessionId: "s1",
@@ -194,12 +211,15 @@ describe("kernel — resume", () => {
       tools: [echoTool("lookup", async () => "found", { readOnlyHint: true })],
     });
     const at = Date.now();
-    await stores.timeline.put("s1", {
-      id: "assistant:e2:0",
-      kind: "assistant",
-      content: [],
-      metadata: { status: "streaming", chunks: [...call("c1", "lookup"), say("half")] },
-    });
+    await stores.timeline.put(
+      "s1",
+      messageEntry({
+        id: "assistant:e2:0",
+        role: "assistant",
+        content: [],
+        metadata: { status: "streaming", chunks: [...call("c1", "lookup"), say("half")] },
+      }),
+    );
     await stores.executions.put({
       id: "e2",
       sessionId: "s1",
@@ -217,7 +237,7 @@ describe("kernel — resume", () => {
     const result = await (await session.drive("e2")).result;
     expect(model.requests).toHaveLength(1);
     const entries = await stores.timeline.read("s1");
-    expect(kinds(entries).slice(0, 2)).toEqual(["assistant:interrupted", "tool_result:"]);
+    expect(kinds(entries).slice(0, 2)).toEqual(["assistant:interrupted", "tool:"]);
     expect(result.toolResults).toMatchObject([{ toolUseId: "c1", content: [{ text: "found" }] }]);
   });
 
@@ -280,7 +300,7 @@ describe("kernel — render fixpoint", () => {
       postCollection: [async () => (++passes, [timelineKey("s1")])],
     });
     await expect((await session.send({ messages: "hi" })).result).rejects.toBeInstanceOf(
-      RenderDidNotConverge,
+      UnstableTree,
     );
     expect(passes).toBe(MAX_PASSES);
     expect(model.requests).toHaveLength(0);
@@ -288,27 +308,48 @@ describe("kernel — render fixpoint", () => {
 });
 
 describe("kernel — lifecycle and interceptors", () => {
-  it("an Execution.Tick hook returning { stop: true } ends the execution after that tick", async () => {
+  it("a Loop.Tick hook setting stop: true after the tick ends the execution after that tick", async () => {
     const { session } = await setup({
       turns: [[...call("c1", "lookup"), finish("tool_use")]],
       tools: [echoTool("lookup")],
     });
-    session.hook(Execution.Tick, async () => ({ stop: true }));
+    session.hook(Loop.Tick, async (input, _ctx, next) => ({ ...(await next(input)), stop: true }));
     const result = await (await session.send({ messages: "go" })).result;
     expect(result).toMatchObject({ ticks: 1, stopReason: "tool_use" });
   });
 
-  it("Execution.Start and Execution.End are hookable and see the execution id and final status", async () => {
+  it("a user Loop.Tick hook composes outside the default: it sees the decision the default made", async () => {
+    const { session } = await setup({
+      turns: [
+        [...call("c1", "lookup"), finish("tool_use")],
+        [say("done"), finish()],
+      ],
+      tools: [echoTool("lookup")],
+    });
+    const decisions: (boolean | undefined)[] = [];
+    session.hook(Loop.Tick, async (input, _ctx, next) => {
+      const result = await next(input);
+      decisions.push(result.stop);
+      return result;
+    });
+    await (
+      await session.send({ messages: "go" })
+    ).result;
+    expect(decisions).toEqual([false, true]);
+  });
+
+  it("a Loop.Drive hook sees the execution id before the drive and its result after", async () => {
     const { host, session } = await setup({ turns: [[say("ok"), finish()]] });
     const seen: string[] = [];
     host.hook(
-      Execution.Start,
+      Loop.Drive,
       async (input, _ctx, next) => (seen.push(`start ${input.executionId}`), next(input)),
     );
-    session.hook(
-      Execution.End,
-      async (input, _ctx, next) => (seen.push(`end ${input.status}`), next(input)),
-    );
+    session.hook(Loop.Drive, async (input, _ctx, next) => {
+      const result = await next(input);
+      seen.push(`end ${result.status}`);
+      return result;
+    });
     const turn = await session.send({ messages: "hi" });
     await turn.result;
     expect(seen).toEqual([`start ${turn.executionId}`, "end completed"]);
@@ -345,9 +386,8 @@ describe("kernel — lifecycle and interceptors", () => {
       content: [{ text: "Vetoed: a non-owner turn may speak, not act" }],
     });
     expect(result.response).toBe("understood");
-    expect((await stores.timeline.read("s1")).filter((e) => e.kind === "tool_result")).toHaveLength(
-      1,
-    );
+    const results = messagesOf(await stores.timeline.read("s1")).filter((m) => m.role === "tool");
+    expect(results).toHaveLength(1);
   });
 
   it("aborting a running execution aborts the model stream and ends the record interrupted", async () => {
@@ -360,18 +400,23 @@ describe("kernel — lifecycle and interceptors", () => {
     await expect(turn.result).rejects.toBeDefined();
     expect(model.signals[0]?.aborted).toBe(true);
     expect((await stores.executions.get(turn.executionId))?.status).toBe("interrupted");
-    expect((await stores.timeline.read("s1"))[1]?.metadata["status"]).toBe("interrupted");
+    expect(messagesOf(await stores.timeline.read("s1"))[1]?.metadata?.["status"]).toBe(
+      "interrupted",
+    );
   });
 
-  it("ending the session aborts its running drive, waits for it, and Execution.End still runs with status interrupted", async () => {
+  it("ending the session aborts its running drive, waits for it, and a Loop.Drive hook still observes the end with status interrupted", async () => {
     const { session, stores, model } = await setup({
       turns: [[say("thinking"), { hold: new Promise(() => {}) }]],
     });
     const ended: string[] = [];
-    session.hook(
-      Execution.End,
-      async (input, _ctx, next) => (ended.push(input.status), next(input)),
-    );
+    session.hook(Loop.Drive, async (input, _ctx, next) => {
+      try {
+        return await next(input);
+      } finally {
+        ended.push((await stores.executions.get(input.executionId))!.status);
+      }
+    });
     const turn = await session.send({ messages: "go" });
     const failure = turn.result.catch((error: unknown) => error);
     await vi.waitFor(() => expect(model.signals).toHaveLength(1));
@@ -381,7 +426,54 @@ describe("kernel — lifecycle and interceptors", () => {
     expect(ended).toEqual(["interrupted"]);
     expect(await failure).toMatchObject({
       name: "OwnerClosed",
-      message: "owner closed: session:s1",
+      message: "owner closed: host/session:s1",
     });
+  });
+});
+
+describe("kernel — the journal is an operation tree", () => {
+  it("loop:drive parents loop:tick, which parents that tick's model:generate and tool:dispatch; a second drive is a second loop:drive", async () => {
+    const { host, session } = await setup({
+      turns: [
+        [...call("c1", "lookup"), ...call("c2", "approve"), finish("tool_use")],
+        [say("Booked."), finish()],
+      ],
+      tools: [
+        echoTool("lookup"),
+        echoTool("approve", async (_input, ctx) => {
+          return (await ctx.elicit.form({ title: "Book?", lingerMs: 0 })).action;
+        }),
+      ],
+      principal: "owner",
+    });
+    const first = await session.send({ messages: "go" });
+    await first.result;
+    const answer = { executionId: first.executionId, askId: "ask:0:c2", action: "accept" } as const;
+    await (
+      await session.answer(answer)
+    ).turn!.result;
+
+    const records = host.substrate.journal.read({ executionId: first.executionId });
+    const byId = new Map(records.map((r) => [r.op.id, r]));
+    const path = (id: string | undefined): string[] => {
+      const record = id === undefined ? undefined : byId.get(id);
+      return record ? [...path(record.op.parentId), record.op.name] : [];
+    };
+    expect(records.map((r) => path(r.op.id).join(" › "))).toEqual([
+      "loop:drive",
+      "loop:drive › loop:tick",
+      "loop:drive › loop:tick › model:generate",
+      "loop:drive › loop:tick › tool:dispatch",
+      "loop:drive › loop:tick › tool:dispatch",
+      "loop:drive",
+      "loop:drive › loop:tick",
+      "loop:drive › loop:tick › tool:dispatch",
+      "loop:drive › loop:tick",
+      "loop:drive › loop:tick › model:generate",
+    ]);
+    const [drive1, tick0, , , , drive2, tick0Again] = records;
+    expect(drive1!.op.id).not.toBe(drive2!.op.id);
+    expect(tick0Again!.op.parentId).toBe(drive2!.op.id);
+    expect(tick0!.op.parentId).toBe(drive1!.op.id);
   });
 });

@@ -13,7 +13,7 @@ echo "$SHA256  $JAR" | shasum -a 256 -c - >/dev/null
 # completed run; OffHeapDiskFPSet does not.
 tlc() {
   java -XX:+UseParallelGC -Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet \
-    -cp "$JAR" tlc2.TLC -workers auto -deadlock -cleanup -metadir states -config "$1" Owner.tla
+    -cp "$JAR" tlc2.TLC -workers auto -deadlock -cleanup -metadir states -config "$1" "${2:-Owner.tla}"
 }
 
 for cfg in Owner.cfg OwnerSiblings.cfg; do
@@ -38,4 +38,20 @@ if tlc OwnerInfiniteGrace.cfg > states.negative.out 2>&1; then
 fi
 grep -q "Temporal properties were violated" states.negative.out
 echo "negative control violated CloseCompletes as expected"
+
+for cfg in Step.cfg StepTwoAsks.cfg; do
+  echo "== $cfg (must pass)"
+  tlc "$cfg" Step.tla
+done
+
+for cfg in StepNoCas.cfg StepLeaseOnlyCas.cfg; do
+  echo "== $cfg (negative control: must violate EffectAtMostOnce)"
+  if tlc "$cfg" Step.tla > states.negative.out 2>&1; then
+    cat states.negative.out
+    echo "negative control passed; the model cannot tell a missing fence" >&2
+    exit 1
+  fi
+  grep -q "Invariant EffectAtMostOnce is violated" states.negative.out
+  echo "negative control violated EffectAtMostOnce as expected"
+done
 rm -f states.negative.out

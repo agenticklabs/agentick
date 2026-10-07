@@ -1,4 +1,7 @@
 import type { Context } from "../runtime/context.ts";
+import { AgentickError, registerAgentickError } from "../runtime/errors.ts";
+import { AddressNotFound, AskTimeout, HandlerError } from "@agentick/spec";
+export { AddressNotFound, AskTimeout, HandlerError } from "@agentick/spec";
 
 /** An operation invocation addressed to a harness. */
 export interface Message {
@@ -10,40 +13,24 @@ export interface Message {
 
 export type MessageHandler = (message: Message) => Promise<unknown>;
 
-export class AddressInUse extends Error {
-  override readonly name = "AddressInUse";
-  constructor(address: string) {
-    super(`address already open: ${address}`);
+export class AddressInUse extends AgentickError {
+  readonly _tag = "AddressInUse" as const;
+  readonly address: string;
+  constructor(args: { readonly address: string }) {
+    super(`address already open: ${args.address}`);
+    this.address = args.address;
   }
 }
+registerAgentickError("AddressInUse", AddressInUse);
 
-export class AddressNotFound extends Error {
-  override readonly name = "AddressNotFound";
-  constructor(address: string) {
-    super(`no inbox at ${address}`);
-  }
-}
-
-export class HandlerError extends Error {
-  override readonly name = "HandlerError";
-  constructor(address: string, op: string, cause: unknown) {
-    super(`${address} failed handling ${op}`, { cause });
-  }
-}
-
-export class AskTimeout extends Error {
-  override readonly name = "AskTimeout";
-  constructor(address: string, timeoutMs: number) {
-    super(`${address} did not answer within ${timeoutMs}ms`);
-  }
-}
+export type MemoryInboxErrorChannel = AddressInUse | AddressNotFound | AskTimeout | HandlerError;
 
 export class MemoryInbox {
   readonly #handlers = new Map<string, MessageHandler>();
   readonly #answers = new Map<string, Promise<unknown>>();
 
   open(address: string, handler: MessageHandler): Disposable {
-    if (this.#handlers.has(address)) throw new AddressInUse(address);
+    if (this.#handlers.has(address)) throw new AddressInUse({ address });
     this.#handlers.set(address, handler);
     return {
       [Symbol.dispose]: () => {
@@ -59,25 +46,23 @@ export class MemoryInbox {
     options: { timeoutMs?: number } = {},
   ): Promise<unknown> {
     const handler = this.#handlers.get(address);
-    if (!handler) return Promise.reject(new AddressNotFound(address));
+    if (!handler) return Promise.reject(new AddressNotFound({ address }));
     const key = `${address}\u0001${message.id}`;
     let answer = this.#answers.get(key);
     if (!answer) {
       answer = Promise.try(handler, message).catch((cause: unknown) => {
-        throw new HandlerError(address, message.op, cause);
+        throw new HandlerError({ cause });
       });
       this.#answers.set(key, answer);
     }
-    return options.timeoutMs === undefined
-      ? answer
-      : withTimeout(answer, address, options.timeoutMs);
+    return options.timeoutMs === undefined ? answer : withTimeout(answer, options.timeoutMs);
   }
 }
 
-function withTimeout<T>(work: Promise<T>, address: string, timeoutMs: number): Promise<T> {
+function withTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new AskTimeout(address, timeoutMs)), timeoutMs);
+    timer = setTimeout(() => reject(new AskTimeout({ timeoutMs })), timeoutMs);
   });
   return Promise.race([work, expired]).finally(() => clearTimeout(timer));
 }

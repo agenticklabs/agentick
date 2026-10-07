@@ -25,6 +25,9 @@
     "model",
     "loop",
     "host",
+    "connector",
+    "scripts",
+    "scheduler",
     "__conformance__",
     "vitest.config.ts"
   ]

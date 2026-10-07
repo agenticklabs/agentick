@@ -30,8 +30,8 @@ describe("journal — append/read invariants", () => {
 
   it("read with scope matches by-key (the execution id)", () => {
     const j = new MemoryJournal();
-    j.start(op("1"), "d", "exec-1");
-    j.start(op("2"), "d", "exec-2");
+    j.start(op("1"), "d", { executionId: "exec-1" });
+    j.start(op("2"), "d", { executionId: "exec-2" });
     expect(j.read({ executionId: "exec-1" }).map((e) => e.op.id)).toEqual(["1"]);
   });
 });

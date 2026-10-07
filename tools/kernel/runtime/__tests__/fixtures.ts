@@ -1,13 +1,14 @@
+import { jsonSchema } from "@agentick/spec";
 import type { Schema } from "../schema.ts";
 
-export const schema = <T>(accepts: (value: unknown) => value is T): Schema<T> => ({
-  "~standard": {
-    version: 1,
-    vendor: "kernel-test",
-    validate: (value) =>
-      accepts(value) ? { value } : { issues: [{ message: `rejected ${JSON.stringify(value)}` }] },
-  },
-});
+export const schema = <T>(accepts: (value: unknown) => value is T): Schema<T> =>
+  jsonSchema<T>(
+    {},
+    {
+      validator: (value) =>
+        accepts(value) ? { value } : { issues: [{ message: `rejected ${JSON.stringify(value)}` }] },
+    },
+  );
 
 export const anything = schema((_value): _value is unknown => true);
 

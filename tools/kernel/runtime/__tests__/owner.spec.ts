@@ -6,12 +6,15 @@ import { Owner, OwnerClosed, type OwnerFailure } from "../owner.ts";
 import { never, tick, untilAborted } from "./fixtures.ts";
 
 setFlagsFromString("--expose-gc");
+
+const nested = (parent: Owner, label: string) =>
+  parent.use(new Owner(label, { parentSignal: parent.signal }));
 const collectGarbage = runInNewContext("gc") as () => void;
 
 async function openAndCloseChildren(parent: Owner, count: number): Promise<WeakRef<Owner>[]> {
   const refs: WeakRef<Owner>[] = [];
   for (let i = 0; i < count; i++) {
-    const child = parent.child(`execution:${i}`);
+    const child = nested(parent, `execution:${i}`);
     refs.push(new WeakRef(child));
     await child[Symbol.asyncDispose]();
   }
@@ -78,10 +81,10 @@ describe("Owner", () => {
     const order: string[] = [];
     const parent = new Owner("parent");
     parent.defer(() => void order.push("parent resource A"));
-    const first = parent.child("first");
+    const first = nested(parent, "first");
     first.defer(() => void order.push("first resource"));
     parent.defer(() => void order.push("parent resource B"));
-    const second = parent.child("second");
+    const second = nested(parent, "second");
     second.defer(() => void order.push("second resource"));
     await parent[Symbol.asyncDispose]();
     expect(order).toEqual([
@@ -94,14 +97,14 @@ describe("Owner", () => {
 
   it("closing the parent aborts a child's in-flight work", async () => {
     const parent = new Owner("parent");
-    const work = parent.child("child").run(untilAborted);
+    const work = nested(parent, "child").run(untilAborted);
     await parent[Symbol.asyncDispose]();
     await expect(work).rejects.toBeInstanceOf(OwnerClosed);
   });
 
   it("closing a child neither aborts nor closes the parent", async () => {
     await using parent = new Owner("parent");
-    await parent.child("child")[Symbol.asyncDispose]();
+    await nested(parent, "child")[Symbol.asyncDispose]();
     expect(parent.signal.aborted).toBe(false);
     await expect(parent.run(async () => "still open")).resolves.toBe("still open");
   });
@@ -123,10 +126,10 @@ describe("Owner", () => {
     expect(owner.signal.reason).toBe("gone");
   });
 
-  it("child() of a closed owner throws OwnerClosed", async () => {
+  it("use() of a nested owner on a closed owner throws OwnerClosed", async () => {
     const owner = new Owner("o");
     await owner[Symbol.asyncDispose]();
-    expect(() => owner.child("late")).toThrow(OwnerClosed);
+    expect(() => nested(owner, "late")).toThrow(OwnerClosed);
   });
 
   it("a release that throws does not stop the other releases and is reported", async () => {

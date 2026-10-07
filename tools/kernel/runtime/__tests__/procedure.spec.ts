@@ -4,7 +4,8 @@ import { operation } from "../operation.ts";
 import { proceed, veto, Vetoed } from "../outcome.ts";
 import { OwnerClosed, Owner } from "../owner.ts";
 import { asMiddleware, procedure, type Middleware } from "../procedure.ts";
-import { OutputInvalid, SchemaViolation } from "../schema.ts";
+import { OutputInvalid, SchemaViolation, validate } from "../schema.ts";
+import { CommandDeclarationError, jsonSchema } from "@agentick/spec";
 import { memorySubstrate, rootContext } from "../../substrate/memory.ts";
 import { anything, schema, tick, untilAborted } from "./fixtures.ts";
 
@@ -15,10 +16,11 @@ const isEcho = (v: unknown): v is Echo =>
   typeof v === "object" && v !== null && typeof (v as Echo).text === "string";
 
 const Echo = operation("test:echo", {
+  surface: "test",
   input: schema(isEcho),
   output: schema((v): v is string => typeof v === "string"),
 });
-const Outer = operation("test:outer", { input: anything, output: anything });
+const Outer = operation("test:outer", { surface: "test", input: anything, output: anything });
 
 function setup() {
   const substrate = memorySubstrate();
@@ -30,9 +32,53 @@ describe("operation", () => {
   it("returns a frozen descriptor whose boundary defaults to none", () => {
     expect(Object.isFrozen(Echo)).toBe(true);
     expect(Echo.boundary).toBe("none");
-    expect(operation("x", { input: anything, output: anything, boundary: "auto" }).boundary).toBe(
-      "auto",
-    );
+    const Auto = operation("test:auto", {
+      surface: "test",
+      input: anything,
+      output: anything,
+      boundary: "auto",
+    });
+    expect(Auto.boundary).toBe("auto");
+  });
+
+  it("a name outside its declared surface throws CommandDeclarationError at declaration", () => {
+    const misnamed = () =>
+      operation("tick", { surface: "loop", input: anything, output: anything });
+    expect(misnamed).toThrow(CommandDeclarationError);
+    expect(misnamed).toThrow(/prefix must match the declaring surface "loop"/);
+  });
+});
+
+describe("validate", () => {
+  const positive = jsonSchema<number>(
+    { type: "number", exclusiveMinimum: 0 },
+    {
+      validator: (value) =>
+        typeof value === "number" && value > 0
+          ? { value }
+          : { issues: [{ message: "not positive", path: ["n"] }] },
+    },
+  );
+
+  it("returns the value as a succeeded outcome", async () => {
+    await expect(validate(positive, 3)).resolves.toEqual({ kind: "succeeded", value: 3 });
+  });
+
+  it("returns a violation as a failed SchemaViolation outcome with the validator's issues, never a throw", async () => {
+    const outcome = await validate(positive, -1);
+    expect(outcome).toMatchObject({ kind: "failed" });
+    expect(outcome.kind === "failed" && outcome.error).toBeInstanceOf(SchemaViolation);
+    expect(outcome.kind === "failed" && outcome.error.issues).toEqual([
+      { message: "not positive", path: ["n"] },
+    ]);
+  });
+
+  it("a jsonSchema without a validator passes every value through", async () => {
+    const shape = jsonSchema<{ n: number }>({ type: "object", required: ["n"] });
+    await expect(validate(shape, "anything")).resolves.toEqual({
+      kind: "succeeded",
+      value: "anything",
+    });
   });
 });
 
@@ -136,7 +182,7 @@ describe("procedure", () => {
       ran = true;
       return input.text;
     }).use(asMiddleware((_input, ctx) => (ctx.actor ? veto("not the owner", "E_ACTOR") : proceed)));
-    const call = guarded({ text: "x" }, Context.child(root, { actor: "guest" }));
+    const call = guarded({ text: "x" }, Context.derive(root, { actor: "guest" }));
     await expect(call).rejects.toBeInstanceOf(Vetoed);
     await expect(call).rejects.toMatchObject({ message: "not the owner", code: "E_ACTOR" });
     expect(ran).toBe(false);

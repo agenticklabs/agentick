@@ -62,7 +62,9 @@ describe("tool dispatch", () => {
     expect(ran).toBe(false);
     expect(result.toolResults[0]).toMatchObject({
       isError: true,
-      content: [{ text: expect.stringMatching(/^SchemaViolation/) }],
+      content: [
+        { text: expect.stringMatching(/^ToolValidationError: tool count validation failed/) },
+      ],
     });
   });
 
@@ -81,7 +83,7 @@ describe("tool dispatch", () => {
     });
   });
 
-  it("a call to a tool the render did not declare comes back as an UnknownTool error result", async () => {
+  it("a call to a tool the render did not declare comes back as a ToolNotFoundError error result", async () => {
     const { session } = await setup({
       turns: [
         [...call("c1", "ghost"), finish("tool_use")],
@@ -91,7 +93,34 @@ describe("tool dispatch", () => {
     const result = await (await session.send({ messages: "go" })).result;
     expect(result.toolResults[0]).toMatchObject({
       isError: true,
-      content: [{ text: "UnknownTool: unknown tool: ghost" }],
+      content: [{ text: "ToolNotFoundError: tool ghost not found" }],
+    });
+  });
+
+  it("ctx.run in a handler journals a tool:run op parented under the dispatch", async () => {
+    const { host, session } = await setup({
+      turns: [
+        [...call("c1", "lookup", {}), finish("tool_use")],
+        [say("ok"), finish()],
+      ],
+      tools: [
+        createTool({
+          name: "lookup",
+          description: "lookup",
+          input: anything,
+          output: anything,
+          handler: (_input, ctx) => ctx.run("fetch", { input: { q: 1 } }, async () => "row"),
+        }),
+      ],
+    });
+    const result = await (await session.send({ messages: "go" })).result;
+    expect(result.toolResults[0]).toMatchObject({ content: [{ text: "row" }] });
+    const [dispatch] = host.substrate.journal.read({ prefix: "tool:dispatch" });
+    const [run] = host.substrate.journal.read({ prefix: "tool:run:fetch" });
+    expect(run).toMatchObject({
+      op: { parentId: dispatch!.op.id },
+      executionId: result.executionId,
+      outcome: { kind: "succeeded", value: "row" },
     });
   });
 });
