@@ -666,13 +666,14 @@ export function defineWireExtension(input: WireExtensionInput): WireExtension {
   // a merged `auth` map, an `ops` map. Validation below runs against IT — the
   // `input`'s non-method fields (name / namespace / version / notifications /
   // clusterRoute) carry through unchanged.
+  const { auth: _declaredAuth, ...declared } = input;
   const ext: WireExtension = {
-    ...input,
+    ...declared,
     methods: normalizedMethods as WireExtension["methods"],
     ...(Object.keys(mergedAuth).length > 0
-      ? { auth: mergedAuth as WireExtension["auth"] }
-      : { auth: undefined }),
-    ...(Object.keys(ops).length > 0 ? { ops: ops as WireExtension["ops"] } : {}),
+      ? { auth: mergedAuth as NonNullable<WireExtension["auth"]> }
+      : {}),
+    ...(Object.keys(ops).length > 0 ? { ops: ops as NonNullable<WireExtension["ops"]> } : {}),
   };
 
   // 1. at least one method (otherwise the extension does nothing).

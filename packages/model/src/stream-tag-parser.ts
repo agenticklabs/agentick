@@ -59,22 +59,23 @@ export type StreamTagEvent =
       readonly selfClosing?: boolean;
     };
 
-const enum State {
-  TEXT,
-  OPEN_ANGLE,
-  ATTRS,
-  CONTENT,
-  CONTENT_OPEN_ANGLE,
-  CONTENT_CLOSE_SLASH,
-  CLOSE_TAG_NAME,
-  CLOSE_TAG_END,
-}
+const State = {
+  TEXT: 0,
+  OPEN_ANGLE: 1,
+  ATTRS: 2,
+  CONTENT: 3,
+  CONTENT_OPEN_ANGLE: 4,
+  CONTENT_CLOSE_SLASH: 5,
+  CLOSE_TAG_NAME: 6,
+  CLOSE_TAG_END: 7,
+} as const;
+type State = (typeof State)[keyof typeof State];
 
 export class StreamTagParser {
   private readonly tags: Map<string, StreamTagHandler>;
   private readonly tagNames: Set<string>;
 
-  private state = State.TEXT;
+  private state: State = State.TEXT;
 
   private textBuf = "";
   private nameBuf = "";

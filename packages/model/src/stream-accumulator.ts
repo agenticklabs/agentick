@@ -196,7 +196,7 @@ export class StreamAccumulator {
         // `thoughtSignature`) — not in the spec union but providers emit it.
         const pm = (delta as { providerMetadata?: unknown }).providerMetadata;
         if (pm && typeof pm === "object") {
-          entry.providerMetadata = pm as AccumToolCall["providerMetadata"];
+          entry.providerMetadata = pm as NonNullable<AccumToolCall["providerMetadata"]>;
         }
         break;
       }

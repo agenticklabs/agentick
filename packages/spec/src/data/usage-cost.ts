@@ -487,14 +487,7 @@ export function rollupTree(
       const prior = byModel[key];
       byModel = {
         ...byModel,
-        [key]: prior
-          ? {
-              ...prior,
-              usage: mergeUsageStats(prior.usage, entry.usage),
-              ticks: prior.ticks + entry.ticks,
-              cost: mergeCostRollups(prior.cost, entry.cost),
-            }
-          : entry,
+        [key]: prior ? mergeModelUsage(prior, entry) : entry,
       };
     }
 
@@ -522,6 +515,16 @@ export function rollupTree(
  * currency stays complete; anything touching a `partial` or a foreign
  * currency degrades, with the foreign side's ticks counted unpriced.
  */
+function mergeModelUsage(prior: ModelUsage, entry: ModelUsage): ModelUsage {
+  const cost = mergeCostRollups(prior.cost, entry.cost);
+  return {
+    ...prior,
+    usage: mergeUsageStats(prior.usage, entry.usage),
+    ticks: prior.ticks + entry.ticks,
+    ...(cost !== undefined ? { cost } : {}),
+  };
+}
+
 export function mergeCostRollups(
   a: CostRollup | undefined,
   b: CostRollup | undefined,

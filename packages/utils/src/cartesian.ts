@@ -27,7 +27,7 @@ export function cartesian<T extends Record<string, ReadonlyArray<unknown>>>(
   let out: Array<{ [K in keyof T]: T[K][number] }> = [{} as { [K in keyof T]: T[K][number] }];
   for (const key of keys) {
     const values = axes[key];
-    if (values.length === 0) return [];
+    if (values === undefined || values.length === 0) return [];
     const next: Array<{ [K in keyof T]: T[K][number] }> = [];
     for (const partial of out) {
       for (const v of values) {

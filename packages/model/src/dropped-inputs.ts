@@ -121,7 +121,7 @@ function droppedParameters(
       ...input,
       parameters: Object.fromEntries(
         Object.entries(parameters).filter(([k]) => k !== key),
-      ) as LanguageModelInput["parameters"],
+      ) as NonNullable<LanguageModelInput["parameters"]>,
     }),
   );
 }

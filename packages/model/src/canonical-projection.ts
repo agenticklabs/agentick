@@ -255,12 +255,15 @@ const CANONICAL_ROLES: ReadonlySet<string> = new Set([
  * the wire as a 400 with no local explanation.
  */
 export class UnknownMessageRoleError extends Error {
-  constructor(readonly role: string) {
+  readonly role: string;
+
+  constructor(role: string) {
     super(
       `Unknown message role ${JSON.stringify(role)}. A projected message must carry one of: ` +
         `${[...CANONICAL_ROLES].join(", ")}. Agentick-semantic roles are lowered to provider ` +
         `vocabulary by the adapter — add the role there rather than casting it here.`,
     );
+    this.role = role;
     this.name = "UnknownMessageRoleError";
   }
 }

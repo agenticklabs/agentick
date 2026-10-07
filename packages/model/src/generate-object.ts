@@ -68,15 +68,20 @@ export interface GenerateObjectResult<T> {
 
 /** Thrown when the model's output is not JSON or fails schema validation. */
 export class GenerateObjectError extends Error {
+  /** The raw text the model produced. */
+  readonly text: string;
+  /** Standard Schema issues (empty for JSON parse failures). */
+  readonly issues: readonly StandardSchemaIssue[];
+
   constructor(
     message: string,
-    /** The raw text the model produced. */
-    readonly text: string,
-    /** Standard Schema issues (empty for JSON parse failures). */
-    readonly issues: readonly StandardSchemaIssue[] = [],
+    text: string,
+    issues: readonly StandardSchemaIssue[] = [],
     options?: ErrorOptions,
   ) {
     super(message, options);
+    this.text = text;
+    this.issues = issues;
     this.name = "GenerateObjectError";
   }
 }

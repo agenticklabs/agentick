@@ -109,12 +109,13 @@ export type WireErrorData<C extends WireErrorCode> = C extends keyof ErrorData
  * ONE shape.
  */
 export class WireRpcError<C extends WireErrorCode = WireErrorCode> extends Error {
-  constructor(
-    readonly code: C,
-    message: string,
-    readonly data?: WireErrorData<C>,
-  ) {
+  readonly code: C;
+  readonly data?: WireErrorData<C> | undefined;
+
+  constructor(code: C, message: string, data?: WireErrorData<C>) {
     super(message);
+    this.code = code;
+    this.data = data;
     this.name = "WireRpcError";
   }
 

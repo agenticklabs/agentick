@@ -45,13 +45,14 @@ export interface CacheStore<T = unknown> {
 
 export class LruCacheStore<T = unknown> implements CacheStore<T> {
   private readonly map = new Map<string, CacheEntry<T>>();
+  private readonly maxSize: number;
+  /** Injectable clock — a test must be able to cross an expiry without waiting. */
+  private readonly now: () => number;
 
-  constructor(
-    private readonly maxSize: number,
-    /** Injectable clock — a test must be able to cross an expiry without waiting. */
-    private readonly now: () => number = Date.now,
-  ) {
+  constructor(maxSize: number, now: () => number = Date.now) {
     if (maxSize < 1) throw new Error("LruCacheStore: maxSize must be >= 1");
+    this.maxSize = maxSize;
+    this.now = now;
   }
 
   get(key: string): CacheEntry<T> | undefined {
