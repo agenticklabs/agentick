@@ -43,6 +43,8 @@ import type {
   LanguageModelMessage,
   LanguageModelParameters,
   LanguageModelTool,
+  ProviderOptions,
+  ProviderToolWire,
 } from "@agentick/spec";
 import { omitUndefined } from "@agentick/utils";
 
@@ -62,6 +64,10 @@ export interface GenerateOptions<TRaw = unknown, TChunk = unknown> {
   readonly tools?: ReadonlyArray<LanguageModelTool>;
   /** Generation parameters (temperature, maxOutputTokens, ...). */
   readonly parameters?: LanguageModelParameters;
+  /** Provider-executed tools (web search, code execution, ...). */
+  readonly providerTools?: ReadonlyArray<ProviderToolWire>;
+  /** Request-level provider escapes. */
+  readonly providerOptions?: ProviderOptions;
   /** Abort the in-flight provider call. */
   readonly signal?: AbortSignal;
 }
@@ -98,7 +104,12 @@ function toInput(
   const { messages } = applyMediaSupport(options.messages, target);
   return {
     messages,
-    ...omitUndefined({ tools: options.tools, parameters: options.parameters }),
+    ...omitUndefined({
+      tools: options.tools,
+      parameters: options.parameters,
+      providerTools: options.providerTools,
+      providerOptions: options.providerOptions,
+    }),
   };
 }
 
