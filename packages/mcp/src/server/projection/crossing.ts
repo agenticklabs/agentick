@@ -49,6 +49,7 @@ import {
 import { omitUndefined } from "@agentick/utils";
 
 import type { OperationInfo, ResolvedSecurity } from "../security/stages.js";
+import type { WireHeaders } from "../transports/headers.js";
 
 /**
  * The kebab verbs the MCP server projects, one per SDK request crossing. The
@@ -107,18 +108,18 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
    */
   readonly progressToken?: string | number;
   /**
-   * The SDK's per-request cancellation signal ({@link McpHandlerExtra}),
-   * threaded onto the body's `ctx.signal` so a handler's own async work
-   * aborts when the CALLER gives up. The SDK fires it on both
+   * The SDK request this crossing answers ({@link McpHandlerExtra}). Its
+   * `signal` becomes the body's `ctx.signal`, so a handler's own async work
+   * aborts when the CALLER gives up: the SDK fires it on both
    * `notifications/cancelled` for this request id and connection close
-   * (`Protocol._onclose` aborts every in-flight handler), so it is the
-   * complete cancellation source for a crossing — a projection passing
-   * it through is all the wiring `ctx.signal` needs.
+   * (`Protocol._onclose` aborts every in-flight handler). Its
+   * `requestInfo.headers` are the credential material the crossing
+   * authenticates — this message's, not the connection's first.
    *
-   * Absent ⇒ the ctx carries a signal that never aborts (the pre-cancellation
-   * behavior), which is also what the off-connection contexts get.
+   * Absent ⇒ a signal that never aborts (the pre-cancellation behavior, also
+   * what the off-connection contexts get) and the connection's headers.
    */
-  readonly signal?: AbortSignal;
+  readonly extra?: McpHandlerExtra;
   /**
    * This crossing's OWN boundary fields, composed INTO the branded ctx mint and
    * typed onto the body's `ctx` as `Derived<McpRequestContext & X>`.
@@ -150,12 +151,14 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
 
 /**
  * The slice of the SDK's `RequestHandlerExtra` the crossings read — its
- * per-request cancellation signal. Narrowed deliberately: a projection
- * that grew a dependency on `authInfo` / `sessionId` / `sendRequest`
- * would be reaching around the harness's own admission + ctx mint.
+ * per-request cancellation signal and the request's own headers. Narrowed
+ * deliberately: a projection that grew a dependency on `authInfo` /
+ * `sessionId` / `sendRequest` would be reaching around the harness's own
+ * admission + ctx mint.
  */
 export interface McpHandlerExtra {
   readonly signal: AbortSignal;
+  readonly requestInfo?: { readonly headers: WireHeaders };
 }
 
 /**

@@ -36,6 +36,7 @@ import { omitUndefined } from "@agentick/utils";
 import type { McpAuthenticatedUser } from "@agentick/spec";
 import { InMemoryMcpTransport } from "../../transport/in-memory.js";
 
+import type { ConnectionHeaders } from "./headers.js";
 import type { ServerTransport, AcceptHandler } from "./types.js";
 
 /**
@@ -58,11 +59,12 @@ export interface InMemoryConnectOptions {
    */
   readonly authenticatedUser?: McpAuthenticatedUser | null;
   /**
-   * Metadata to surface as connection headers. There is no wire here, so this is
-   * for a `ConnectionGuard` or an authorizer that branches on the same fields it
-   * would over HTTP.
+   * Headers every message on this connection carries, as each HTTP request carries its
+   * own. Without an {@link authenticatedUser}, each crossing authenticates the headers its
+   * message arrived with. A function is read per message, so a credential with a lifetime
+   * stays live for as long as the connection does.
    */
-  readonly headers?: Readonly<Record<string, string | undefined>>;
+  readonly headers?: ConnectionHeaders | (() => ConnectionHeaders | Promise<ConnectionHeaders>);
 }
 
 export interface InMemoryServerTransportHandle extends ServerTransport {
@@ -100,16 +102,23 @@ export function inMemoryServerTransport(): InMemoryServerTransportHandle {
         throw new Error("inMemoryServerTransport: listen() not yet called");
       }
       const [clientSide, serverSide] = InMemoryMcpTransport.createLinkedPair();
+      const headers = options?.headers;
+      const headersNow = typeof headers === "function" ? headers : () => headers;
+      if (headers !== undefined) {
+        clientSide.stampOutgoing(async () => ({
+          requestInfo: { headers: (await headersNow()) ?? {} },
+        }));
+      }
       await acceptCallback(serverSide, {
         transportKind: "in-memory",
         remoteAddress: "in-memory",
-        // No wire, so no per-message credential material: the identity stated at
-        // `connect()` is authoritative for every crossing on this connection.
+        // An identity stated at `connect()` is authoritative for every crossing on this
+        // connection; without one, each crossing authenticates its own message's headers.
         credentialsPerRequest: false,
         // Spread only what was stated: `authenticatedUser: undefined` and an ABSENT
         // `authenticatedUser` mean different things downstream — absent lets the
         // server run its own authenticator, present-but-`null` asserts anonymity.
-        ...omitUndefined({ headers: options?.headers }),
+        ...omitUndefined({ headers: await headersNow() }),
         ...("authenticatedUser" in (options ?? {})
           ? { authenticatedUser: options?.authenticatedUser }
           : {}),

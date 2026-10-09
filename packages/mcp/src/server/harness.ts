@@ -94,6 +94,7 @@ import {
 import { allowAllAuth, resolveSecurity, type ResolvedSecurity } from "./security/index.js";
 import { evaluateConnectionGuard, isMcpSecurityError } from "./security/pipeline.js";
 import type { McpConnectionInfo } from "./security/stages.js";
+import { flattenHeaders, type ConnectionHeaders } from "./transports/headers.js";
 import type { AuthPreGate, ServerTransport } from "./transports/types.js";
 import { isFalsey, isNull, omitUndefined } from "@agentick/utils";
 
@@ -810,8 +811,10 @@ export class McpServerHarness
       readonly user?: McpAuthenticatedUser | null;
       readonly identity?: IngressIdentity;
       readonly progressToken?: ProgressToken;
-      /** The SDK's per-request cancellation signal — see `McpCrossing.signal`. */
+      /** The SDK's per-request cancellation signal — see `McpCrossing.extra`. */
       readonly signal?: AbortSignal;
+      /** This request's own headers — see `McpCrossing.extra`. Absent ⇒ the connection's. */
+      readonly headers?: ConnectionHeaders;
       /** The crossing's own boundary fields — see `McpCrossing.ctxExtras`. */
       readonly ctxExtras?: X;
     }): Derived<McpRequestContext & X> => {
@@ -937,7 +940,7 @@ export class McpServerHarness
             ...(clientRoots !== undefined ? { clientRoots } : {}),
           },
           metadata: omitUndefined({
-            ...(info.headers ? { headers: info.headers } : {}),
+            headers: overrides?.headers ?? info.headers,
             origin: info.origin,
             remoteAddress: info.remoteAddress,
           }),
@@ -979,8 +982,9 @@ export class McpServerHarness
       // Where this crossing's identity comes from.
       //
       // On a transport whose every MESSAGE carries credential material (HTTP), the
-      // crossing re-authenticates: that is what catches a token expiring mid-connection
-      // on a long-lived stream, and it is why the pre-gate's identity is NOT reused here.
+      // crossing re-authenticates against THIS message's headers: that is what catches a
+      // token expiring mid-connection on a long-lived stream, what lets a client's
+      // refreshed token through, and why the pre-gate's identity is NOT reused here.
       //
       // On a transport where it does not (stdio, in-memory), there is nothing per-message
       // to re-read, so the identity the connection was established with is the only truth
@@ -989,6 +993,8 @@ export class McpServerHarness
       // `credentialsPerRequest === false` alone would break an in-process caller that
       // deliberately states no identity and wants the configured authenticator to decide.
       const forwarded = info.credentialsPerRequest === false ? info.authenticatedUser : undefined;
+      const requestHeaders = crossing.extra?.requestInfo?.headers;
+      const headers = requestHeaders && flattenHeaders(requestHeaders);
       let resolvedUser: McpAuthenticatedUser | null | undefined;
       if (forwarded !== undefined) {
         resolvedUser = forwarded;
@@ -996,7 +1002,7 @@ export class McpServerHarness
         // The ADMISSION ctx — deliberately identity-less. The authenticator is
         // what ESTABLISHES the identity, so it must not be handed one; it reads
         // the credential material off `ctx.metadata.headers`.
-        const admissionCtx = buildRequestContext();
+        const admissionCtx = buildRequestContext(omitUndefined({ headers }));
         const authn = await this.security.authenticator(admissionCtx);
         if (!authn.authenticated) {
           this.emitAdmissionFailure("authenticate", info, authn.reason, connectionId);
@@ -1013,7 +1019,8 @@ export class McpServerHarness
           user: resolvedUser,
           identity,
           progressToken: crossing.progressToken,
-          signal: crossing.signal,
+          signal: crossing.extra?.signal,
+          headers,
           ctxExtras: crossing.ctxExtras,
         }),
       );

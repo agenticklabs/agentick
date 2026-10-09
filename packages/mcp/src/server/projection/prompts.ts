@@ -94,7 +94,7 @@ export function installPromptsHandlers(
       options.runCrossing({
         verb: "list-prompts",
         operation: { type: "prompt_list" },
-        signal: extra.signal,
+        extra,
         run: async (_input, ctx): Promise<ListPromptsResult> => {
           // Paginate AFTER the per-connection filter: pages must be cut from what
           // THIS connection can see. A catalog at or under the page size is
@@ -116,7 +116,7 @@ export function installPromptsHandlers(
         verb: "get-prompt",
         operation: { type: "prompt_get", name: request.params.name },
         params: { name: request.params.name },
-        signal: extra.signal,
+        extra,
         run: async (_input, ctx, onFiber): Promise<GetPromptResult> => {
           // Re-project so per-connection filter decides visibility for
           // this specific get. A prompt hidden from `list` must not be

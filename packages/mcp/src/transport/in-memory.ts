@@ -61,15 +61,35 @@ export class InMemoryMcpTransport implements Transport {
     this.onclose?.();
   }
 
+  /**
+   * Attach `source()`'s extra (e.g. `requestInfo.headers`) to every message this side sends,
+   * the way an HTTP transport attaches each request's own headers. A stamped side delivers in
+   * send order but no longer synchronously, so stamp the side whose messages are requests.
+   */
+  stampOutgoing(source: () => MessageExtraInfo | Promise<MessageExtraInfo>): void {
+    this.outgoingExtra = source;
+  }
+
+  private outgoingExtra?: () => MessageExtraInfo | Promise<MessageExtraInfo>;
+  private outgoing: Promise<void> = Promise.resolve();
+
   async send(message: JSONRPCMessage, _options?: TransportSendOptions): Promise<void> {
+    const source = this.outgoingExtra;
+    if (!source) return this.deliver(message);
+    const delivered = this.outgoing.then(async () => this.deliver(message, await source()));
+    this.outgoing = delivered.catch(() => undefined);
+    return delivered;
+  }
+
+  private deliver(message: JSONRPCMessage, extra?: MessageExtraInfo): void {
     if (!this.peer) {
       throw new Error("InMemoryMcpTransport: not connected");
     }
     const peer = this.peer;
     if (peer.onmessage) {
-      peer.onmessage(message);
+      peer.onmessage(message, extra);
     } else {
-      peer.queue.push({ message });
+      peer.queue.push(extra === undefined ? { message } : { message, extra });
     }
   }
 }

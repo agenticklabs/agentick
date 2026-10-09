@@ -75,6 +75,7 @@ import type { McpAuthenticatedUser } from "@agentick/spec";
 
 import type { McpConnectionInfo } from "../security/stages.js";
 import { buildWwwAuthenticate } from "../security/www-authenticate.js";
+import { flattenHeaders, headerString, type ConnectionHeaders } from "./headers.js";
 import type { AcceptHandler, AuthPreGate, ServerTransport } from "./types.js";
 
 const DEFAULT_PATH = "/mcp";
@@ -212,12 +213,6 @@ export interface HttpServerTransportHandle extends ServerTransport {
   address(): AddressInfo | null;
 }
 
-/** Collapse a possibly-array header value to a single string. */
-function headerString(value: string | string[] | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  return Array.isArray(value) ? value.join(", ") : value;
-}
-
 /** Sentinel: {@link readBody} could not parse the body and already wrote a 400. */
 const BODY_ERROR = Symbol("mcp:body-error");
 
@@ -239,15 +234,12 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 
 /** Build the connection snapshot the security pipeline's guard sees. */
 function buildConnectionInfo(req: IncomingMessage): McpConnectionInfo {
-  const headers: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(req.headers)) {
-    headers[key] = headerString(value);
-  }
+  const headers = flattenHeaders(req.headers);
   const info: {
     transportKind: string;
     remoteAddress?: string;
     origin?: string;
-    headers: Record<string, string | undefined>;
+    headers: ConnectionHeaders;
     credentialsPerRequest: boolean;
   } = {
     transportKind: "http",
