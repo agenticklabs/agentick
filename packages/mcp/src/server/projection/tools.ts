@@ -185,7 +185,7 @@ export function installToolsHandlers(
       options.runCrossing({
         verb: "list-tools",
         operation: { type: "tool_list" },
-        signal: extra.signal,
+        extra,
         run: async (_input, ctx): Promise<ListToolsResult> => {
           // Paginate AFTER the per-connection filter + transforms: pages must be
           // cut from what THIS connection can see, or a filtered-out tool would
@@ -217,7 +217,7 @@ export function installToolsHandlers(
         operation: { type: "tool_call", name: request.params.name },
         params: { name: request.params.name },
         // #254 — the caller's cancellation reaches the handler as `ctx.signal`.
-        signal: extra.signal,
+        extra,
         // The sanitizer stage (and any `onBeforeCallTool` hook) rewrites this;
         // the body below reads the POST-CASCADE value off `input`.
         toolInput: (request.params.arguments ?? {}) as Record<string, unknown>,

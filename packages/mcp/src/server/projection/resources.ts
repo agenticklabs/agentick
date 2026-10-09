@@ -103,7 +103,7 @@ export function installResourcesHandlers(
       runCrossing({
         verb: "list-resources",
         operation: { type: "resource_list" },
-        signal: extra.signal,
+        extra,
         run: async (_input, ctx, onFiber): Promise<ListResourcesResult> => {
           const page = await onFiber(source.fx.list(cursorInput(request.params?.cursor)));
           const projected = filter ? page.resources.filter((r) => filter(r, ctx)) : page.resources;
@@ -124,7 +124,7 @@ export function installResourcesHandlers(
       runCrossing({
         verb: "list-resource-templates",
         operation: { type: "resource_list" },
-        signal: extra.signal,
+        extra,
         run: async (_input, _ctx, onFiber): Promise<ListResourceTemplatesResult> => {
           const page = await onFiber(source.fx.listTemplates(cursorInput(request.params?.cursor)));
           const result: ListResourceTemplatesResult = {
@@ -144,7 +144,7 @@ export function installResourcesHandlers(
         verb: "read-resource",
         operation: { type: "resource_read", name: request.params.uri },
         params: { uri: request.params.uri },
-        signal: extra.signal,
+        extra,
         run: async (_input, ctx, onFiber): Promise<ReadResourceResult> => {
           // A fixed resource hidden by the per-connection filter must not be
           // readable either. Templated / unknown uris carry no fixed
@@ -190,7 +190,7 @@ export function installResourcesHandlers(
         verb: "subscribe-resource",
         operation: { type: "resource_read", name: request.params.uri },
         params: { uri: request.params.uri },
-        signal: extra.signal,
+        extra,
         run: async (): Promise<Record<string, never>> => {
           const uri = request.params.uri;
           if (!perUriUnsub.has(uri)) {
@@ -214,7 +214,7 @@ export function installResourcesHandlers(
         verb: "unsubscribe-resource",
         operation: { type: "resource_read", name: request.params.uri },
         params: { uri: request.params.uri },
-        signal: extra.signal,
+        extra,
         run: async (): Promise<Record<string, never>> => {
           const unsub = perUriUnsub.get(request.params.uri);
           if (unsub) {

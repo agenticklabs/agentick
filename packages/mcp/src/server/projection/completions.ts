@@ -152,7 +152,7 @@ export function installCompletionsHandlers(
           name: ref.type === "ref/prompt" ? ref.name : ref.uri,
         },
         params: { ref: ref.type, argument: argument.name },
-        signal: extra.signal,
+        extra,
         // ADR 91 — `resolvedArguments` is a BOUNDARY field of this crossing, so
         // it composes INTO the branded ctx mint instead of being spread over the
         // ctx inside the body. The spread it replaces erased the `Derived` brand
