@@ -6,6 +6,7 @@
  * ```ts
  * model: withFallback(openai("gpt-5"), anthropic("claude-sonnet-5"))
  * model: withRetry(openai("gpt-4o"), { attempts: 3 })
+ * model: withDeadline(google("gemini-3.7-flash"), { firstChunkMs: 60_000 })
  * model: tapModel(adapter, { onCall, onResult })
  * ```
  *
@@ -14,6 +15,9 @@
  *   (open + first chunk — generator-shaped adapters surface start
  *   failures only on first pull) on transient errors; once a chunk has
  *   been observed, errors propagate — no partial-stream replay.
+ * - `withDeadline` bounds the stream START: no first chunk in time aborts the
+ *   attempt with `ProviderTimeout`, which is not transient, so `withRetry`
+ *   passes it on and `withFallback` moves to the next adapter.
  * - `withFallback` engages the next adapter when the current one's
  *   call/open fails; NEVER on abort. Delegation starts at each adapter's OWN
  *   `prepareRequest` — the native request is provider-specific, so it is
@@ -38,6 +42,7 @@ import type {
   ExecutionTarget,
   ProjectInput,
 } from "@agentick/spec";
+import { ProviderTimeout } from "@agentick/spec";
 
 import {
   defaultFinalizeStream,
@@ -157,6 +162,49 @@ function withLanguageModelRetry<TRaw, TChunk>(
 /** The `TRequest` an adapter's `send`/`openStream` consume. */
 type TRequestOf<A> =
   A extends LanguageModelAdapter<infer _R, infer _C, infer TReq> ? TReq : unknown;
+
+// ============================================================================
+// withDeadline
+// ============================================================================
+
+export interface DeadlineOptions {
+  /** Longest one attempt may take to produce its first chunk. */
+  readonly firstChunkMs: number;
+}
+
+/**
+ * Abort a stream that has not started in time. A provider that accepts the
+ * request and then holds it produces no error to retry or fail over on, only
+ * a wait. Non-streaming `send` is not bounded: it has no first chunk.
+ */
+export function withDeadline<TRaw, TChunk>(
+  adapter: LanguageModelAdapter<TRaw, TChunk>,
+  { firstChunkMs }: DeadlineOptions,
+): LanguageModelAdapter<TRaw, TChunk> {
+  if (adapter.openStream === undefined) return adapter;
+  return {
+    ...adapter,
+    openStream: async (request: TRequestOf<typeof adapter>, signal: AbortSignal | undefined) => {
+      const attempt = new AbortController();
+      const linked = signal ? AbortSignal.any([signal, attempt.signal]) : attempt.signal;
+      const started = openThroughFirstChunk(adapter, request, linked);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const timeout = new ProviderTimeout({ timeoutMs: firstChunkMs });
+          attempt.abort(timeout);
+          started.catch(() => undefined);
+          reject(timeout);
+        }, firstChunkMs);
+      });
+      try {
+        return await Promise.race([started, expired]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
 
 // ============================================================================
 // withFallback

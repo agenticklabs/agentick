@@ -7,11 +7,18 @@
 
 import { describe, expect, it } from "vitest";
 import type { EmbeddingModelAdapter, ImageModelAdapter } from "@agentick/spec";
+import { ProviderTimeout } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
 import { generate, generateStream } from "../generate.js";
 import { scriptedAdapter } from "../testing/index.js";
-import { isTransientProviderError, tapModel, withFallback, withRetry } from "../combinators.js";
+import {
+  isTransientProviderError,
+  tapModel,
+  withDeadline,
+  withFallback,
+  withRetry,
+} from "../combinators.js";
 
 const MESSAGES = [{ role: "user" as const, content: [blocks.text("hi")] }];
 
@@ -193,6 +200,83 @@ describe("withFallback", () => {
     });
     expect(result.output[0]).toMatchObject({ text: "beta:b" });
     expect(primary.calls()).toBe(2);
+  });
+});
+
+describe("withDeadline", () => {
+  /** Accepts the request, then holds it until the attempt is aborted. */
+  const held = (provider: string) => {
+    const inner = scriptedAdapter("never", { provider, tagOutput: true });
+    let abortedWith: unknown;
+    let attempts = 0;
+    return {
+      abortedWith: () => abortedWith,
+      attempts: () => attempts,
+      adapter: {
+        ...inner,
+        openStream: async function* (_request: never, signal: AbortSignal | undefined) {
+          attempts++;
+          await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve()));
+          abortedWith = signal?.reason;
+          throw Object.assign(new Error("aborted"), { name: "AbortError" });
+          yield* [];
+        },
+      },
+    };
+  };
+
+  /** First chunk at once, the rest after `laterMs`. */
+  const slowAfterStart = (laterMs: number) => {
+    const inner = scriptedAdapter("pong", { provider: "alpha", tagOutput: true });
+    return {
+      ...inner,
+      openStream: async function* (request: never, signal: AbortSignal | undefined) {
+        let first = true;
+        for await (const chunk of await inner.openStream!(request, signal)) {
+          if (!first) await new Promise((r) => setTimeout(r, laterMs));
+          first = false;
+          yield chunk;
+        }
+      },
+    };
+  };
+
+  it("aborts a stream that has not started in time with ProviderTimeout", async () => {
+    const stalled = held("alpha");
+    const handle = generateStream({
+      model: withDeadline(stalled.adapter, { firstChunkMs: 20 }),
+      messages: MESSAGES,
+    });
+    await expect(
+      (async () => {
+        for await (const _ of handle.stream);
+      })(),
+    ).rejects.toBeInstanceOf(ProviderTimeout);
+    await handle.result.catch(() => undefined);
+    expect(stalled.abortedWith()).toBeInstanceOf(ProviderTimeout);
+  });
+
+  it("a stalled primary falls over to the next adapter without being retried", async () => {
+    const stalled = held("alpha");
+    const secondary = scriptedAdapter("pong", { provider: "beta", tagOutput: true });
+    const model = withFallback(
+      withRetry(withDeadline(stalled.adapter, { firstChunkMs: 20 }), { backoffMs: 0 }),
+      withRetry(withDeadline(secondary, { firstChunkMs: 20 }), { backoffMs: 0 }),
+    );
+    const handle = generateStream({ model, messages: MESSAGES });
+    for await (const _ of handle.stream);
+    expect((await handle.result).output[0]).toMatchObject({ text: "beta:pong" });
+    expect(stalled.attempts()).toBe(1);
+    expect(secondary.calls()).toBe(1);
+  });
+
+  it("bounds only the start: a stream that began in time may run past the deadline", async () => {
+    const handle = generateStream({
+      model: withDeadline(slowAfterStart(60), { firstChunkMs: 20 }),
+      messages: MESSAGES,
+    });
+    for await (const _ of handle.stream);
+    expect((await handle.result).output[0]).toMatchObject({ text: "alpha:pong" });
   });
 });
 
