@@ -227,6 +227,11 @@ export interface CompactDecisionCtx {
   readonly contextWindow?: number;
   /** The locally-measured split, when a tick has been measured. */
   readonly estimate?: TokenEstimate;
+  /**
+   * The projection the fold would run over, so a strategy can size the part it
+   * is willing to fold rather than the whole request.
+   */
+  readonly entries?: readonly TimelineEntry[];
 }
 
 export interface CompactStrategy {

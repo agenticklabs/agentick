@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { CompactDecisionCtx, CompactStrategy } from "@agentick/spec";
 
+import { messageEntry } from "../conformance.js";
 import { TimelineHarness } from "../harness.js";
 
 /**
@@ -95,6 +96,24 @@ describe("tree beats config, and only while mounted", () => {
 
     harness.declareCompact(firesAt(100));
     expect(harness.shouldCompact(ctx)).toBe(true);
+
+    await harness.close();
+  });
+
+  it("hands the strategy the projection it would fold", async () => {
+    let seen: readonly unknown[] | undefined;
+    const harness = harnessWith({
+      ...firesAt(300),
+      shouldCompact: (ctx) => {
+        seen = ctx.entries;
+        return false;
+      },
+    });
+    await harness.ready;
+    await harness.append(messageEntry("e1", "a"), messageEntry("e2", "b"));
+
+    harness.shouldCompact({ usedTokens: 1 });
+    expect(seen).toHaveLength(2);
 
     await harness.close();
   });
