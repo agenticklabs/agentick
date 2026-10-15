@@ -147,6 +147,24 @@ describe("session.status on the handle", () => {
     expect(stream.isClosed).toBe(true);
   });
 
+  it("a view one holder closed is replaced for the next, which sees the current status", async () => {
+    const streams = [pushStream(), pushStream()];
+    let opened = 0;
+    const client = {
+      id: "c1",
+      request: vi.fn(async () => null),
+      transport: { subscribe: () => streams[opened++]! },
+    } as unknown as InternalClientArg;
+    const session = makeSessionHandle(client, "s1");
+
+    session.status.close();
+    const reopened = session.status;
+    streams[1]!.emit({ sessionId: "s1", status: "running", executionId: "exec:1" });
+
+    await waitFor(() => reopened.get() === "running");
+    expect(opened).toBe(2);
+  });
+
   it("close() does not open the subscription it is about to abandon", async () => {
     const stream = pushStream();
     const { client, opened } = fakeClient(stream);
