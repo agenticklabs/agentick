@@ -102,7 +102,7 @@ const VISION_TOOLS: TargetCapabilities = {
 };
 
 /**
- * Gemini 3.x Flash rate card — 3.6 and 3.7 Flash share it. Input, output, and
+ * Gemini 3.x Flash rate card — 3.6, 3.7 and 3.8 Flash share it. Input, output, and
  * cached input are all promo-priced through 2026 and double on 2027-01-01.
  */
 const GEMINI_3X_FLASH_PRICING = {
@@ -221,6 +221,12 @@ export const SEED_MODELS: ModelRegistry = {
     capabilities: VISION_TOOLS,
   },
   "google/gemini-3.7-flash": {
+    pricing: GEMINI_3X_FLASH_PRICING,
+    contextWindow: 1048576,
+    maxOutputTokens: 65536,
+    capabilities: VISION_TOOLS,
+  },
+  "google/gemini-3.8-flash": {
     pricing: GEMINI_3X_FLASH_PRICING,
     contextWindow: 1048576,
     maxOutputTokens: 65536,
