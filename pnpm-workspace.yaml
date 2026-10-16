@@ -54,6 +54,7 @@ versioning:
       - "@agentick/gates"
       - "@agentick/gateway"
       - "@agentick/knobs"
+      - "@agentick/ledger"
       - "@agentick/live"
       - "@agentick/loop-executor"
       - "@agentick/mcp"
@@ -118,6 +119,7 @@ versioning:
     "@agentick/gates": next
     "@agentick/gateway": next
     "@agentick/knobs": next
+    "@agentick/ledger": next
     "@agentick/live": next
     "@agentick/loop-executor": next
     "@agentick/mcp": next

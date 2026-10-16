@@ -1,0 +1,4 @@
+specs/tla2tools.jar
+specs/states*/
+specs/*.out
+specs/states.*.cfg
