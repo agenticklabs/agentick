@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createLedger } from "../../engine.js";
 import { memory } from "../../memory.js";
 import { scripted } from "../../__tests__/engine/fixtures.js";
-import { bind, cached, inStream, witness, type StreamEvent } from "../bind.js";
+import { bind, cached, inStream, witness, type BindingEvent } from "../bind.js";
 import { DecodeError } from "../events.js";
 import { fold, snapshotMap } from "../fold.js";
 import { SNAPSHOT } from "../../contract.js";
@@ -13,7 +13,7 @@ import { Order, decodeText, encode, order, orderState, type OrderState } from ".
 describe("streams: run", () => {
   it("decides, appends under the fence, and returns the state just after the command's events", async () => {
     await using ledger = createLedger();
-    const seen: StreamEvent[] = [];
+    const seen: BindingEvent[] = [];
     const orders = bind(ledger, order, { observe: (e) => void seen.push(e) });
     const placed = await orders.run("order/1", "place", { sku: "a", qty: 2 }, { writeId: "p1" });
     expect(placed).toMatchObject({
@@ -44,7 +44,7 @@ describe("streams: run", () => {
 
   it("a refusal and an empty decision append nothing", async () => {
     await using ledger = createLedger();
-    const seen: StreamEvent[] = [];
+    const seen: BindingEvent[] = [];
     const orders = bind(ledger, order, { observe: (e) => void seen.push(e) });
     expect(await orders.run("order/1", "ship", { carrier: "ups" }, { writeId: "s1" })).toEqual({
       kind: "refused",
@@ -88,7 +88,7 @@ describe("streams: run", () => {
         store,
       ),
     );
-    const seen: StreamEvent[] = [];
+    const seen: BindingEvent[] = [];
     const orders = bind(contended, order, {
       budget: { attempts: 3 },
       observe: (e) => void seen.push(e),
@@ -117,16 +117,24 @@ describe("streams: run", () => {
     expect((await store.load("order/2", "p2")).receipt).toBeNull();
   });
 
-  it("a retried writeId replays: the decider does not run again and the state is the one just after the landing", async () => {
+  it("a retried writeId replays: the decider does not run again, the result says where it landed and carries the head state", async () => {
     await using ledger = createLedger();
-    const orders = bind(ledger, order);
-    const first = await orders.run("order/1", "pay", { amount: 10 }, { writeId: "pay-1" });
+    const seen: BindingEvent[] = [];
+    const orders = bind(ledger, order, { observe: (e) => void seen.push(e) });
+    await orders.run("order/1", "pay", { amount: 10 }, { writeId: "pay-1" });
     await orders.run("order/1", "ship", { carrier: "ups" }, { writeId: "ship-1" });
+    seen.length = 0;
     const again = await orders.run("order/1", "pay", { amount: 10 }, { writeId: "pay-1" });
-    expect(again).toMatchObject({ kind: "ok", replayed: true, next: 1 });
-    if (first.kind !== "ok" || again.kind !== "ok") throw new Error("not ok");
-    expect(again.state).toEqual(first.state);
-    expect((await orders.load("order/1")).state.status).toBe("shipped");
+    expect(again).toMatchObject({
+      kind: "ok",
+      replayed: true,
+      next: 2,
+      landed: { first: 0, last: 0 },
+      state: { status: "shipped", total: 10 },
+    });
+    expect(seen).toEqual([
+      { kind: "ran", stream: "order/1", command: "pay", attempts: 1, appended: 0, replayed: true },
+    ]);
   });
 
   it("seals when asked, and every later run is told so", async () => {
@@ -144,7 +152,7 @@ describe("streams: run", () => {
 
   it("serialises runs on one stream within the process, so they never conflict with each other", async () => {
     await using ledger = createLedger();
-    const seen: StreamEvent[] = [];
+    const seen: BindingEvent[] = [];
     const orders = bind(ledger, order, { observe: (e) => void seen.push(e) });
     const results = await Promise.all(
       Array.from({ length: 8 }, (_, i) =>
@@ -227,15 +235,15 @@ describe("streams: snapshots", () => {
       SnapshotError,
     );
     const marks: string[] = [];
-    for await (const item of orders.tail("order/1"))
+    for await (const item of orders.history("order/1"))
       marks.push(item.kind === "archived" ? `archived@${item.lowWater}` : item.event.type);
-    expect(marks).toEqual(["archived@3", SNAPSHOT, "placed", "placed"]);
+    expect(marks).toEqual(["archived@3", "placed", "placed"]);
   });
 
   it("cached: puts a snapshot every N entries and uses it on the next load, unless the chain says otherwise", async () => {
     await using ledger = createLedger();
     const store = snapshotMap<OrderState>();
-    const seen: StreamEvent[] = [];
+    const seen: BindingEvent[] = [];
     const orders = bind(ledger, order, {
       snapshots: cached(store, { every: 2 }),
       observe: (e) => void seen.push(e),

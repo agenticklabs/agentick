@@ -36,12 +36,13 @@ export type EventDefs = Record<string, EventDef<unknown>>;
 
 export type Infer<Def> = Def extends EventDef<infer T> ? T : never;
 
-/** An event a decider proposes: a name of the stream type and its data. */
-export interface Proposal<D extends EventDefs, K extends keyof D & string = keyof D & string> {
-  readonly type: K;
-  readonly data: Infer<D[K]>;
-  readonly meta?: Uint8Array;
-}
+/** An event a decider proposes: a name of the stream type with that name's data. */
+export type Proposal<D extends EventDefs, K extends keyof D & string = keyof D & string> = {
+  [N in K]: { readonly type: N; readonly data: Infer<D[N]>; readonly meta?: Uint8Array };
+}[K];
+
+/** The ledger's own entries (`$seal`, `$redact`, `$snapshot`) are not events of a stream type: every reader skips them. */
+export const isLedgerEntry = (type: string): boolean => type.startsWith(RESERVED_PREFIX);
 
 /** A decoded entry: known (current shape), redacted (known type, data nulled), or unknown (a newer writer, or the ledger's own). */
 export type Event<D extends EventDefs> =
@@ -105,6 +106,8 @@ export interface StreamTypeBase<D extends EventDefs> {
   decode(entry: Entry): Event<D>;
   /** The entry `type` of an event name at its current version. */
   typeOf(name: keyof D & string): string;
+  /** The same type under a scope: `Order.in("acme")` matches `acme/order/*`. A tenant is a leading path segment. */
+  in(scope: string): StreamType<D>;
 }
 
 export type StreamType<D extends EventDefs> = StreamTypeBase<D> & Constructors<D>;
@@ -118,6 +121,7 @@ const RESERVED = new Set([
   "encode",
   "decode",
   "typeOf",
+  "in",
 ]);
 
 /** A typed, versioned family of streams: `events("order/*", { placed: { v: 1, schema } })`. */
@@ -127,11 +131,23 @@ export function events<const D extends EventDefs>(
   options: { readonly codec?: Codec } = {},
 ): StreamType<D> {
   const codec = options.codec ?? json;
-  for (const name of Object.keys(defs)) {
+  for (const [name, def] of Object.entries(defs)) {
     if (RESERVED.has(name)) throw new TypeError(`${name} is reserved on a stream type`);
     if (name.startsWith(RESERVED_PREFIX) || name.includes(".")) {
       throw new TypeError(`event name ${name}: no "${RESERVED_PREFIX}" prefix, no "."`);
     }
+    if (!Number.isSafeInteger(def.v) || def.v < 1) {
+      throw new TypeError(`event ${name}: v is a positive integer`);
+    }
+    for (const from of Object.keys(def.upcast ?? {})) {
+      const n = Number(from);
+      if (!Number.isSafeInteger(n) || n < 1 || n >= def.v) {
+        throw new TypeError(`event ${name}: upcast keys are versions below v${def.v}`);
+      }
+    }
+  }
+  if (pattern.length === 0 || pattern.startsWith(RESERVED_PREFIX) || pattern.startsWith("/")) {
+    throw new TypeError(`stream pattern ${JSON.stringify(pattern)}: a name or a category/*`);
   }
   const prefix = pattern.endsWith("/*") ? pattern.slice(0, -1) : undefined;
   const matches = (stream: StreamName) =>
@@ -151,6 +167,7 @@ export function events<const D extends EventDefs>(
       ...(proposal.meta === undefined ? {} : { meta: proposal.meta }),
     }),
     decode: (entry) => decode(defs, codec, entry),
+    in: (scope) => events(`${assertScope(scope)}/${pattern}`, defs, { codec }),
   };
   const constructors = Object.fromEntries(
     Object.keys(defs).map((name) => [
@@ -161,7 +178,7 @@ export function events<const D extends EventDefs>(
   return Object.freeze({ ...constructors, ...base }) as StreamType<D>;
 }
 
-const TYPE = /^(.+)\.v(\d+)$/;
+const TYPE = /^(.+)\.v([1-9]\d*)$/;
 
 function decode<D extends EventDefs>(defs: D, codec: Codec, entry: Entry): Event<D> {
   const at: Decoded = { seq: entry.seq, meta: entry.meta };
@@ -175,7 +192,7 @@ function decode<D extends EventDefs>(defs: D, codec: Codec, entry: Entry): Event
   const match = TYPE.exec(entry.type);
   if (!match) return unknown;
   const [, name, version] = match as unknown as [string, string, string];
-  const def = defs[name];
+  const def = Object.hasOwn(defs, name) ? defs[name] : undefined;
   const v = Number(version);
   if (!def || v > def.v) return unknown;
   if (entry.data === null) {
@@ -194,4 +211,19 @@ function decode<D extends EventDefs>(defs: D, codec: Codec, entry: Entry): Event
     throw new DecodeError(entry.stream, entry.seq, entry.type, String(cause), { cause });
   }
   return { ...at, type: name, data: value, redacted: false, unknown: false } as Event<D>;
+}
+
+/** A scope is a path prefix without its slash: non-empty, not the ledger's, no leading or trailing `/`. */
+export function assertScope(scope: string): string {
+  if (
+    scope.length === 0 ||
+    scope.startsWith(RESERVED_PREFIX) ||
+    scope.endsWith("/") ||
+    scope.startsWith("/")
+  ) {
+    throw new TypeError(
+      `scope ${JSON.stringify(scope)}: one or more path segments, no leading "${RESERVED_PREFIX}", no leading or trailing "/"`,
+    );
+  }
+  return scope;
 }

@@ -107,19 +107,22 @@ describe("streams: events", () => {
 
   it("throws DecodeError, naming stream and position, for a known type whose data fails its schema or lacks an upcaster", async () => {
     await using l = ledger();
+    const Two = events("order/*", { paid: { v: 2, schema: Order.defs.paid.schema } });
     await l.append("order/1", {
       expect: { next: 0 },
       entries: [
-        { type: "paid.v1", data: encode('{"amount":"twelve"}') },
+        { type: "paid.v2", data: encode('{"amount":"twelve"}') },
+        { type: "paid.v1", data: encode('{"amount":1}') },
         { type: "paid.v0", data: encode("{}") },
       ],
       writeId: "w1",
     });
     const page = await l.read("order/1", 0);
     if (page.kind !== "entries") throw new Error(page.kind);
-    expect(() => Order.decode(page.entries[0]!)).toThrow(DecodeError);
-    expect(() => Order.decode(page.entries[0]!)).toThrow(/order\/1#0 \(paid\.v1\)/);
-    expect(() => Order.decode(page.entries[1]!)).toThrow(/no upcaster from v0/);
+    expect(() => Two.decode(page.entries[0]!)).toThrow(DecodeError);
+    expect(() => Two.decode(page.entries[0]!)).toThrow(/order\/1#0 \(paid\.v2\)/);
+    expect(() => Two.decode(page.entries[1]!)).toThrow(/no upcaster from v1/);
+    expect(Two.decode(page.entries[2]!).unknown).toBe(true);
   });
 
   it("matches its streams: a category pattern by prefix, a single name exactly", () => {

@@ -1,42 +1,48 @@
-import type { AppendResult, Hash, Ledger, Limits, Seq, StreamName, WriteId } from "../contract.js";
+import {
+  isLedgerError,
+  type AppendResult,
+  type Entry,
+  type Hash,
+  type Landed,
+  type Ledger,
+  type Proposed,
+  type Seq,
+  type StreamName,
+  type WriteId,
+} from "../contract.js";
 import { isRefusal, type CommandOf, type Decider, type Handlers } from "./decider.js";
-import type { EventDefs, Proposal } from "./events.js";
+import type { Event, EventDefs, Proposal } from "./events.js";
 import type { AnyFold, SnapshotStore } from "./fold.js";
-import { load, snapshotEntry, type Loaded, type SnapshotEvent } from "./load.js";
+import { load, snapshotEntry, type Folded, type LoadEvent } from "./load.js";
 import {
   follow,
+  history,
   project,
-  tail,
+  type FeedItem,
   type FollowOptions,
-  type Followed,
-  type Projected,
-  type Tailed,
+  type HistoryItem,
+  type ProjectionItem,
 } from "./read.js";
 
 /** How a binding snapshots: in the stream itself (irreversible: the prefix is archived), or in a store of the caller's. */
 export type Snapshots<S> =
-  | {
-      readonly kind: "inStream";
-      readonly every: number;
-      readonly folds: readonly AnyFold[];
-    }
+  | { readonly kind: "inStream"; readonly every: number; readonly folds: readonly AnyFold[] }
   | { readonly kind: "cached"; readonly store: SnapshotStore<S>; readonly every: number };
 
+/** Archive the prefix behind a `$snapshot` entry every `every` events; the history before it is reclaimed after retention. */
 export const inStream = (options: {
   readonly every: number;
   readonly folds?: readonly AnyFold[];
 }): Snapshots<never> => ({ kind: "inStream", every: options.every, folds: options.folds ?? [] });
 
+/** Keep the fold's state in a store of yours every `every` events, checked against the chain before it is trusted. */
 export const cached = <S>(
   store: SnapshotStore<S>,
   options: { readonly every?: number } = {},
-): Snapshots<S> => ({
-  kind: "cached",
-  store,
-  every: options.every ?? 100,
-});
+): Snapshots<S> => ({ kind: "cached", store, every: options.every ?? 100 });
 
-export type StreamEvent =
+/** What a binding says about its work; emission, never interpretation. */
+export type BindingEvent =
   | {
       readonly kind: "ran";
       readonly stream: StreamName;
@@ -57,9 +63,17 @@ export type StreamEvent =
       readonly command: string;
       readonly attempts: number;
     }
-  | SnapshotEvent;
+  | {
+      readonly kind: "snapshotFailed";
+      readonly stream: StreamName;
+      readonly fold: string;
+      readonly error: unknown;
+    }
+  | LoadEvent;
 
 export interface BindOptions<S> {
+  /** Readers follow the type under this scope; `use` also names its streams under it. */
+  readonly scope?: string;
   readonly snapshots?: Snapshots<S>;
   readonly budget?: { readonly attempts?: number };
   /** Provenance for every event a run appends, when the proposal carries none of its own. */
@@ -68,7 +82,8 @@ export interface BindOptions<S> {
     readonly command: string;
     readonly payload: unknown;
   }) => Uint8Array | undefined;
-  readonly observe?: (event: StreamEvent) => void;
+  /** Synchronous; an exception here is swallowed, never a correctness path. */
+  readonly observe?: (event: BindingEvent) => void;
 }
 
 export interface RunOptions {
@@ -82,11 +97,15 @@ export interface RunOptions {
 export type RunResult<S> =
   | {
       readonly kind: "ok";
-      /** The state just after this command's events. */
+      /** The state after this command's events: the head for a fresh append and for a replay. */
       readonly state: S;
       readonly next: Seq;
       readonly lastHash: Hash;
+      /** An earlier call with this writeId landed it; `landed` says where. */
       readonly replayed: boolean;
+      readonly landed: Landed | null;
+      /** The stream passed a soft limit; absent on a replay. */
+      readonly nearLimit?: boolean;
     }
   | {
       readonly kind: "refused";
@@ -102,7 +121,7 @@ export type RunResult<S> =
       readonly next: Seq;
       readonly lastHash: Hash;
     }
-  | Exclude<AppendResult, { kind: "ok" | "conflict" }>;
+  | Exclude<AppendResult, { kind: "ok" | "conflict" | "archived" }>;
 
 export interface Bound<S, D extends EventDefs, H extends Handlers<S, D>> {
   readonly ledger: Ledger;
@@ -113,18 +132,21 @@ export interface Bound<S, D extends EventDefs, H extends Handlers<S, D>> {
     payload: CommandOf<H, K>,
     options: RunOptions,
   ): Promise<RunResult<S>>;
-  load(stream: StreamName): Promise<Loaded<S>>;
-  tail(
+  load(stream: StreamName): Promise<Folded<S>>;
+  history(
     stream: StreamName,
     options?: { readonly from?: Seq; readonly limit?: number },
-  ): AsyncIterable<Tailed<D>>;
-  follow(options?: FollowOptions): AsyncIterable<Followed<D>>;
-  project(options?: FollowOptions): AsyncIterable<Projected<S>>;
+  ): AsyncIterable<HistoryItem<D>>;
+  follow(options?: FollowOptions): AsyncIterable<FeedItem<D>>;
+  project(options?: FollowOptions): AsyncIterable<ProjectionItem<S>>;
 }
 
 const DEFAULT_ATTEMPTS = 8;
 
-/** A decider over a ledger: `run` is one durable step, serialised per stream within this process. */
+/** One lane per stream per ledger: runs from every binding of a ledger queue behind each other within the process. */
+const LANES = new WeakMap<Ledger, Map<StreamName, Promise<unknown>>>();
+
+/** A decider over a ledger: `run` is one durable step. */
 export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
   ledger: Ledger,
   decider: Decider<S, D, H>,
@@ -133,24 +155,27 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
   const { fold } = decider;
   const { events } = fold;
   const attempts = options.budget?.attempts ?? DEFAULT_ATTEMPTS;
-  const observe = options.observe ?? noop;
+  const observe = (event: BindingEvent): void => {
+    try {
+      options.observe?.(event);
+    } catch {
+      // The sink is broken; the step is not.
+    }
+  };
   const snapshots = options.snapshots;
   const store = snapshots?.kind === "cached" ? snapshots.store : undefined;
-  const lanes = new Map<StreamName, Promise<unknown>>();
 
-  const inLane = <T>(stream: StreamName, operation: () => Promise<T>): Promise<T> => {
-    const previous = lanes.get(stream) ?? Promise.resolve();
-    const mine = previous.then(operation, operation);
-    const settled = mine.then(noop, noop);
-    lanes.set(stream, settled);
-    void settled.then(() => {
-      if (lanes.get(stream) === settled) lanes.delete(stream);
-    });
-    return mine;
-  };
+  const loadWith = (stream: StreamName, writeId?: WriteId) =>
+    load(ledger, fold, stream, { snapshots: store, writeId, observe });
 
-  const loadWith = (stream: StreamName, until?: Seq) =>
-    load(ledger, fold, stream, { snapshots: store, until, observe });
+  const replayed = (loaded: Folded<S>): RunResult<S> => ({
+    kind: "ok",
+    state: loaded.state,
+    next: loaded.next,
+    lastHash: loaded.lastHash,
+    replayed: true,
+    landed: loaded.landed,
+  });
 
   const run = async <K extends keyof H & string>(
     stream: StreamName,
@@ -161,20 +186,12 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
     assertWriteId(runOptions.writeId);
     const handler = decider.handlers[command];
     if (!handler) throw new TypeError(`${command} is not a command of this decider`);
-    const earlier = await ledger.info(stream, runOptions.writeId);
-    if (earlier?.landed) {
-      const then = await loadWith(stream, earlier.landed.last + 1);
-      observe({ kind: "ran", stream, command, attempts: 0, appended: 0, replayed: true });
-      return {
-        kind: "ok",
-        state: then.state,
-        next: earlier.landed.last + 1,
-        lastHash: earlier.landed.lastHash,
-        replayed: true,
-      };
-    }
-    let loaded = await loadWith(stream);
     for (let attempt = 1; ; attempt++) {
+      const loaded = await loadWith(stream, runOptions.writeId);
+      if (loaded.landed) {
+        observe({ kind: "ran", stream, command, attempts: attempt, appended: 0, replayed: true });
+        return replayed(loaded);
+      }
       const decision = handler(loaded.state, payload);
       if (isRefusal(decision)) {
         observe({ kind: "refused", stream, command, reason: decision.reason });
@@ -194,6 +211,7 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
           next: loaded.next,
           lastHash: loaded.lastHash,
           replayed: false,
+          landed: null,
         };
       }
       const meta = runOptions.meta ?? options.meta?.({ stream, command, payload });
@@ -201,30 +219,38 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
         (p): Proposal<D> => (p.meta === undefined && meta ? { ...p, meta } : p),
       );
       const snapshotting =
-        snapshots?.kind === "inStream" && loaded.sinceAnchor >= snapshots.every && loaded.next > 0;
-      const entries = [
-        ...(snapshotting
-          ? [
-              await inStreamSnapshot(
-                stream,
-                loaded,
-                snapshots!.kind === "inStream" ? snapshots.folds : [],
-              ),
-            ]
-          : []),
-        ...proposals.map((p) => events.encode(p)),
-      ];
-      const result = await ledger.append(stream, {
-        expect: { next: loaded.next, lastHash: loaded.lastHash },
-        entries,
-        writeId: runOptions.writeId,
-        ...(runOptions.seal ? { seal: true } : {}),
-        ...(snapshotting ? { archivePrior: true } : {}),
-      });
+        snapshots?.kind === "inStream" && loaded.next > 0 && loaded.sinceAnchor >= snapshots.every;
+      const snapshot = snapshotting
+        ? await inStreamSnapshot(stream, loaded, snapshots.folds)
+        : undefined;
+      const encoded = proposals.map((p) => events.encode(p));
+      const first = loaded.next + (snapshot ? 1 : 0);
+      // What a reader will see: the same bytes through the same decoder, before anything is written.
+      const decoded = encoded.map((e, i) => events.decode(asEntry(stream, first + i, e)));
+
+      let result: AppendResult;
+      try {
+        result = await ledger.append(stream, {
+          expect: { next: loaded.next, lastHash: loaded.lastHash },
+          entries: snapshot ? [snapshot, ...encoded] : encoded,
+          writeId: runOptions.writeId,
+          ...(runOptions.seal ? { seal: true } : {}),
+          ...(snapshot ? { archivePrior: true } : {}),
+        });
+      } catch (error) {
+        // The kernel compares the fence too; ours moves between attempts. A landing under this
+        // writeId with this command's events is this command's landing.
+        if (!(isLedgerError(error) && error.code === "write-id-reused")) throw error;
+        const again = await loadWith(stream, runOptions.writeId);
+        if (again.landed && (await sameEvents(stream, again.landed, encoded))) {
+          observe({ kind: "ran", stream, command, attempts: attempt, appended: 0, replayed: true });
+          return replayed(again);
+        }
+        throw error;
+      }
       switch (result.kind) {
         case "ok": {
           if (result.replayed) {
-            const then = await loadWith(stream, result.next);
             observe({
               kind: "ran",
               stream,
@@ -233,38 +259,16 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
               appended: 0,
               replayed: true,
             });
-            return {
-              kind: "ok",
-              state: then.state,
-              next: result.next,
-              lastHash: result.lastHash,
-              replayed: true,
-            };
+            return replayed(await loadWith(stream, runOptions.writeId));
           }
           let state = loaded.state;
-          let seq = result.first + (snapshotting ? 1 : 0);
-          for (const p of proposals) {
-            state = fold.apply(state, {
-              ...p,
-              seq: seq++,
-              meta: p.meta ?? null,
-              redacted: false,
-              unknown: false,
-            } as never);
-          }
+          for (const event of decoded) state = fold.apply(state, event);
           if (
             store &&
             snapshots?.kind === "cached" &&
-            result.next - loaded.lowWater >= snapshots.every
+            crossed(loaded.next, result.next, snapshots.every)
           ) {
-            await store.put({
-              fold: fold.name,
-              version: fold.version,
-              stream,
-              upTo: result.next,
-              hashAt: result.lastHash,
-              state,
-            });
+            await put(store, stream, result.next, result.lastHash, state);
           }
           observe({
             kind: "ran",
@@ -280,9 +284,12 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
             next: result.next,
             lastHash: result.lastHash,
             replayed: false,
+            landed: null,
+            nearLimit: result.nearLimit,
           };
         }
-        case "conflict": {
+        case "conflict":
+        case "archived": {
           if (attempt >= attempts) {
             observe({ kind: "contended", stream, command, attempts: attempt });
             return {
@@ -293,7 +300,6 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
               lastHash: loaded.lastHash,
             };
           }
-          loaded = await loadWith(stream);
           continue;
         }
         default:
@@ -302,19 +308,67 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
     }
   };
 
+  const put = async (
+    into: SnapshotStore<S>,
+    stream: StreamName,
+    upTo: Seq,
+    hashAt: Hash,
+    state: S,
+  ): Promise<void> => {
+    try {
+      await into.put({ fold: fold.name, version: fold.version, stream, upTo, hashAt, state });
+    } catch (error) {
+      observe({ kind: "snapshotFailed", stream, fold: fold.key, error });
+    }
+  };
+
   /** Every listed fold's state at the fence, encoded as the snapshot entry. */
   const inStreamSnapshot = async (
     stream: StreamName,
-    loaded: Loaded<S>,
+    loaded: Folded<S>,
     folds: readonly AnyFold[],
-  ) => {
+  ): Promise<Proposed> => {
     const states = new Map<string, unknown>([[fold.key, loaded.state]]);
     for (const other of folds) {
       if (other.key === fold.key) continue;
       const theirs = await load(ledger, other, stream, { until: loaded.next });
       states.set(other.key, theirs.state);
     }
-    return snapshotEntry(events.codec, states);
+    return snapshotEntry(events.codec, stream, loaded.next, states);
+  };
+
+  /** The landed entries are these events: the same types, data and meta. */
+  const sameEvents = async (
+    stream: StreamName,
+    landed: Landed,
+    encoded: readonly Proposed[],
+  ): Promise<boolean> => {
+    const page = await ledger.read(stream, landed.first, landed.last - landed.first + 1);
+    if (page.kind !== "entries") return false;
+    const theirs = page.entries.filter((e) => e.seq >= landed.first && e.seq <= landed.last);
+    return (
+      theirs.length === encoded.length &&
+      theirs.every(
+        (e, i) =>
+          e.type === encoded[i]!.type &&
+          e.data !== null &&
+          sameBytes(e.data, encoded[i]!.data) &&
+          sameBytes(e.meta ?? EMPTY, encoded[i]!.meta ?? EMPTY),
+      )
+    );
+  };
+
+  const inLane = <T>(stream: StreamName, operation: () => Promise<T>): Promise<T> => {
+    let lanes = LANES.get(ledger);
+    if (!lanes) LANES.set(ledger, (lanes = new Map()));
+    const previous = lanes.get(stream) ?? Promise.resolve();
+    const mine = previous.then(operation, operation);
+    const settled = mine.then(noop, noop);
+    lanes.set(stream, settled);
+    void settled.then(() => {
+      if (lanes!.get(stream) === settled) lanes!.delete(stream);
+    });
+    return mine;
   };
 
   return {
@@ -323,9 +377,9 @@ export function bind<S, D extends EventDefs, H extends Handlers<S, D>>(
     run: (stream, command, payload, runOptions) =>
       inLane(stream, () => run(stream, command, payload, runOptions)),
     load: (stream) => loadWith(stream),
-    tail: (stream, o) => tail(ledger, events, stream, o),
-    follow: (o) => follow(ledger, events, o),
-    project: (o) => project(ledger, fold, o),
+    history: (stream, o) => history(ledger, events, stream, o),
+    follow: (o) => follow(ledger, events, { scope: options.scope, ...o }),
+    project: (o) => project(ledger, fold, { scope: options.scope, ...o }),
   };
 }
 
@@ -340,13 +394,39 @@ export function witness(
   );
 }
 
+/** The `Event` a reader decodes from this proposal, before it exists: the writer folds what readers will. */
+const asEntry = (stream: StreamName, seq: Seq, proposed: Proposed): Entry => ({
+  stream,
+  seq,
+  type: proposed.type,
+  data: proposed.data,
+  meta: proposed.meta ?? null,
+  dataHash: EMPTY,
+  hash: EMPTY,
+  format: 0,
+  writeId: "",
+  snapshot: false,
+  storedAt: 0,
+});
+
+const crossed = (before: Seq, after: Seq, every: number): boolean =>
+  Math.floor(after / every) > Math.floor(before / every);
+
 function assertWriteId(writeId: unknown): void {
-  if (typeof writeId !== "string" || writeId.length === 0)
+  if (typeof writeId !== "string" || writeId.length === 0) {
     throw new TypeError("run needs the caller's writeId");
+  }
 }
 
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.byteLength !== b.byteLength) return false;
+  for (let i = 0; i < a.byteLength; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+const EMPTY = new Uint8Array();
 const hex = (bytes: Uint8Array): string =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const noop = () => {};
 
-export type { Limits };
+export type { Event };

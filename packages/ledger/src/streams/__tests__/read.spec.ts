@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createLedger } from "../../engine.js";
 import { memory } from "../../memory.js";
 import { bind } from "../bind.js";
-import { feedReadable, follow, project, tail, type Checkpoint } from "../read.js";
+import { feedReadable, follow, project, history, type Checkpoint } from "../read.js";
 import { Order, encode, order, orderState } from "./fixtures.js";
 
 const take = async <T>(iterable: AsyncIterable<T>, n: number): Promise<T[]> => {
@@ -60,14 +60,14 @@ describe("streams: readers", () => {
     expect(items[1]).toMatchObject({ kind: "event", event: { type: "paid" } });
   });
 
-  it("project yields each stream's state as it changes, loading a stream's past on first sight, and resumes from a page's checkpoint", async () => {
+  it("project yields each stream's head state on first sight, then changes, and resumes from a page's checkpoint", async () => {
     await using ledger = createLedger(memory({ partitions: 1 }));
     const orders = bind(ledger, order);
     await orders.run("order/1", "place", { sku: "a", qty: 1 }, { writeId: "a" });
     await orders.run("order/1", "pay", { amount: 7 }, { writeId: "b" });
     await orders.run("order/2", "pay", { amount: 3 }, { writeId: "c" });
 
-    const all = await take(project(ledger, orderState), 3);
+    const all = await take(project(ledger, orderState), 2);
     expect(
       all.map((p) =>
         p.kind === "state"
@@ -75,11 +75,10 @@ describe("streams: readers", () => {
           : p.kind,
       ),
     ).toEqual([
-      ["order/1", "new", 0, false],
       ["order/1", "paid", 7, false],
       ["order/2", "paid", 3, true],
     ]);
-    const from = all[2]!.kind === "state" ? all[2]!.checkpoint : null;
+    const from = all[1]!.kind === "state" ? all[1]!.checkpoint : null;
     await orders.run("order/2", "ship", { carrier: "ups" }, { writeId: "d" });
     const resumed = await take(project(ledger, orderState, { from }), 1);
     expect(
@@ -87,13 +86,13 @@ describe("streams: readers", () => {
     ).toEqual([["order/2", "shipped", 2]]);
   });
 
-  it("tail reads one stream to its head, marking where it was archived", async () => {
+  it("history reads one stream to its head, marking where it was archived", async () => {
     await using ledger = createLedger();
     const orders = bind(ledger, order);
     await orders.run("order/1", "place", { sku: "a", qty: 1 }, { writeId: "a" });
     await orders.run("order/1", "pay", { amount: 1 }, { writeId: "b" });
     const items = [];
-    for await (const item of tail(ledger, Order, "order/1"))
+    for await (const item of history(ledger, Order, "order/1"))
       items.push(item.kind === "event" ? item.event.type : item.kind);
     expect(items).toEqual(["placed", "paid"]);
   });

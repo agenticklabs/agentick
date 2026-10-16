@@ -74,7 +74,7 @@ describe("streams: model, the one-declaration rung", () => {
       if (states.length === 2) break;
     }
     expect(states).toEqual([
-      ["order/o-17", "new"],
+      ["order/o-17", "paid"],
       ["order/o-17", "paid"],
     ]);
   });
@@ -110,7 +110,7 @@ describe("streams: model, the one-declaration rung", () => {
       writeId: "w",
     });
     await ledger.redact("counting/1", 0);
-    expect((await counts.load("1")).state).toEqual({ redacted: 1, unknown: 2 });
+    expect((await counts.load("1")).state).toEqual({ redacted: 1, unknown: 1 });
   });
 
   it("refuses a model name with a slash", () => {

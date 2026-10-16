@@ -7,7 +7,7 @@ import { mulberry32 } from "../../testing/scheduler.js";
 import type { Event } from "../events.js";
 import { fold, snapshotMap, type Snapshot } from "../fold.js";
 import { SNAPSHOT } from "../../contract.js";
-import { load, SnapshotError, snapshotEntry, type SnapshotEvent } from "../load.js";
+import { load, SnapshotError, snapshotEntry, type LoadEvent } from "../load.js";
 import { Order, orderState, type OrderState } from "./fixtures.js";
 
 const ledger = () => createLedger(memory({ partitions: 1 }));
@@ -60,6 +60,7 @@ describe("streams: load", () => {
       lowWater: 0,
       sealed: false,
       sinceAnchor: 7,
+      landed: null,
     });
     const empty = await load(l, orderState, "order/none");
     expect(empty).toEqual({
@@ -69,6 +70,7 @@ describe("streams: load", () => {
       lowWater: 0,
       sealed: false,
       sinceAnchor: 0,
+      landed: null,
     });
   });
 
@@ -92,7 +94,7 @@ describe("streams: load", () => {
           hashAt: k === 0 ? genesis() : page.entries[k - 1]!.hash,
           state: byHand(proposals, k),
         });
-        const seen: SnapshotEvent[] = [];
+        const seen: LoadEvent[] = [];
         const from = await load(l, orderState, "order/p", {
           snapshots,
           observe: (e) => void seen.push(e),
@@ -118,7 +120,7 @@ describe("streams: load", () => {
     };
     const snapshots = snapshotMap<OrderState>();
     await snapshots.put(bad);
-    const seen: SnapshotEvent[] = [];
+    const seen: LoadEvent[] = [];
     const loaded = await load(l, orderState, "order/1", {
       snapshots,
       observe: (e) => void seen.push(e),
@@ -148,7 +150,7 @@ describe("streams: load", () => {
     await l.append("order/1", {
       expect: { next: 4, lastHash: info.lastHash },
       entries: [
-        snapshotEntry(Order.codec, new Map([[orderState.key, at4]])),
+        snapshotEntry(Order.codec, "order/1", 4, new Map([[orderState.key, at4]])),
         Order.encode(Order.paid({ amount: 5 })),
       ],
       writeId: "snap",
@@ -171,11 +173,13 @@ describe("streams: load", () => {
         unknown: false,
       }),
     );
-    expect(loaded).toMatchObject({ next: 6, lowWater: 4, sinceAnchor: 2 });
+    expect(loaded).toMatchObject({ next: 6, lowWater: 4, sinceAnchor: 1 });
 
     const other = fold(Order, { name: "count", version: 1, init: () => 0, apply: (n) => n + 1 });
     await expect(load(l, other, "order/1")).rejects.toThrow(SnapshotError);
-    await expect(load(l, other, "order/1")).rejects.toThrow(/count@1 was not snapshotted/);
+    await expect(load(l, other, "order/1")).rejects.toThrow(
+      /count@1 was not in the in-stream snapshot/,
+    );
   });
 
   it("validates a fold's name and version", () => {
