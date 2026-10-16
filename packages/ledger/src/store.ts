@@ -87,6 +87,12 @@ export interface LedgerStore extends AsyncDisposable {
   behind(cursors: ReadonlyMap<Partition, Cursor | null>): Promise<Partition[]>;
 
   /**
+   * The cursor after the partition's last sequenced position: `readPartition` from it is empty
+   * and caught up until a later commit is sequenced. Every store knows this for free.
+   */
+  end(partition: Partition): Promise<Cursor>;
+
+  /**
    * Resolve once any cursor is behind, or `signal` aborts (resolve, not reject: the engine
    * rejects with the signal's reason). Arm the notification first, then check the cursors, so
    * a commit between the two is not lost; wake from the sequencer, once per batch (concern 6).

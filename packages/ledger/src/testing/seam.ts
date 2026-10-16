@@ -294,6 +294,28 @@ export function runLedgerStoreSeamConformance(label: string, makeStore: MakeStor
         expect(await store.behind(new Map([[p, null]]))).toEqual([]);
       });
 
+      it("end is the cursor after the last sequenced position: empty and caught up until a later commit", async () => {
+        const p = partition("s/a");
+        const empty = await store.end(p);
+        expect(await store.readPartition(p, empty, { limit: 10 })).toMatchObject({
+          kind: "entries",
+          entries: [],
+          caughtUp: true,
+        });
+        expect(await store.behind(new Map([[p, empty]]))).toEqual([]);
+        await land("s/a", "w-end", ["x"]);
+        await eventually(async () =>
+          expect(await store.behind(new Map([[p, empty]]))).toEqual([p]),
+        );
+        const now = await store.end(p);
+        expect(await store.behind(new Map([[p, now]]))).toEqual([]);
+        expect(await store.readPartition(p, now, { limit: 10 })).toMatchObject({
+          kind: "entries",
+          entries: [],
+          caughtUp: true,
+        });
+      });
+
       it("lists every stream of a partition exactly once, in code-point order", async () => {
         const p = partition("s/a");
         const names = ["s/a", "s/é", "s/ﬁ", "s/\u{1F600}", "s/z"].filter(

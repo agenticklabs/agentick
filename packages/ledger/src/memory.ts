@@ -369,6 +369,13 @@ export function memory({
       return partitionsBehind(cursors);
     },
 
+    async end(partition) {
+      assertOpen();
+      sweep();
+      const feed = state.feeds[partition]!;
+      return encodeCursor(partition, feed.base + feed.rows.length);
+    },
+
     // Arm, then check: a commit between the two wakes the waiter it would otherwise miss.
     wait(cursors, signal) {
       return new Promise((resolve, reject) => {

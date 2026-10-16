@@ -538,6 +538,7 @@ refuses the call.
 | `readPartition(partition, cursor, read)`                   | 3, 10    | monotone, gapless, may lag; `caughtUp` on sequenced positions; `prefix` filter; `trimmed` past retention; `CursorStale` past a fork |
 | `readStreams(partition, after, limit)`                     | 10       | every stream of the partition, in name order                                                                                        |
 | `behind(cursors)` / `wait?(cursors, signal)`               | 3, 6     | sequenced positions only; arms before it checks; woken from the sequencer                                                           |
+| `end(partition)`                                           | 3        | the cursor after the last sequenced position, known for free                                                                        |
 | `Write.redact`                                             | 2        | nulls `data` at that position in the same step as the audit entry                                                                   |
 | `fence?(partition) → epoch`                                | 1        | moves the partition's epoch on and forks at the feed's end, so a router can freeze it for a copy                                    |
 | `health()`                                                 | 12       | the contract's levels: epoch per partition; pending, lag and last sequencing per partition; reclaim backlog and last sweep; schema  |

@@ -188,6 +188,7 @@ export function faulty(
     readStreams: (partition, after, limit) =>
       scheduler.defer(`readStreams ${partition}`, () => store.readStreams(partition, after, limit)),
     behind: (cursors) => scheduler.defer("behind", () => store.behind(cursors)),
+    end: (partition) => scheduler.defer(`end ${partition}`, () => store.end(partition)),
     wait: store.wait ? (cursors, signal) => store.wait!(cursors, signal) : undefined,
     health: () => scheduler.defer("health", () => store.health()),
     async [Symbol.asyncDispose]() {},

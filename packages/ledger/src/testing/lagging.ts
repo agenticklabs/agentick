@@ -119,6 +119,10 @@ export function lagging(base: LedgerStore, { now, delay }: LaggingOptions): Ledg
       };
     },
     readStreams: (partition, after, limit) => base.readStreams(partition, after, limit),
+    async end(partition) {
+      await sync(partition);
+      return encode(partition, lanes[partition]!.sequenced);
+    },
     async behind(cursors) {
       await syncAll(cursors.keys());
       return behind(cursors);

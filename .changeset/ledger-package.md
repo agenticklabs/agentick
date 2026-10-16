@@ -24,7 +24,7 @@ say what is known: `LedgerUnavailable` (wrote nothing), `LedgerAmbiguous` (may h
 Streams live in a fixed number of partitions, each with its own epoch; `readAll` pages a
 partition's feed (never skipping, each stream in seq order, an append that started after
 another returned at a greater position, `trimmed` past retention, `prefix` filtering),
-`readStreams` lists a partition's streams in code-point order, `wait` watches many partitions
+`readStreams` lists a partition's streams in code-point order, `end` is the cursor after everything sequenced so far, `wait` watches many partitions
 without spinning on a lagging feed, `redact` nulls an entry's data with an audited `$redact`
 entry and answers `redacted`, `already` or `reclaimed`, and `health` joins the engine's gauges
 to the store's: the contract's own levels as data, which a store extends. `env.observe`
@@ -38,7 +38,9 @@ Ships with `@agentick/ledger/streams` — typed, versioned events with upcasters
 deciders, `run` as one durable step under the fence with conflicts folded in and a retried
 `writeId` answered from the receipt, `model<S>()(name, spec)` as the one-declaration form,
 snapshots in the stream or in a store of yours verified against the chain, and `follow`,
-`project`, `tail`, `feedReadable` readers with page-final checkpoints — and with `memory()`
+`project`, `history`, `feedReadable` readers with page-final checkpoints and `trimmed`/`stale`
+marks instead of exceptions, `view()` as a pure merge of several stream types ordered per
+flush, and scopes (`Order.in("acme")`, `{ scope }`) that make a tenant a leading path segment — and with `memory()`
 (with `checkpoint()`/`failover()`/`fence()` as a lossy replica for tests), and `@agentick/ledger/testing`: a seam suite that tests a store directly (with
 `Lossy` and `Durable` capabilities unlocking failover, reopen and lost-generation tests), a
 conformance suite with an injected clock (exactly-once forwarding included), a lagging-feed

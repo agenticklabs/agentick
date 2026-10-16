@@ -179,7 +179,10 @@ function assertCursorShape(cursor: unknown): asserts cursor is Cursor | null {
   }
 }
 
-function assertPartition(partition: unknown, partitions: number): asserts partition is Partition {
+export function assertPartition(
+  partition: unknown,
+  partitions: number,
+): asserts partition is Partition {
   if (!isCount(partition, 0) || (partition as number) >= partitions) {
     throw new LedgerMisuse("invalid-read", `a partition is 0 .. ${partitions - 1}`);
   }

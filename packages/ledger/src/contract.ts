@@ -320,9 +320,8 @@ export interface Ledger<Trace = unknown> extends AsyncDisposable {
     options?: AppendOptions<Trace>,
   ): Promise<AppendResult>;
 
-  /** `null` if nothing was ever appended. Reflects every append that has returned. */
   /**
-   * The head, or `null` for a stream never appended to. With `writeId`, also whether an append
+   * The head, or `null` for a stream never appended to; it reflects every append that has returned. With `writeId`, also whether an append
    * with that writeId landed and still has its receipt (concern 4): `landed` is its positions.
    */
   info(stream: StreamName): Promise<StreamInfo | null>;
@@ -339,6 +338,9 @@ export interface Ledger<Trace = unknown> extends AsyncDisposable {
    * entry's `dataHash` is verified against its data.
    */
   readAll(partition: Partition, cursor: Cursor | null, query?: FeedQuery): Promise<FeedPage>;
+
+  /** The cursor after everything sequenced so far: `readAll` from it returns only what lands later. */
+  end(partition: Partition): Promise<Cursor>;
 
   /** The partition's streams in code-point order, after `after` (`null`: from the first). */
   readStreams(

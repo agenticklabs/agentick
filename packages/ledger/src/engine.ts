@@ -46,6 +46,7 @@ import {
   assertListing,
   assertRead,
   assertSeq,
+  assertPartition,
   assertStreamName,
   assertWriteId,
   ownAppend,
@@ -295,6 +296,12 @@ export function createLedger<Trace = unknown>(
             partition,
           }),
         );
+      }),
+
+    end: (partition) =>
+      call(async () => {
+        assertPartition(partition, partitions);
+        return reading(() => store.end(partition), { partition });
       }),
 
     readStreams: (partition, after, limit = DEFAULT_PAGE) =>
