@@ -5,7 +5,7 @@
 The package is a contract, an engine, and a seam for storage. `createLedger(store)` turns any `LedgerStore` into a `Ledger`: the store holds data and makes one write atomic and conditional; the engine decides everything else, once, for every store. It has no dependencies and runs wherever a synchronous SHA-256 does. The design rests on twelve concerns stated in [`DESIGN.md`](./DESIGN.md); the models in [`specs/`](./specs) prove they are necessary, and a seam suite, a conformance suite and a deterministic fault simulation check that the code and any store honour them.
 
 > [!NOTE]
-> **Status.** The contract, the engine, the in-memory store and the test suites ship today. The SQLite and Postgres stores, and the typed-stream and decider layer above the contract, are next. See [Roadmap & known gaps](#roadmap--known-gaps).
+> **Status.** The contract, the engine, the in-memory store, the test suites and the typed-stream layer (`@agentick/ledger/streams`: events, folds, deciders, snapshots, projections) ship today. The SQLite and Postgres stores are next. See [Roadmap & known gaps](#roadmap--known-gaps).
 
 ## Install
 
@@ -35,6 +35,49 @@ if (result.kind === "ok") {
 ```
 
 Swap `memory()` for any store and nothing else changes. On a runtime without `node:crypto` (a browser, a bare edge worker), pass a synchronous SHA-256: `createLedger(store, { hash: sha256 })`, with `sha256` from a library such as `@noble/hashes`.
+
+## Typed streams, folds and deciders
+
+`@agentick/ledger/streams` gives a stream a meaning on top of the contract: typed, versioned events; a pure fold to a state; a pure decider from state and command to events; one durable step that reads, folds, decides and appends under the fence it read at. One declaration is enough:
+
+```ts
+import { createLedger } from "@agentick/ledger";
+import { model, refuse, use } from "@agentick/ledger/streams";
+
+interface OrderState {
+  status: "new" | "paid" | "shipped";
+  lines: Line[];
+  total: number;
+}
+
+const Order = model<OrderState>()("order", {
+  events: {
+    placed: { v: 1, schema: Placed },
+    paid: { v: 1, schema: Paid },
+    shipped: { v: 1, schema: Shipped },
+  },
+  state: () => ({ status: "new", lines: [], total: 0 }),
+  apply: {
+    placed: (s, e) => ({ ...s, lines: [...s.lines, e.data] }),
+    paid: (s, e) => ({ ...s, status: "paid", total: s.total + e.data.amount }),
+    shipped: (s) => ({ ...s, status: "shipped" }),
+  },
+  commands: {
+    pay: (s, cmd: { amount: number }) =>
+      s.status === "new" ? [{ type: "paid", data: cmd }] : refuse("already paid"),
+    ship: (s, cmd: { carrier: string }) =>
+      s.status === "paid" ? [{ type: "shipped", data: cmd }] : refuse(s.status),
+  },
+});
+
+const orders = use(createLedger(), Order);
+const paid = await orders.run("o-17", "pay", { amount: 120 }, { writeId: paymentId });
+// ok | refused | contended | sealed | archived | too-large, each typed
+const { state } = await orders.load("o-17");
+for await (const p of orders.project()) if (p.kind === "state") render(p.stream, p.state);
+```
+
+A command handler returns event literals, `{ type, data }`, checked against the events it declared; `Order.paid(cmd)` builds the same thing outside the declaration. A `schema` is anything with `parse`; the codec is UTF-8 JSON unless you pass one; an older version is upcast on read; an unknown type decodes to `unknown: true` and never throws. `writeId` is required: only you know what "the same payment" is, and a retried one is answered from the receipt without deciding again. A `conflict` from another writer is folded in and decided again, up to a budget; a `refusal` appends nothing. `model<S>()` pins the state type so literal unions survive; `model(name, spec)` infers it from `state()`. Every piece is reachable below: `Order.events`, `Order.fold`, `Order.decider`, `orders.bound`, `orders.ledger`; `events()`, `fold()`, `decider()`, `bind()` build the same thing by hand; `follow`, `project`, `tail` and `feedReadable` read it, with page-final checkpoints a crashed reader resumes from. Snapshots are opt-in: `cached(store)` keeps the fold's state in a store of yours, verified against the chain hash before it is trusted; `inStream({ every })` archives the prefix behind a `$snapshot` entry, which is irreversible and says so. The design is in [`src/streams/DESIGN.md`](./src/streams/DESIGN.md).
 
 ## Streams, positions and entries
 
@@ -125,7 +168,7 @@ A long stream continues as a new one by sealing with an entry that names its suc
 
 ## Archiving
 
-`archivePrior: true` archives every position before the append's first entry, which must be a snapshot of the prefix the fence names — so archiving needs a fence. What remains always folds to the whole state, and the stream's retained bytes become the append's. Reading below the archived prefix returns `{ kind: "archived", lowWater, anchor }`: `anchor` is the hash at `lowWater - 1`, so the remainder still verifies. Archived positions are never reused; their entries are reclaimed, whole appends at a time, once `retention` has passed.
+`archivePrior: true` archives every position before the append's first entry, which must be a snapshot of the prefix the fence names — so archiving needs a fence. That first entry may carry the one reserved type a caller is allowed to write, `SNAPSHOT` (`"$snapshot"`), so any reader can tell a fold's anchor from an event; what the snapshot holds is the layer's. What remains always folds to the whole state, and the stream's retained bytes become the append's. Reading below the archived prefix returns `{ kind: "archived", lowWater, anchor }`: `anchor` is the hash at `lowWater - 1`, so the remainder still verifies. Archived positions are never reused; their entries are reclaimed, whole appends at a time, once `retention` has passed.
 
 ## Reading a stream
 
@@ -149,7 +192,7 @@ for (;;) {
 }
 ```
 
-`next` never passes the stream's end. `info(stream)` returns `{ next, lastHash, lowWater, anchor, sealed, bytes, format, epoch }`, or `null` for a stream nothing was appended to; `bytes` counts the retained `data` and `meta`, less what redaction nulled. Head reads are **linearizable, per stream**: `info` and `read` reflect every append to that stream that has returned, from any ledger over the same store. `read` verifies what it returns — each entry's `dataHash` against its data, and the chain within the page — and raises `LedgerCorrupt` with the offending position if the store handed back something else; `readAll` verifies each entry's `dataHash` too.
+`next` never passes the stream's end. `info(stream)` returns `{ next, lastHash, lowWater, anchor, sealed, bytes, format, epoch }`, or `null` for a stream nothing was appended to; `info(stream, writeId)` adds `landed`: the positions an append with that writeId took, while its receipt lives, or `null`, so a layer can answer a retried command without deciding it again; `bytes` counts the retained `data` and `meta`, less what redaction nulled. Head reads are **linearizable, per stream**: `info` and `read` reflect every append to that stream that has returned, from any ledger over the same store. `read` verifies what it returns — each entry's `dataHash` against its data, and the chain within the page — and raises `LedgerCorrupt` with the offending position if the store handed back something else; `readAll` verifies each entry's `dataHash` too.
 
 ## The feed
 
@@ -475,15 +518,15 @@ Both fit the seam. DynamoDB: `TransactGetItems` for `load`, `TransactWriteItems`
 
 | Export                                                                                                                  | Kind                  | Purpose                                                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `createLedger(store, env?)`                                                                                             | function              | a `Ledger` over a store it owns                                                                                              |
+| `createLedger(store?, env?)`                                                                                            | function              | a `Ledger` over a store it owns; no store is the memory store                                                                |
 | `LedgerEnv` · `Budget` · `DEFAULT_BUDGET` · `LedgerEvent`                                                               | type, constant        | the environment: `now`, `random`, `hash`, `sleep`, `observe`, `budget`; the observed event                                   |
 | `memory(options?)` · `MemoryOptions` · `MemoryStore`                                                                    | function              | the in-memory store: `{ partitions?, limits?, retention?, now?, storeId? }`; `checkpoint()`/`failover()`/`fence()` for tests |
 | `Ledger`                                                                                                                | interface             | `append`, `info`, `read`, `readAll`, `readStreams`, `wait`, `redact`, `health`, disposal                                     |
 | `AppendRequest` · `AppendOptions` · `Expect` · `Proposed` · `AppendResult` · `RedactResult`                             | type                  | appending and redacting                                                                                                      |
-| `Entry` · `Head` · `StreamInfo` · `StreamPage` · `StreamListing`                                                        | type                  | reading                                                                                                                      |
+| `Entry` · `Head` · `StreamInfo` · `Landed` · `StreamPage` · `StreamListing`                                             | type                  | reading                                                                                                                      |
 | `FeedPage` · `FeedQuery` · `Cursor` · `Partition`                                                                       | type                  | the feed                                                                                                                     |
 | `Guarantees` · `Limits` · `DEFAULT_LIMITS` · `StoreHealth` · `LedgerHealth`                                             | type, constant        | what a store declares and reports                                                                                            |
-| `StreamName` · `Seq` · `Hash` · `WriteId` · `SEAL` · `REDACT`                                                           | type, constant        | the vocabulary                                                                                                               |
+| `StreamName` · `Seq` · `Hash` · `WriteId` · `SEAL` · `REDACT` · `SNAPSHOT`                                              | type, constant        | the vocabulary                                                                                                               |
 | `NAME_BYTES_MAX` · `WRITE_ID_BYTES_MAX` · `TYPE_BYTES_MAX` · `HASH_BYTES` · `RESERVED_PREFIX`                           | constant              | the contract's shape; only ever widens                                                                                       |
 | `LedgerError` · `ErrorContext` · `isLedgerError`                                                                        | error, type, function | the base of every error, its fields; recognises one from any copy                                                            |
 | `LedgerUnavailable` · `LedgerAmbiguous` · `LedgerCursorStale` · `LedgerCorrupt` · `LedgerIncompatible` · `LedgerMisuse` | error                 | see [Retries](#retries-and-writeid)                                                                                          |
@@ -509,6 +552,21 @@ Both fit the seam. DynamoDB: `TransactGetItems` for `load`, `TransactWriteItems`
 | `Scheduler` · `scheduledEnv` · `mulberry32` · `FAULT_PATHS`                                                     | the deterministic scheduler and the faults a store will meet                                                                           |
 | `StoreOptions` · `MakeStore` · `eventually` · `drainFeed` · `entriesPage` · `foldChain` · `propose`             | what a factory is handed; lag-tolerant helpers; the chain fold; a correctly chained write for seam tests                               |
 
+### `@agentick/ledger/streams`
+
+| Export                                                                                                                | Kind           | Purpose                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `events(pattern, defs, { codec? })` · `StreamType` · `EventDef` · `Schema` · `Codec` · `json`                         | function, type | typed, versioned events with upcasters; constructors by name; `encode`/`decode`; `DecodeError` |
+| `Event` · `Known` · `Redacted` · `Unknown` · `Proposal` · `Infer`                                                     | type           | what decoding yields, what a decider proposes                                                  |
+| `fold(events, spec)` · `fold<S>()(events, spec)` · `Fold` · `FoldSpec`                                                | function, type | a pure fold with `name` and `version`; the typed form pins the state                           |
+| `decider(fold, handlers)` · `refuse(reason, detail?)` · `Decider` · `Handler` · `Refusal`                             | function, type | pure `(state, command) → event literals \| refusal`                                            |
+| `bind(ledger, decider, options?)` · `Bound` · `BindOptions` · `RunOptions` · `RunResult` · `StreamEvent`              | function, type | `run`, `load`, `tail`, `follow`, `project` over a ledger; a lane per stream; `observe`         |
+| `model<S>()(name, spec)` · `model(name, spec)` · `use(ledger, model, options?)` · `Model` · `Using`                   | function, type | the one-declaration rung, addressed by id                                                      |
+| `inStream({ every, folds? })` · `cached(store, { every? })` · `SnapshotStore` · `Snapshot` · `snapshotMap()`          | function, type | snapshots in the stream (irreversible) or in a store of yours, verified against the chain      |
+| `load(ledger, fold, stream, options?)` · `Loaded` · `SnapshotError`                                                   | function, type | a fold's state at the head with the fence it was read under                                    |
+| `follow` · `project` · `tail` · `feedReadable` · `FollowOptions` · `Checkpoint` · `Followed` · `Projected` · `Tailed` | function, type | readers over the feed and one stream, with page-final checkpoints                              |
+| `witness(reads)`                                                                                                      | function       | `meta` recording what a decider read of other streams                                          |
+
 ## What does not belong here
 
 - **Querying entries by content.** The ledger stores bytes; indexes and views are projections built from the feed.
@@ -524,7 +582,7 @@ Both fit the seam. DynamoDB: `TransactGetItems` for `load`, `TransactWriteItems`
 ## Roadmap & known gaps
 
 - **Stores:** SQLite next, then Postgres with the sequencer, the epoch binding, `ledger_fork`, the verifier and the runbook above.
-- **The layer above the contract:** typed streams with codecs; folds and deciders with a default — the stream as a document — set at `createLedger` and overridable per call, with snapshots keyed by fold, version and the hash they end at; projections over `wait`; continue-as-new; the durable-execution runtime on the inbox/history split.
+- **Above the streams layer:** reactions and process managers (at-least-once over `follow`, exactly-once as `StepOnLog` on a stream of their own); continue-as-new; the durable-execution runtime on the inbox/history split.
 - **Placement** across cells and partition handoff: `fence` and the per-partition epoch are in the seam; the router is designed, not built or modelled.
 - **Coalescing** is measured: a ~20× lever on SQLite at `synchronous=FULL`; it waits for the Postgres measurement before it changes the engine's commit shape.
 - **A `$ledger` system stream** recording epoch moves, restores, format flips and redactions is specified in DESIGN.md and not yet written; it also closes the restore-from-an-older-backup hazard under [Identity](#identity-epochs-and-store-ids).

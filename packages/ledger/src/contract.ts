@@ -33,6 +33,12 @@ export const RESERVED_PREFIX = "$";
 export const SEAL = "$seal";
 /** The type of the entry `redact` appends: the audit of a redaction, the one entry a seal admits. */
 export const REDACT = "$redact";
+/**
+ * The one reserved type a caller may write: the first entry of an `archivePrior` append, a
+ * snapshot of the prefix it archives. What a snapshot holds is the layer's; the kernel keeps
+ * the position and marks it `snapshot`.
+ */
+export const SNAPSHOT = "$snapshot";
 
 /** Well-formed UTF-8, no NUL, 1–`NAME_BYTES_MAX` bytes. Names starting with `$` are reserved. */
 export type StreamName = string;
@@ -158,6 +164,13 @@ export interface Head {
   readonly bytes: number;
   /** The chain format, fixed when the stream was created. */
   readonly format: number;
+}
+
+/** Where an append with a given writeId landed. */
+export interface Landed {
+  readonly first: Seq;
+  readonly last: Seq;
+  readonly lastHash: Hash;
 }
 
 export interface StreamInfo extends Head {
@@ -308,7 +321,15 @@ export interface Ledger<Trace = unknown> extends AsyncDisposable {
   ): Promise<AppendResult>;
 
   /** `null` if nothing was ever appended. Reflects every append that has returned. */
+  /**
+   * The head, or `null` for a stream never appended to. With `writeId`, also whether an append
+   * with that writeId landed and still has its receipt (concern 4): `landed` is its positions.
+   */
   info(stream: StreamName): Promise<StreamInfo | null>;
+  info(
+    stream: StreamName,
+    writeId: WriteId,
+  ): Promise<(StreamInfo & { readonly landed: Landed | null }) | null>;
 
   /** Entries from `from`, at most `limit` (default 100), verified against their chain. */
   read(stream: StreamName, from: Seq, limit?: number): Promise<StreamPage>;

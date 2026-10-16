@@ -25,6 +25,7 @@ import { admission, type Admission, type Refusal } from "./admission.js";
 import { assertSha256, FORMATS, sha256, type ChainFormat, type Hasher } from "./chain.js";
 import { copyHead, emptyHead, sameBytes } from "./head.js";
 import { DEFAULT_LIMITS } from "./limits.js";
+import { memory } from "./memory.js";
 import { partitionOf } from "./partition.js";
 import {
   FIRST,
@@ -46,6 +47,7 @@ import {
   assertRead,
   assertSeq,
   assertStreamName,
+  assertWriteId,
   ownAppend,
   tooLarge,
   type Fence,
@@ -149,7 +151,7 @@ const DEFAULT_PAGE = 100;
 
 /** A `Ledger` over a store it owns: every rule of the contract, applied once, here. */
 export function createLedger<Trace = unknown>(
-  store: LedgerStore,
+  store: LedgerStore = memory(),
   env: Partial<LedgerEnv<Trace>> = {},
 ): Ledger<Trace> {
   const budget: Budget = {
@@ -243,15 +245,28 @@ export function createLedger<Trace = unknown>(
         return admit(stream, owned, options);
       }),
 
-    info: (stream) =>
+    info: ((stream: StreamName, writeId?: WriteId) =>
       call(async () => {
         assertStreamName(stream);
+        if (writeId !== undefined) assertWriteId(writeId);
         const loaded = ctx.verify.loaded(
           stream,
-          await reading(() => store.load(stream), { stream }),
+          await reading(() => store.load(stream, writeId), { stream }),
+          writeId,
         );
-        return loaded.head && { ...copyHead(loaded.head), epoch: loaded.epoch };
-      }),
+        if (!loaded.head) return null;
+        const info = { ...copyHead(loaded.head), epoch: loaded.epoch };
+        if (writeId === undefined) return info;
+        const { receipt } = loaded;
+        return {
+          ...info,
+          landed: receipt && {
+            first: receipt.first,
+            last: receipt.last,
+            lastHash: receipt.lastHash.slice(),
+          },
+        };
+      })) as Ledger<Trace>["info"],
 
     read: (stream, from, limit = DEFAULT_PAGE) =>
       call(async () => {

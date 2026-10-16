@@ -5,9 +5,15 @@ import { LedgerIncompatible } from "../../contract.js";
 import { createLedger, DEFAULT_BUDGET } from "../../engine.js";
 import { DEFAULT_LIMITS } from "../../limits.js";
 import { memory } from "../../memory.js";
-import { declaring, scripted } from "./fixtures.js";
+import { any, declaring, scripted } from "./fixtures.js";
 
 describe("engine: a store's declarations are checked once", () => {
+  it("defaults to the memory store, which says so in its guarantees", async () => {
+    await using ledger = createLedger();
+    expect(ledger.guarantees.durability).toBe("memory");
+    expect((await ledger.append("s/a", any("w"))).kind).toBe("ok");
+  });
+
   it("refuses a limit that is not a finite non-negative number", () => {
     expect(() =>
       createLedger(scripted({ limits: { ...DEFAULT_LIMITS, entryBytes: NaN } })),

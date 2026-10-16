@@ -3,6 +3,7 @@ import {
   LedgerMisuse,
   NAME_BYTES_MAX,
   RESERVED_PREFIX,
+  SNAPSHOT,
   TYPE_BYTES_MAX,
   WRITE_ID_BYTES_MAX,
   type AppendRequest,
@@ -65,15 +66,7 @@ export function ownAppend(
   if (typeof request !== "object" || request === null) invalid("an append request is an object");
   const { expect, entries, writeId, seal = false, archivePrior = false } = request;
 
-  if (
-    typeof writeId !== "string" ||
-    !isText(writeId, WRITE_ID_BYTES_MAX) ||
-    writeId.startsWith(RESERVED_PREFIX)
-  ) {
-    invalid(
-      `a writeId is 1–${WRITE_ID_BYTES_MAX} bytes of well-formed UTF-8, without NUL or a leading ${RESERVED_PREFIX}`,
-    );
-  }
+  assertWriteId(writeId);
   if (typeof seal !== "boolean" || typeof archivePrior !== "boolean")
     invalid("seal and archivePrior are booleans");
   const fence = ownFence(expect);
@@ -86,9 +79,14 @@ export function ownAppend(
     const entry: unknown = entries[i];
     if (typeof entry !== "object" || entry === null) invalid("an entry is an object");
     const { type, data, meta } = entry as Record<string, unknown>;
-    if (typeof type !== "string" || !ENTRY_TYPE.test(type) || type.startsWith(RESERVED_PREFIX)) {
+    if (typeof type !== "string" || !ENTRY_TYPE.test(type)) {
       invalid(
-        `an entry type is 1–${TYPE_BYTES_MAX} printable ASCII bytes, without a leading ${RESERVED_PREFIX}: ${JSON.stringify(type)}`,
+        `an entry type is 1–${TYPE_BYTES_MAX} printable ASCII bytes: ${JSON.stringify(type)}`,
+      );
+    }
+    if (type.startsWith(RESERVED_PREFIX) && !(type === SNAPSHOT && i === 0 && archivePrior)) {
+      invalid(
+        `an entry type does not start with ${RESERVED_PREFIX}, except ${SNAPSHOT} first under archivePrior: ${JSON.stringify(type)}`,
       );
     }
     parsed.push({
@@ -235,4 +233,16 @@ export const tooLarge = (limit: keyof Limits, limits: Limits) => ({
 
 function invalid(message: string): never {
   throw new LedgerMisuse("invalid-append", message);
+}
+
+export function assertWriteId(writeId: unknown): asserts writeId is string {
+  if (
+    typeof writeId !== "string" ||
+    !isText(writeId, WRITE_ID_BYTES_MAX) ||
+    writeId.startsWith(RESERVED_PREFIX)
+  ) {
+    invalid(
+      `a writeId is 1–${WRITE_ID_BYTES_MAX} bytes of well-formed UTF-8, without NUL or a leading ${RESERVED_PREFIX}`,
+    );
+  }
 }

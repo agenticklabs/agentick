@@ -34,8 +34,12 @@ recorded chain format over a frame that binds its type, the digests of its data 
 writeId and its snapshot flag; `read` verifies the chain and `readAll` every entry's
 `dataHash`. `DEFAULT_LIMITS` is the portable floor for entry and batch limits.
 
-Ships with `memory()` (with `checkpoint()`/`failover()`/`fence()` as a lossy replica for
-tests), and `@agentick/ledger/testing`: a seam suite that tests a store directly (with
+Ships with `@agentick/ledger/streams` — typed, versioned events with upcasters, pure folds and
+deciders, `run` as one durable step under the fence with conflicts folded in and a retried
+`writeId` answered from the receipt, `model<S>()(name, spec)` as the one-declaration form,
+snapshots in the stream or in a store of yours verified against the chain, and `follow`,
+`project`, `tail`, `feedReadable` readers with page-final checkpoints — and with `memory()`
+(with `checkpoint()`/`failover()`/`fence()` as a lossy replica for tests), and `@agentick/ledger/testing`: a seam suite that tests a store directly (with
 `Lossy` and `Durable` capabilities unlocking failover, reopen and lost-generation tests), a
 conformance suite with an injected clock (exactly-once forwarding included), a lagging-feed
 wrapper that proves `wait` does not spin, and a deterministic fault simulation with a reader
