@@ -280,7 +280,7 @@ export interface StoreHealth {
       readonly sequencedAt: number;
     }
   >;
-  /** Archived appends past retention still holding entries: what the next sweep reclaims. */
+  /** Archive marks (one per `archivePrior`) past retention whose entries the next sweep reclaims. */
   readonly reclaimBacklog: number;
   /** Store clock when a reclaim sweep last completed; `null` before the first. */
   readonly sweptAt: number | null;

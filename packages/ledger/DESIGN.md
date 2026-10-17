@@ -60,7 +60,7 @@ history of the ledger, failovers, restores and handoffs included.
   others. Cursors already carry the epoch of their partition; so does every head read.
 - **The epoch is bound to the backend's own generation, and detected by the store, never by
   an operator remembering a step.** Where the backend has a generation — the Postgres
-  timeline ID, a boot nonce beside a SQLite file — the store persists it beside the epoch and
+  timeline ID, a generation file beside a SQLite file — the store persists it beside the epoch and
   refuses to serve when the two disagree (review 4, operations B1: promotions and restores run
   no hooks). Moving the epoch and recording each partition's fork point is one operation. A
   store that cannot detect that it lost history declares at most `durability: "host"`;
@@ -68,13 +68,25 @@ history of the ledger, failovers, restores and handoffs included.
   in-sync standbys, and means an `ok` survives the promotion without an epoch event. A
   restore from backup is a lossy failover and goes through the same operation, followed by
   verification of every stream's chain against its head.
-- **The ledger has an identity.** A store chooses a `storeId` once at creation; it is part of
-  `Guarantees` and of every cursor, and the store refuses a cursor from another store as
-  `invalid-cursor`. The epoch is never reset: a restore carries the backup's epoch and moves
-  it on. A restore from a backup older than the last epoch move restarts below the epochs
-  clients hold cursors in, and those cursors are refused as `invalid-cursor`; the `$ledger`
-  stream (concern 12) will carry the floor inside the data, where a restore cannot lose it.
-  Not yet: until then the hazard is the operator's, and the README says so.
+- **The ledger has an identity, and so does each lineage of it.** A store chooses a `storeId`
+  once at creation; it is part of `Guarantees` and of every cursor, and the store refuses a
+  cursor from another store as `invalid-cursor`. The epoch is never reset: a restore carries
+  the backup's epoch and moves it on. But a restore from a backup older than the last epoch
+  move restarts below the epochs clients hold cursors in, and after any restore the live world
+  and the restored one can reach the same epoch number, so an epoch number alone cannot tell
+  which world a cursor is from. Cursors therefore also name the lineage (the generation) they
+  were issued in, and a store keeps the fork points of every lineage it has been: a cursor
+  from an earlier lineage is judged against that lineage's forks and where it ended; one from
+  a lineage the store does not know, or from an epoch the partition has not reached, is
+  `CursorStale` from the oldest retained — it is exactly the consumers who outlived a restore
+  who hold such cursors, and a caller-bug error would give them no way on (Kafka's KIP-320
+  made the same call). Prior art: Postgres timeline history files, which record where each
+  timeline left its parent; Raft and Kafka keep the epoch floor outside the restorable data
+  (an allocated term, a controller's epoch), which a single-file store has nowhere to keep, so
+  the lineage goes into the cursor instead. What remains is the operator's, and the README
+  says so: a file restored beside its own generation file is a copy the store cannot tell
+  from the original, and a lease fenced off after the backup is not fenced off in the
+  restored store.
 - An append is named by its `writeId`, chosen by the caller, never derived from content. Two
   hosts replaying one deterministic run produce identical bytes; only the writeId says they
   are two attempts at one append rather than two appends. The positive rule a durable runtime
@@ -204,9 +216,17 @@ receipt lives exactly as long as the append's entries, and
 - **The inequality is measured on the store's clock, and clocks step.** Reclaim and trim are
   monotone in position: time selects a position, and nothing below the newest retained
   position is ever missing — never "drop the rows whose timestamp is old", which skips
-  positions when a stamp is out of order (review 4, operations B6). A sweep that observes a
-  clock jump past its tolerance stops and says so. Feed retention counts from sequencing, so a
-  long sequencer outage does not shorten what a reader can still read.
+  positions when a stamp is out of order (review 4, operations B6). Stamps and the sweep's
+  horizon come from the store clock held to the monotonic clock's pace, so a wall clock that
+  steps forward reclaims nothing before the monotonic clock allows — within one handle: across
+  handles and restarts the pace is re-anchored and the retention margin is the guard. The hold
+  is capped at an hour, past which the wall clock is taken for a host that slept with its
+  monotonic clock halted (Linux `CLOCK_MONOTONIC`), and `health()` says how far the two have
+  parted (the SQLite store's `clockSkewMs`) and how far the newest stamp is ahead of the clock
+  (`stampsAheadMs`); a clock handed to the store is trusted as it is. A refusal
+  that re-arms at the next sweep would only delay the early reclaim by one interval, so it is
+  not the mechanism. Feed retention counts from sequencing, so a long sequencer outage does not
+  shorten what a reader can still read.
 - Replay is by writeId, never by content (`LedgerReplayByContent`). A replay also checks the
   receipt's digest, `first` and `prevHash` against the request, so reuse of a writeId for a
   different append is refused as misuse, not accepted as a replay.

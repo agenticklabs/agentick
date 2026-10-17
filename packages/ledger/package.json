@@ -1,7 +1,7 @@
 {
   "name": "@agentick/ledger",
   "version": "1.0.0-next.231",
-  "description": "A durable ledger: append-only streams under a per-stream fence, with writeId idempotency, seal and archive, a hash-chained on-disk format, and a no-skip feed per partition. Backend-agnostic and dependency-free; the contract is model-checked in TLA+.",
+  "description": "A durable ledger: append-only streams under a per-stream fence, with writeId idempotency, seal and archive, a hash-chained on-disk format, and a no-skip feed per partition. Backend-agnostic and dependency-free, with memory and SQLite stores; the contract is model-checked in TLA+.",
   "keywords": [
     "agentick",
     "append-only",
@@ -40,6 +40,11 @@
       "types": "./src/streams/index.ts",
       "import": "./src/streams/index.ts",
       "default": "./src/streams/index.ts"
+    },
+    "./sqlite": {
+      "types": "./src/sqlite.ts",
+      "import": "./src/sqlite.ts",
+      "default": "./src/sqlite.ts"
     }
   },
   "publishConfig": {
@@ -59,6 +64,11 @@
         "types": "./dist/streams/index.d.ts",
         "import": "./dist/streams/index.js",
         "default": "./dist/streams/index.js"
+      },
+      "./sqlite": {
+        "types": "./dist/sqlite.d.ts",
+        "import": "./dist/sqlite.js",
+        "default": "./dist/sqlite.js"
       }
     },
     "main": "./dist/index.js",
@@ -70,6 +80,9 @@
         ],
         "streams": [
           "./dist/streams/index.d.ts"
+        ],
+        "sqlite": [
+          "./dist/sqlite.d.ts"
         ]
       }
     }

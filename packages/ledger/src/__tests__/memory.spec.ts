@@ -68,24 +68,26 @@ describe("memory: the simulation's oracle", () => {
 });
 
 describe("memory: cursors", () => {
-  it("refuses a cursor past the end of the feed, from an epoch not yet reached, and of another store", async () => {
+  it("refuses a cursor past the end of the feed and one of another store", async () => {
     const store = memory({ partitions: 1, storeId: "A" });
     const ledger = createLedger(store);
     await ledger.append("s/a", { expect: "any", entries: [event("a")], writeId: "w" });
-    for (const cursor of ["1:A:0:0:5", "1:A:0:3:0", "1:B:0:0:0"]) {
+    for (const cursor of ["1:A:0:0:5", "1:B:0:0:0"]) {
       await expect(ledger.readAll(0, cursor as Cursor), cursor).rejects.toMatchObject({
         code: "invalid-cursor",
       });
     }
   });
 
-  it("treats a cursor of an older layout as stale, resuming from the oldest retained", async () => {
+  it("treats a cursor of an older layout, or of an epoch not yet reached, as stale from the oldest retained", async () => {
     const ledger = createLedger(memory({ partitions: 1, storeId: "A" }));
     await ledger.append("s/a", { expect: "any", entries: [event("a")], writeId: "w" });
-    const stale = await ledger.readAll(0, "0:A:0:0:0" as Cursor).catch((e: unknown) => e);
-    expect(stale).toBeInstanceOf(LedgerCursorStale);
-    const resumed = await ledger.readAll(0, (stale as LedgerCursorStale).resumeFrom);
-    expect(resumed.kind === "entries" && resumed.entries.map((e) => e.writeId)).toEqual(["w"]);
+    for (const cursor of ["0:A:0:0:0", "1:A:0:3:0"]) {
+      const stale = await ledger.readAll(0, cursor as Cursor).catch((e: unknown) => e);
+      expect(stale, cursor).toBeInstanceOf(LedgerCursorStale);
+      const resumed = await ledger.readAll(0, (stale as LedgerCursorStale).resumeFrom);
+      expect(resumed.kind === "entries" && resumed.entries.map((e) => e.writeId)).toEqual(["w"]);
+    }
   });
 
   it("fences one partition and leaves the others' epochs alone", async () => {

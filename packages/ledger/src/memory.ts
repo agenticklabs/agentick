@@ -185,7 +185,14 @@ export function memory({
       );
     }
     const { epoch, at } = decoded;
-    if (!Number.isSafeInteger(at) || epoch > epochs[partition]!) throw invalid();
+    if (!Number.isSafeInteger(at)) throw invalid();
+    if (epoch > epochs[partition]!) {
+      throw new LedgerCursorStale(
+        `${cursor}: an epoch this partition has not reached`,
+        encodeCursor(partition, feed.base),
+        { partition, epoch: epochs[partition] },
+      );
+    }
     if (epoch < epochs[partition]!) {
       const fork = forkSince(partition, epoch);
       if (at > fork) {

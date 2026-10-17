@@ -64,12 +64,14 @@ export interface LedgerStore extends AsyncDisposable {
    * sequenced positions and `lagMs` about pending rows.
    *
    * A cursor is the next position to read: one at the feed's end is valid and caught up; one
-   * past it, of another partition or store, from an epoch the partition has not reached, or
-   * in a layout the store never issued, is `LedgerMisuse("invalid-cursor")`; one from an
-   * older epoch past the lowest fork recorded since is `LedgerCursorStale` resuming at that
-   * fork; one in a layout the store once issued and has retired is `LedgerCursorStale` from
-   * the oldest retained (concerns 1, 11). `null` is the oldest retained position and is never
-   * `trimmed`. Below the oldest retained position, return `trimmed`.
+   * past it, of another partition or store, or in a layout the store never issued, is
+   * `LedgerMisuse("invalid-cursor")`; one from an older epoch past the lowest fork recorded
+   * since is `LedgerCursorStale` resuming at that fork; one from an epoch the partition has
+   * not reached, from a lineage of this store it does not know, or in a layout it once issued
+   * and has retired is `LedgerCursorStale` from the oldest retained, since after a restore it
+   * is the correct consumers who hold such cursors (concerns 1, 11). `null` is the oldest
+   * retained position and is never `trimmed`. Below the oldest retained position, return
+   * `trimmed`.
    */
   readPartition(partition: Partition, cursor: Cursor | null, read: FeedRead): Promise<FeedPage>;
 
@@ -124,7 +126,7 @@ export interface Lossy {
 /**
  * A store whose data outlives its handle, for tests: `reopen()` is another handle on the same
  * data, usable beside this one; `loseGeneration()` is what a restore without the backend's
- * generation does (a SQLite file copied without its nonce). The seam suite checks that the
+ * generation does (a SQLite file copied without its generation file). The seam suite checks that the
  * data survives a reopen and that a lost generation moves every epoch on.
  */
 export interface Durable {
