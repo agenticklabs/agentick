@@ -68,9 +68,11 @@ import type {
   NormalizeInput,
   ProviderOptions,
   RateCard,
+  ServiceTier,
   Source,
   TextBlock,
   ToolCall,
+  UsageStats,
 } from "@agentick/spec";
 import { MalformedModelOutput, mergeProviderOptions, SPEC_VERSION } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
@@ -112,6 +114,9 @@ declare module "@agentick/spec" {
   }
   interface ProviderToolOptions {
     readonly openai?: Partial<FunctionDefinition>;
+  }
+  interface ProviderUsageMetadata {
+    readonly openai?: Partial<OpenAIUsage> & { readonly service_tier?: string | null };
   }
 }
 
@@ -446,7 +451,9 @@ export function openai(
             logprobs: null,
           },
         ],
+        ...omitUndefined({ service_tier: accum.usage.providerMetadata?.openai?.service_tier }),
         usage: {
+          ...accum.usage.providerMetadata?.openai,
           prompt_tokens: accum.usage.inputTokens,
           completion_tokens: accum.usage.outputTokens,
           total_tokens: accum.usage.totalTokens,
@@ -1017,17 +1024,7 @@ function normalizeImpl(input: NormalizeInput<unknown>): LanguageModelExecutionRe
     specVersion: SPEC_VERSION_LITERAL,
     output,
     stopReason,
-    usage: {
-      inputTokens: raw.usage?.prompt_tokens ?? 0,
-      outputTokens: raw.usage?.completion_tokens ?? 0,
-      totalTokens: raw.usage?.total_tokens ?? 0,
-      ...(raw.usage?.completion_tokens_details?.reasoning_tokens !== undefined
-        ? { reasoningTokens: raw.usage.completion_tokens_details.reasoning_tokens }
-        : {}),
-      ...(raw.usage?.prompt_tokens_details?.cached_tokens !== undefined
-        ? { cachedInputTokens: raw.usage.prompt_tokens_details.cached_tokens }
-        : {}),
-    },
+    usage: toUsageStats(raw.usage, raw.service_tier),
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
     raw,
   };
@@ -1091,20 +1088,7 @@ function mapChunkToAdapterDeltas(
   // the accumulator overwrites with last-write-wins so duplicates are
   // safe (only the final chunk should carry usage anyway).
   if (chunk.usage) {
-    out.push({
-      type: "usage",
-      usage: {
-        inputTokens: chunk.usage.prompt_tokens ?? 0,
-        outputTokens: chunk.usage.completion_tokens ?? 0,
-        totalTokens: chunk.usage.total_tokens ?? 0,
-        ...(chunk.usage.completion_tokens_details?.reasoning_tokens !== undefined
-          ? { reasoningTokens: chunk.usage.completion_tokens_details.reasoning_tokens }
-          : {}),
-        ...(chunk.usage.prompt_tokens_details?.cached_tokens !== undefined
-          ? { cachedInputTokens: chunk.usage.prompt_tokens_details.cached_tokens }
-          : {}),
-      },
-    });
+    out.push({ type: "usage", usage: toUsageStats(chunk.usage, chunk.service_tier) });
   }
   const choice = chunk.choices?.[0];
   if (!choice) return out;
@@ -1163,4 +1147,38 @@ function mapChunkToAdapterDeltas(
   // We don't emit message-end here — the streaming loop emits it from
   // the accumulator after the iterator completes (so usage is final).
   return out;
+}
+
+type OpenAIUsage = NonNullable<ChatCompletion["usage"]>;
+
+function toUsageStats(
+  usage: OpenAIUsage | undefined | null,
+  serviceTier: string | null | undefined,
+): UsageStats {
+  return {
+    inputTokens: usage?.prompt_tokens ?? 0,
+    outputTokens: usage?.completion_tokens ?? 0,
+    totalTokens: usage?.total_tokens ?? 0,
+    ...omitUndefined({
+      reasoningTokens: usage?.completion_tokens_details?.reasoning_tokens,
+      cachedInputTokens: usage?.prompt_tokens_details?.cached_tokens,
+      serviceTier: serviceTierOf(serviceTier),
+    }),
+    providerMetadata: { openai: { ...usage, ...omitUndefined({ service_tier: serviceTier }) } },
+  };
+}
+
+/** OpenAI reports the tier on the response, not in `usage`; `scale` is its reserved capacity. */
+function serviceTierOf(tier: string | null | undefined): ServiceTier | undefined {
+  switch (tier) {
+    case null:
+    case undefined:
+      return undefined;
+    case "default":
+      return "standard";
+    case "scale":
+      return "provisioned";
+    default:
+      return tier;
+  }
 }

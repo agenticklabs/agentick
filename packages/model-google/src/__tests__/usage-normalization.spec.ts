@@ -21,7 +21,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { ExecutionTarget, RateCard } from "@agentick/spec";
+import type { ExecutionTarget, RateCard, UsageStats } from "@agentick/spec";
 
 import { google } from "../google-adapter.js";
 import {
@@ -32,6 +32,11 @@ import {
   mkTextChunk,
 } from "../testing/index.js";
 import { emptyTree, makeExecutor } from "./executor-harness.js";
+
+function counters(usage: UsageStats | undefined) {
+  const { providerMetadata: _raw, ...rest } = usage ?? ({} as UsageStats);
+  return rest;
+}
 
 const CARD: RateCard = {
   id: "google:gemini-2.5-flash@2026-07-01",
@@ -59,7 +64,7 @@ describe("google() — usage normalization", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({
+    expect(counters(t.result.usage)).toEqual({
       inputTokens: 100,
       outputTokens: 50, // 20 candidates + 30 thoughts
       totalTokens: 150,
@@ -129,7 +134,7 @@ describe("google() — usage normalization", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
+    expect(counters(t.result.usage)).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
     expect(t.result.usage).not.toHaveProperty("reasoningTokens");
     expect(t.result.usage).not.toHaveProperty("cachedInputTokens");
     // Gemini has no cache-WRITE charge, so the kind is absent, not zero.
@@ -159,6 +164,70 @@ describe("google() — usage normalization", () => {
     }
     expect(ta.result.usage).toEqual(tb.result.usage);
     expect(ta.result.usage?.outputTokens).toBe(50);
+  });
+});
+
+describe("google() — how the request was served", () => {
+  const usage = {
+    promptTokenCount: 100,
+    candidatesTokenCount: 20,
+    totalTokenCount: 120,
+    trafficType: "ON_DEMAND_PRIORITY",
+  } as const;
+
+  it("reads Vertex's trafficType as the served tier and keeps the raw record", async () => {
+    const stub = new StubGoogleClient([
+      { kind: "non-streaming", response: mkResponse({ text: "ok", usage }) },
+    ]);
+    const { exec } = await makeExecutor(stub);
+    const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
+    if (t.outcome !== "succeeded") throw new Error("expected success");
+
+    expect(t.result.usage?.serviceTier).toBe("priority");
+    expect(t.result.usage?.providerMetadata?.google?.trafficType).toBe("ON_DEMAND_PRIORITY");
+  });
+
+  it("keeps the raw record through a stream", async () => {
+    const stub = new StubGoogleClient([
+      { kind: "streaming", chunks: [mkTextChunk("ok"), mkFinishChunk({ usage })] },
+    ]);
+    const { exec } = await makeExecutor(stub, { stream: true });
+    const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
+    if (t.outcome !== "succeeded") throw new Error("expected success");
+
+    expect(t.result.usage?.serviceTier).toBe("priority");
+    expect(t.result.usage?.providerMetadata?.google?.trafficType).toBe("ON_DEMAND_PRIORITY");
+  });
+
+  it("stamps the Vertex endpoint it called as the location", async () => {
+    const stub = new StubGoogleClient([
+      { kind: "streaming", chunks: [mkTextChunk("ok"), mkFinishChunk({ usage })] },
+    ]);
+    const { exec } = await makeExecutor(stub, {
+      stream: true,
+      clientOptions: { vertexai: true, project: "p", location: "us" },
+    });
+    const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
+    if (t.outcome !== "succeeded") throw new Error("expected success");
+
+    expect(t.result.usage?.location).toBe("us");
+  });
+
+  it("reports no tier when the provider reports none", async () => {
+    const stub = new StubGoogleClient([
+      {
+        kind: "non-streaming",
+        response: mkResponse({
+          text: "ok",
+          usage: { promptTokenCount: 10, candidatesTokenCount: 5, totalTokenCount: 15 },
+        }),
+      },
+    ]);
+    const { exec } = await makeExecutor(stub);
+    const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
+    if (t.outcome !== "succeeded") throw new Error("expected success");
+
+    expect(t.result.usage).not.toHaveProperty("serviceTier");
   });
 });
 

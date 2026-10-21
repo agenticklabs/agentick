@@ -126,6 +126,9 @@ declare module "@agentick/spec" {
   interface ProviderToolOptions {
     readonly anthropic?: Partial<AnthropicTool>;
   }
+  interface ProviderUsageMetadata {
+    readonly anthropic?: Partial<Usage>;
+  }
 }
 
 // ============================================================================
@@ -489,7 +492,12 @@ export function anthropic(
               ...omitUndefined({
                 cachedInputTokens: accum.usage.cachedInputTokens,
                 cacheCreationTokens: accum.usage.cacheCreationTokens,
+                serviceTier: accum.usage.serviceTier,
+                location: accum.usage.location,
               }),
+              providerMetadata: {
+                anthropic: { ...accum.usage.providerMetadata?.anthropic, ...(u as Partial<Usage>) },
+              },
             },
           });
           break;
@@ -572,6 +580,7 @@ export function anthropic(
         stop_reason: mapBackStopReason(accum.stopReason),
         stop_sequence: state.stopSequence,
         usage: {
+          ...accum.usage.providerMetadata?.anthropic,
           // Back-map subset semantics to Anthropic's disjoint wire shape:
           // BOTH cache counters come back out of inputTokens, or the
           // round-trip through normalize() double-counts cache writes.
@@ -1539,6 +1548,9 @@ function toUsageStats(usage: Usage | undefined | null): UsageStats {
     totalTokens: inputTokens + outputTokens,
     ...(usage.cache_read_input_tokens != null ? { cachedInputTokens: cached } : {}),
     ...(usage.cache_creation_input_tokens != null ? { cacheCreationTokens: creation } : {}),
+    ...(usage.service_tier != null ? { serviceTier: usage.service_tier } : {}),
+    ...(usage.inference_geo != null ? { location: usage.inference_geo } : {}),
+    providerMetadata: { anthropic: usage },
   };
 }
 

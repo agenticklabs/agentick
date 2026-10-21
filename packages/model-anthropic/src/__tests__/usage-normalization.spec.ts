@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { ExecutionTarget, RateCard } from "@agentick/spec";
+import type { ExecutionTarget, RateCard, UsageStats } from "@agentick/spec";
 
 import { anthropic } from "../anthropic-adapter.js";
 import {
@@ -42,6 +42,11 @@ const CARD: RateCard = {
   perMTok: { input: 3_000_000, output: 15_000_000, cacheRead: 300_000, cacheWrite: 3_750_000 },
 };
 
+function counters(usage: UsageStats | undefined) {
+  const { providerMetadata: _raw, ...rest } = usage ?? ({} as UsageStats);
+  return rest;
+}
+
 describe("anthropic() — usage normalization (non-streaming)", () => {
   it("folds BOTH cache counters into inputTokens and reports each kind", async () => {
     const stub = new StubAnthropicClient([
@@ -62,7 +67,7 @@ describe("anthropic() — usage normalization (non-streaming)", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({
+    expect(counters(t.result.usage)).toEqual({
       inputTokens: 220, // 100 fresh + 80 read + 40 write
       outputTokens: 20,
       totalTokens: 240,
@@ -82,7 +87,7 @@ describe("anthropic() — usage normalization (non-streaming)", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
+    expect(counters(t.result.usage)).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
     expect(t.result.usage).not.toHaveProperty("cachedInputTokens");
     expect(t.result.usage).not.toHaveProperty("cacheCreationTokens");
   });
@@ -168,7 +173,7 @@ describe("anthropic() — usage normalization (streaming)", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
+    expect(counters(t.result.usage)).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
   });
 });
 
