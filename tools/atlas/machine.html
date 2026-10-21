@@ -1,0 +1,3534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>agentick machine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --bg: #f2ebdd;
+        --grid: rgba(120, 100, 70, 0.08);
+        --panel: #fbf7ee;
+        --panel-2: #f5efe2;
+        --ink: #1f2a36;
+        --ink-2: #4c5866;
+        --ink-3: #8a8f96;
+        --line: #d5c9b2;
+        --accent: #2f8f8a;
+        --amber: #d08a2c;
+        --danger: #b5574b;
+        --shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 8px 24px rgba(60, 45, 20, 0.08);
+        --scene-ink: #2a3440;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #12161c;
+          --grid: rgba(160, 190, 220, 0.06);
+          --panel: #1a2029;
+          --panel-2: #212835;
+          --ink: #e7e2d7;
+          --ink-2: #b4b8bf;
+          --ink-3: #7c828c;
+          --line: #313a48;
+          --accent: #4fb3ad;
+          --amber: #e3a34a;
+          --danger: #d77a6e;
+          --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+          --scene-ink: #0c0f13;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #12161c;
+        --grid: rgba(160, 190, 220, 0.06);
+        --panel: #1a2029;
+        --panel-2: #212835;
+        --ink: #e7e2d7;
+        --ink-2: #b4b8bf;
+        --ink-3: #7c828c;
+        --line: #313a48;
+        --accent: #4fb3ad;
+        --amber: #e3a34a;
+        --danger: #d77a6e;
+        --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+        --scene-ink: #0c0f13;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        background-color: var(--bg);
+        background-image:
+          linear-gradient(var(--grid) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+        background-size: 28px 28px;
+        color: var(--ink);
+        font:
+          14px/1.45 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 56px 1fr 380px;
+        grid-template-rows: 64px 1fr 112px;
+        height: 100vh;
+      }
+      header {
+        grid-column: 1 / 4;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font:
+          700 24px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.14em;
+      }
+      .brand small {
+        display: block;
+        font:
+          500 11px/1.4 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.32em;
+        color: var(--ink-3);
+        margin-top: 4px;
+      }
+      .crumbs {
+        display: flex;
+        gap: 8px;
+        font:
+          600 13px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.16em;
+        color: var(--ink-3);
+      }
+      .crumbs span.on {
+        color: var(--ink);
+      }
+      .crumbs span.off {
+        opacity: 0.5;
+      }
+      .count {
+        cursor: pointer;
+        margin-left: auto;
+        font:
+          500 12px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-2);
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+      }
+      .count b {
+        color: var(--ink);
+      }
+      nav.rail {
+        grid-column: 1;
+        grid-row: 2 / 4;
+        border-right: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        padding-top: 12px;
+      }
+      nav.rail button {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+        background: none;
+        color: var(--ink-2);
+        cursor: pointer;
+        font:
+          600 10px/1.1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.06em;
+      }
+      nav.rail button:hover {
+        background: var(--panel-2);
+      }
+      nav.rail button.on {
+        background: var(--panel);
+        border-color: var(--line);
+        color: var(--accent);
+        box-shadow: var(--shadow);
+      }
+      nav.rail hr {
+        width: 28px;
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 6px 0;
+      }
+      main {
+        grid-column: 2;
+        grid-row: 2;
+        position: relative;
+        overflow: hidden;
+      }
+      canvas#scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      svg#leaders {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #labels {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .callout {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px 5px;
+        box-shadow: var(--shadow);
+        white-space: nowrap;
+        pointer-events: auto;
+        cursor: pointer;
+        transition: opacity 0.2s;
+      }
+      .callout b {
+        font:
+          600 12px/1.1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        display: block;
+      }
+      .callout i {
+        font:
+          400 10px/1.2 "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+        font-style: normal;
+      }
+      .callout.sel {
+        border-color: var(--accent);
+      }
+      .callout.dim {
+        opacity: 0.25;
+      }
+      .callout.ghost {
+        border-style: dashed;
+      }
+      #tip {
+        position: absolute;
+        pointer-events: none;
+        background: var(--ink);
+        color: var(--panel);
+        font:
+          12px/1.35 "IBM Plex Sans",
+          sans-serif;
+        padding: 6px 9px;
+        border-radius: 6px;
+        max-width: 280px;
+        display: none;
+        z-index: 5;
+      }
+      #tip code {
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+        opacity: 0.8;
+      }
+      .tools {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        display: flex;
+        gap: 2px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: var(--shadow);
+      }
+      .tools button {
+        border: 0;
+        background: none;
+        color: var(--ink-2);
+        width: 34px;
+        height: 30px;
+        border-radius: 7px;
+        cursor: pointer;
+        font: 15px/1 system-ui;
+      }
+      .tools button:hover {
+        background: var(--panel-2);
+        color: var(--ink);
+      }
+      .tools button.wide {
+        width: auto;
+        padding: 0 10px;
+        font:
+          600 12px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.12em;
+      }
+      #caption {
+        position: absolute;
+        left: 16px;
+        bottom: 108px;
+        width: min(560px, 52%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+        padding: 12px 14px;
+        display: none;
+      }
+      #caption .meta {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font:
+          600 12px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.14em;
+        color: var(--ink-3);
+        text-transform: uppercase;
+      }
+      #caption .meta .actor {
+        color: var(--accent);
+      }
+      #caption .meta .ctl {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+      }
+      #caption .meta .ctl button {
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        color: var(--ink);
+        border-radius: 6px;
+        width: 28px;
+        height: 24px;
+        cursor: pointer;
+      }
+      #caption p {
+        margin: 6px 0 4px;
+      }
+      #caption .x {
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-2);
+      }
+      #caption .x a {
+        color: var(--accent);
+      }
+      #caption .crossing {
+        font-size: 12px;
+        color: var(--amber);
+      }
+      #caption .suspended {
+        color: var(--amber);
+        font-weight: 600;
+      }
+      aside {
+        grid-column: 3;
+        grid-row: 2 / 4;
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        background: color-mix(in srgb, var(--panel) 60%, transparent);
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        padding: 12px 16px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        border: 0;
+        background: none;
+        padding: 8px 8px 10px;
+        font:
+          600 13px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.14em;
+        color: var(--ink-3);
+        cursor: pointer;
+        border-bottom: 2px solid transparent;
+        text-transform: uppercase;
+      }
+      .tabs button.on {
+        color: var(--ink);
+        border-color: var(--ink);
+      }
+      .pane {
+        padding: 16px;
+        overflow: auto;
+        flex: 1;
+      }
+      .pane h2 {
+        font:
+          700 22px/1.1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.08em;
+        margin: 0 0 4px;
+        text-transform: uppercase;
+      }
+      .pane .pkg {
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+      }
+      .pane h3 {
+        font:
+          600 12px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.16em;
+        color: var(--ink-3);
+        text-transform: uppercase;
+        margin: 18px 0 8px;
+      }
+      .pane p {
+        margin: 6px 0;
+        color: var(--ink-2);
+      }
+      .pane .role {
+        color: var(--ink);
+        font-size: 15px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-top: 12px;
+      }
+      .metrics div {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+        background: var(--panel);
+      }
+      .metrics b {
+        display: block;
+        font:
+          600 16px "IBM Plex Mono",
+          monospace;
+      }
+      .metrics span {
+        font-size: 11px;
+        color: var(--ink-3);
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .rows a,
+      .rows div {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 4px 6px;
+        border-radius: 6px;
+        color: var(--ink);
+        text-decoration: none;
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+      }
+      .rows a:hover {
+        background: var(--panel-2);
+      }
+      .rows span {
+        color: var(--ink-3);
+        text-align: right;
+        white-space: normal;
+      }
+      .rows b {
+        flex-shrink: 0;
+      }
+      .lens-badge {
+        display: inline-block;
+        font:
+          600 11px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        padding: 3px 7px;
+        border-radius: 5px;
+        border: 1px solid var(--line);
+        margin-top: 8px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chips button {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 4px 8px;
+        cursor: pointer;
+        font:
+          12px "IBM Plex Sans",
+          sans-serif;
+      }
+      .empty {
+        color: var(--ink-3);
+        font-style: italic;
+      }
+      svg.dial text {
+        font:
+          10px "IBM Plex Mono",
+          monospace;
+        fill: var(--ink-2);
+      }
+      svg.dial .st {
+        cursor: pointer;
+      }
+      svg.dial .st circle {
+        fill: var(--panel);
+        stroke: var(--line);
+      }
+      svg.dial .st.on circle {
+        fill: var(--accent);
+        stroke: var(--accent);
+      }
+      svg.dial .st.on text {
+        fill: var(--ink);
+        font-weight: 600;
+      }
+      svg.dial .tr {
+        stroke: var(--line);
+        fill: none;
+      }
+      svg.dial .tr.on {
+        stroke: var(--accent);
+        stroke-width: 1.6;
+      }
+      .lessons {
+        grid-column: 2;
+        grid-row: 3;
+        border-top: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .lessons h4 {
+        font:
+          700 15px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.16em;
+        margin: 0 6px 0 0;
+        text-transform: uppercase;
+      }
+      .lesson {
+        flex: 0 0 auto;
+        width: 200px;
+        height: 76px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        border-radius: 10px;
+        padding: 10px 12px;
+        cursor: pointer;
+        text-align: left;
+        color: var(--ink);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .lesson:hover {
+        border-color: var(--ink-3);
+      }
+      .lesson.on {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .lesson b {
+        font:
+          600 13px/1.15 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .lesson span {
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+      }
+      #tapebar {
+        position: absolute;
+        left: 16px;
+        right: 290px;
+        bottom: 16px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        box-shadow: var(--shadow);
+      }
+      #tapebar button {
+        border: 0;
+        background: none;
+        color: var(--ink-2);
+        min-width: 28px;
+        height: 28px;
+        border-radius: 6px;
+        cursor: pointer;
+        font:
+          600 12px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.1em;
+      }
+      #tapebar button:hover {
+        background: var(--panel-2);
+        color: var(--ink);
+      }
+      #tapebar input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+      #tapebar #readout {
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-2);
+        white-space: nowrap;
+        width: 220px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #tapebar select {
+        max-width: 170px;
+        background: var(--panel-2);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+      }
+      #fold {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(820px, calc(100% - 32px));
+        display: none;
+        grid-template-columns: 1fr 34px 1.15fr;
+        gap: 0;
+        background: color-mix(in srgb, var(--panel) 92%, transparent);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 12px 14px;
+        backdrop-filter: blur(6px);
+      }
+      #fold h5 {
+        margin: 0 0 6px;
+        font:
+          600 11px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #fold h5 a {
+        color: var(--accent);
+        text-transform: none;
+        letter-spacing: 0;
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+      }
+      #fold pre {
+        margin: 0;
+        font:
+          11.5px/1.45 "IBM Plex Mono",
+          monospace;
+        color: var(--ink-2);
+        white-space: pre-wrap;
+        max-height: 210px;
+        overflow: auto;
+      }
+      #fold pre .c {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      #fold .arrow {
+        display: grid;
+        place-items: center;
+        color: var(--ink-3);
+        font:
+          600 20px "Barlow Condensed",
+          sans-serif;
+      }
+      #fold .entries {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: 230px;
+        overflow: auto;
+      }
+      #fold .e {
+        display: grid;
+        grid-template-columns: 64px 1fr auto;
+        gap: 8px;
+        align-items: baseline;
+        padding: 4px 6px;
+        border-radius: 6px;
+        font:
+          12px/1.35 "IBM Plex Sans",
+          sans-serif;
+        color: var(--ink);
+        background: var(--panel-2);
+      }
+      #fold .e b {
+        font:
+          600 11px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-2);
+      }
+      #fold .e i {
+        font:
+          10px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+        font-style: normal;
+        white-space: nowrap;
+      }
+      #fold .e.new {
+        outline: 1px solid var(--accent);
+        animation: foldIn 0.6s ease-out;
+      }
+      #fold .e.changed {
+        outline: 1px dashed var(--amber);
+        animation: foldIn 0.6s ease-out;
+      }
+      #fold .meta {
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+        margin-top: 6px;
+      }
+      @keyframes foldIn {
+        from {
+          opacity: 0;
+          transform: translateY(-6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      #narration {
+        position: absolute;
+        transform: translateX(-50%);
+        width: min(520px, 70%);
+        text-align: center;
+        pointer-events: none;
+        display: none;
+      }
+      #narration .k {
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+        color: var(--ink-3);
+      }
+      #narration .say {
+        font:
+          500 16px/1.35 "IBM Plex Sans",
+          sans-serif;
+        color: var(--ink);
+        margin: 2px 0;
+        text-shadow: 0 1px 8px var(--bg);
+      }
+      #narration a {
+        pointer-events: auto;
+        font:
+          11px "IBM Plex Mono",
+          monospace;
+        color: var(--accent);
+      }
+      #chapters {
+        position: absolute;
+        left: 16px;
+        right: 290px;
+        bottom: 62px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      #chapters button {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink-2);
+        border-radius: 999px;
+        padding: 3px 10px;
+        cursor: pointer;
+        font:
+          600 11px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      #chapters button.on {
+        color: var(--ink);
+        border-color: var(--accent);
+      }
+      .err {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <div class="brand">AGENTICK<small>EXPLORE · UNDERSTAND · BUILD</small></div>
+        <div class="crumbs" id="crumbs"></div>
+        <button class="count" id="count" title="Open the drawer of unassembled packages"></button>
+      </header>
+      <nav class="rail" id="rail">
+        <button
+          data-lens="plain"
+          class="on"
+          title="Neutral pieces: materials carry the role, badges carry the layer, hue is for the flows"
+        >
+          PLAIN
+        </button>
+        <button data-lens="structure" title="Hue by layer">LAYER</button>
+        <button data-lens="heat" title="Hue by cognitive complexity">HEAT</button>
+        <hr />
+        <button id="toggleLabels" class="on" title="Labels (L)">LBL</button>
+        <button id="toggleTheme" title="Theme">◐</button>
+      </nav>
+      <main id="main">
+        <canvas id="scene"></canvas>
+        <svg id="leaders"></svg>
+        <div id="labels"></div>
+        <div id="tip"></div>
+        <div id="caption"></div>
+        <div id="fold"></div>
+        <div id="narration"></div>
+        <div id="chapters"></div>
+        <div id="tapebar">
+          <button data-t="start" title="To the start">⏮</button>
+          <button data-t="back" title="Back one record ([)">◀</button>
+          <button data-t="play" title="Play / pause (space)">▶</button>
+          <button data-t="fwd" title="Forward one record (])">▶</button>
+          <input type="range" id="scrub" min="0" max="0" step="1" value="0" />
+          <span id="readout">no recording</span>
+          <button data-t="mode" title="Log time or wall time (W)">LOG</button>
+          <select id="specimen" title="Recording"></select>
+        </div>
+        <div class="tools">
+          <button id="zoomOut" title="Zoom out">−</button>
+          <button id="zoomIn" title="Zoom in">+</button>
+          <button id="fit" title="Fit">⊙</button>
+          <button id="toTape" class="wide" title="Close in on the tape at the playhead">
+            TAPE
+          </button>
+          <button
+            id="toggleFold"
+            class="wide"
+            title="The render, the request and the reply at the playhead (F)"
+          >
+            FOLD
+          </button>
+          <button
+            id="explodeBtn"
+            class="wide"
+            title="Open the casing (E): mechanical outside, electronics inside. Esc goes back up."
+          >
+            OPEN
+          </button>
+        </div>
+      </main>
+      <aside>
+        <div class="tabs" id="tabs">
+          <button data-tab="overview" class="on">Overview</button>
+          <button data-tab="pinout">Pinout</button>
+          <button data-tab="states">States</button>
+          <button data-tab="code">Code</button>
+        </div>
+        <div class="pane" id="pane"></div>
+      </aside>
+      <div class="lessons" id="lessons"><h4>Walkthroughs</h4></div>
+    </div>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+      import {
+        PIECES,
+        EXTERNALS,
+        LINKS,
+        ACTOR_ALIASES,
+        COMPOSED_LESSONS,
+        SURFACES,
+        NARRATION,
+      } from "/machine/parts.js";
+      import { createTape } from "/machine/tape.js";
+      import { createBench } from "/machine/bench.js";
+
+      const $ = (id) => document.getElementById(id);
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const esc = (s) =>
+        String(s ?? "").replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      const getJSON = (u) =>
+        fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${u}: ${r.status}`))));
+
+      let sys, cur, concepts;
+      try {
+        [sys, cur, concepts] = await Promise.all([
+          getJSON("/data/system.json"),
+          getJSON("/data/curated.json"),
+          getJSON("/api/concepts").catch(() => ({})),
+        ]);
+      } catch (e) {
+        $("main").innerHTML =
+          `<div class="err">Could not load the atlas data: ${esc(e.message)}. Start it with <code>node tools/atlas/serve.mjs</code>.</div>`;
+        throw e;
+      }
+
+      /* ───────── data ───────── */
+      const pkgs = new Map(sys.packages.map((p) => [p.id, p]));
+      const filesByPkg = new Map();
+      for (const f of sys.files)
+        (filesByPkg.get(f.pkg) ?? filesByPkg.set(f.pkg, []).get(f.pkg)).push(f);
+      const layerOf = new Map();
+      for (const l of cur.layers) for (const p of l.packages ?? []) layerOf.set(p, l.id);
+      const lifecycles = new Map(cur.lifecycles.map((l) => [l.id, l]));
+      // Composed lessons borrow curated steps, so their code lines stay resolved by the server.
+      const flows = [...cur.flows];
+      for (const l of COMPOSED_LESSONS) {
+        const steps = l.steps
+          .map((s) =>
+            s.from ? cur.flows.find((f) => f.id === s.from[0])?.steps[s.from[1] - 1] : s,
+          )
+          .filter(Boolean);
+        flows.splice(flows.findIndex((f) => f.id === l.after) + 1, 0, {
+          id: l.id,
+          name: l.name,
+          steps,
+          also: l.also ?? [],
+        });
+      }
+      const locOf = (x) => (typeof x?.loc === "number" ? x.loc : (x?.loc?.prod ?? 0));
+      const shortName = (id) => id.replace("@agentick/", "");
+      const editorHref = (file, line = 1) => {
+        const abs = `${sys.root}/${file}`;
+        switch (sys.editor) {
+          case "cursor":
+            return `cursor://file${abs}:${line}:1`;
+          case "zed":
+            return `zed://file${abs}:${line}`;
+          case "webstorm":
+            return `webstorm://open?file=${encodeURIComponent(abs)}&line=${line}`;
+          case "idea":
+            return `idea://open?file=${encodeURIComponent(abs)}&line=${line}`;
+          default:
+            return `vscode://file${abs}:${line}:1`;
+        }
+      };
+      const fnRef = (pkgId, fn) => {
+        const doubles = /fake|stub|testing|mock/i;
+        const files = [...(filesByPkg.get(pkgId) ?? [])].sort(
+          (a, b) => doubles.test(a.id) - doubles.test(b.id) || locOf(b) - locOf(a),
+        );
+        for (const f of files) {
+          const hit = (f.fns ?? []).find(
+            (x) =>
+              x.n === fn ||
+              x.n.endsWith(`.${fn}`) ||
+              x.n.includes(`.${fn} `) ||
+              x.n.startsWith(`${fn} `),
+          );
+          if (hit) return { file: f.id, line: hit.l };
+        }
+        return null;
+      };
+
+      // The extractor lists only complex functions; any other declaration is found in the package's source.
+      const sources = new Map();
+      async function findDeclaration(pkgId, name) {
+        const dir = pkgs.get(pkgId)?.dir;
+        if (!dir) return null;
+        if (!sources.has(dir))
+          sources.set(
+            dir,
+            getJSON(`/source/${dir}.json`).catch(() => ({})),
+          );
+        const files = await sources.get(dir);
+        const decl = new RegExp(
+          `^\\s*(?:export\\s+)?(?:(?:private|public|protected|static|async|readonly|override)\\s+)*(?:function\\s+|const\\s+|let\\s+)?${name}\\s*(?:[(<=:])`,
+        );
+        const ids = Object.keys(files).sort(
+          (a, b) => /fake|stub|testing|mock/i.test(a) - /fake|stub|testing|mock/i.test(b),
+        );
+        for (const id of ids) {
+          const lines = String(files[id]).split("\n");
+          const i = lines.findIndex((l) => decl.test(l));
+          if (i >= 0) return { file: id, line: i + 1 };
+        }
+        return null;
+      }
+
+      /* ───────── colours ───────── */
+      const LAYER_COLOURS = {
+        foundation: "#9aa0a8",
+        compiler: "#d98c3f",
+        harnesses: "#3f9a8f",
+        executors: "#3d6fb3",
+        model: "#6b5fb3",
+        "session-app": "#b5574b",
+        wire: "#5c6b7a",
+        client: "#c9a227",
+        extensions: "#7a9a4a",
+        "store-adapters": "#8a6a4a",
+        "metapackage-tooling": "#a3a3a3",
+      };
+      const LENS_COLOURS = { app: "#e0913a", substrate: "#4f7fae", outside: "#9b9890" };
+      const LINK_COLOURS = {
+        user: "#3fae6a",
+        stream: "#3fae6a",
+        ask: "#d08a2c",
+        fuel: "#c4513f",
+        command: "#8a929c",
+      };
+      const heatColour = (pkg) => {
+        const t = clamp(Math.log2(1 + (pkg?.cogMax ?? 0)) / 6, 0, 1);
+        return new THREE.Color().setHSL(0.6 - 0.6 * t, 0.55, 0.55);
+      };
+
+      /* ───────── scene ───────── */
+      const canvas = $("scene");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 400);
+      const VIEW = 15;
+      // The camera never orbits: the tape always runs left to right across the lower third.
+      const ELEVATION = (35 * Math.PI) / 180;
+      camera.position.set(-4, Math.sin(ELEVATION) * 60, -1 + Math.cos(ELEVATION) * 60);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.12;
+      controls.enableRotate = false;
+      controls.minZoom = 0.35;
+      controls.maxZoom = 40;
+      controls.screenSpacePanning = true;
+      controls.mouseButtons = {
+        LEFT: THREE.MOUSE.PAN,
+        MIDDLE: THREE.MOUSE.DOLLY,
+        RIGHT: THREE.MOUSE.PAN,
+      };
+      controls.target.set(-4, 0, -1);
+      // Trackpad pinches arrive as small ctrl-wheel deltas; zoom toward the cursor and weight pinches up.
+      controls.enableZoom = false;
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          const r = canvas.getBoundingClientRect();
+          const at = new THREE.Vector3(
+            ((e.clientX - r.left) / r.width) * 2 - 1,
+            -((e.clientY - r.top) / r.height) * 2 + 1,
+            0,
+          );
+          const before = at.clone().unproject(camera);
+          camera.zoom = clamp(
+            camera.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.02 : 0.0022)),
+            controls.minZoom,
+            controls.maxZoom,
+          );
+          camera.updateProjectionMatrix();
+          const shift = before.sub(at.clone().unproject(camera));
+          camera.position.add(shift);
+          controls.target.add(shift);
+        },
+        { passive: false },
+      );
+
+      scene.add(new THREE.HemisphereLight(0xfff8ec, 0x8a7d66, 1.1));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+      sun.position.set(14, 30, 18);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, {
+        left: -32,
+        right: 32,
+        top: 24,
+        bottom: -24,
+        near: 1,
+        far: 90,
+      });
+      sun.shadow.bias = -0.0008;
+      scene.add(sun);
+
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(220, 220),
+        new THREE.ShadowMaterial({ opacity: 0.12 }),
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.42;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      const machineRoot = new THREE.Group();
+      scene.add(machineRoot);
+
+      function resize() {
+        const r = $("main").getBoundingClientRect();
+        renderer.setSize(r.width, r.height, false);
+        const a = r.width / r.height;
+        Object.assign(camera, { left: -VIEW * a, right: VIEW * a, top: VIEW, bottom: -VIEW });
+        camera.updateProjectionMatrix();
+      }
+      addEventListener("resize", resize);
+      resize();
+
+      /* ───────── pieces ───────── */
+      const pieces = new Map(); // id → piece
+      const pickables = [];
+
+      function newPiece(id, spec) {
+        const group = new THREE.Group();
+        const mat = new THREE.MeshPhysicalMaterial({
+          color: 0xcccccc,
+          roughness: 0.72,
+          metalness: 0.12,
+        });
+        const line = new THREE.LineBasicMaterial({
+          color:
+            getComputedStyle(document.documentElement).getPropertyValue("--scene-ink").trim() ||
+            "#2a3440",
+          transparent: true,
+          opacity: 0.55,
+        });
+        const piece = {
+          id,
+          spec,
+          pkg: pkgs.get(id),
+          group,
+          mat,
+          line,
+          mats: [mat],
+          lines: [line],
+          anim: {},
+          top: 1,
+          label: null,
+        };
+        group.userData.piece = piece;
+        return piece;
+      }
+
+      // A mesh with its technical-drawing outline as a child, so moving parts carry their edges.
+      function part(p, geom, x, y, z, o = {}) {
+        const m = new THREE.Mesh(geom, o.mat ?? p.mat);
+        m.position.set(x, y, z);
+        if (o.rot) m.rotation.set(...o.rot);
+        m.castShadow = o.shadow !== false;
+        m.receiveShadow = true;
+        if (!o.noEdge) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, 28), p.line));
+        (o.parent ?? p.group).add(m);
+        m.userData.piece = p;
+        pickables.push(m);
+        return m;
+      }
+      function accent(p, colour, emissive = 0) {
+        const m = new THREE.MeshStandardMaterial({
+          color: colour,
+          roughness: 0.4,
+          metalness: 0.2,
+          emissive: colour,
+          emissiveIntensity: emissive,
+        });
+        p.mats.push(m);
+        return m;
+      }
+      const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+      const baseOpacity = (m) => (m.userData.o0 ??= m.opacity);
+      const C = (r, h, s = 24) => new THREE.CylinderGeometry(r, r, h, s);
+
+      // Footprint is the piece's surface to the rest of the system, not its line count.
+      const interfaceOf = (id) => {
+        const files = filesByPkg.get(id) ?? [];
+        const entry = files.find((f) => /\/src\/index\.ts$/.test(f.id));
+        const exportsN = (entry?.exports ?? files.flatMap((f) => f.exports)).length;
+        const commands = files.reduce((n, f) => n + f.commands.length, 0);
+        const slots = [...sys.slots, ...sys.ctxSlots].filter((x) => x.pkg === id).length;
+        const wire = sys.wire.filter((x) => x.pkg === id).length;
+        return exportsN + commands * 3 + slots * 2 + wire * 2;
+      };
+      const sizeOf = (p) =>
+        p.pkg ? clamp(0.9 + Math.sqrt(interfaceOf(p.id)) * 0.3, 0.9, 3.4) : 1.4;
+      const heightOf = (p) => 0.6 + clamp(Math.log2(1 + (p.pkg?.ccMax ?? 4)) / 2.4, 0.3, 2.4);
+
+      const SHAPES = {
+        conveyor(p) {
+          const len = 19;
+          part(p, B(len, 0.12, 0.7), 0, 0, 0);
+          p.anim.chevrons = [];
+          const m = accent(p, "#3fae6a", 0.2);
+          for (let i = 0; i < 16; i++)
+            p.anim.chevrons.push(
+              part(p, B(0.22, 0.08, 0.4), -len / 2 + (i * len) / 16, 0.1, 0, {
+                mat: m,
+                noEdge: true,
+                shadow: false,
+              }),
+            );
+          p.anim.len = len;
+          p.top = 0.2;
+        },
+        controller(p) {
+          const w = sizeOf(p),
+            h = heightOf(p);
+          part(p, B(w, h, w * 0.85), 0, h / 2, 0);
+          const lamp = accent(p, "#3fae6a", 0.6);
+          for (let i = 0; i < 4; i++)
+            part(
+              p,
+              new THREE.SphereGeometry(0.11, 12, 8),
+              -w / 3 + (i * w) / 4.5,
+              h * 0.75,
+              (w * 0.85) / 2 + 0.02,
+              { mat: lamp, noEdge: true },
+            );
+          p.top = h;
+        },
+        cabinet(p) {
+          const w = sizeOf(p) * 0.8,
+            h = heightOf(p) + 1.4;
+          part(p, B(w, h, w), 0, h / 2, 0);
+          for (let i = 1; i < 4; i++)
+            part(p, B(w * 0.8, 0.04, 0.04), 0, (h * i) / 4, w / 2 + 0.02, { noEdge: true });
+          p.top = h;
+        },
+        // A letterpress: a tree of type goes in on the left, the platen comes down once, one printed request comes out.
+        press(p) {
+          const w = sizeOf(p),
+            W = Math.min(w * 1.75, 5.2),
+            D = Math.min(w * 0.95, 2.8),
+            h = heightOf(p) + 0.6;
+          part(p, B(W, 0.35, D), 0, 0.17, 0);
+          const rx = -W / 2 + 0.6,
+            tile = accent(p, "#efe3c6");
+          part(p, B(0.1, 2.1, D * 0.8), rx - 0.24, 1.4, 0);
+          const rows = [[0], [-0.5, 0.5], [-0.75, -0.25, 0.25, 0.75]],
+            at = [];
+          p.anim.tiles = [];
+          rows.forEach((row, d) =>
+            row.forEach((z, i) => {
+              const y = 2.1 - d * 0.6,
+                zz = z * D * 0.42;
+              p.anim.tiles.push(part(p, B(0.2, 0.24, 0.26), rx, y, zz, { mat: tile }));
+              at.push({ d, i, y, zz });
+            }),
+          );
+          const pts = [];
+          for (const n of at)
+            if (n.d > 0) {
+              const parent = at.find((m) => m.d === n.d - 1 && m.i === Math.floor(n.i / 2));
+              pts.push(
+                new THREE.Vector3(rx, parent.y - 0.12, parent.zz),
+                new THREE.Vector3(rx, n.y + 0.12, n.zz),
+              );
+            }
+          p.group.add(
+            new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), p.line),
+          );
+          for (const s of [-1, 1])
+            part(p, C(0.13, h + 0.8, 12), -0.1, (h + 0.8) / 2 + 0.35, s * D * 0.36);
+          part(p, B(1.05, 0.3, D * 0.86), -0.1, h + 1.1, 0);
+          part(p, B(1.1, 0.12, D * 0.7), -0.1, 0.41, 0, { mat: accent(p, "#3a3f46") });
+          p.anim.ram = part(p, B(0.92, 0.36, D * 0.62), -0.1, h * 0.7, 0, {
+            mat: accent(p, "#c0703a"),
+          });
+          p.anim.ramY = h * 0.7;
+          const sheetTex = (() => {
+            const c = document.createElement("canvas");
+            c.width = 320;
+            c.height = 400;
+            const g = c.getContext("2d");
+            g.fillStyle = "#f4ecd8";
+            g.fillRect(0, 0, 320, 400);
+            [
+              ["CONTEXT", "#c9b48a"],
+              ["TOOLS", "#9fb8a5"],
+              ["MODEL", "#c99a8a"],
+            ].forEach(([t, col], i) => {
+              g.fillStyle = col;
+              g.fillRect(20, 24 + i * 124, 280, 104);
+              g.fillStyle = "#2a2f36";
+              g.font = "700 44px Barlow Condensed, sans-serif";
+              g.fillText(t, 40, 92 + i * 124);
+            });
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            return t;
+          })();
+          const paper = new THREE.MeshStandardMaterial({ color: "#f4ecd8", roughness: 0.9 });
+          const printed = new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.85 });
+          p.mats.push(paper, printed);
+          p.anim.sheetX = W / 2 - 0.85;
+          p.anim.sheet = part(p, B(1.3, 0.03, D * 0.78), p.anim.sheetX, 0.38, 0, {
+            mat: [paper, paper, printed, paper, paper, paper],
+          });
+          const plate = (text, x, width) => {
+            const c = document.createElement("canvas");
+            c.width = 512;
+            c.height = 80;
+            const g = c.getContext("2d");
+            g.fillStyle = "#2a2f36";
+            g.fillRect(0, 0, 512, 80);
+            g.fillStyle = "#e9dfc6";
+            g.font = "700 46px Barlow Condensed, sans-serif";
+            g.textAlign = "center";
+            g.fillText(text, 256, 56);
+            const t = new THREE.CanvasTexture(c);
+            t.colorSpace = THREE.SRGBColorSpace;
+            const m = new THREE.Mesh(
+              new THREE.PlaneGeometry(width, width * 0.156),
+              new THREE.MeshBasicMaterial({ map: t, transparent: true }),
+            );
+            m.rotation.x = -Math.PI / 2;
+            m.position.set(x, 0.36, D / 2 - 0.2);
+            p.group.add(m);
+          };
+          plate("TREE IN", rx + 0.1, 1.1);
+          plate("ONE REQUEST OUT", p.anim.sheetX, 1.6);
+          p.top = h + 1.25;
+        },
+        rollers(p) {
+          const w = sizeOf(p) * 1.3;
+          part(p, B(w, 0.3, 1.4), 0, 0.15, 0);
+          for (const z of [-0.35, 0.35])
+            part(p, C(0.28, w * 0.9, 18), 0, 0.6, z, { rot: [0, 0, Math.PI / 2] });
+          p.top = 0.9;
+        },
+        dials(p) {
+          const w = sizeOf(p) * 1.1;
+          part(p, B(w, 0.9, 0.5), 0, 0.45, 0, { rot: [-0.3, 0, 0] });
+          const k = accent(p, "#d08a2c");
+          for (let i = 0; i < 3; i++)
+            part(p, C(0.2, 0.18, 16), -w / 3 + (i * w) / 3, 0.62, 0.32, {
+              mat: k,
+              rot: [Math.PI / 2 - 0.3, 0, 0],
+            });
+          p.top = 1;
+        },
+        module(p) {
+          const w = sizeOf(p),
+            h = heightOf(p);
+          part(p, B(w, h, w * 0.8), 0, h / 2, 0);
+          p.anim.lamp = part(
+            p,
+            new THREE.SphereGeometry(0.16, 14, 10),
+            w / 2 - 0.25,
+            h + 0.12,
+            w * 0.3,
+            { mat: accent(p, "#3fae6a", 0.4), noEdge: true },
+          );
+          p.top = h + 0.2;
+        },
+        gate(p) {
+          for (const x of [-0.8, 0.8]) part(p, B(0.22, 1.8, 0.22), x, 0.9, 0);
+          p.anim.bar = part(p, B(1.9, 0.2, 0.18), 0, 1.5, 0, { mat: accent(p, "#b5574b") });
+          p.top = 1.9;
+        },
+        rotor(p) {
+          const r = 1.5 + sizeOf(p) * 0.35;
+          part(p, B(1.2, r + 0.3, 1.6), 0, (r + 0.3) / 2, -0.4);
+          const wheel = new THREE.Group();
+          wheel.position.set(0, r + 0.4, 0.55);
+          p.group.add(wheel);
+          part(p, C(r, 0.42, 48), 0, 0, 0, { rot: [Math.PI / 2, 0, 0], parent: wheel });
+          const spoke = accent(p, "#2b3a4a");
+          for (let i = 0; i < 6; i++) {
+            const s = part(p, B(r * 1.7, 0.16, 0.5), 0, 0, 0.1, { mat: spoke, parent: wheel });
+            s.rotation.z = (i * Math.PI) / 6;
+          }
+          part(p, C(0.32, 0.8, 16), 0, 0, 0.1, {
+            rot: [Math.PI / 2, 0, 0],
+            parent: wheel,
+            mat: accent(p, "#d08a2c"),
+          });
+          const mark = accent(p, "#f2ebdd");
+          for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6,
+              m = part(
+                p,
+                B(0.08, r * 0.16, 0.06),
+                Math.sin(a) * r * 0.88,
+                Math.cos(a) * r * 0.88,
+                0.24,
+                { mat: mark, noEdge: true, parent: wheel },
+              );
+            m.rotation.z = -a;
+          }
+          part(p, new THREE.ConeGeometry(0.2, 0.42, 3), r + 0.32, r + 0.4, 0.55, {
+            rot: [0, 0, Math.PI / 2],
+            mat: accent(p, "#c4513f"),
+          });
+          p.anim.wheel = wheel;
+          p.anim.brake = part(p, B(1.2, 0.4, 0.7), 0, 2 * r + 1.6, 0.55, {
+            mat: accent(p, "#d08a2c"),
+          });
+          p.anim.brakeUp = 2 * r + 1.6;
+          p.anim.brakeDown = 2 * r + 0.62;
+          p.anim.r = r;
+          p.top = 2 * r + 1.9;
+        },
+        chamber(p) {
+          const w = sizeOf(p),
+            h = heightOf(p) + 0.8;
+          const casing = new THREE.Group();
+          p.group.add(casing);
+          part(p, B(w * 1.25, h, w), 0, h / 2, 0, { parent: casing });
+          part(p, B(w * 1.32, 0.25, w * 1.07), 0, h, 0, { parent: casing });
+          const glow = accent(p, "#ffb347", 0.15);
+          p.anim.glowMat = glow;
+          part(p, C(w * 0.3, 0.2, 32), 0, h * 0.55, w / 2 + 0.05, {
+            rot: [Math.PI / 2, 0, 0],
+            mat: glow,
+            parent: casing,
+          });
+          p.casing = casing;
+          p.top = h + 0.2;
+        },
+        manifold(p) {
+          part(p, B(0.7, 1.4, 6.4), 0, 0.7, 0);
+          p.top = 1.4;
+        },
+        injector(p) {
+          part(p, C(0.34, 1.2, 16), 0, 0.6, 0);
+          part(p, new THREE.ConeGeometry(0.24, 0.6, 14), 0.45, 0.6, 0, {
+            rot: [0, 0, -Math.PI / 2],
+            mat: accent(p, "#b5574b"),
+          });
+          p.top = 1.2;
+        },
+        // The carriage: two rails and their cross members. The pieces stand on it; it rides at the playhead.
+        chassis(p) {
+          const len = 22,
+            x0 = -2;
+          for (const z of [-7.2, 6.1]) part(p, B(len, 0.22, 0.32), x0, 0.11, z);
+          for (let i = 0; i < 6; i++)
+            part(p, B(0.26, 0.18, 13.3), x0 - len / 2 + 1 + (i * (len - 2)) / 5, 0.09, -0.55);
+          p.top = 0.3;
+          p.anchor = new THREE.Vector3(x0 - len / 2 + 1, 0.4, 6.1);
+        },
+        // Where the machine touches the floor: the press's read head, and the session's write head at the playhead.
+        heads(p) {
+          const readX = -6.8,
+            writeX = 0;
+          const gantry = new THREE.Group();
+          gantry.position.x = readX;
+          p.group.add(gantry);
+          for (const z of [-1.3, 1.3]) part(p, B(0.16, 1.6, 0.16), 0, 0.8, z, { parent: gantry });
+          part(p, B(0.4, 0.2, 2.9), 0, 1.6, 0, { parent: gantry });
+          const readMat = accent(p, "#9fd0ff", 0.1);
+          part(p, B(0.36, 0.32, 1.6), 0, 1.3, 0, { parent: gantry, mat: readMat });
+          const writeMat = accent(p, "#8a5fd0", 0.1);
+          part(p, B(0.16, 1.2, 0.16), writeX, 0.6, -1.4);
+          part(p, B(0.16, 0.16, 1.4), writeX, 1.2, -0.7);
+          part(p, B(0.44, 0.36, 0.5), writeX, 0.95, 0, { mat: writeMat });
+          Object.assign(p.anim, { gantry, readMat, writeMat, readX, writeX });
+          p.ports = {
+            "@agentick/compiler": new THREE.Vector3(readX, 0.6, -1.4),
+            "@agentick/session": new THREE.Vector3(writeX, 0.9, -1.4),
+          };
+          p.top = 1.8;
+          p.anchor = new THREE.Vector3(writeX, 1.8, -1.4);
+        },
+        spool(p) {
+          const r = 0.9;
+          part(p, C(r, 1.2, 28), 0, r + 0.1, 0, { rot: [Math.PI / 2, 0, 0] });
+          for (const z of [-0.65, 0.65])
+            part(p, C(r + 0.25, 0.08, 28), 0, r + 0.1, z, { rot: [Math.PI / 2, 0, 0] });
+          p.top = 2 * r + 0.2;
+        },
+        rack(p) {
+          const w = sizeOf(p) * 1.2;
+          part(p, B(w, 0.15, 0.5), 0, 1.6, 0);
+          for (const x of [-w / 2, w / 2]) part(p, B(0.15, 1.7, 0.15), x, 0.85, 0);
+          const t = accent(p, "#7a9a4a");
+          for (let i = 0; i < 4; i++)
+            part(p, B(0.16, 0.8, 0.3), -w / 3 + (i * w) / 4.5, 1.1, 0, { mat: t });
+          p.top = 1.7;
+        },
+        arms(p) {
+          const w = sizeOf(p),
+            h = heightOf(p) * 0.7;
+          part(p, B(w, h, w * 0.8), 0, h / 2, 0);
+          const shoulder = new THREE.Group();
+          shoulder.position.set(0, h, 0);
+          p.group.add(shoulder);
+          const arm = accent(p, "#d08a2c");
+          part(p, B(0.3, 1.6, 0.3), 0, 0.8, 0, { parent: shoulder, mat: arm });
+          const elbow = new THREE.Group();
+          elbow.position.set(0, 1.6, 0);
+          shoulder.add(elbow);
+          part(p, B(0.24, 1.3, 0.24), 0, 0.65, 0, { parent: elbow, mat: arm });
+          shoulder.rotation.x = 0.5;
+          elbow.rotation.x = 0.9;
+          p.anim.shoulder = shoulder;
+          p.anim.elbow = elbow;
+          p.top = h + 2.4;
+        },
+        latch(p) {
+          const w = sizeOf(p),
+            h = heightOf(p);
+          part(p, B(w, h, w * 0.8), 0, h / 2, 0);
+          p.anim.lever = part(p, B(0.2, 1.2, 0.2), 0, h + 0.6, 0, { mat: accent(p, "#d08a2c") });
+          p.anim.lamp = part(
+            p,
+            new THREE.SphereGeometry(0.2, 14, 10),
+            w / 2 - 0.2,
+            h + 0.2,
+            w * 0.3,
+            { mat: accent(p, "#d08a2c", 0.05), noEdge: true },
+          );
+          p.top = h + 1.2;
+        },
+        belt(p) {
+          const w = sizeOf(p) * 1.2,
+            h = heightOf(p) * 0.6;
+          part(p, B(w, h, 1.2), 0, h / 2, 0);
+          p.anim.boxes = [];
+          const m = accent(p, "#c9a227");
+          for (let i = 0; i < 4; i++)
+            p.anim.boxes.push(
+              part(p, B(0.35, 0.3, 0.35), -w / 2 + (i * w) / 4, h + 0.15, 0, { mat: m }),
+            );
+          p.anim.w = w;
+          p.top = h + 0.3;
+        },
+        keybox(p) {
+          const w = sizeOf(p) * 0.9,
+            h = heightOf(p) * 0.7;
+          part(p, B(w, h, w * 0.8), 0, h / 2, 0);
+          part(p, new THREE.TorusGeometry(0.25, 0.08, 8, 16), 0, h + 0.35, 0, {
+            mat: accent(p, "#c9a227"),
+          });
+          p.top = h + 0.6;
+        },
+        socket(p) {
+          part(p, C(0.6, 0.9, 20), 0, 0.45, 0);
+          part(p, new THREE.TorusGeometry(0.6, 0.08, 8, 24), 0, 0.92, 0, {
+            rot: [Math.PI / 2, 0, 0],
+            mat: accent(p, "#4f7fae"),
+          });
+          p.top = 1;
+        },
+        enclosure(p) {
+          const w = 3.2;
+          const glass = new THREE.MeshStandardMaterial({
+            color: 0x9fb8c8,
+            transparent: true,
+            opacity: 0.12,
+            roughness: 0.2,
+          });
+          p.mats.push(glass);
+          part(p, B(w, 2, w * 0.7), 0, 1, 0, { mat: glass });
+          p.top = 2;
+        },
+        port(p) {
+          part(p, B(1.4, 2.2, 4.4), 0, 1.1, 0);
+          p.top = 2.2;
+        },
+        plug(p) {
+          part(p, C(0.24, 0.6, 14), 0, 0, 0, {
+            rot: [0, 0, Math.PI / 2],
+            mat: accent(p, "#4f7fae"),
+          });
+          p.top = 0.3;
+        },
+        dock(p) {
+          part(p, B(3, 0.7, 5), 0, 0.35, 0);
+          part(p, B(1.4, 1.8, 2), 0, 1.6, -1.2);
+          p.top = 2.5;
+        },
+        console(p) {
+          part(p, B(2.6, 1.1, 4.6), 0, 0.55, 0);
+          const c = document.createElement("canvas");
+          c.width = 256;
+          c.height = 160;
+          const tex = new THREE.CanvasTexture(c);
+          const screen = new THREE.MeshStandardMaterial({
+            map: tex,
+            emissive: 0xffffff,
+            emissiveMap: tex,
+            emissiveIntensity: 0.55,
+          });
+          p.mats.push(screen);
+          part(p, B(0.12, 1.6, 3.2), 0.6, 2.0, 0, { mat: screen, rot: [0, 0, -0.2] });
+          p.anim.screen = { c, tex, mode: "" };
+          p.top = 2.9;
+        },
+        screen(p) {
+          part(p, B(0.1, 0.9, 1.1), 0, 0, 0, { mat: accent(p, "#3a5a7a", 0.3), rot: [0, 0, -0.2] });
+          p.top = 0.5;
+        },
+        tank(p) {
+          part(p, C(0.7, 1.8, 24), 0, 0.9, 0);
+          part(p, new THREE.SphereGeometry(0.7, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), 0, 1.8, 0);
+          p.top = 2.6;
+        },
+        person(p) {
+          part(p, C(0.45, 1.6, 18), 0, 0.8, 0);
+          part(p, new THREE.SphereGeometry(0.42, 18, 12), 0, 2.05, 0);
+          p.top = 2.5;
+        },
+        bin(p) {
+          const w = clamp(Math.sqrt(locOf(p.pkg) || 200) / 22, 0.5, 2),
+            h = 0.4 + clamp(Math.log2(1 + (p.pkg?.ccMax ?? 2)) / 4, 0.1, 1.4);
+          part(p, B(w, h, w), 0, h / 2, 0);
+          p.top = h;
+        },
+      };
+
+      function colourFor(p, lens) {
+        if (p.external) return new THREE.Color(p.spec.shape === "person" ? "#c9a227" : "#8f8a80");
+        if (lens === "plain")
+          return new THREE.Color(
+            p.spec.shape === "floor" ? "#e9dfcb" : p.spec.lens === "app" ? "#d9cdb4" : "#a9adb2",
+          );
+        if (lens === "heat") return heatColour(p.pkg);
+        if (p.spec.shape === "floor") return new THREE.Color("#e9dfcb");
+        return new THREE.Color(LAYER_COLOURS[layerOf.get(p.id)] ?? "#a3a3a3");
+      }
+
+      // Material carries the role; hue is left free for one dimension at a time.
+      function applyRole(p) {
+        const m = p.mat;
+        if (p.spec.ghost) Object.assign(m, { wireframe: true, transparent: true, opacity: 0.5 });
+        else if (p.external || p.binned) Object.assign(m, { metalness: 0.05, roughness: 0.8 });
+        else if (p.spec.lens === "substrate")
+          Object.assign(m, { metalness: 0.62, roughness: 0.36 });
+        else if (p.spec.lens === "app")
+          Object.assign(m, {
+            metalness: 0,
+            roughness: 0.22,
+            clearcoat: 1,
+            clearcoatRoughness: 0.12,
+          });
+        else if (p.spec.lens === "outside") {
+          Object.assign(m, {
+            metalness: 0,
+            roughness: 0.3,
+            transparent: true,
+            opacity: 0.55,
+            depthWrite: false,
+          });
+          p.line.color.set("#c5d6e3");
+          p.line.opacity = p.line.userData.o0 = 0.95;
+        }
+        m.userData.o0 = m.opacity;
+        m.needsUpdate = true;
+      }
+
+      function badge(p) {
+        if (
+          p.external ||
+          !p.pkg ||
+          ["conveyor", "heads", "chassis", "plug", "screen"].includes(p.spec.shape)
+        )
+          return;
+        const enamel = new THREE.MeshPhysicalMaterial({
+          color: LAYER_COLOURS[layerOf.get(p.id)] ?? "#a3a3a3",
+          clearcoat: 1,
+          roughness: 0.25,
+        });
+        p.mats.push(enamel);
+        part(p, C(0.24, 0.07, 20), 0, p.top + 0.04, 0, { mat: enamel, noEdge: true });
+      }
+
+      function place(p, x, y, z) {
+        applyRole(p);
+        badge(p);
+        p.group.position.set(x, y, z);
+        machineRoot.add(p.group);
+        pieces.set(p.id, p);
+      }
+
+      // Assembled pieces first, then mounted ones on their hosts.
+      for (const [id, spec] of Object.entries(PIECES)) {
+        if (spec.mount) continue;
+        const p = newPiece(id, spec);
+        SHAPES[spec.shape](p);
+        place(p, spec.at[0], spec.y ?? 0, spec.at[1]);
+      }
+      for (const [id, spec] of Object.entries(PIECES)) {
+        if (!spec.mount) continue;
+        const host = pieces.get(spec.mount.on);
+        const p = newPiece(id, spec);
+        p.mounted = true;
+        SHAPES[spec.shape](p);
+        const [ox, oy, oz] = spec.mount.offset;
+        place(
+          p,
+          host.group.position.x + ox,
+          host.group.position.y + oy,
+          host.group.position.z + oz,
+        );
+      }
+      for (const e of EXTERNALS) {
+        const role = {
+          tank: `${e.name}: the provider. Outside the machine; the injectors speak its language.`,
+          person: "The person at the console.",
+          spool: "Blank stock: tape not yet printed. It feeds in from the right.",
+        }[e.shape];
+        const p = newPiece(e.id, { name: e.name, shape: e.shape, role, lens: "outside" });
+        p.external = true;
+        SHAPES[e.shape](p);
+        place(p, e.at[0], e.y ?? 0, e.at[1]);
+      }
+      // Packages with no piece yet wait in the drawer: listed in the pane, openable on the bench.
+      const unassembled = sys.packages
+        .filter((x) => !PIECES[x.id])
+        .sort(
+          (a, b) =>
+            (layerOf.get(a.id) ?? "").localeCompare(layerOf.get(b.id) ?? "") || locOf(b) - locOf(a),
+        );
+
+      for (const p of pieces.values()) {
+        if (p.ports)
+          for (const k of Object.keys(p.ports))
+            p.ports[k] = p.ports[k].clone().add(p.group.position);
+        const box = new THREE.Box3().setFromObject(p.group);
+        p.center = box.getCenter(new THREE.Vector3());
+        p.anchorWorld = p.anchor
+          ? p.anchor.clone().add(p.group.position)
+          : new THREE.Vector3(p.group.position.x, p.group.position.y + p.top, p.group.position.z);
+      }
+
+      let lens = "plain";
+      function paint() {
+        for (const p of pieces.values()) {
+          const c = colourFor(p, lens);
+          p.mat.color.copy(c);
+          p.baseColour = c;
+        }
+      }
+      paint();
+
+      /* ───────── links ───────── */
+      const links = [];
+      // A wire is confirmed when some traced path moves between its two pieces.
+      const traced = new Set();
+      for (const f of cur.flows)
+        for (let i = 1; i < f.steps.length; i++) {
+          const a =
+            ACTOR_ALIASES[f.steps[i - 1].actor] ?? f.steps[i - 1].actor.replace(/\s*\(.*\)$/, "");
+          const b = ACTOR_ALIASES[f.steps[i].actor] ?? f.steps[i].actor.replace(/\s*\(.*\)$/, "");
+          traced.add(`${a}>${b}`);
+          traced.add(`${b}>${a}`);
+        }
+      function linkCurve(a, b, lane = 0) {
+        const s = (a.ports?.[b.id] ?? a.center).clone(),
+          e = (b.ports?.[a.id] ?? b.center).clone();
+        if (!a.ports?.[b.id]) s.y = Math.min(a.center.y, 1.2) + 0.2;
+        if (!b.ports?.[a.id]) e.y = Math.min(b.center.y, 1.2) + 0.2;
+        s.z += lane;
+        e.z += lane;
+        const mid = s.clone().lerp(e, 0.5);
+        mid.y = Math.max(s.y, e.y) + 1 + s.distanceTo(e) * 0.08;
+        return new THREE.QuadraticBezierCurve3(s, mid, e);
+      }
+      for (const l of LINKS) {
+        const a = pieces.get(l.from),
+          b = pieces.get(l.to);
+        if (!a || !b) continue;
+        const curve = linkCurve(a, b, l.lane ?? 0);
+        const colour = LINK_COLOURS[l.kind];
+        const r =
+          { user: 0.07, stream: 0.05, ask: 0.07, command: 0.06, fuel: 0.11 }[l.kind] ?? 0.06;
+        const backed = traced.has(`${l.from}>${l.to}`);
+        const mat = new THREE.MeshStandardMaterial({
+          color: colour,
+          roughness: 0.5,
+          transparent: true,
+          opacity: backed ? 0.9 : 0.32,
+        });
+        const tube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 48, backed ? r : r * 0.6, 8),
+          mat,
+        );
+        tube.castShadow = backed;
+        machineRoot.add(tube);
+        if (!backed) {
+          const dash = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(curve.getPoints(60)),
+            new THREE.LineDashedMaterial({ color: colour, dashSize: 0.25, gapSize: 0.18 }),
+          );
+          dash.computeLineDistances();
+          machineRoot.add(dash);
+        }
+        const pulses = [];
+        const n = { stream: 4, ask: 2, user: 2, fuel: 3 }[l.kind] ?? 0;
+        const pm = new THREE.MeshStandardMaterial({
+          color: colour,
+          emissive: colour,
+          emissiveIntensity: 0.8,
+        });
+        for (let i = 0; i < n; i++) {
+          const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.9, 10, 8), pm);
+          machineRoot.add(s);
+          pulses.push(s);
+        }
+        links.push({
+          ...l,
+          a,
+          b,
+          curve,
+          tube,
+          mat,
+          pulses,
+          backed,
+          speed: { stream: 0.5, ask: 0.12, user: 0.25, fuel: 0.35 }[l.kind] ?? 0,
+        });
+      }
+      const linkBetween = (a, b) =>
+        links.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
+
+      /* ───────── labels ───────── */
+      const labelsEl = $("labels"),
+        leaders = $("leaders");
+      const labelled = [...pieces.values()].filter((p) => !p.mounted && !p.binned);
+      for (const p of labelled) {
+        const el = document.createElement("div");
+        el.className = "callout" + (p.spec.ghost ? " ghost" : "");
+        el.innerHTML = `<b>${esc(p.spec.name)}</b><i>${esc(p.external ? "outside" : shortName(p.id))}</i>`;
+        el.onclick = () => select(p);
+        labelsEl.append(el);
+        p.label = el;
+        const ln = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        ln.setAttribute("stroke", "currentColor");
+        ln.setAttribute("stroke-dasharray", "3 3");
+        ln.style.color = "var(--ink-3)";
+        leaders.append(ln);
+        p.leader = ln;
+      }
+      let showLabels = true;
+      const v = new THREE.Vector3();
+      // At rest only heroes are named; in a lesson only its actors. Labels that would overlap climb until they fit.
+      function placeLabels() {
+        const r = canvas.getBoundingClientRect();
+        const rank = (p) =>
+          p === selected ? 4 : lesson?.at === p ? 3 : p === hovered ? 2 : p.spec.hero ? 1 : 0;
+        const taken = [];
+        for (const p of [...labelled].sort((a, b) => rank(b) - rank(a))) {
+          const named =
+            p === selected ||
+            p === hovered ||
+            (lesson ? lesson.involved.has(p) : p.spec.hero || camera.zoom >= 1.6);
+          if (!showLabels || opened || !named) {
+            p.label.style.display = "none";
+            p.leader.style.display = "none";
+            continue;
+          }
+          v.copy(p.anchorWorld).project(camera);
+          const x = (v.x * 0.5 + 0.5) * r.width,
+            y = (-v.y * 0.5 + 0.5) * r.height;
+          p.label.style.display = "";
+          p.leader.style.display = "";
+          const w = p.label.offsetWidth,
+            h = p.label.offsetHeight;
+          let ly = y - 30,
+            box;
+          for (let k = 0; k < 10; k++) {
+            box = { x0: x - w / 2 - 4, x1: x + w / 2 + 4, y0: ly - h - 3, y1: ly + 3 };
+            if (
+              !taken.some((t) => t.x0 < box.x1 && box.x0 < t.x1 && t.y0 < box.y1 && box.y0 < t.y1)
+            )
+              break;
+            ly -= h + 6;
+          }
+          taken.push(box);
+          p.label.style.left = `${x}px`;
+          p.label.style.top = `${ly}px`;
+          p.leader.setAttribute("x1", x);
+          p.leader.setAttribute("y1", y);
+          p.leader.setAttribute("x2", x);
+          p.leader.setAttribute("y2", ly);
+        }
+      }
+
+      /* ───────── header ───────── */
+      const assembled = Object.keys(PIECES).filter((id) => pkgs.has(id)).length;
+      $("count").innerHTML =
+        `<b>${assembled}</b> of ${sys.packages.length} packages assembled · ${esc(sys.branch)} @ ${esc(String(sys.commit).slice(0, 9))}`;
+      $("count").onclick = () => {
+        select(null);
+        $("pane").innerHTML =
+          `<h2>The drawer</h2><p>Packages with no piece on the machine yet. Each still opens on the bench, built from its code.</p>
+    <div class="rows">${unassembled.map((pk) => `<a href="#" data-open="${esc(pk.id)}"><b>${esc(shortName(pk.id))}</b><span>${esc(layerOf.get(pk.id) ?? "")} · ${locOf(pk)}</span></a>`).join("")}</div>`;
+        $("pane")
+          .querySelectorAll("[data-open]")
+          .forEach(
+            (a) =>
+              (a.onclick = (e) => {
+                e.preventDefault();
+                const pk = pkgs.get(a.dataset.open);
+                showBench({
+                  id: pk.id,
+                  pkg: pk,
+                  spec: { name: shortName(pk.id), lens: "outside" },
+                });
+              }),
+          );
+      };
+      function crumbs() {
+        const parts = [
+          ["SITE", "off"],
+          ["FLOOR", "off"],
+          ["MACHINE", selected || opened ? "" : "on", "machine"],
+        ];
+        if (selected && !opened) parts.push([selected.spec.name.toUpperCase(), "on"]);
+        if (opened) {
+          parts.push([
+            opened.piece.spec.name.toUpperCase(),
+            opened.level === "casing" ? "on" : "",
+            "casing",
+          ]);
+          if (opened.board)
+            parts.push([
+              opened.board.L.file.id.split("/").pop().toUpperCase(),
+              opened.level === "board" ? "on" : "",
+              "board",
+            ]);
+          if (opened.level === "chip")
+            parts.push([opened.chip.userData.info.title.toUpperCase(), "on"]);
+        }
+        $("crumbs").innerHTML = parts
+          .map(
+            ([t, c, go]) =>
+              `<span class="${c}" ${go ? `data-go="${go}" style="cursor:pointer"` : ""}>${esc(t)}</span>`,
+          )
+          .join("<span>›</span>");
+      }
+
+      $("crumbs").onclick = (e) => {
+        const go = e.target.dataset.go;
+        if (go === "machine") {
+          closeBench();
+          select(null);
+        } else if (go === "casing" && opened) {
+          opened.level = "board";
+          benchUp();
+        } else if (go === "board" && opened?.board) openBoard(opened.board);
+      };
+
+      /* ───────── selection + panel ───────── */
+      let selected = null,
+        hovered = null,
+        tab = "overview",
+        dialState = null;
+      const sel = (p, on) => {
+        for (const m of p.mats)
+          if (m.emissive && m !== p.anim?.glowMat) {
+            if (m.userData.e === undefined) {
+              m.userData.e = m.emissiveIntensity;
+              m.userData.ec = m.emissive.clone();
+            }
+            if (on) {
+              m.emissive.set(on === "sel" ? "#2f8f8a" : "#ffffff");
+              m.emissiveIntensity = on === "sel" ? 0.35 : 0.18;
+            } else {
+              m.emissive.copy(m.userData.ec);
+              m.emissiveIntensity = m.userData.e;
+            }
+          }
+      };
+      function select(p) {
+        queueMicrotask(() => xray(p ?? lastActive));
+        if (selected && selected !== p) sel(selected, null);
+        selected = p;
+        if (p) sel(p, "sel");
+        for (const q of labelled) q.label.classList.toggle("sel", q === p);
+        dialState = null;
+        renderPane();
+        crumbs();
+        report();
+      }
+      function setTab(t) {
+        tab = t;
+        for (const b of $("tabs").children) b.classList.toggle("on", b.dataset.tab === t);
+        renderPane();
+      }
+      $("tabs").onclick = (e) => e.target.dataset.tab && setTab(e.target.dataset.tab);
+
+      function metrics(pk) {
+        if (!pk) return "";
+        const m = [
+          ["lines", pk.loc?.prod ?? "—"],
+          ["test lines", pk.loc?.test ?? "—"],
+          ["files", pk.files ?? "—"],
+          ["max cc", pk.ccMax ?? "—"],
+          ["crossings", pk.crossings ?? 0],
+          ["todos", pk.todos ?? 0],
+        ];
+        return `<div class="metrics">${m.map(([k, x]) => `<div><b>${esc(x)}</b><span>${k}</span></div>`).join("")}</div>`;
+      }
+      const LENS_TEXT = {
+        app: "app · authored in the compiler",
+        substrate: "substrate · the engine",
+        outside: "outside · configured beyond the tree",
+      };
+
+      function renderPane() {
+        const el = $("pane");
+        const p = selected;
+        if (!p) {
+          el.innerHTML =
+            (rec ? recordPane() : "") +
+            `<h2>The machine</h2><p class="role">One session as a carriage standing on its log. The tape is the floor: every result is printed on it at the write head, and the press reads the whole of it through the read head on every render. Nothing else connects a result to the next render.</p>
+      <p>Drag the tape, or use the bar below, to move the playhead through a recorded run; the machine re-poses to that moment. Click a piece to read it; double-click, or press E, to open it. Walkthroughs follow a curated path through the code.</p>
+      <h3>The tape</h3><div class="rows"><div><b>ink, wide</b><span>timeline entries: what the model will see</span></div><div><b>ink, fine</b><span>journal: every operation</span></div><div><b>pencil</b><span>the bus: in flight, fades, never durable</span></div><div><b>amber bracket</b><span>an ask waiting on a person</span></div></div>
+      <h3>Wires</h3><div class="rows">${Object.entries({
+        user: "to and from the person",
+        stream: "light out to the client",
+        ask: "ask the person and wait",
+        command: "a command",
+        fuel: "to the provider",
+      })
+        .map(
+          ([k, d]) => `<div><b style="color:${LINK_COLOURS[k]}">━━ ${k}</b><span>${d}</span></div>`,
+        )
+        .join("")}</div>
+      <h3>Materials</h3><div class="rows"><div><b>brushed metal</b><span>the substrate, the engine</span></div><div><b>enamel</b><span>what an author builds in the compiler</span></div><div><b>glass</b><span>configured outside the tree</span></div><div><b>wireframe</b><span>proposed</span></div></div>
+      <p>Footprint is a piece's interface; height is its complexity. A solid wire is one a traced path moves along; a faint dashed one was drawn by hand.</p>`;
+          el.querySelectorAll("[data-seek]").forEach(
+            (b) => (b.onclick = () => setPlayhead(+b.dataset.seek, true)),
+          );
+          el.querySelectorAll("[data-piece]").forEach(
+            (b) => (b.onclick = () => select(pieces.get(b.dataset.piece))),
+          );
+          return;
+        }
+        const pk = p.pkg;
+        const concept = p.spec.concept ? concepts[p.spec.concept] : null;
+        if (tab === "overview") {
+          el.innerHTML = `<h2>${esc(p.spec.name)}</h2><div class="pkg">${esc(p.external ? "outside the machine" : p.id)}</div>
+      <p class="role">${esc(p.spec.role ?? "")}</p>
+      ${pk ? `<div class="chips"><button id="openIt">Open it up →</button></div>` : ""}
+      ${p.spec.lens ? `<span class="lens-badge" style="color:${LENS_COLOURS[p.spec.lens]}">${esc(LENS_TEXT[p.spec.lens])}</span>` : ""}
+      ${p.spec.ghost ? `<p><i>Proposed: drawn as a ghost.</i></p>` : ""}
+      ${pk ? `<h3>Package</h3><p>${esc(pk.description ?? "")}</p>${metrics(pk)}` : ""}
+      ${concept ? `<h3>Concept · ${esc(concept.name)}</h3><p>${esc(concept.definition ?? concept.summary ?? "")}</p>` : ""}
+      ${(() => {
+        const fs = flows.filter((f) => f.steps.some((s) => resolveActor(s.actor) === p));
+        return fs.length
+          ? `<h3>Lessons through it</h3><div class="chips">${fs.map((f) => `<button data-flow="${f.id}">${esc(lessonTitle(f))}</button>`).join("")}</div>`
+          : "";
+      })()}`;
+          $("openIt")?.addEventListener("click", () => openBench(p));
+          el.querySelectorAll("[data-flow]").forEach(
+            (b) =>
+              (b.onclick = () =>
+                startLesson(
+                  b.dataset.flow,
+                  flows
+                    .find((f) => f.id === b.dataset.flow)
+                    .steps.findIndex((s) => resolveActor(s.actor) === p),
+                )),
+          );
+        } else if (tab === "pinout") {
+          const files = filesByPkg.get(p.id) ?? [];
+          const cmds = files.flatMap((f) => (f.commands ?? []).map((c) => ({ ...c, file: f.id })));
+          const hook = (n) => {
+            const [s, a] = n.split(":");
+            const pc = (x) =>
+              x
+                .split(/[-_]/)
+                .map((w) => w[0].toUpperCase() + w.slice(1))
+                .join("");
+            return a ? `onBefore${pc(s)}${pc(a)}` : "";
+          };
+          const harn = sys.harnesses.filter((h) => h.pkg === p.id);
+          const wire = sys.wire.filter((w) => w.pkg === p.id);
+          const slots = [
+            ...sys.slots.map((s) => ({ ...s, k: "slot" })),
+            ...sys.ctxSlots.map((s) => ({ ...s, k: "ctx" })),
+          ].filter((s) => s.pkg === p.id);
+          const row = (label, sub, file, line) =>
+            `<a href="${editorHref(file, line)}"><b>${esc(label)}</b><span>${esc(sub)}</span></a>`;
+          el.innerHTML = `<h2>${esc(p.spec.name)}</h2><div class="pkg">pinout · what connects to it</div>
+      <h3>Commands</h3>${cmds.length ? `<div class="rows">${cmds.map((c) => row(c.name, hook(c.name) + " …", c.file, c.line)).join("")}</div>` : `<p class="empty">No declared commands.</p>`}
+      <h3>Harnesses</h3>${harn.length ? `<div class="rows">${harn.map((h) => row(h.id, `extends ${h.extends ?? "—"}`, h.file, h.line)).join("")}</div>` : `<p class="empty">None.</p>`}
+      <h3>Wire methods</h3>${wire.length ? `<div class="rows">${wire.map((w) => row(w.name, w.kind, w.file, w.line)).join("")}</div>` : `<p class="empty">None.</p>`}
+      <h3>Slots and ctx facets</h3>${slots.length ? `<div class="rows">${slots.map((s) => row(`${s.k === "ctx" ? "ctx." : ""}${s.name}`, s.type, s.file, s.line)).join("")}</div>` : `<p class="empty">None.</p>`}
+      <p class="empty">Hook names are derived from command names.</p>`;
+        } else if (tab === "states") {
+          const lc = p.spec.lifecycle && lifecycles.get(p.spec.lifecycle);
+          if (!lc) {
+            el.innerHTML = `<h2>${esc(p.spec.name)}</h2><p class="empty">No lifecycle curated for this piece yet.</p>`;
+            return;
+          }
+          const { states, trans } = parseMermaid(lc.mermaid ?? "");
+          dialState ??= states[0];
+          el.innerHTML = `<h2>${esc(lc.name)}</h2><p>${esc(lc.description ?? "")}</p>${dial(states, trans, dialState)}
+      <h3>From ${esc(dialState)}</h3><div class="rows">${
+        trans
+          .filter((t) => t.from === dialState)
+          .map((t) => `<div><b>→ ${esc(t.to)}</b><span>${esc(t.label ?? "")}</span></div>`)
+          .join("") || `<p class="empty">Terminal.</p>`
+      }</div>
+      <h3>Code</h3><div class="rows">${(lc.refs ?? []).map((r) => `<a href="${editorHref(r.file, r.line)}"><b>${esc(r.label)}</b><span>${esc(r.file.split("/").pop())}:${r.line}</span></a>`).join("")}</div>`;
+          el.querySelectorAll(".st").forEach(
+            (g) =>
+              (g.onclick = () => {
+                dialState = g.dataset.s;
+                renderPane();
+              }),
+          );
+        } else if (tab === "code") {
+          const files = [...(filesByPkg.get(p.id) ?? [])].sort((a, b) => locOf(b) - locOf(a));
+          const hot = files
+            .flatMap((f) => (f.fns ?? []).map((x) => ({ ...x, file: f.id })))
+            .filter((x) => x.cc >= 8 || x.cog >= 12)
+            .sort((a, b) => b.cog - a.cog)
+            .slice(0, 10);
+          el.innerHTML = `<h2>${esc(p.spec.name)}</h2><div class="pkg">${esc(p.id)}</div>
+      <h3>Files</h3>${files.length ? `<div class="rows">${files.map((f) => `<a href="${editorHref(f.id, 1)}"><b>${esc(f.id.replace(`packages/${p.pkg?.dir}/`, ""))}</b><span>${locOf(f)}</span></a>`).join("")}</div>` : `<p class="empty">No source.</p>`}
+      <h3>Hottest functions</h3>${hot.length ? `<div class="rows">${hot.map((x) => `<a href="${editorHref(x.file, x.l)}"><b>${esc(x.n)}</b><span>cog ${x.cog} · cc ${x.cc}</span></a>`).join("")}</div>` : `<p class="empty">Nothing over the line.</p>`}`;
+        }
+      }
+
+      function parseMermaid(src) {
+        const trans = [],
+          seen = new Set();
+        for (const raw of src.split("\n")) {
+          const m = raw.trim().match(/^([\w*\[\]]+)\s*-->\s*([\w*\[\]]+)(?:\s*:\s*(.*))?$/);
+          if (!m) continue;
+          const from = m[1] === "[*]" ? "start" : m[1],
+            to = m[2] === "[*]" ? "end" : m[2];
+          trans.push({ from, to, label: m[3] });
+          seen.add(from);
+          seen.add(to);
+        }
+        const states = [...seen].filter((s) => s !== "start" && s !== "end");
+        if (seen.has("start")) states.unshift("start");
+        if (seen.has("end")) states.push("end");
+        return { states, trans };
+      }
+      function dial(states, trans, on) {
+        const R = 110,
+          cx = 170,
+          cy = 140,
+          n = states.length;
+        const pos = new Map(
+          states.map((s, i) => [
+            s,
+            [
+              cx + R * Math.cos((2 * Math.PI * i) / n - Math.PI / 2),
+              cy + R * Math.sin((2 * Math.PI * i) / n - Math.PI / 2),
+            ],
+          ]),
+        );
+        const arcs = trans
+          .map((t) => {
+            const a = pos.get(t.from),
+              b = pos.get(t.to);
+            if (!a || !b || t.from === t.to) return "";
+            const mx = ((a[0] + b[0]) / 2) * 0.7 + cx * 0.3,
+              my = ((a[1] + b[1]) / 2) * 0.7 + cy * 0.3;
+            return `<path class="tr ${t.from === on ? "on" : ""}" d="M${a[0]},${a[1]} Q${mx},${my} ${b[0]},${b[1]}" />`;
+          })
+          .join("");
+        const [px, py] = pos.get(on) ?? [cx, cy - R];
+        const nodes = states
+          .map((s) => {
+            const [x, y] = pos.get(s);
+            const tx = x + (x < cx - 5 ? -8 : x > cx + 5 ? 8 : 0),
+              anchor = x < cx - 5 ? "end" : x > cx + 5 ? "start" : "middle";
+            return `<g class="st ${s === on ? "on" : ""}" data-s="${esc(s)}"><circle cx="${x}" cy="${y}" r="7" /><text x="${tx}" y="${y + (Math.abs(x - cx) < 6 ? (y < cy ? -12 : 20) : 4)}" text-anchor="${anchor}">${esc(s)}</text></g>`;
+          })
+          .join("");
+        return `<svg class="dial" viewBox="0 0 340 290" width="100%"><circle cx="${cx}" cy="${cy}" r="${R + 14}" fill="none" stroke="var(--line)" stroke-dasharray="2 4" />${arcs}<line x1="${cx}" y1="${cy}" x2="${px}" y2="${py}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" /><circle cx="${cx}" cy="${cy}" r="9" fill="var(--ink)" />${nodes}</svg>`;
+      }
+
+      /* ───────── the bench: a piece opened up ───────── */
+      const tweens = [];
+      const tween = (dur, apply, done) => tweens.push({ t0: performance.now(), dur, apply, done });
+      const ease = (t) => 1 - Math.pow(1 - t, 3);
+      const bench = createBench({
+        scene,
+        renderer,
+        sys,
+        filesByPkg,
+        pkgs,
+        layerColour: (id) => LAYER_COLOURS[layerOf.get(id)] ?? "#a3a3a3",
+      });
+      let opened = null,
+        machineView = null;
+
+      // On the bench the camera faces the tray square on, so a pipeline reads left to right.
+      const BENCH_VIEW = new THREE.Vector3(0, 44, 30);
+      function frameBox(box, pad = 1.2, view = opened ? BENCH_VIEW : null) {
+        const c = box.getCenter(new THREE.Vector3()),
+          size = box.getSize(new THREE.Vector3());
+        const r = canvas.getBoundingClientRect(),
+          aspect = r.width / r.height;
+        const z1 = clamp(
+          view
+            ? Math.min((2 * VIEW * aspect) / (size.x * pad), (2 * VIEW) / (size.z * 0.83 * pad))
+            : (2 * VIEW) / (Math.max((size.x + size.z) * 0.62, size.y * 1.4, 0.5) * pad),
+          controls.minZoom,
+          controls.maxZoom,
+        );
+        const t0 = controls.target.clone(),
+          t1 = c.setY(0),
+          z0 = camera.zoom;
+        const d0 = camera.position.clone().sub(t0),
+          d1 = view ? view.clone() : d0.clone();
+        tween(700, (t) => {
+          controls.target.lerpVectors(t0, t1, ease(t));
+          camera.position.copy(controls.target).add(d0.clone().lerp(d1, ease(t)));
+          camera.zoom = z0 + (z1 - z0) * ease(t);
+          camera.updateProjectionMatrix();
+        });
+        return z1;
+      }
+      // Opening is a reveal: on the machine the screws back out and the casing lifts; on the bench the lid swings up on its hinge.
+      function openBench(p, opts = {}) {
+        if (!p?.pkg) return;
+        if (lesson) stopLesson();
+        if (opened) return showBench(p, opts);
+        machineView = {
+          target: controls.target.clone(),
+          d: camera.position.clone().sub(controls.target),
+          zoom: camera.zoom,
+        };
+        const g = p.group,
+          y0 = g.position.y,
+          rx0 = g.rotation.x,
+          s = sizeOf(p) * 0.45;
+        const brass = new THREE.MeshStandardMaterial({
+          color: "#d4a640",
+          metalness: 0.7,
+          roughness: 0.3,
+        });
+        const screws = [
+          [-s, -s],
+          [s, -s],
+          [-s, s],
+          [s, s],
+        ].map(([x, z]) => {
+          const m = new THREE.Mesh(C(0.1, 0.32, 10), brass);
+          m.position.set(g.position.x + x, p.top + 0.1, g.position.z + z);
+          machineRoot.add(m);
+          return m;
+        });
+        focus(p, 2.4);
+        tween(360, (t) =>
+          screws.forEach((m) => {
+            m.position.y = p.top + 0.1 + 0.9 * ease(t);
+            m.rotation.y = 7 * t;
+          }),
+        );
+        setTimeout(
+          () =>
+            tween(
+              380,
+              (t) => {
+                g.position.y = y0 + 1.6 * ease(t);
+                g.rotation.x = rx0 - 0.35 * ease(t);
+              },
+              () => {
+                for (const m of screws) {
+                  machineRoot.remove(m);
+                  m.geometry.dispose();
+                }
+                brass.dispose();
+                g.position.y = y0;
+                g.rotation.x = rx0;
+                showBench(p, opts);
+              },
+            ),
+          320,
+        );
+      }
+      function showBench(p, opts = {}) {
+        bench.open(p.id, p.spec, opts);
+        bench.root.position.set(0, 0.5, 2.3 - bench.state.trayD / 2);
+        if (rec) {
+          tape.setFilter(
+            (r) =>
+              SURFACES[r.surface] === p.id ||
+              (p.id === "@agentick/timeline" && r.track === "timeline"),
+          );
+          tape.pose(play.p);
+        }
+        machineRoot.visible = false;
+        selected = p.group ? p : null;
+        opened = { piece: p, level: "casing", board: null, chip: null, item: null, detail: false };
+        opened.fitZoom = frameBox(
+          bench.boxOf(bench.root).expandByPoint(new THREE.Vector3(0, 0, 7.5)),
+          1.05,
+        );
+        const { hinge, lidMat } = bench.state;
+        tween(950, (t) => {
+          hinge.rotation.x = -1.4 * ease(t);
+          lidMat.opacity = 0.92 - 0.84 * ease(t);
+        });
+        renderBenchPane();
+        crumbs();
+        report();
+      }
+      function closeBench() {
+        if (!opened) return;
+        bench.close();
+        if (rec) {
+          tape.setFilter(null);
+          tape.pose(play.p);
+        }
+        machineRoot.visible = true;
+        opened = null;
+        if (machineView) {
+          const { target, d, zoom } = machineView,
+            t0 = controls.target.clone(),
+            z0 = camera.zoom;
+          tween(600, (t) => {
+            controls.target.lerpVectors(t0, target, ease(t));
+            camera.position.copy(controls.target).add(d);
+            camera.zoom = z0 + (zoom - z0) * ease(t);
+            camera.updateProjectionMatrix();
+          });
+        }
+        renderPane();
+        crumbs();
+        report();
+      }
+      const boardOf = (obj) =>
+        bench.state?.boards.find((b) => b.g === obj.parent || b.g === obj) ?? null;
+      function openBoard(b) {
+        Object.assign(opened, { level: "board", board: b, chip: null });
+        bench.showTraces(b);
+        frameBox(new THREE.Box3().setFromObject(b.pcb), 1.1);
+        renderBenchPane();
+        crumbs();
+        report();
+      }
+      function openChip(mesh) {
+        Object.assign(opened, { level: "chip", board: boardOf(mesh), chip: mesh });
+        frameBox(new THREE.Box3().setFromObject(mesh).expandByScalar(0.3), 1.3);
+        renderBenchPane();
+        crumbs();
+        report();
+      }
+      function benchUp() {
+        if (opened.level === "chip") return openBoard(opened.board);
+        if (opened.level === "board") {
+          Object.assign(opened, { level: "casing", board: null, chip: null, item: null });
+          bench.showTraces(null);
+          frameBox(bench.boxOf(bench.root), 1.05);
+          renderBenchPane();
+          crumbs();
+          return report();
+        }
+        closeBench();
+      }
+      function benchClick(obj) {
+        const info = obj.userData.info;
+        opened.item = info;
+        if (info.kind === "ribbon") return openBench(pieces.get(info.target));
+        if (info.kind === "drawer") return showBench(opened.piece, { rig: true });
+        if (info.kind === "casing") {
+          opened.item = null;
+          return benchUp();
+        }
+        if (info.kind === "board") return openBoard(boardOf(obj));
+        if (info.kind === "chip") return openChip(obj);
+        if (["pin", "part", "shifter", "todo"].includes(info.kind) && opened.level === "casing")
+          return openBoard(boardOf(obj));
+        renderBenchPane();
+      }
+
+      const GRAMMAR = [
+        ["tray", "the package, lid off"],
+        ["board", "a file; silkscreen names its functions and lines"],
+        ["chip", "a class; height is its complexity"],
+        ["gold pins", "the class's methods"],
+        ["small parts", "free functions: tan simple → red complex"],
+        ["connector", "a declared command, on the back edge"],
+        ["two test points", "the command's onBefore / onAfter hooks: where interceptors clip on"],
+        ["yellow block", "a level shifter: Effect and Promise meet"],
+        ["red flag", "a TODO"],
+        ["ribbon", "a dependency: click to follow it"],
+        ["gold fingers", "the package's exports"],
+        ["numbered path", "the piece's curated internals, through the real parts"],
+      ];
+      function renderBenchPane() {
+        const st = bench.state,
+          o = opened,
+          it = o.item;
+        const item =
+          it && !["board", "chip", "casing"].includes(it.kind)
+            ? `<div class="rows" style="margin-bottom:10px"><a href="${it.ref ? editorHref(it.ref.file, it.ref.line) : "#"}"><b>${esc(it.title)}</b><span>${esc(it.kind)}</span></a></div><p>${esc(it.sub ?? "")}</p>`
+            : "";
+        let body = "";
+        if (o.level === "casing") {
+          body = `<h2>${esc(o.piece.spec.name)}</h2><div class="pkg">${esc(o.piece.id)} · inside the casing: the electronics</div><p class="role">${esc(o.piece.pkg?.description ?? "")}</p>
+      <div class="metrics"><div><b>${st.boards.length}</b><span>boards (files)</span></div><div><b>${st.commands.length}</b><span>connectors</span></div><div><b>${st.deps.length}</b><span>ribbons</span></div></div>
+      ${st.commands.length ? "" : `<p class="empty">No declared commands: this piece is driven by whoever calls it.</p>`}
+      ${st.path.length ? `<h3>Signal path · runtime order</h3><div class="rows">${st.path.map((x) => `<a href="${editorHref(x.info.ref.file, x.info.ref.line)}"><b>${x.i}. ${esc(x.label)}</b><span>${esc(x.info.ref.file.split("/").pop())}:${x.info.ref.line}</span></a>`).join("")}</div>` : ""}
+      ${st.deps.length ? `<h3>Ribbons to</h3><div class="chips">${st.deps.map((d) => `<button data-pkg="${esc(d)}">${esc(d.replace("@agentick/", ""))}</button>`).join("")}</div>` : ""}
+      <h3>How to read it</h3><div class="rows">${GRAMMAR.map(([k, v]) => `<div><b>${esc(k)}</b><span style="white-space:normal;text-align:right">${esc(v)}</span></div>`).join("")}</div>`;
+        } else if (o.level === "board") {
+          const f = o.board.L.file;
+          body = `<h2>${esc(f.id.split("/").pop())}</h2><div class="pkg">${esc(f.id)} · ${f.loc} lines</div>
+      <h3>Functions</h3><div class="rows">${(f.allFns ?? []).map((x) => `<a href="${editorHref(f.id, x.l)}"><b>${esc(x.n)}</b><span>${x.l} · cc ${x.cc}</span></a>`).join("") || `<p class="empty">None.</p>`}</div>
+      ${f.crossings.length ? `<h3>Level shifters</h3><div class="rows">${f.crossings.map((c) => `<a href="${editorHref(f.id, c.line)}"><b>${esc(c.kind)}</b><span>${c.line}</span></a>`).join("")}</div>` : ""}
+      ${f.todos.length ? `<h3>Flags</h3><div class="rows">${f.todos.map((t) => `<a href="${editorHref(f.id, t.line)}"><b>${esc(t.tag || "TODO")}</b><span>${t.line}</span></a>`).join("")}</div>` : ""}`;
+        } else {
+          const info = o.chip.userData.info;
+          body = `<h2>${esc(info.title)}</h2><div class="pkg">${esc(info.file.id)}:${info.cls.line}</div><p>${esc(info.sub)}${info.cls.implements?.length ? ` · implements ${esc(info.cls.implements.join(", "))}` : ""}</p>
+      <h3>Pins (methods)</h3><div class="rows">${info.pins.map((x) => `<a href="${editorHref(info.file.id, x.l)}"><b>${esc(x.short)}</b><span>${x.l} · cc ${x.cc}</span></a>`).join("") || `<p class="empty">None.</p>`}</div>`;
+        }
+        $("pane").innerHTML = item + body;
+        $("pane")
+          .querySelectorAll("[data-pkg]")
+          .forEach((b) => (b.onclick = () => openBench(pieces.get(b.dataset.pkg))));
+      }
+
+      /* ───────── lessons ───────── */
+      const lessonTitle = (f) =>
+        (f.id === "loop-closes" || f.id === "stream-out" ? f.name : null) ??
+        {
+          "send-tick": "Send a message",
+          "tool-dispatch": "A tool call",
+          "knob-set": "The model turns a knob",
+          elicitation: "Ask the person and wait",
+          "background-task": "A background task",
+          "client-wire": "The client's wire",
+          "checkpoint-resume": "Crash and resume",
+          construct: "Build the machine",
+          teardown: "Take it down",
+        }[f.id] ??
+        f.name;
+      const resolveActor = (actor) => {
+        const id = ACTOR_ALIASES[actor] ?? actor.replace(/\s*\(.*\)$/, "");
+        return pieces.get(id) ?? null;
+      };
+      for (const f of flows) {
+        const b = document.createElement("button");
+        b.className = "lesson";
+        b.dataset.flow = f.id;
+        b.innerHTML = `<b>${esc(lessonTitle(f))}</b><span>${f.steps.length} steps · ${new Set(f.steps.map((s) => s.actor)).size} pieces</span>`;
+        b.onclick = () => (lesson?.flow === f ? stopLesson() : startLesson(f.id, 0));
+        $("lessons").append(b);
+      }
+      let lesson = null,
+        suspended = false,
+        timer = null;
+      const activeUntil = new Map();
+      const active = (id) => (activeUntil.get(id) ?? 0) > performance.now();
+      function startLesson(id, step = 0) {
+        const flow = flows.find((f) => f.id === id);
+        if (!flow) return;
+        closeBench();
+        const involved = new Set(
+          [
+            ...flow.steps.map((s) => resolveActor(s.actor)),
+            ...(flow.also ?? []).map((id) => pieces.get(id)),
+          ].filter(Boolean),
+        );
+        for (const p of involved) if (p.mounted) involved.add(pieces.get(p.spec.mount.on));
+        // The span of an ask: from the first step that leaves the machine for the person until the last that is with them.
+        const outside = (p) =>
+          p && ["@agentick/client", "@agentick/gateway", "@agentick/transport"].includes(p.id);
+        const idx = flow.steps
+          .map((s, i) => (outside(resolveActor(s.actor)) ? i : -1))
+          .filter((i) => i >= 0);
+        lesson = {
+          flow,
+          step: Math.max(0, step),
+          involved,
+          playing: true,
+          ask: id === "elicitation" && idx.length ? [idx[0], idx[idx.length - 1]] : null,
+          at: null,
+        };
+        for (const b of $("lessons").querySelectorAll(".lesson"))
+          b.classList.toggle("on", b.dataset.flow === id);
+        dim(involved);
+        go(lesson.step);
+      }
+      function stopLesson() {
+        lesson = null;
+        clearTimeout(timer);
+        suspended = false;
+        dim(null);
+        $("caption").style.display = "none";
+        for (const b of $("lessons").querySelectorAll(".lesson")) b.classList.remove("on");
+        report();
+      }
+      // X-ray: pieces standing between the camera and the piece in focus go nearly clear, so the focus is never hidden.
+      let xrayed = new Set();
+      function xray(target) {
+        const next = new Set();
+        if (target?.group && !opened) {
+          const box = (p) => {
+            const b = new THREE.Box3().setFromObject(p.group),
+              r = new THREE.Box2();
+            for (const c of [b.min, b.max])
+              for (const x of [b.min.x, b.max.x])
+                for (const z of [b.min.z, b.max.z])
+                  for (const y of [b.min.y, b.max.y]) {
+                    v.set(x, y, z).project(camera);
+                    r.expandByPoint(new THREE.Vector2(v.x, v.y));
+                  }
+            return r;
+          };
+          const depth = (p) => p.center.clone().applyMatrix4(camera.matrixWorldInverse).z;
+          const tb = box(target),
+            td = depth(target);
+          for (const p of pieces.values()) {
+            if (
+              p === target ||
+              !p.group ||
+              p.spec.shape === "chassis" ||
+              (target.mounted && pieces.get(target.spec.mount.on) === p)
+            )
+              continue;
+            if (depth(p) > td + 0.5 && box(p).intersectsBox(tb)) next.add(p);
+          }
+        }
+        for (const p of xrayed)
+          if (!next.has(p))
+            for (const m of [...p.mats, p.line]) {
+              m.opacity = m.userData.o0 ?? m.opacity;
+              m.transparent = m.opacity < 1;
+              m.depthWrite = true;
+            }
+        for (const p of next)
+          for (const m of [...p.mats, p.line]) {
+            m.userData.o0 ??= m.opacity;
+            m.transparent = true;
+            m.opacity = m.userData.o0 * 0.12;
+            m.depthWrite = false;
+          }
+        xrayed = next;
+        dirty = true;
+      }
+      function dim(keep) {
+        for (const p of pieces.values()) {
+          const off = keep && !keep.has(p) && p.spec.shape !== "floor" && p.spec.shape !== "frame";
+          for (const m of p.mats) {
+            const o0 = baseOpacity(m);
+            m.opacity = off ? o0 * 0.16 : o0;
+            m.transparent = off || o0 < 1;
+          }
+          p.line.opacity = off ? 0.12 : (p.line.userData.o0 ?? 0.55);
+          p.label?.classList.toggle("dim", !!off);
+        }
+        for (const l of links)
+          l.mat.opacity = keep && !(keep.has(l.a) && keep.has(l.b)) ? 0.08 : l.backed ? 0.9 : 0.32;
+      }
+      function go(i) {
+        if (!lesson) return;
+        const { flow } = lesson;
+        i = clamp(i, 0, flow.steps.length - 1);
+        lesson.step = i;
+        const st = flow.steps[i];
+        const to = resolveActor(st.actor);
+        const from = lesson.at;
+        lesson.at = to;
+        suspended = !!lesson.ask && i >= lesson.ask[0] && i <= lesson.ask[1];
+        if (to) {
+          if (to !== from) focus(to, Math.max(camera.zoom, 1.3));
+          if (!selected) xray(to);
+          hit(to, st.action ?? "");
+        }
+        const status = st.status && st.status !== "ok" ? ` · ${st.status}` : "";
+        $("caption").style.display = "block";
+        $("caption").innerHTML =
+          `<div class="meta"><span>${esc(lessonTitle(flow))}</span><span>step ${i + 1} / ${flow.steps.length}</span><span class="actor">${esc(to ? to.spec.name : st.actor)}</span>
+      <span class="ctl"><button data-a="prev">◀</button><button data-a="play">${lesson.playing ? "❚❚" : "▶"}</button><button data-a="next">▶</button><button data-a="stop">✕</button></span></div>
+    <p>${esc(st.action)}</p>
+    ${suspended ? `<div class="suspended">⏸ The capstan is braked: the execution is suspended until the person answers.</div>` : ""}
+    ${st.crossing ? `<div class="crossing">⇄ ${esc(st.crossing)}</div>` : ""}
+    ${st.file ? `<div class="x"><a href="${editorHref(st.file, st.line)}">${esc(st.file)}:${st.line}</a> <span>${esc(st.symbol ?? "")}${esc(status)}</span></div>` : ""}`;
+        $("caption")
+          .querySelectorAll("button")
+          .forEach(
+            (b) =>
+              (b.onclick = () =>
+                ({
+                  prev: () => (pause(), go(lesson.step - 1)),
+                  next: () => (pause(), go(lesson.step + 1)),
+                  play: toggle,
+                  stop: stopLesson,
+                })[b.dataset.a]()),
+          );
+        clearTimeout(timer);
+        if (lesson.playing)
+          timer = setTimeout(
+            () => (lesson.step < flow.steps.length - 1 ? go(lesson.step + 1) : pause()),
+            3600,
+          );
+        report();
+      }
+      const pause = () => {
+        if (lesson) {
+          lesson.playing = false;
+          clearTimeout(timer);
+        }
+      };
+      function toggle() {
+        if (!lesson) return;
+        lesson.playing = !lesson.playing;
+        go(lesson.step);
+      }
+      // A piece doing its job. Called when a recorded operation starts on it, or when a walkthrough reaches it.
+      function hit(p, name = "") {
+        const a = p.anim;
+        activeUntil.set(p.id, performance.now() + 2600);
+        if (a.wheel && /tick/.test(name)) {
+          const r0 = a.wheel.rotation.z;
+          tween(1200, (t) => (a.wheel.rotation.z = r0 - Math.PI * 2 * ease(t)));
+        }
+        if (a.tiles)
+          for (const tl of a.tiles)
+            tween(500, (t) => {
+              tl.material.emissive.set("#ffb347");
+              tl.material.emissiveIntensity = 0.9 * Math.sin(Math.PI * t);
+            });
+        if (a.ram && a.sheet) {
+          const drop = 0.95;
+          setTimeout(
+            () =>
+              tween(
+                300,
+                (t) =>
+                  (a.ram.position.y =
+                    a.ramY -
+                    drop *
+                      (t < 0.55
+                        ? (t / 0.55) ** 2
+                        : 1 + 0.12 * Math.sin(((t - 0.55) / 0.45) * Math.PI))),
+                () => tween(450, (t) => (a.ram.position.y = a.ramY - drop * (1 - ease(t)))),
+              ),
+            350,
+          );
+          setTimeout(
+            () => tween(600, (t) => (a.sheet.position.x = -0.1 + (a.sheetX + 0.1) * ease(t))),
+            700,
+          );
+          readSweep();
+        } else if (a.ram)
+          tween(700, (t) => (a.ram.position.y = a.ramY - 0.8 * Math.sin(Math.PI * t)));
+        if (a.glowMat)
+          tween(1400, (t) => (a.glowMat.emissiveIntensity = 0.15 + 2.2 * Math.sin(Math.PI * t)));
+        if (a.shoulder)
+          tween(1100, (t) => {
+            a.shoulder.rotation.x = 0.5 - 0.9 * Math.sin(Math.PI * t);
+            a.elbow.rotation.x = 0.9 - 0.6 * Math.sin(Math.PI * t);
+          });
+        if (a.lever) tween(500, (t) => (a.lever.rotation.z = (suspended ? 0.9 : 0) * ease(t)));
+      }
+      // The press reads the whole log: the gantry sweeps back over the printed history and returns.
+      function readSweep() {
+        const h = pieces.get("@agentick/timeline")?.anim;
+        if (!h) return;
+        tween(1300, (k) => {
+          h.gantry.position.x = h.readX + (-24 - h.readX) * Math.sin(Math.PI * k);
+          h.readMat.emissiveIntensity = 0.1 + 1.4 * Math.sin(Math.PI * k);
+        });
+      }
+      function writeFlash() {
+        const h = pieces.get("@agentick/timeline")?.anim;
+        if (h)
+          tween(500, (k) => (h.writeMat.emissiveIntensity = 0.1 + 1.6 * Math.sin(Math.PI * k)));
+      }
+      // One recorded delta: a chip of light down the stream line into the console. It never touches the tape.
+      const streamRoute = [
+        ["@agentick/model-executor", "@agentick/pubsub"],
+        ["@agentick/pubsub", "@agentick/gateway"],
+        ["@agentick/gateway", "@agentick/transport"],
+        ["@agentick/transport", "@agentick/client"],
+      ]
+        .map(
+          ([a, b]) => links.find((l) => l.a.id === a && l.b.id === b && l.kind === "stream")?.curve,
+        )
+        .filter(Boolean);
+      const chipMat = new THREE.MeshStandardMaterial({
+        color: "#b8ffd0",
+        emissive: "#3fae6a",
+        emissiveIntensity: 1.6,
+      });
+      const chipGeo = B(0.13, 0.13, 0.13);
+      function spill() {
+        if (!streamRoute.length) return;
+        const chip = new THREE.Mesh(chipGeo, chipMat);
+        machineRoot.add(chip);
+        tween(
+          1500,
+          (t) => {
+            const u = t * streamRoute.length,
+              k = Math.min(Math.floor(u), streamRoute.length - 1);
+            chip.position.copy(streamRoute[k].getPoint(Math.min(1, u - k)));
+          },
+          () => machineRoot.remove(chip),
+        );
+      }
+      // The console shows what was recorded: the streamed text, or the question while an ask is pending.
+      function drawScreen(mode, text = "") {
+        const s = pieces.get("@agentick/client")?.anim.screen;
+        if (!s) return;
+        const key = `${mode}:${text}`;
+        if (s.mode === key) return;
+        s.mode = key;
+        const g = s.c.getContext("2d");
+        g.fillStyle = "#16202b";
+        g.fillRect(0, 0, 256, 160);
+        const lines = (t, colour, font) => {
+          g.fillStyle = colour;
+          g.font = font;
+          let line = "",
+            y = 30;
+          for (const w of t.split(" ")) {
+            if ((line + w).length > 24) {
+              g.fillText(line, 14, y);
+              line = "";
+              y += 22;
+              if (y > 150) return;
+            }
+            line += `${w} `;
+          }
+          g.fillText(`${line}${mode === "typing" ? "▍" : ""}`, 14, y);
+        };
+        if (mode === "typing") lines(text.slice(-140), "#b8ffd0", "15px IBM Plex Mono, monospace");
+        else if (mode === "form")
+          lines(text || "waiting for an answer", "#e3a34a", "600 15px IBM Plex Sans, sans-serif");
+        s.tex.needsUpdate = true;
+      }
+      drawScreen("idle");
+
+      /* ───────── the tape: the floor, and the recording printed on it ───────── */
+      const tape = createTape({ renderer });
+      scene.add(tape.root);
+      let rec = null,
+        chapters = [];
+      const play = { p: 0, playing: false, rate: 8 };
+      let seenOps = new Set(),
+        lastActive = null;
+      const pieceFor = (r) =>
+        r
+          ? (pieces.get(SURFACES[r.surface] ?? "") ??
+            (r.track === "timeline" ? pieces.get("@agentick/timeline") : null))
+          : null;
+
+      async function loadRecording(name) {
+        if (!name) return;
+        const text = await fetch(`/specimens/${encodeURIComponent(name)}`).then((r) =>
+          r.ok ? r.text() : "",
+        );
+        const lines = text
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => JSON.parse(l));
+        rec = {
+          name,
+          meta: lines.find((l) => l.type === "meta") ?? {},
+          rows: lines.filter((l) => l.type !== "meta").sort((a, b) => a.seq - b.seq),
+        };
+        tape.load(rec.rows);
+        chapters = chaptersOf(rec.rows);
+        $("chapters").innerHTML = chapters
+          .map((c) => `<button data-i="${c.i}">${esc(c.label)}</button>`)
+          .join("");
+        $("chapters")
+          .querySelectorAll("button")
+          .forEach((b) => (b.onclick = () => setPlayhead(+b.dataset.i)));
+        $("scrub").max = String(rec.rows.length - 1);
+        play.playing = false;
+        play.p = 0;
+        seenOps = new Set();
+        setPlayhead(0, true);
+      }
+      // Bookmarks fall out of the records: the first of each kind of moment.
+      function chaptersOf(rows) {
+        const at = (pred) => rows.findIndex(pred);
+        const askAt = at((r) => r.surface === "elicitation" && r.phase === "requested");
+        const answerAt =
+          askAt < 0 ? -1 : at((r) => r.op === rows[askAt].op && r.phase === "terminal");
+        const lastModel = rows.reduce(
+          (k, r, i) => (r.track === "timeline" && r.kind === "assistant" ? i : k),
+          -1,
+        );
+        return [
+          ["the message", at((r) => r.track === "timeline" && r.kind === "user")],
+          ["first render", at((r) => r.surface === "compiler")],
+          ["the stream", at((r) => r.track === "bus" && r.text)],
+          ["tool call", at((r) => r.surface === "tool")],
+          ["the ask", askAt],
+          ["the answer", answerAt],
+          ["tool result", at((r) => r.track === "timeline" && r.kind === "tool_result")],
+          ["the reply", lastModel],
+          ["turn ends", at((r) => r.track === "timeline" && r.kind === "turn_boundary")],
+        ]
+          .filter(([, i]) => i >= 0)
+          .map(([label, i]) => ({ label, i }))
+          .sort((a, b) => a.i - b.i);
+      }
+      function setPlayhead(p, quiet = false) {
+        if (!rec?.rows.length) return;
+        const prev = play.p;
+        play.p = clamp(p, 0, rec.rows.length - 1);
+        tape.pose(play.p);
+        const from = Math.floor(prev),
+          to = Math.floor(play.p);
+        if (to < from)
+          seenOps = new Set(
+            rec.rows
+              .slice(0, to + 1)
+              .map((r) => r.op)
+              .filter(Boolean),
+          );
+        else if (!quiet && to - from <= 6) for (let i = from + 1; i <= to; i++) cross(rec.rows[i]);
+        else for (let i = from + 1; i <= to; i++) if (rec.rows[i].op) seenOps.add(rec.rows[i].op);
+        poseMachine();
+        syncTapebar();
+        if (!selected && !opened) renderPane();
+        dirty = true;
+        report();
+      }
+      // Crossing a record: the piece it belongs to does its job; a timeline record is printed at the write head; a delta flies.
+      function blackout() {
+        const mats = [...pieces.values()].flatMap((p) => [...p.mats, p.line]);
+        for (const m of mats) {
+          m.userData.o0 ??= m.opacity;
+          m.transparent = true;
+        }
+        tween(
+          380,
+          (t) => {
+            for (const m of mats) m.opacity = m.userData.o0 * (1 - 0.94 * ease(t));
+          },
+          () =>
+            setTimeout(() => {
+              readSweep();
+              tween(
+                1700,
+                (t) => {
+                  for (const m of mats) m.opacity = m.userData.o0 * (0.06 + 0.94 * ease(t));
+                },
+                () => {
+                  for (const m of mats) {
+                    m.opacity = m.userData.o0;
+                    m.transparent = m.opacity < 1;
+                  }
+                },
+              );
+            }, 700),
+        );
+      }
+      function cross(r) {
+        if (r.name === "app:command:resume-session" && r.phase === "requested") blackout();
+        if (r.track === "timeline") writeFlash();
+        if (r.track === "bus" && r.text) spill();
+        if (r.op && !seenOps.has(r.op)) {
+          seenOps.add(r.op);
+          const p = pieceFor(r);
+          if (p) hit(p, r.name ?? "");
+        }
+      }
+      // Everything that is a state, not an event, is a function of the playhead.
+      function poseMachine() {
+        const i = Math.floor(play.p),
+          rows = rec.rows;
+        // Operations in flight at the playhead: started, not yet terminal. An ask is pending while an elicitation is in flight.
+        const inFlight = new Map();
+        for (let k = 0; k <= i; k++) {
+          const r = rows[k];
+          // A resumed process starts with nothing in flight: process 1's operations died with it.
+          if (r.name === "app:command:resume-session" && r.phase === "requested") inFlight.clear();
+          if (!r.op) continue;
+          if (r.phase === "terminal") inFlight.delete(r.op);
+          else if (!inFlight.has(r.op)) inFlight.set(r.op, r);
+        }
+        const ask = [...inFlight.values()].find((r) => r.surface === "elicitation");
+        suspended = !!ask;
+        const askText = ask?.text ?? "";
+        let since = 0;
+        for (let k = i; k >= 0; k--)
+          if (rows[k].track === "timeline" && rows[k].kind === "user") {
+            since = k;
+            break;
+          }
+        const streamed = rows
+          .slice(since, i + 1)
+          .filter((r) => r.track === "bus" && r.text)
+          .map((r) => r.text)
+          .join("");
+        drawScreen(
+          suspended ? "form" : streamed ? "typing" : "idle",
+          suspended ? askText : streamed,
+        );
+        const now = pieceFor(rows[i]);
+        if (lastActive && lastActive !== now && lastActive !== selected) sel(lastActive, null);
+        if (now && now !== selected) sel(now, "hover");
+        if (!selected) xray(now);
+        lastActive = now;
+        const latch = pieces.get("@agentick/elicitation")?.anim;
+        if (latch) latch.lever.rotation.z = suspended ? 0.9 : 0;
+      }
+      function recordPane() {
+        const r = rec.rows[Math.floor(play.p)],
+          p = pieceFor(r);
+        const field = (k, v) =>
+          v == null || v === "" ? "" : `<div><b>${esc(k)}</b><span>${esc(String(v))}</span></div>`;
+        return `<h2>At the playhead</h2><div class="pkg">${esc(rec.name)} · record ${Math.floor(play.p) + 1} of ${rec.rows.length}${rec.meta.agentickCommit ? ` · agentick ${esc(String(rec.meta.agentickCommit).slice(0, 9))}` : ""}</div>
+    ${r.text ? `<p class="role">${esc(r.text)}</p>` : ""}
+    <div class="rows">${field("track", r.track)}${field("name", r.name)}${field("phase", r.phase)}${field("kind", r.kind)}${field("execution", r.exec)}${field("tick", r.tick)}${field("op", r.op)}${field("parent op", r.parentOp)}${field("timeline seq", r.tseq)}${field("t", r.t != null ? `${r.t} ms` : null)}${field("durable", r.durable ? "yes: printed in ink" : "no: light, gone in a crash")}</div>
+    ${p ? `<div class="chips" style="margin-top:8px"><button data-piece="${esc(p.id)}">${esc(p.spec.name)} →</button></div>` : ""}
+    ${suspended ? `<p class="crossing">An ask is pending: the capstan is braked until the person answers.</p>` : ""}
+    ${chapters.length ? `<h3>Chapters</h3><div class="chips">${chapters.map((c) => `<button data-seek="${c.i}">${esc(c.label)}</button>`).join("")}</div>` : ""}
+    ${rec.meta.description ? `<p>${esc(rec.meta.description)}</p>` : ""}<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">`;
+      }
+      // Where a recorded command is declared: "model:command:generate_stream" is declared as "model:generate_stream".
+      const declared = new Map();
+      for (const f of sys.files)
+        for (const c of f.commands ?? [])
+          if (!declared.has(c.name)) declared.set(c.name, { file: f.id, line: c.line });
+      function narrate(r) {
+        const short = (r.name ?? "").replace(":command:", ":");
+        const pair = NARRATION[r.name];
+        let say;
+        if (r.track === "timeline")
+          say = `Printed on the tape: ${r.kind === "assistant" ? "the model's reply" : r.kind === "user" ? "the person's message" : r.kind === "tool_use" ? "the model's tool call" : r.kind === "tool_result" ? "the tool's result" : r.kind === "turn_boundary" ? "the end of the turn" : r.kind}${r.tseq != null ? `, entry #${r.tseq}` : ""}.`;
+        else if (r.name === "session:channel:status")
+          say = `The session's status becomes "${r.text}", and the client hears it.`;
+        else if (r.name === "session:channel:elicitation")
+          say = "The question goes out to the client.";
+        else if (r.track === "bus" && r.phase === "delta" && r.text)
+          say = `Streaming to the person: "${r.text}"`;
+        else if (r.track === "bus" && r.phase === "delta")
+          say = `${short}: a stream event (${r.kind}).`;
+        else if (r.phase === "before") say = `Hooks registered before ${short} run now.`;
+        else if (pair) say = r.phase === "terminal" ? pair[1] : pair[0];
+        else say = `${short} ${r.phase ?? ""}.`;
+        return { say, ref: declared.get(short) };
+      }
+      function placeNarration() {
+        const el = $("narration");
+        if (!rec || opened) {
+          el.style.display = "none";
+          return;
+        }
+        const r = canvas.getBoundingClientRect();
+        v.set(0, 0, 7.7).project(camera);
+        el.style.display = "block";
+        const half = Math.min(260, r.width * 0.35);
+        el.style.left = `${clamp((v.x * 0.5 + 0.5) * r.width, half + 12, r.width - half - 12)}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * r.height + 6}px`;
+      }
+      function syncNarration() {
+        if (!rec) return;
+        const row = rec.rows[Math.floor(play.p)],
+          { say, ref } = narrate(row);
+        $("narration").innerHTML =
+          `<div class="k">${Math.floor(play.p) + 1} · ${esc(row.track)} · ${esc(row.name ?? row.kind ?? "")}${row.phase ? ` · ${esc(row.phase)}` : ""}</div><div class="say">${esc(say)}</div>${ref ? `<a href="${editorHref(ref.file, ref.line)}">${esc(ref.file.split("/").slice(1).join("/"))}:${ref.line}</a>` : ""}`;
+        placeNarration();
+      }
+      // The fold: the agent as written, and what its latest render produced, the request sent and the reply received,
+      // all as recorded. Entries the read head lifted from the tape say so; entries new since the previous render are lit.
+      let showFold = true;
+      const foldKinds = new Set([
+        "compiler:command:render-tree",
+        "model:command:project",
+        "model:command:normalize",
+      ]);
+      function renderFold() {
+        const el = $("fold");
+        if (!rec || opened || !showFold) {
+          el.style.display = "none";
+          return;
+        }
+        const i = Math.floor(play.p),
+          rows = rec.rows;
+        let at = -1;
+        for (let k = i; k >= 0; k--)
+          if (rows[k].detail && foldKinds.has(rows[k].name)) {
+            at = k;
+            break;
+          }
+        const src = rec.meta.source ?? [];
+        // Highlight what the framework provides: builders, components, hooks.
+        const code = src
+          .map((x) =>
+            esc(x.text)
+              .replace(
+                /\b(createApp|createTool|system|timeline|tool|ctx\.elicit\.confirm|use[A-Z]\w*)\(/g,
+                '<span class="c">$1</span>(',
+              )
+              .replace(/&lt;(\/?)([A-Z]\w*)/g, '&lt;$1<span class="c">$2</span>'),
+          )
+          .join("\n\n");
+        const left = `<div><h5><span>The agent, as written</span>${src[0] ? `<a href="${editorHref(src[0].file, src[0].from)}">${esc(src[0].file.split("/").pop())}:${src[0].from}</a>` : ""}</h5><pre>${code || "<i>this recording carries no source</i>"}</pre></div>`;
+        if (at < 0) {
+          el.innerHTML = `${left}<div class="arrow">→</div><div><h5><span>Not rendered yet</span></h5><div class="meta">The press has not run at this point in the recording.</div></div>`;
+          el.style.display = "grid";
+          return;
+        }
+        const r = rows[at],
+          d = r.detail;
+        const renders = rows
+          .slice(0, at + 1)
+          .filter((x) => x.name === "compiler:command:render-tree" && x.detail);
+        const tapeSeq = (text) =>
+          rows.find(
+            (x) => x.track === "timeline" && x.text && text && x.text.startsWith(text.slice(0, 40)),
+          )?.tseq;
+        let right;
+        if (r.name === "compiler:command:render-tree") {
+          const prev = renders.at(-2)?.detail?.entries ?? [];
+          const was = new Map(prev.map((e) => [`${e.role}:${e.id ?? e.text}`, e.text]));
+          right = `<h5><span>What the model will see · render ${renders.length} · tick ${r.tick ?? "—"}</span><span>record ${at + 1}</span></h5><div class="entries">${d.entries
+            .map((e) => {
+              const fromTape = /timeline/.test(e.from ?? "");
+              const t = fromTape ? tapeSeq(e.text) : null;
+              const key = `${e.role}:${e.id ?? e.text}`,
+                state = !was.has(key) ? "new" : was.get(key) !== e.text ? "changed" : "";
+              return `<div class="e ${state}"><b>${esc(e.role)}</b><span>${esc(e.text ?? "")}</span><i>${fromTape ? `↑ tape${t != null ? ` #${t}` : ""}` : state === "changed" ? "the tree · changed" : "the tree"}</i></div>`;
+            })
+            .join(
+              "",
+            )}</div><div class="meta">tools: ${d.tools.map(esc).join(", ") || "none"} · passes: ${d.iterations ?? "?"}${d.diagnostics ? ` · ${d.diagnostics} diagnostics` : ""}</div>`;
+        } else if (r.name === "model:command:project") {
+          right = `<h5><span>The request, through the adapter</span><span>record ${at + 1}</span></h5><div class="entries">${d.messages.map((m) => `<div class="e"><b>${esc(m.role)}</b><span>${esc(m.text ?? "")}</span><i></i></div>`).join("")}</div><div class="meta">tools: ${d.tools.map(esc).join(", ") || "none"}</div>`;
+        } else {
+          right = `<h5><span>The reply</span><span>record ${at + 1}</span></h5><div class="entries"><div class="e new"><b>model</b><span>${esc(d.text ?? "")}</span><i>${esc(d.stopReason ?? "")}</i></div></div><div class="meta">${esc(d.model ?? "")}${d.usage ? ` · ${d.usage.inputTokens} in / ${d.usage.outputTokens} out` : ""} · next: printed on the tape, then read back at the next render</div>`;
+        }
+        el.innerHTML = `${left}<div class="arrow">→</div><div>${right}</div>`;
+        el.style.display = "grid";
+      }
+      function syncTapebar() {
+        syncNarration();
+        renderFold();
+        if (!rec) return;
+        const r = rec.rows[Math.floor(play.p)];
+        $("scrub").value = String(Math.floor(play.p));
+        $("readout").textContent =
+          `${Math.floor(play.p) + 1}/${rec.rows.length} · ${r.track} · ${r.name ?? r.kind ?? ""}`.slice(
+            0,
+            64,
+          );
+        $("tapebar").querySelector('[data-t="play"]').textContent = play.playing ? "❚❚" : "▶";
+        $("tapebar").querySelector('[data-t="mode"]').textContent =
+          tape.mode === "log" ? "LOG" : "WALL";
+        const at = chapters.reduce((k, c) => (c.i <= play.p ? c.i : k), -1);
+        $("chapters")
+          .querySelectorAll("button")
+          .forEach((b) => b.classList.toggle("on", +b.dataset.i === at));
+      }
+      $("tapebar").onclick = (e) => {
+        const t = e.target.closest("button")?.dataset.t;
+        if (!t || !rec) return;
+        if (t === "start") {
+          play.playing = false;
+          setPlayhead(0, true);
+        } else if (t === "back") {
+          play.playing = false;
+          setPlayhead(Math.floor(play.p) - 1);
+        } else if (t === "fwd") {
+          play.playing = false;
+          setPlayhead(Math.floor(play.p) + 1);
+        } else if (t === "play") {
+          if (play.p >= rec.rows.length - 1) setPlayhead(0, true);
+          play.playing = !play.playing;
+          syncTapebar();
+        } else if (t === "mode") {
+          tape.setMode(tape.mode === "log" ? "wall" : "log");
+          tape.pose(play.p);
+          syncTapebar();
+          dirty = true;
+        }
+      };
+      $("scrub").oninput = (e) => {
+        play.playing = false;
+        setPlayhead(+e.target.value, true);
+      };
+      $("specimen").onchange = (e) => loadRecording(e.target.value);
+      fetch("/specimens")
+        .then((r) => r.json())
+        .then((names) => {
+          $("specimen").innerHTML = names.length
+            ? names.map((n) => `<option>${esc(n)}</option>`).join("")
+            : "<option>no recordings</option>";
+          const first = names.find((n) => n.startsWith("tool-and-ask")) ?? names[0];
+          if (names.length) {
+            $("specimen").value = first;
+            loadRecording(first);
+          }
+        })
+        .catch(() => {});
+
+      /* ───────── picking ───────── */
+      const ray = new THREE.Raycaster(),
+        ndc = new THREE.Vector2();
+      function pick(e) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        );
+        ray.setFromCamera(ndc, camera);
+        if (opened) {
+          const hit = ray.intersectObjects(bench.pickables, false)[0];
+          return hit ? { bench: hit.object } : null;
+        }
+        const shown = (o) => {
+          for (; o; o = o.parent) if (!o.visible) return false;
+          return true;
+        };
+        const hit = ray
+          .intersectObjects(pickables, false)
+          .find((h) => !h.object.userData.piece.flat && shown(h.object));
+        return hit ? { piece: hit.object.userData.piece } : null;
+      }
+      let downAt = null,
+        scrubbing = null;
+      canvas.addEventListener("pointerdown", (e) => {
+        downAt = [e.clientX, e.clientY];
+        if (!rec || e.button !== 0) return;
+        const r = canvas.getBoundingClientRect();
+        ndc.set(
+          ((e.clientX - r.left) / r.width) * 2 - 1,
+          -((e.clientY - r.top) / r.height) * 2 + 1,
+        );
+        ray.setFromCamera(ndc, camera);
+        if (ray.intersectObject(tape.stock, false).length) {
+          scrubbing = { x: e.clientX, p: play.p };
+          controls.enabled = false;
+          play.playing = false;
+        }
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!scrubbing) return;
+        const unitsPerPx =
+          (camera.right - camera.left) / camera.zoom / canvas.getBoundingClientRect().width;
+        setPlayhead(tape.indexAt(scrubbing.p, -(e.clientX - scrubbing.x) * unitsPerPx), true);
+      });
+      addEventListener("pointerup", () => {
+        if (scrubbing) {
+          scrubbing = null;
+          controls.enabled = true;
+        }
+      });
+      canvas.addEventListener("pointerup", (e) => {
+        if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+        const h = pick(e);
+        if (opened) return h?.bench && benchClick(h.bench);
+        select(h?.piece ?? null);
+      });
+      canvas.addEventListener("dblclick", (e) => {
+        const h = pick(e);
+        const ref = h?.bench?.userData.info.ref;
+        if (ref) location.href = editorHref(ref.file, ref.line);
+        else if (h?.piece) openBench(h.piece);
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        const h = pick(e);
+        const p = h?.piece ?? null;
+        if (hovered && hovered !== p && hovered !== selected) sel(hovered, null);
+        hovered = p;
+        if (p && p !== selected) sel(p, "hover");
+        const tip = $("tip");
+        if (opened && opened.level === "casing")
+          bench.showTraces(h?.bench ? boardOf(h.bench) : null);
+        if (h?.bench) {
+          const i = h.bench.userData.info;
+          tip.style.display = "block";
+          tip.innerHTML = `<b>${esc(i.title)}</b> <code>${esc(i.kind)}</code><br>${esc(i.sub ?? "")}${i.ref ? `<br><code>${esc(i.ref.file.split("/").pop())}:${i.ref.line} · double-click opens it</code>` : ""}`;
+        } else if (p) {
+          tip.style.display = "block";
+          tip.innerHTML = `<b>${esc(p.spec.name)}</b> <code>${esc(p.external ? "" : shortName(p.id))}</code><br>${esc(p.spec.role ?? "")}${p.pkg ? `<br><code>${p.pkg.loc?.prod ?? 0} lines · max cc ${p.pkg.ccMax ?? "—"}</code>` : ""}`;
+        } else tip.style.display = "none";
+        const r = $("main").getBoundingClientRect();
+        tip.style.left = `${e.clientX - r.left + 14}px`;
+        tip.style.top = `${e.clientY - r.top + 14}px`;
+        canvas.style.cursor = h ? "pointer" : "grab";
+      });
+      canvas.addEventListener("pointerleave", () => ($("tip").style.display = "none"));
+
+      /* ───────── controls ───────── */
+      function zoomBy(f) {
+        const z0 = camera.zoom,
+          z1 = clamp(z0 * f, controls.minZoom, controls.maxZoom);
+        tween(300, (t) => {
+          camera.zoom = z0 + (z1 - z0) * ease(t);
+          camera.updateProjectionMatrix();
+        });
+      }
+      function focus(p, zoom) {
+        const t0 = controls.target.clone(),
+          t1 = p.center.clone();
+        t1.y = 0;
+        t1.z += zoom ? 2.5 : 0;
+        const d = camera.position.clone().sub(t0),
+          z0 = camera.zoom,
+          z1 = zoom ?? z0;
+        tween(700, (t) => {
+          controls.target.lerpVectors(t0, t1, ease(t));
+          camera.position.copy(controls.target).add(d);
+          camera.zoom = z0 + (z1 - z0) * ease(t);
+          camera.updateProjectionMatrix();
+        });
+      }
+      function fit() {
+        const t0 = controls.target.clone(),
+          z0 = camera.zoom,
+          d = camera.position.clone().sub(t0);
+        tween(500, (t) => {
+          controls.target.lerpVectors(t0, new THREE.Vector3(-2, 0, 0), ease(t));
+          camera.zoom = z0 + (1 - z0) * ease(t);
+          camera.position.copy(controls.target).add(d);
+          camera.updateProjectionMatrix();
+        });
+      }
+      $("zoomIn").onclick = () => zoomBy(1.3);
+      $("toggleFold").onclick = () => {
+        showFold = !showFold;
+        renderFold();
+      };
+      $("toTape").onclick = () => {
+        const t0 = controls.target.clone(),
+          t1 = new THREE.Vector3(-5, 0, 3.5),
+          d = camera.position.clone().sub(t0),
+          z0 = camera.zoom,
+          z1 = 2.4;
+        tween(650, (t) => {
+          controls.target.lerpVectors(t0, t1, ease(t));
+          camera.position.copy(controls.target).add(d);
+          camera.zoom = z0 + (z1 - z0) * ease(t);
+          camera.updateProjectionMatrix();
+        });
+      };
+      $("zoomOut").onclick = () => zoomBy(1 / 1.3);
+      $("fit").onclick = fit;
+      $("explodeBtn").onclick = () => (opened ? benchUp() : openBench(selected));
+      $("rail").onclick = (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.lens) {
+          lens = b.dataset.lens;
+          for (const x of $("rail").querySelectorAll("[data-lens]"))
+            x.classList.toggle("on", x === b);
+          paint();
+          report();
+        } else if (b.id === "toggleLabels") {
+          showLabels = !showLabels;
+          b.classList.toggle("on", showLabels);
+        } else if (b.id === "toggleTheme") {
+          const root = document.documentElement;
+          const dark = root.dataset.theme
+            ? root.dataset.theme === "dark"
+            : matchMedia("(prefers-color-scheme: dark)").matches;
+          root.dataset.theme = dark ? "light" : "dark";
+        }
+      };
+      addEventListener("keydown", (e) => {
+        if (e.target.closest?.("input,textarea")) return;
+        if (e.key === "Escape") {
+          if (opened) benchUp();
+          else if (lesson) stopLesson();
+          else select(null);
+        } else if (e.key === "e" || e.key === "E") openBench(selected);
+        else if (e.key === "l" || e.key === "L") $("toggleLabels").click();
+        else if (lesson && e.key === "ArrowRight") {
+          pause();
+          go(lesson.step + 1);
+        } else if (lesson && e.key === "ArrowLeft") {
+          pause();
+          go(lesson.step - 1);
+        } else if (lesson && e.key === " ") {
+          e.preventDefault();
+          toggle();
+        } else if (rec && e.key === " ") {
+          e.preventDefault();
+          $("tapebar").querySelector('[data-t="play"]').click();
+        } else if (rec && (e.key === "]" || e.key === ".")) {
+          play.playing = false;
+          setPlayhead(Math.floor(play.p) + 1);
+        } else if (rec && (e.key === "[" || e.key === ",")) {
+          play.playing = false;
+          setPlayhead(Math.floor(play.p) - 1);
+        } else if (rec && (e.key === "w" || e.key === "W"))
+          $("tapebar").querySelector('[data-t="mode"]').click();
+        else if (rec && (e.key === "f" || e.key === "F")) $("toggleFold").click();
+      });
+
+      /* ───────── shared view with a Claude Code session ───────── */
+      let reportTimer = null;
+      function report() {
+        clearTimeout(reportTimer);
+        reportTimer = setTimeout(
+          () =>
+            fetch("/api/view", {
+              method: "PUT",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                page: "machine",
+                lens,
+                selected: selected?.id ?? null,
+                tape: rec
+                  ? {
+                      recording: rec.name,
+                      record: Math.floor(play.p) + 1,
+                      of: rec.rows.length,
+                      mode: tape.mode,
+                    }
+                  : null,
+                opened: opened
+                  ? {
+                      pkg: opened.piece.id,
+                      level: opened.level,
+                      file: opened.board?.L.file.id ?? null,
+                      chip: opened.chip?.userData.info.title ?? null,
+                    }
+                  : null,
+                lesson: lesson
+                  ? {
+                      flow: lesson.flow.id,
+                      step: lesson.step + 1,
+                      of: lesson.flow.steps.length,
+                      at: lesson.at?.id ?? null,
+                      suspended,
+                    }
+                  : null,
+              }),
+            }).catch(() => {}),
+          250,
+        );
+      }
+      const findPiece = (target) => {
+        if (!target) return null;
+        const t = String(target).replace(/^concept:/, "");
+        return (
+          pieces.get(t) ??
+          pieces.get(`@agentick/${t}`) ??
+          [...pieces.values()].find(
+            (p) =>
+              p.spec.concept === t ||
+              p.pkg?.dir === t ||
+              (t.startsWith("packages/") && t.split("/")[1] === p.pkg?.dir),
+          ) ??
+          null
+        );
+      };
+      function drive(cmd) {
+        if (cmd.action === "show" || cmd.action === "highlight") {
+          const ps = (cmd.targets ?? [cmd.target]).map(findPiece).filter(Boolean);
+          if (ps[0]) {
+            select(ps[0]);
+            focus(ps[0]);
+          }
+          if (cmd.action === "highlight") dim(new Set(ps));
+        } else if (cmd.action === "path") startLesson(cmd.flow, (cmd.step ?? 1) - 1);
+        else if (cmd.action === "tab") setTab(cmd.tab);
+        else if (cmd.action === "seek" && rec)
+          setPlayhead(Number(cmd.record ?? cmd.seq ?? 1) - 1, true);
+        else if (cmd.action === "play" && rec) {
+          play.playing = true;
+          syncTapebar();
+        } else if (cmd.action === "home" || cmd.action === "fit") fit();
+        else if (cmd.action === "clear") {
+          stopLesson();
+          closeBench();
+          select(null);
+        } else if (cmd.action === "open" || cmd.action === "explode")
+          openBench(findPiece(cmd.target) ?? selected);
+        if (cmd.caption) {
+          $("caption").style.display = "block";
+          $("caption").innerHTML = `<p>${esc(cmd.caption)}</p>`;
+        }
+      }
+      try {
+        new EventSource("/events").addEventListener("drive", (e) => {
+          drive(JSON.parse(e.data));
+          dirty = true;
+        });
+      } catch {}
+
+      /* ───────── frame loop ───────── */
+      // Render on demand: input, tweens, lessons and live wires mark the frame dirty; a still machine costs nothing.
+      let dirty = true;
+      const invalidate = () => (dirty = true);
+      for (const ev of [
+        "pointermove",
+        "pointerdown",
+        "pointerup",
+        "wheel",
+        "keydown",
+        "click",
+        "resize",
+      ])
+        addEventListener(ev, invalidate, { passive: true });
+      controls.addEventListener("change", invalidate);
+      const clock = new THREE.Clock();
+      function frame() {
+        const dt = Math.min(clock.getDelta(), 0.05),
+          now = performance.now(),
+          time = clock.elapsedTime;
+        for (let i = tweens.length - 1; i >= 0; i--) {
+          const tw = tweens[i];
+          const t = clamp((now - tw.t0) / tw.dur, 0, 1);
+          tw.apply(t);
+          if (t >= 1) {
+            tweens.splice(i, 1);
+            tw.done?.();
+          }
+        }
+        const rotor = pieces.get("@agentick/loop-executor")?.anim;
+        if (rotor) {
+          const by = suspended ? rotor.brakeDown : rotor.brakeUp;
+          rotor.brake.position.y += (by - rotor.brake.position.y) * Math.min(1, dt * 6);
+        }
+        const latch = pieces.get("@agentick/elicitation")?.anim;
+        if (latch)
+          latch.lamp.material.emissiveIntensity = suspended ? 0.9 + 0.6 * Math.sin(time * 6) : 0.05;
+        const conv = pieces.get("@agentick/pubsub")?.anim;
+        if (conv && active("@agentick/pubsub")) {
+          conv.t = (conv.t ?? 0) + dt * 0.12;
+          for (const [i, c] of conv.chevrons.entries())
+            c.position.x = (((i / conv.chevrons.length + conv.t) % 1) - 0.5) * conv.len;
+        }
+        if (play.playing && rec) {
+          const r = rec.rows[Math.floor(play.p)];
+          // Log time advances records at a steady rate; wall time advances the recorded clock.
+          const next =
+            tape.mode === "log"
+              ? play.p + dt * play.rate
+              : (() => {
+                  const t = (r.t ?? 0) + dt * 1000;
+                  let k = Math.floor(play.p);
+                  while (k + 1 < rec.rows.length && (rec.rows[k + 1].t ?? 0) <= t) k++;
+                  return (
+                    k +
+                    0.999 *
+                      ((t - (rec.rows[k].t ?? 0)) /
+                        Math.max(1, (rec.rows[k + 1]?.t ?? t + 1) - (rec.rows[k].t ?? 0)))
+                  );
+                })();
+          if (next >= rec.rows.length - 1) {
+            play.playing = false;
+            setPlayhead(rec.rows.length - 1);
+          } else setPlayhead(next);
+        }
+        const belt = pieces.get("@agentick/tasks")?.anim;
+        if (belt && active("@agentick/tasks")) {
+          belt.t = (belt.t ?? 0) + dt * 0.08;
+          for (const [i, b] of belt.boxes.entries())
+            b.position.x = (((i / belt.boxes.length + belt.t) % 1) - 0.5) * belt.w;
+        }
+        const gate = pieces.get("@agentick/gates")?.anim;
+        if (gate)
+          gate.bar.position.y +=
+            ((active("@agentick/gates") ? 1.9 : 1.5) - gate.bar.position.y) * Math.min(1, dt * 5);
+        for (const l of links) {
+          const live =
+            l.kind === "ask"
+              ? suspended
+              : (active(l.a.id) || active(l.b.id)) &&
+                (!lesson || (lesson.involved.has(l.a) && lesson.involved.has(l.b)));
+          l.t = (l.t ?? 0) + (live ? dt * l.speed : 0);
+          for (const [i, s] of l.pulses.entries()) {
+            s.visible = live;
+            if (live)
+              s.position.copy(l.curve.getPoint((((i / l.pulses.length + l.t) % 1) + 1) % 1));
+          }
+        }
+        if (opened) {
+          const detail = opened.level !== "casing" || camera.zoom > (opened.fitZoom ?? 1) * 1.7;
+          if (detail !== opened.detail) {
+            opened.detail = detail;
+            bench.setDetail(detail);
+            dirty = true;
+          }
+        }
+        const moving = controls.update();
+        const busy =
+          moving ||
+          play.playing ||
+          tweens.length > 0 ||
+          suspended ||
+          links.some((l) => l.pulses[0]?.visible) ||
+          active("@agentick/pubsub") ||
+          active("@agentick/tasks") ||
+          active("@agentick/gates") ||
+          (rotor &&
+            Math.abs((suspended ? rotor.brakeDown : rotor.brakeUp) - rotor.brake.position.y) >
+              0.002);
+        if (busy || dirty) {
+          renderer.render(scene, camera);
+          placeLabels();
+          placeNarration();
+          dirty = false;
+        }
+        requestAnimationFrame(frame);
+      }
+      crumbs();
+      renderPane();
+      frame();
+    </script>
+  </body>
+</html>

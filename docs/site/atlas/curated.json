@@ -563,7 +563,7 @@
         {
           "label": "LanguageModelExecutor",
           "file": "packages/model-executor/src/language-model-executor.ts",
-          "line": 216,
+          "line": 217,
           "text": "export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>",
           "symbol": "LanguageModelExecutor"
         },
@@ -604,7 +604,7 @@
         {
           "label": "execution started via runHarnessProtocol",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise"
         }
@@ -716,7 +716,7 @@
         {
           "label": "executor runFork",
           "file": "packages/tasks/src/executor.ts",
-          "line": 183,
+          "line": 184,
           "text": "const fiber = Effect.runFork(program);",
           "symbol": "fiber"
         },
@@ -793,14 +793,14 @@
         {
           "label": "persist fold",
           "file": "packages/session/src/harness.ts",
-          "line": 2067,
+          "line": 2101,
           "text": "if (isCheckpointCapable(bridge)) await bridge.persist(ctx);",
           "symbol": "SessionHarness.persistCheckpointBridges"
         },
         {
           "label": "hydrate fold",
           "file": "packages/session/src/harness.ts",
-          "line": 2082,
+          "line": 2116,
           "text": "if (isCheckpointCapable(bridge)) await bridge.hydrate(ctx);",
           "symbol": "SessionHarness.hydrateCheckpointBridges"
         },
@@ -947,7 +947,7 @@
         {
           "label": "session handle end()",
           "file": "packages/client-core/src/handles.ts",
-          "line": 408,
+          "line": 413,
           "text": "async end() {",
           "symbol": "end"
         },
@@ -1151,7 +1151,7 @@
           {
             "label": "end()",
             "file": "packages/session/src/harness.ts",
-            "line": 2233,
+            "line": 2267,
             "text": "async end(opts?: SessionCloseInput): Promise<void> {",
             "symbol": "SessionHarness.end"
           }
@@ -1166,7 +1166,7 @@
           {
             "label": "spawn",
             "file": "packages/session/src/harness.ts",
-            "line": 2561,
+            "line": 2596,
             "text": "async spawn(input: SpawnInput<P>): Promise<SessionExecutionHandle | SessionHarnessProtocol<P>> {",
             "symbol": "SessionHarness.spawn"
           },
@@ -1408,14 +1408,14 @@
           {
             "label": "mount",
             "file": "packages/session/src/harness.ts",
-            "line": 1339,
+            "line": 1346,
             "text": "this._mountReady = this._genesisReady",
             "symbol": "SessionHarness.constructor"
           },
           {
             "label": "unmount",
             "file": "packages/session/src/harness.ts",
-            "line": 2271,
+            "line": 2305,
             "text": "await this.compiler.unmount({ mountId: this.mountId });",
             "symbol": "SessionHarness.teardown"
           }
@@ -1764,7 +1764,7 @@
           {
             "label": "end()",
             "file": "packages/client-core/src/handles.ts",
-            "line": 408,
+            "line": 413,
             "text": "async end() {",
             "symbol": "end"
           }
@@ -1856,14 +1856,14 @@
           {
             "label": "_children add",
             "file": "packages/session/src/harness.ts",
-            "line": 2702,
+            "line": 2737,
             "text": "if (internal) this._children.add(child.id);",
             "symbol": "SessionHarness.createBranchSession"
           },
           {
             "label": "disposeChildren",
             "file": "packages/session/src/harness.ts",
-            "line": 2851,
+            "line": 2886,
             "text": "private async disposeChildren(): Promise<void> {",
             "symbol": "SessionHarness.disposeChildren"
           }
@@ -2057,14 +2057,14 @@
           {
             "label": "mount",
             "file": "packages/session/src/harness.ts",
-            "line": 1339,
+            "line": 1346,
             "text": "this._mountReady = this._genesisReady",
             "symbol": "SessionHarness.constructor"
           },
           {
             "label": "unmount",
             "file": "packages/session/src/harness.ts",
-            "line": 2271,
+            "line": 2305,
             "text": "await this.compiler.unmount({ mountId: this.mountId });",
             "symbol": "SessionHarness.teardown"
           }
@@ -2079,7 +2079,7 @@
           {
             "label": "dispose projection",
             "file": "packages/session/src/harness.ts",
-            "line": 2268,
+            "line": 2302,
             "text": "this.lifecycleProjection?.dispose();",
             "symbol": "SessionHarness.teardown"
           }
@@ -2124,7 +2124,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2146,7 +2146,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2168,7 +2168,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2190,7 +2190,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2212,7 +2212,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2234,7 +2234,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2256,7 +2256,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           }
@@ -2479,7 +2479,7 @@
           {
             "label": "session bridges parent",
             "file": "packages/session/src/harness.ts",
-            "line": 1151,
+            "line": 1158,
             "text": "interceptorParent: this,",
             "symbol": "SessionHarness.constructor"
           },
@@ -2614,7 +2614,7 @@
           {
             "label": "bridge close loop",
             "file": "packages/session/src/harness.ts",
-            "line": 2281,
+            "line": 2315,
             "text": "for (const value of Object.values(this.bridges)) {",
             "symbol": "value"
           },
@@ -2652,7 +2652,7 @@
           {
             "label": "progress lane",
             "file": "packages/gateway/src/wire/session-extension.ts",
-            "line": 171,
+            "line": 182,
             "text": "let n = 0;",
             "symbol": "n",
             "offset": 0
@@ -2831,28 +2831,28 @@
         {
           "label": "input_required/running",
           "file": "packages/session/src/harness.ts",
-          "line": 2916,
+          "line": 2951,
           "text": "this.runtime.setStatus(\"input_required\");",
           "symbol": "fold"
         },
         {
           "label": "settle idle/failed",
           "file": "packages/session/src/harness.ts",
-          "line": 3569,
+          "line": 3606,
           "text": "this.runtime.setStatus(",
           "symbol": "resultPromise"
         },
         {
           "label": "running on send",
           "file": "packages/session/src/harness.ts",
-          "line": 3639,
+          "line": 3676,
           "text": "this.runtime.setStatus(\"running\");",
           "symbol": "SessionHarness.runExecutionCore"
         },
         {
           "label": "end/closeBody terminalStatus",
           "file": "packages/session/src/harness.ts",
-          "line": 2247,
+          "line": 2281,
           "text": "private async closeBody(reason: SessionCloseReason): Promise<void> {",
           "symbol": "SessionHarness.closeBody"
         },
@@ -2945,21 +2945,21 @@
         {
           "label": "reservation taken",
           "file": "packages/session/src/harness.ts",
-          "line": 3489,
+          "line": 3526,
           "text": "this._handleReservation = {",
           "symbol": "SessionHarness.runExecutionCore"
         },
         {
           "label": "steer join",
           "file": "packages/session/src/harness.ts",
-          "line": 3438,
+          "line": 3475,
           "text": "for (const m of input.messages ?? []) this._steerQueue.push(m);",
           "symbol": "m"
         },
         {
           "label": "execution launched on telemetry runtime",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise"
         },
@@ -3001,28 +3001,28 @@
         {
           "label": "LoopStopReason union",
           "file": "packages/spec/src/data/execution-result.ts",
-          "line": 214,
+          "line": 238,
           "text": "export type LoopStopReason =",
           "symbol": "LoopStopReason"
         },
         {
           "label": "endTurn",
           "file": "packages/session/src/harness.ts",
-          "line": 3895,
+          "line": 3932,
           "text": ".endTurn({",
           "symbol": "settled"
         },
         {
           "label": "flush barrier",
           "file": "packages/session/src/harness.ts",
-          "line": 3938,
+          "line": 3975,
           "text": "await this.bridges.timeline.flush();",
           "symbol": "settled"
         },
         {
           "label": "reservation cleared",
           "file": "packages/session/src/harness.ts",
-          "line": 3557,
+          "line": 3594,
           "text": "this._handleReservation = null;",
           "symbol": "resultPromise"
         }
@@ -3129,7 +3129,7 @@
         {
           "label": "input_required flip",
           "file": "packages/tasks/src/executor.ts",
-          "line": 81,
+          "line": 82,
           "text": "status: \"input_required\",",
           "symbol": "awaitingInput"
         },
@@ -3374,7 +3374,7 @@
           "actor": "@agentick/session",
           "action": "send() wraps the session:send operation and runs it to a Promise on Effect's default runtime.",
           "file": "packages/session/src/harness.ts",
-          "line": 1538,
+          "line": 1545,
           "text": "send<T = unknown>(input: SendInput<P, T>): Promise<SessionExecutionHandle<T>> {",
           "symbol": "SessionHarness.send",
           "crossing": "Effect to Promise via runHarnessProtocol (default runtime, not this.owner)"
@@ -3383,7 +3383,7 @@
           "actor": "@agentick/session",
           "action": "sessionOp builds the session:command:send Operation and runs it through runOperation (journal, interceptors, onBefore/onAfterSessionSend hooks); the body is the Promise-returning sendBody.",
           "file": "packages/session/src/harness.ts",
-          "line": 3268,
+          "line": 3303,
           "text": "private sessionOp<I, R, E>(",
           "symbol": "SessionHarness.sessionOp",
           "crossing": "Promise to Effect via Effect.tryPromise(sendBody) at packages/session/src/harness.ts:1546"
@@ -3392,7 +3392,7 @@
           "actor": "@agentick/session",
           "action": "sendBody refuses a closed session, resolves onBusy (steer by default, queue for structured output), waits out a running fold, and either joins the in-flight execution (pushes messages onto _steerQueue and calls toolExecutor.steer) or falls through to a fresh execution.",
           "file": "packages/session/src/harness.ts",
-          "line": 3344,
+          "line": 3381,
           "text": "private async sendBody(input: SendInput<P>): Promise<SessionExecutionHandle> {",
           "symbol": "SessionHarness.sendBody",
           "note": "Steer join enqueues at packages/session/src/harness.ts:3438; the queue drains at the next tick boundary."
@@ -3401,7 +3401,7 @@
           "actor": "@agentick/session",
           "action": "runExecutionCore takes the synchronous execution reservation (_handleReservation) so concurrent fresh sends cannot both start.",
           "file": "packages/session/src/harness.ts",
-          "line": 3489,
+          "line": 3526,
           "text": "this._handleReservation = {",
           "symbol": "SessionHarness.runExecutionCore"
         },
@@ -3409,7 +3409,7 @@
           "actor": "@agentick/session",
           "action": "Awaits the mount, stamps the execution's internal flag, then appends each input message to the timeline.",
           "file": "packages/session/src/harness.ts",
-          "line": 3614,
+          "line": 3651,
           "text": "for (const m of input.messages ?? []) await this.appendInputMessage(m, executionId);",
           "symbol": "m",
           "crossing": "Effect to Promise via runHarnessProtocol in appendInputMessage (packages/session/src/harness.ts:4410), awaited from Promise code"
@@ -3426,7 +3426,7 @@
           "actor": "@agentick/session",
           "action": "Composes tier-4 call middleware (lifecycle forwarders, model facade interceptors, tree interceptor forwarder, telemetry) around loop.fx.runExecution, pins emissions to the session bus, and runs it on the telemetry runtime.",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise",
           "crossing": "Effect to Promise via runHarnessProtocol(…, this.telemetryRuntime) (ManagedRuntime.runPromiseExit), not owned by the session's Owner"
@@ -3476,7 +3476,7 @@
           "actor": "@agentick/session",
           "action": "model:resolve: the loop calls the session's resolveModel, which runs the model:command:resolve Operation answering tree ?? send ?? session and realizes the answer once per adapter.",
           "file": "packages/session/src/harness.ts",
-          "line": 1875,
+          "line": 1909,
           "text": "private resolveModelFx(input: ModelResolveInput): Effect.Effect<RegisteredModel, unknown> {",
           "symbol": "SessionHarness.resolveModelFx"
         },
@@ -3509,7 +3509,7 @@
           "actor": "@agentick/model-executor",
           "action": "Streaming path: project, then executeStream (the model:generate_stream command's fx twin) with a sink that forwards deltas, then normalize. Non-streaming adapters take fx.run.",
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1335,
+          "line": 1337,
           "text": "tickModelExecutor.fx.executeStream(",
           "symbol": "streamed"
         },
@@ -3517,7 +3517,7 @@
           "actor": "@agentick/model-executor",
           "action": "generateBody prepares the provider request and runs model:provider-request, which opens the adapter's stream and maps chunks to deltas.",
           "file": "packages/model-executor/src/language-model-executor.ts",
-          "line": 1059,
+          "line": 1092,
           "text": "Effect.tryPromise<AsyncIterable<TChunk>, ExecuteErrorChannel>({",
           "symbol": "chunkStream",
           "crossing": "Promise/AsyncIterable to Effect via Effect.tryPromise(openStream) + Stream.fromAsyncIterable (packages/model-executor/src/language-model-executor.ts:1069)"
@@ -3526,7 +3526,7 @@
           "actor": "@agentick/loop-executor",
           "action": "Dispatches the tick's tool calls concurrently; each goes through toolExecutor.fx.dispatch (the tool:dispatch command) with via: model (see the tool-dispatch flow).",
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1540,
+          "line": 1542,
           "text": "input.toolExecutor.fx.dispatch({",
           "symbol": "dispatched"
         },
@@ -3534,7 +3534,7 @@
           "actor": "@agentick/session",
           "action": "The loop applies the model output and tool results through the session's stateApplicator fx twins, which append message entries to the timeline (timeline:append).",
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1697,
+          "line": 1699,
           "text": "yield* input.stateApplicator.fx.applyExecutorResult({",
           "symbol": "LoopExecutorHarness.tickBody",
           "note": "Session side: applyExecutorResultFx at packages/session/src/harness.ts:2320 and appendMessageEntryFx at :4459. These twins skip sessionOp, so apply-executor-result hooks fire only on the Promise facade."
@@ -3552,7 +3552,7 @@
           "actor": "@agentick/session",
           "action": "Decide: the loop calls notifyTickEnd in-fiber; the session folds gates, drains the steer queue into the timeline and applies continuation predicates into one forward decision.",
           "file": "packages/session/src/harness.ts",
-          "line": 2367,
+          "line": 2401,
           "text": "notifyLifecycleFx(",
           "symbol": "SessionHarness.notifyLifecycleFx"
         },
@@ -3568,7 +3568,7 @@
           "actor": "@agentick/session",
           "action": "When the run's Promise settles, the session drains or re-dispatches leftover steers, writes the turn boundary (timeline.endTurn), flushes the timeline as the durability barrier, and resolves the send result.",
           "file": "packages/session/src/harness.ts",
-          "line": 3895,
+          "line": 3932,
           "text": ".endTurn({",
           "symbol": "settled"
         },
@@ -3576,7 +3576,7 @@
           "actor": "@agentick/session",
           "action": "The finally clears the reservation and current execution id; the session is idle again.",
           "file": "packages/session/src/harness.ts",
-          "line": 3557,
+          "line": 3594,
           "text": "this._handleReservation = null;",
           "symbol": "resultPromise"
         }
@@ -3591,7 +3591,7 @@
           "actor": "@agentick/loop-executor",
           "action": "dispatchOne calls toolExecutor.fx.dispatch with via: model, the session/execution/tick ids and the requesting connection.",
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1540,
+          "line": 1542,
           "text": "input.toolExecutor.fx.dispatch({",
           "symbol": "dispatched"
         },
@@ -3607,7 +3607,7 @@
           "actor": "@agentick/runtime",
           "action": "runOperation checks the journal for a cached terminal, publishes requested/before, and composes call-scoped middleware (the session's tier-4 forwarders, including the tree interceptor forwarder for ToolGate-style guards) with the harness's own interceptors.",
           "file": "packages/runtime/src/substrate/operation-runner.ts",
-          "line": 395,
+          "line": 402,
           "text": "const callMiddleware = yield* getCallMiddleware;",
           "symbol": "callMiddleware"
         },
@@ -3733,7 +3733,7 @@
           "actor": "@agentick/runtime",
           "action": "runOperation publishes the succeeded or failed terminal for the op.",
           "file": "packages/runtime/src/substrate/operation-runner.ts",
-          "line": 407,
+          "line": 414,
           "text": "const core = withFreshChildScope(composed(resolvedOp.input)).pipe(",
           "symbol": "core"
         },
@@ -3741,7 +3741,7 @@
           "actor": "@agentick/session",
           "action": "The loop collects the tick's tool results and applies them through stateApplicator.fx.applyToolResults, which appends tool_result entries to the timeline.",
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1709,
+          "line": 1711,
           "text": "yield* input.stateApplicator.fx.applyToolResults({",
           "symbol": "LoopExecutorHarness.tickBody"
         }
@@ -4013,7 +4013,7 @@
           "actor": "@agentick/gateway",
           "action": "The session/respond_to_elicitation handler finds the session and calls session.elicitation.respond(...), casting to the augmented shape because the gateway does not depend on @agentick/elicitation.",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 389,
+          "line": 400,
           "text": "await sessElic.elicitation.respond({",
           "symbol": "sessionWireExtension"
         },
@@ -4128,7 +4128,7 @@
           "actor": "@agentick/tasks",
           "action": "The in-process executor runs Effect work with Effect.runFork and tracks the fiber; cancel interrupts it.",
           "file": "packages/tasks/src/executor.ts",
-          "line": 183,
+          "line": 184,
           "text": "const fiber = Effect.runFork(program);",
           "symbol": "fiber",
           "crossing": "Effect.runFork on the default runtime: the task fiber belongs to no Owner, which is what lets a detached task outlive its harness"
@@ -4145,7 +4145,7 @@
           "actor": "@agentick/tasks",
           "action": "A ctx.elicit inside task work flips the record working -> input_required -> working around an escalation ask up the ownership chain.",
           "file": "packages/tasks/src/executor.ts",
-          "line": 81,
+          "line": 82,
           "text": "status: \"input_required\",",
           "symbol": "awaitingInput",
           "crossing": "Effect -> Promise: the escalation ask runs via Effect.runPromise(ask, { signal }) (tasks/src/harness.ts:658)"
@@ -4205,7 +4205,7 @@
           "actor": "@agentick/session",
           "action": "The session inbox handler routes session:task-wake to handleTaskWake.",
           "file": "packages/session/src/harness.ts",
-          "line": 3097,
+          "line": 3132,
           "text": "if (msg.type === SESSION_TASK_WAKE_MESSAGE_TYPE) {",
           "symbol": "SessionHarness.handleMessage"
         },
@@ -4213,7 +4213,7 @@
           "actor": "@agentick/session",
           "action": "handleTaskWake stamps provenance (source: task-wake, taskId) and calls this.send(...), which steers a running execution or starts a new one; it awaits only handle creation.",
           "file": "packages/session/src/harness.ts",
-          "line": 3140,
+          "line": 3175,
           "text": "await this.send(stamped);",
           "symbol": "SessionHarness.handleTaskWake",
           "crossing": "Effect -> Promise -> Effect: Effect.tryPromise around session.send, which runs runHarnessProtocol(session:send op)"
@@ -4245,7 +4245,7 @@
           "actor": "@agentick/client-core",
           "action": "session.send(input) on a client session handle creates a ClientSessionExecutionHandle.",
           "file": "packages/client-core/src/handles.ts",
-          "line": 342,
+          "line": 347,
           "text": "return createSessionExecutionHandle(client, sessionId, entry.appId, input);",
           "symbol": "send"
         },
@@ -4253,7 +4253,7 @@
           "actor": "@agentick/client-core",
           "action": "Mints a progress token, opens the transport progress stream for it and starts buffering events before the RPC is sent.",
           "file": "packages/client-core/src/handles.ts",
-          "line": 549,
+          "line": 554,
           "text": "const progressToken = `p-${client.id}-${nextProgressToken()}`;",
           "symbol": "progressToken"
         },
@@ -4261,7 +4261,7 @@
           "actor": "@agentick/client-core",
           "action": "Issues client.request('session/send', { sessionId, appId?, messages, ..., _meta: { progressToken } }); the request passes through the client's composed middleware pipeline to transport.request.",
           "file": "packages/client-core/src/handles.ts",
-          "line": 565,
+          "line": 570,
           "text": "\"session/send\",",
           "symbol": "resultPromise"
         },
@@ -4318,7 +4318,7 @@
           "actor": "@agentick/gateway",
           "action": "The session/send handler uses the dispatcher-resolved ctx.session or calls openSession(create: true, appId, principal).",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 113,
+          "line": 123,
           "text": ": await openSession(",
           "symbol": "sessionWireExtension"
         },
@@ -4335,7 +4335,7 @@
           "actor": "@agentick/session",
           "action": "sess.send(...) runs the session:send operation, whose body (sendBody) builds the execution handle.",
           "file": "packages/session/src/harness.ts",
-          "line": 1543,
+          "line": 1550,
           "text": "return runHarnessProtocol(",
           "symbol": "SessionHarness.send",
           "offset": 5,
@@ -4345,7 +4345,7 @@
           "actor": "@agentick/session",
           "action": "The execution itself is the loop's runExecution Effect composed with call middleware and run on the session's telemetry runtime (see the send-tick flow for ticks).",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise",
           "crossing": "runHarnessProtocol(…, this.telemetryRuntime): a ManagedRuntime the session does not own via its Owner"
@@ -4354,7 +4354,7 @@
           "actor": "@agentick/gateway",
           "action": "Registers a cancel seam (notifications/cancelled aborts the execution handle).",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 145,
+          "line": 156,
           "text": "// Register cancellation seam — `notifications/cancelled` from",
           "symbol": "sessionWireExtension"
         },
@@ -4362,7 +4362,7 @@
           "actor": "@agentick/gateway",
           "action": "With a progress token: drains handle.events() into notifications/progress frames and, separately, subscribes to the gateway bus for <surface>:signal:progress scoped to this execution (or the turn's lineage with fanIn).",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 163,
+          "line": 174,
           "text": "if (progressToken !== undefined) {",
           "symbol": "sessionWireExtension"
         },
@@ -4370,7 +4370,7 @@
           "actor": "@agentick/gateway",
           "action": "Awaits handle.result and returns { executionId, result, created } as the RPC response; stops the signal drain and closes the progress token after both drains finish.",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 246,
+          "line": 257,
           "text": "const result = await handle.result;",
           "symbol": "result"
         },
@@ -4394,7 +4394,7 @@
           "actor": "@agentick/client-core",
           "action": "The execution handle's result promise resolves with res.result and status flips to completed.",
           "file": "packages/client-core/src/handles.ts",
-          "line": 582,
+          "line": 587,
           "text": ".then((res) => {",
           "symbol": "resultPromise"
         }
@@ -4435,7 +4435,7 @@
           "actor": "@agentick/session",
           "action": "snapshot() runs the session:snapshot operation (onBefore/onAfterSessionSnapshot; a pin guard can veto) and builds the checkpoint ctx from the op's enriched store ctx.",
           "file": "packages/session/src/harness.ts",
-          "line": 2031,
+          "line": 2065,
           "text": "return runHarnessProtocol(",
           "symbol": "SessionHarness.snapshot",
           "offset": 5,
@@ -4445,7 +4445,7 @@
           "actor": "@agentick/session",
           "action": "persistCheckpointBridges walks every bridge in bag order and calls persist(ctx) on each one that feature-detects as CheckpointCapable.",
           "file": "packages/session/src/harness.ts",
-          "line": 2067,
+          "line": 2101,
           "text": "if (isCheckpointCapable(bridge)) await bridge.persist(ctx);",
           "symbol": "SessionHarness.persistCheckpointBridges"
         },
@@ -4469,7 +4469,7 @@
           "actor": "@agentick/session",
           "action": "session.end({ reason: 'evicted' }) runs session:command:close; closeBody sets terminalStatus 'hibernated' (anything but 'closed'), which is what the resume door accepts.",
           "file": "packages/session/src/harness.ts",
-          "line": 2248,
+          "line": 2282,
           "text": "this.terminalStatus = reason === \"closed\" ? \"closed\" : \"hibernated\";",
           "symbol": "SessionHarness.closeBody",
           "crossing": "runHarnessProtocol(sessionOp('close', … Effect.promise(closeBody)))"
@@ -4527,7 +4527,7 @@
           "actor": "@agentick/session",
           "action": "Session genesis: runtime.hydrate() adopts the SessionRecord while genesisScopes hydrates every CheckpointCapable bridge; first render chains behind this promise.",
           "file": "packages/session/src/harness.ts",
-          "line": 1323,
+          "line": 1330,
           "text": "this._genesisReady = Promise.all([this.runtime.hydrate(), genesisScopes()])",
           "symbol": "SessionHarness.constructor"
         },
@@ -4535,7 +4535,7 @@
           "actor": "@agentick/session",
           "action": "hydrateCheckpointBridges walks the bag in order and calls hydrate(ctx) on each CheckpointCapable bridge (no ordering between bridges: TODO(hydrate-ordering)).",
           "file": "packages/session/src/harness.ts",
-          "line": 2082,
+          "line": 2116,
           "text": "if (isCheckpointCapable(bridge)) await bridge.hydrate(ctx);",
           "symbol": "SessionHarness.hydrateCheckpointBridges"
         },
@@ -4551,7 +4551,7 @@
           "actor": "@agentick/session",
           "action": "Branch: session.branch() resolves the edge (validating a named anchor against the timeline) and, for an inherited branch, snapshots the source first.",
           "file": "packages/session/src/harness.ts",
-          "line": 2641,
+          "line": 2676,
           "text": "const from = await this.resolveBranchEdge(edge);",
           "symbol": "from"
         },
@@ -4559,7 +4559,7 @@
           "actor": "@agentick/session",
           "action": "The child is created through the app's spawnContext.createChildSession with from = { sessionId, inherited, anchored }.",
           "file": "packages/session/src/harness.ts",
-          "line": 2697,
+          "line": 2732,
           "text": "const child = await this.spawnContext.createChildSession(childInput);",
           "symbol": "child"
         },
@@ -4567,7 +4567,7 @@
           "actor": "@agentick/session",
           "action": "In the child's genesis an inherited source runs branchCheckpointBridges (each BranchCapable bridge copies the source scope at its store layer), then hydrates over the copy; a plain spawn skips hydration.",
           "file": "packages/session/src/harness.ts",
-          "line": 1318,
+          "line": 1325,
           "text": "if (source?.inherited === true) {",
           "symbol": "genesisScopes"
         },
@@ -4766,7 +4766,7 @@
           "actor": "@agentick/session",
           "action": "Registers disposeChildren on onClose and on construction-signal abort; runs genesis (CheckpointCapable hydrate fan-out), then chains compiler.mount on the app-shared compiler.",
           "file": "packages/session/src/harness.ts",
-          "line": 1274,
+          "line": 1281,
           "text": "this.onClose(() => this.disposeChildren());",
           "symbol": "SessionHarness.constructor"
         },
@@ -4887,7 +4887,7 @@
           "actor": "@agentick/session",
           "action": "entry.session.end({reason}) runs session:command:close; closeBody sets terminalStatus (closed or hibernated) then BaseHarness.close().",
           "file": "packages/session/src/harness.ts",
-          "line": 2233,
+          "line": 2267,
           "text": "async end(opts?: SessionCloseInput): Promise<void> {",
           "symbol": "SessionHarness.end",
           "crossing": "Effect→Promise via runHarnessProtocol (default runtime, unowned); body via Effect.promise"
@@ -4896,7 +4896,7 @@
           "actor": "@agentick/session",
           "action": "SessionHarness.teardown: setStatus(terminalStatus), dispose lifecycle projection, compiler.unmount, close every bridge with a close() (timeline, knobs, state, elicitation, tasks, resources, gates via a stapled property, extension bridges), release owned/retired models.",
           "file": "packages/session/src/harness.ts",
-          "line": 2262,
+          "line": 2296,
           "text": "protected override async teardown(): Promise<void> {",
           "symbol": "SessionHarness.teardown"
         },
@@ -4920,7 +4920,7 @@
           "actor": "@agentick/session",
           "action": "disposeChildren (an onClose defer) calls app.disposeChildSession for each spawned child: waits for quiescence then disposeSession(child, \"close\").",
           "file": "packages/session/src/harness.ts",
-          "line": 2851,
+          "line": 2886,
           "text": "private async disposeChildren(): Promise<void> {",
           "symbol": "SessionHarness.disposeChildren"
         },
@@ -5088,7 +5088,7 @@
         {
           "label": "executor runFork",
           "file": "packages/tasks/src/executor.ts",
-          "line": 183,
+          "line": 184,
           "text": "const fiber = Effect.runFork(program);",
           "symbol": "fiber"
         },
@@ -5132,7 +5132,7 @@
         {
           "label": "execution",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise"
         },
@@ -5314,7 +5314,7 @@
         {
           "label": "session send",
           "file": "packages/session/src/harness.ts",
-          "line": 1543,
+          "line": 1550,
           "text": "return runHarnessProtocol(",
           "symbol": "SessionHarness.send",
           "offset": 5
@@ -5398,7 +5398,7 @@
         {
           "label": "close loop",
           "file": "packages/session/src/harness.ts",
-          "line": 2281,
+          "line": 2315,
           "text": "for (const value of Object.values(this.bridges)) {",
           "symbol": "value"
         },
@@ -5436,7 +5436,7 @@
         {
           "label": "session-built",
           "file": "packages/session/src/harness.ts",
-          "line": 1151,
+          "line": 1158,
           "text": "interceptorParent: this,",
           "symbol": "SessionHarness.constructor"
         },
@@ -5600,14 +5600,14 @@
         {
           "label": "verbs",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 372,
+          "line": 383,
           "text": "\"session/respond_to_elicitation\": async (params, ctx) => {",
           "symbol": "sessionWireExtension"
         },
         {
           "label": "cast",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 379,
+          "line": 390,
           "text": "const sessElic = sess as SessionHarnessProtocol & {",
           "symbol": "sessElic"
         }
@@ -5646,7 +5646,7 @@
         {
           "label": "progress",
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 171,
+          "line": 182,
           "text": "let n = 0;",
           "symbol": "n",
           "offset": 0
@@ -5670,7 +5670,7 @@
         {
           "label": "terminalStatus",
           "file": "packages/session/src/harness.ts",
-          "line": 2248,
+          "line": 2282,
           "text": "this.terminalStatus = reason === \"closed\" ? \"closed\" : \"hibernated\";",
           "symbol": "SessionHarness.closeBody"
         },
@@ -5700,14 +5700,14 @@
         {
           "label": "execution",
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise"
         },
         {
           "label": "send",
           "file": "packages/session/src/harness.ts",
-          "line": 1543,
+          "line": 1550,
           "text": "return runHarnessProtocol(",
           "symbol": "SessionHarness.send",
           "offset": 5
@@ -5867,7 +5867,7 @@
         {
           "label": "command",
           "file": "packages/session/src/harness.ts",
-          "line": 1070,
+          "line": 1077,
           "text": "override: { \"session:command:close\": \"bus-only\" },",
           "symbol": "SessionHarness.constructor"
         },

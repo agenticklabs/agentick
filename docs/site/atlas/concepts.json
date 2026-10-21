@@ -196,7 +196,7 @@
         "label": "runs",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 3699,
+          "line": 3736,
           "text": "runHarnessProtocol(",
           "symbol": "runPromise"
         }
@@ -206,7 +206,7 @@
         "label": "mounts on the app compiler",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 1339,
+          "line": 1346,
           "text": "this._mountReady = this._genesisReady",
           "symbol": "SessionHarness.constructor"
         }
@@ -220,7 +220,7 @@
         "label": "persists and hydrates through",
         "ref": {
           "file": "packages/session/src/harness.ts",
-          "line": 2067,
+          "line": 2101,
           "text": "if (isCheckpointCapable(bridge)) await bridge.persist(ctx);",
           "symbol": "SessionHarness.persistCheckpointBridges"
         }
@@ -344,7 +344,7 @@
         "label": "calls",
         "ref": {
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1335,
+          "line": 1337,
           "text": "tickModelExecutor.fx.executeStream(",
           "symbol": "streamed"
         }
@@ -354,7 +354,7 @@
         "label": "dispatches through",
         "ref": {
           "file": "packages/loop-executor/src/harness.ts",
-          "line": 1540,
+          "line": 1542,
           "text": "input.toolExecutor.fx.dispatch({",
           "symbol": "dispatched"
         }
@@ -690,7 +690,7 @@
         "label": "streams events of",
         "ref": {
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 171,
+          "line": 182,
           "text": "let n = 0;",
           "symbol": "n",
           "offset": 0
@@ -928,7 +928,7 @@
         "label": "is answered through session/respond_to_elicitation",
         "ref": {
           "file": "packages/gateway/src/wire/session-extension.ts",
-          "line": 372,
+          "line": 383,
           "text": "\"session/respond_to_elicitation\": async (params, ctx) => {",
           "symbol": "sessionWireExtension"
         }

@@ -105,3 +105,13 @@ node tools/atlas/drive.mjs caption "text" · tab hot · home · fit · clear
 ```
 
 Targets are a package (`session` or `@agentick/session`), a file with an optional line (`packages/…/x.ts:120`), `concept:<id>` or `rt:<id>`. Any pan, click or Escape on the page takes over from a command.
+
+## The machine
+
+`http://localhost:4747/machine` shows one session as a machine in an orthographic isometric view. Each package is a piece: its shape says what it does, its footprint is its code size and its height is its complexity. Pipes and wires show how the pieces connect, including the channels out to the person (send, stream, ask).
+
+- Click a piece to read its overview, pinout (commands, harnesses, wire methods, slots), states (its curated lifecycle as a dial) and code. Double-click, or press E, to open it: the casing lifts and its files, or its curated internals, lay out with links into the editor.
+- Lessons play the curated flows: a packet moves from piece to piece, each step with its code line. In "Ask the person and wait" the rotor latches while the ask is out.
+- Lenses colour by layer, by app/substrate/outside (what an agent author builds in the compiler, the engine, what is configured beyond the tree) or by complexity.
+- Pieces are declared per package in `machine/parts.js` (shape, position or mount, role, lens, lifecycle). Packages without one wait in the parts bin behind the machine.
+- `drive.mjs show|highlight|path|caption` works here too, plus `explode <package>` sent to `/api/drive`.

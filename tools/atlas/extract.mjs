@@ -864,6 +864,10 @@ export function extract(repo) {
       file.fns = measured
         .filter((f) => f.cc >= 3 || f.cog >= 5 || f.len >= 40)
         .sort((a, b) => b.cog - a.cog || b.cc - a.cc);
+      file.allFns = measured
+        .filter((f) => !f.n.includes("›"))
+        .map(({ n, l, len, cc, cog }) => ({ n, l, len, cc, cog }))
+        .sort((a, b) => a.l - b.l);
       const lines = text.split("\n");
       lines.forEach((l, i) => {
         const trimmed = l.trim();

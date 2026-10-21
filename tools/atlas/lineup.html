@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>agentick lineup</title>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap"
+    />
+    <style>
+      :root {
+        --bg: #0e1013;
+        --ink: #e8e4da;
+        --ink-2: #a9a59c;
+        --ink-3: #6d6a64;
+        --line: #24272c;
+        --top: #4a4f57;
+        --left: #30343a;
+        --right: #262a2f;
+        --alarm: #ff5a36;
+        --live: #33d1ff;
+      }
+      :root[data-theme="light"] {
+        --bg: #f1eee7;
+        --ink: #1d1f22;
+        --ink-2: #4c4f54;
+        --ink-3: #8a8780;
+        --line: #d8d3c8;
+        --top: #d9d5cc;
+        --left: #b9b4aa;
+        --right: #a7a297;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 "IBM Plex Sans",
+          system-ui,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        gap: 20px;
+        padding: 20px 28px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        font:
+          700 26px/1 "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.16em;
+        margin: 0;
+      }
+      header p {
+        margin: 0;
+        color: var(--ink-2);
+        max-width: 760px;
+      }
+      header a {
+        margin-left: auto;
+        color: var(--ink-2);
+        font:
+          600 13px "Barlow Condensed",
+          sans-serif;
+        letter-spacing: 0.14em;
+        text-decoration: none;
+      }
+      #stage {
+        overflow-x: auto;
+        padding: 8px 12px 0;
+      }
+      svg {
+        display: block;
+      }
+      .legend {
+        display: flex;
+        gap: 22px;
+        padding: 10px 28px 28px;
+        color: var(--ink-2);
+        font:
+          12px "IBM Plex Mono",
+          monospace;
+        flex-wrap: wrap;
+      }
+      .legend b {
+        color: var(--ink);
+        font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>LINEUP</h1>
+      <p>
+        Each column is one recorded run, drawn from its own numbers: one slab per surface it
+        touched, as wide as the records it wrote and as tall as the operations it ran. Outlined
+        columns are proposals, estimated by transforming a real recording. Red marks what the tape
+        proves broken.
+      </p>
+      <a href="/machine">← MACHINE</a>
+    </header>
+    <div id="stage"></div>
+    <div class="legend">
+      <span><b>height</b> operations</span><span><b>footprint</b> records</span
+      ><span><b>stencil</b> durable records per conversation entry</span>
+      <span style="color: var(--alarm)"
+        ><b style="color: var(--alarm)">red</b> dangling operations · op ids reused across a crash ·
+        a failed turn</span
+      >
+    </div>
+    <script type="module">
+      import { sheet, PROPOSALS } from "/machine/sheet.js";
+
+      const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+      const names = await fetch("/specimens").then((r) => r.json());
+      const load = async (n) =>
+        (await fetch(`/specimens/${n}`).then((r) => r.text()))
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => JSON.parse(l))
+          .filter((r) => r.type !== "meta");
+      const runs = [];
+      for (const n of names)
+        runs.push({ title: n.replace(".tape.jsonl", ""), rows: await load(n) });
+      const base = runs.find((r) => r.title === "tool-and-ask") ?? runs[0];
+      const columns = runs.map((r) => ({ ...r, sheet: sheet(r.rows) }));
+      for (const [id, p] of Object.entries(PROPOSALS)) {
+        const on =
+          id === "keyed-attempts" ? (runs.find((r) => r.title.includes("shared")) ?? base) : base;
+        columns.push({
+          title: p.title,
+          note: p.note,
+          proposed: true,
+          of: on.title,
+          sheet: sheet(p.apply(on.rows)),
+          baseline: sheet(on.rows),
+        });
+      }
+
+      // Isometric: x to the right-down, z to the left-down, y up.
+      const C = Math.cos(Math.PI / 6),
+        S = Math.sin(Math.PI / 6);
+      const iso = (x, y, z) => [(x - z) * C, (x + z) * S - y];
+      const pts = (a) => a.map(([x, y, z]) => iso(x, y, z).join(",")).join(" ");
+      function slab(x, y, z, w, h, d, proposed) {
+        const top = [
+          [x, y + h, z],
+          [x + w, y + h, z],
+          [x + w, y + h, z + d],
+          [x, y + h, z + d],
+        ];
+        const left = [
+          [x, y, z + d],
+          [x + w, y, z + d],
+          [x + w, y + h, z + d],
+          [x, y + h, z + d],
+        ];
+        const right = [
+          [x + w, y, z],
+          [x + w, y, z + d],
+          [x + w, y + h, z + d],
+          [x + w, y + h, z],
+        ];
+        const st = proposed
+          ? `fill="none" stroke="${css("--ink-2")}" stroke-dasharray="4 3" stroke-width="1"`
+          : "";
+        return [
+          [right, "--right"],
+          [left, "--left"],
+          [top, "--top"],
+        ]
+          .map(
+            ([f, tone]) =>
+              `<polygon points="${pts(f)}" ${st || `fill="${css(tone)}" stroke="${css("--bg")}" stroke-width="0.6"`} />`,
+          )
+          .join("");
+      }
+
+      const COLW = 300,
+        H = 640,
+        FLOOR = 420;
+      let svg = "";
+      columns.forEach((col, k) => {
+        const ox = 150 + k * COLW,
+          s = col.sheet;
+        svg += `<g transform="translate(${ox},${FLOOR})">`;
+        // The pallet.
+        svg += slab(-46, -8, -46, 92, 8, 92, false).replaceAll(css("--top"), css("--left"));
+        let y = 0;
+        for (const layer of s.bySurface) {
+          const size = Math.max(14, Math.sqrt(layer.records) * 9),
+            h = Math.max(4, layer.ops * 5.5);
+          svg += slab(-size / 2, y, -size / 2, size, h, size, col.proposed);
+          const [lx, ly] = iso(size / 2, y + h / 2, -size / 2);
+          svg += `<text x="${lx + 8}" y="${ly + 4}" fill="${css("--ink-3")}" font-family="IBM Plex Mono" font-size="10">${layer.surface} · ${layer.ops}</text>`;
+          y += h;
+        }
+        const [tx, ty] = iso(0, y, 0);
+        const alarm = s.dangling || s.reused || s.verdict === "fails";
+        if (alarm) svg += `<circle cx="${tx}" cy="${ty - 16}" r="6" fill="${css("--alarm")}" />`;
+        svg += `<text x="0" y="40" text-anchor="middle" fill="${css("--ink")}" font-family="Barlow Condensed" font-weight="700" font-size="44">${s.durablePerEntry}</text>`;
+        svg += `<text x="0" y="62" text-anchor="middle" fill="${css("--ink")}" font-family="Barlow Condensed" font-weight="600" font-size="15" letter-spacing="1.5">${col.title.toUpperCase()}</text>`;
+        if (col.proposed)
+          svg += `<text x="0" y="78" text-anchor="middle" fill="${css("--ink-3")}" font-family="IBM Plex Mono" font-size="10">proposed · estimated from ${col.of}</text>`;
+        const delta = (k2) =>
+          col.baseline
+            ? (() => {
+                const d = +(s[k2] - col.baseline[k2]).toFixed(1);
+                return d ? ` (${d > 0 ? "+" : ""}${d})` : "";
+              })()
+            : "";
+        const lines = [
+          ["ops per tick", `${s.opsPerTick}${delta("opsPerTick")}`],
+          ["operations", `${s.ops}${delta("ops")}`],
+          ["durable records", `${s.durable}${delta("durable")}`],
+          ["bus records", `${s.ephemeral}`],
+          ["write amplification", `${s.writeAmplification}×`],
+          ["surfaces · crossings", `${s.surfaces} · ${s.crossings}`],
+          ["undeclared hand-offs", `${s.undeclared}`],
+          [
+            "op ids: rand/sem/struct",
+            `${s.schemes.random ?? 0} / ${s.schemes.semantic ?? 0} / ${s.schemes.structural ?? 0}`,
+          ],
+          ["processes", `${s.processes}`],
+          ["dangling ops", `${s.dangling}`, s.dangling > 0],
+          ["op ids reused", `${s.reused}${delta("reused")}`, s.reused > 0],
+          ["verdict", s.verdict, s.verdict === "fails"],
+        ];
+        lines.forEach(([k2, v, red], i) => {
+          const yy = 100 + i * 15;
+          svg += `<text x="-120" y="${yy}" fill="${css("--ink-3")}" font-family="IBM Plex Mono" font-size="11">${k2}</text>`;
+          svg += `<text x="120" y="${yy}" text-anchor="end" fill="${red ? css("--alarm") : css("--ink-2")}" font-family="IBM Plex Mono" font-size="11">${v}</text>`;
+        });
+        if (col.note)
+          svg += `<foreignObject x="-125" y="${100 + lines.length * 15}" width="250" height="60"><div xmlns="http://www.w3.org/1999/xhtml" style="font:11px/1.35 IBM Plex Sans;color:${css("--ink-3")}">${col.note}</div></foreignObject>`;
+        svg += `</g>`;
+      });
+      document.getElementById("stage").innerHTML =
+        `<svg width="${150 + columns.length * COLW}" height="${H + 160}" viewBox="0 -40 ${150 + columns.length * COLW} ${H + 160}">${svg}</svg>`;
+    </script>
+  </body>
+</html>

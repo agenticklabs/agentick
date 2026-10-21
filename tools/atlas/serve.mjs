@@ -129,6 +129,32 @@ const server = http.createServer(async (req, res) => {
   try {
     if (p === "/" || p === "/index.html")
       return send(res, 200, fs.readFileSync(path.join(here, "index.html")), types[".html"]);
+    if (p === "/machine" || p === "/machine.html")
+      return send(res, 200, fs.readFileSync(path.join(here, "machine.html")), types[".html"]);
+    const part = p.match(/^\/machine\/([\w.-]+\.js)$/);
+    if (part)
+      return send(
+        res,
+        200,
+        fs.readFileSync(path.join(here, "machine", part[1])),
+        "text/javascript; charset=utf-8",
+      );
+    if (p === "/lineup" || p === "/lineup.html")
+      return send(res, 200, fs.readFileSync(path.join(here, "lineup.html")), types[".html"]);
+    if (p === "/specimens") {
+      const dir = path.join(here, "machine", "specimens");
+      const names = fs.existsSync(dir)
+        ? fs.readdirSync(dir).filter((f) => f.endsWith(".tape.jsonl"))
+        : [];
+      return send(res, 200, JSON.stringify(names));
+    }
+    const specimen = p.match(/^\/specimens\/([\w.-]+\.tape\.jsonl)$/);
+    if (specimen) {
+      const file = path.join(here, "machine", "specimens", specimen[1]);
+      return fs.existsSync(file)
+        ? send(res, 200, fs.readFileSync(file), "application/x-ndjson")
+        : send(res, 404, "{}");
+    }
     if (p === "/data/system.json") return send(res, 200, current.json);
     if (p === "/data/curated.json")
       return current.curated ? send(res, 200, current.curated) : send(res, 404, "{}");
