@@ -254,6 +254,15 @@ function withLanguageModelFallback(
   const first = chain[0];
   const serving = new WeakMap<StreamAccumulatorView, LanguageModelAdapter>();
 
+  /** The request names the primary's model; a fallback asks for its own. The primary keeps a target the session set. */
+  const requestFor = (
+    a: LanguageModelAdapter,
+    request: unknown,
+  ): ExecuteInput<LanguageModelInput> => {
+    const input = request as ExecuteInput<LanguageModelInput>;
+    return a === first ? input : { ...input, target: a.target };
+  };
+
   const benchedUntil = new Map<LanguageModelAdapter, number>();
   const isBenched = (a: LanguageModelAdapter): boolean => (benchedUntil.get(a) ?? 0) > Date.now();
 
@@ -316,10 +325,7 @@ function withLanguageModelFallback(
 
     send: (request, signal) =>
       tryChain<FallbackRaw>(signal, async (a) => {
-        const raw = await a.send(
-          a.prepareRequest(request as ExecuteInput<LanguageModelInput>),
-          signal,
-        );
+        const raw = await a.send(a.prepareRequest(requestFor(a, request)), signal);
         return { adapter: a, raw };
       }),
 
@@ -327,7 +333,7 @@ function withLanguageModelFallback(
       tryChain<AsyncIterable<FallbackChunk>>(signal, async (a) => {
         const iter = await openThroughFirstChunk(
           a,
-          a.prepareRequest(request as ExecuteInput<LanguageModelInput>),
+          a.prepareRequest(requestFor(a, request)),
           signal,
         );
         return (async function* tag(): AsyncIterable<FallbackChunk> {
