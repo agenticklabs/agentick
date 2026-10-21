@@ -17,6 +17,7 @@ import {
   tapModel,
   withDeadline,
   withFallback,
+  withRankedFallback,
   withRetry,
 } from "../combinators.js";
 
@@ -373,5 +374,93 @@ describe("modality families — withRetry / withFallback (ADR 105)", () => {
     const result = await withRetry(adapter, { backoffMs: 0 }).embed({ input: ["a"] });
     expect(result.embeddings).toEqual([[1]]);
     expect(calls).toBe(2);
+  });
+});
+
+describe("withRankedFallback", () => {
+  const delay = (ms: number, signal: AbortSignal | undefined) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, ms);
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      });
+    });
+
+  /** `inner` with its first chunk held back `startMs`, counting calls. */
+  function slowToStart(inner: ReturnType<typeof scriptedAdapter>, startMs: () => number) {
+    const seen = { calls: 0 };
+    const adapter = {
+      ...inner,
+      openStream: async (request: never, signal: AbortSignal | undefined) => {
+        seen.calls++;
+        await delay(startMs(), signal);
+        return inner.openStream!(request, signal);
+      },
+    };
+    return { adapter, seen };
+  }
+
+  async function streamed(model: Parameters<typeof generateStream>[0]["model"]) {
+    const handle = generateStream({ model, messages: MESSAGES });
+    for await (const _ of handle.stream) void _;
+    return handle.result;
+  }
+
+  it("serves from the first model while it is healthy, one attempt at a time", async () => {
+    const primary = scriptedAdapter("a", { provider: "alpha", tagOutput: true });
+    const secondary = scriptedAdapter("b", { provider: "beta", tagOutput: true });
+    const model = withRankedFallback(primary, secondary);
+
+    await streamed(model);
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "alpha:a" });
+    expect(secondary.calls()).toBe(0);
+  });
+
+  it("tries a model that stalled past its deadline last on the next call", async () => {
+    const stalled = slowToStart(
+      scriptedAdapter("a", { provider: "alpha", tagOutput: true }),
+      () => 500,
+    );
+    const healthy = slowToStart(
+      scriptedAdapter("b", { provider: "beta", tagOutput: true }),
+      () => 5,
+    );
+    const model = withRankedFallback(
+      withDeadline(stalled.adapter, { firstChunkMs: 20 }),
+      healthy.adapter,
+    );
+
+    const first = await streamed(model);
+    const second = await streamed(model);
+
+    expect(first.output[0]).toMatchObject({ text: "beta:b" });
+    expect(second.output[0]).toMatchObject({ text: "beta:b" });
+    expect(stalled.seen.calls).toBe(1);
+  });
+
+  it("tries a model that failed last on the next call", async () => {
+    const failing = scriptedAdapter("a", { provider: "alpha", failures: 1, tagOutput: true });
+    const healthy = scriptedAdapter("b", { provider: "beta", tagOutput: true });
+    const model = withRankedFallback(failing, healthy);
+
+    await streamed(model);
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "beta:b" });
+    expect(failing.calls()).toBe(1);
+  });
+
+  it("still uses a benched model when nothing else is left", async () => {
+    const flaky = scriptedAdapter("a", { provider: "alpha", failures: 1, tagOutput: true });
+    const broken = scriptedAdapter("b", { provider: "beta", failures: 99, tagOutput: true });
+    const model = withRankedFallback(flaky, broken);
+
+    await expect(streamed(model)).rejects.toMatchObject({ status: 429 });
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "alpha:a" });
   });
 });
