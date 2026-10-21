@@ -7,6 +7,7 @@
  * they must not reach the published `/testing` surface.
  */
 
+import type { GoogleGenAIOptions } from "@google/genai";
 import { omitUndefined } from "@agentick/utils";
 
 import type { ExecutionTarget, ProviderOptions, RenderedTree } from "@agentick/spec";
@@ -37,6 +38,7 @@ export async function makeExecutor(
     customBlocks?: Record<string, { tag?: string; onContent?: (c: string) => void }>;
     providerOptions?: ProviderOptions;
     target?: ExecutionTarget;
+    clientOptions?: GoogleGenAIOptions;
   } = {},
 ) {
   const journal = new MemoryJournal();
@@ -49,6 +51,7 @@ export async function makeExecutor(
         stream: opts.stream,
         providerOptions: opts.providerOptions,
         target: opts.target,
+        clientOptions: opts.clientOptions,
       }),
       ...(opts.parseThinkTags ? { parseThinkTags: true } : {}),
       ...(opts.customBlocks ? { customBlocks: opts.customBlocks } : {}),

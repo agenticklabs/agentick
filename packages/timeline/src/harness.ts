@@ -521,7 +521,7 @@ export class TimelineHarness
    * strategy bound says no: an absent opinion is not a yes.
    */
   shouldCompact(ctx: CompactDecisionCtx): boolean {
-    return this.defaultStrategy()?.shouldCompact?.(ctx) ?? false;
+    return this.defaultStrategy()?.shouldCompact?.({ entries: this.log.read(), ...ctx }) ?? false;
   }
 
   /**

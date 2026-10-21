@@ -34,7 +34,29 @@ export interface UsageStats {
   readonly cacheCreationTokens?: number;
   /** Engine-level tick count (optional for raw model usage). */
   readonly ticks?: number;
+  /** The tier the provider SERVED the request at, which can differ from the one asked for. */
+  readonly serviceTier?: ServiceTier;
+  /** Where the request was processed, as precisely as the provider says: an endpoint (`global`, `us`) or a reported geo. */
+  readonly location?: string;
+  /** The provider's own usage record, verbatim, keyed by provider. Per tick only: rollups drop it. */
+  readonly providerMetadata?: ProviderUsageMetadata;
 }
+
+/** How a request was served: the dimension providers price by beside model and token kind. */
+export type ServiceTier =
+  | "standard"
+  | "priority"
+  | "flex"
+  | "batch"
+  | "provisioned"
+  | (string & {});
+
+/**
+ * Augmented per adapter package (`declare module "@agentick/spec"`), like
+ * {@link ProviderOptions}: each slot is that provider's raw usage type.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface ProviderUsageMetadata {}
 
 // ============================================================================
 // ExecutionResult — protocol success payload

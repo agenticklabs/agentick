@@ -25,7 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { ExecutionTarget, RateCard } from "@agentick/spec";
+import type { ExecutionTarget, RateCard, UsageStats } from "@agentick/spec";
 
 import { openai } from "../openai-adapter.js";
 import {
@@ -43,6 +43,11 @@ const CARD: RateCard = {
   currency: "USD",
   perMTok: { input: 150_000, output: 600_000, cacheRead: 75_000 },
 };
+
+function counters(usage: UsageStats | undefined) {
+  const { providerMetadata: _raw, ...rest } = usage ?? ({} as UsageStats);
+  return rest;
+}
 
 describe("openai() — usage normalization", () => {
   it("passes prompt/completion counters through — cached and reasoning are already subsets", async () => {
@@ -65,7 +70,7 @@ describe("openai() — usage normalization", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({
+    expect(counters(t.result.usage)).toEqual({
       inputTokens: 100, // NOT 180 — cached_tokens is already inside prompt_tokens
       outputTokens: 50, // NOT 80 — reasoning_tokens is already inside completion_tokens
       totalTokens: 150,
@@ -88,7 +93,7 @@ describe("openai() — usage normalization", () => {
     const t = await exec.run({ compiled: emptyTree(), target: mkTarget(), tools: [] });
     if (t.outcome !== "succeeded") throw new Error("expected success");
 
-    expect(t.result.usage).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
+    expect(counters(t.result.usage)).toEqual({ inputTokens: 10, outputTokens: 5, totalTokens: 15 });
     expect(t.result.usage).not.toHaveProperty("cachedInputTokens");
     expect(t.result.usage).not.toHaveProperty("reasoningTokens");
   });

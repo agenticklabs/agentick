@@ -110,10 +110,20 @@ function publishablePackages() {
     const manifestPath = join("packages", dir, "package.json");
     if (!existsSync(manifestPath)) continue;
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    if (manifest.private) continue;
+    if (manifest.private || !isCommitted(manifestPath)) continue;
     packages.push({ name: manifest.name, dir: join("packages", dir) });
   }
   return packages.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A package still being written in the working tree is not part of the lane yet. */
+function isCommitted(path) {
+  try {
+    execFileSync("git", ["ls-files", "--error-unmatch", path], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** npm's `dist.integrity` format, computed over the exact bytes we will upload. */

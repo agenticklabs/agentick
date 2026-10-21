@@ -66,8 +66,11 @@ export { createSourceInterner, type SourceInterner } from "./source-interner.js"
 export {
   withRetry,
   withFallback,
+  withRankedFallback,
+  withDeadline,
   tapModel,
   isTransientProviderError,
+  type DeadlineOptions,
   type RetryOptions,
   type ModelTap,
 } from "./combinators.js";

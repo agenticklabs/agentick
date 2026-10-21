@@ -15,7 +15,9 @@ import {
   mergeUsageStats,
   inSpawnTree,
   modelKey,
+  priceTick,
   priceUsage,
+  rateCardFor,
   rollupTree,
   resolveTickCost,
   type Cost,
@@ -260,6 +262,91 @@ describe("resolveTickCost", () => {
   it("discriminates a Cost from a RateCard structurally", () => {
     expect(isCost({ amountMicros: 1, currency: "USD", rateRef: "x" })).toBe(true);
     expect(isCost(SONNET)).toBe(false);
+  });
+});
+
+describe("rate variants", () => {
+  const GEMINI: RateCard = {
+    id: "google:flash@2026#standard",
+    currency: "USD",
+    perMTok: { input: 825_000, output: 4_125_000 },
+    variants: [
+      {
+        id: "google:flash@2026#standard-global",
+        when: { location: "global" },
+        perMTok: { input: 750_000 },
+      },
+      {
+        id: "google:flash@2026#priority",
+        when: { serviceTier: "priority" },
+        perMTok: { input: 1_485_000 },
+      },
+      {
+        id: "google:flash@2026#priority-global",
+        when: { serviceTier: "priority", location: "global" },
+        perMTok: { input: 1_350_000 },
+      },
+      {
+        id: "google:flash@2026#flex",
+        when: { serviceTier: ["flex", "batch"] },
+        perMTok: { input: 412_500 },
+      },
+    ],
+  };
+  const million = usage({ inputTokens: 1_000_000, outputTokens: 0 });
+  const rateRef = (u: UsageStats) => priceTick(u, GEMINI).rateRef;
+
+  it("prices at the variant whose conditions all hold, most specific first", () => {
+    expect(priceTick({ ...million, serviceTier: "priority", location: "global" }, GEMINI)).toEqual({
+      amountMicros: 1_350_000,
+      currency: "USD",
+      rateRef: "google:flash@2026#priority-global",
+    });
+    expect(rateRef({ ...million, serviceTier: "priority", location: "us" })).toBe(
+      "google:flash@2026#priority",
+    );
+    expect(rateRef({ ...million, location: "global" })).toBe("google:flash@2026#standard-global");
+  });
+
+  it("matches any value of a listed condition", () => {
+    expect(rateRef({ ...million, serviceTier: "batch" })).toBe("google:flash@2026#flex");
+  });
+
+  it("falls back to the base rates when no variant matches", () => {
+    expect(rateRef({ ...million, location: "us" })).toBe(GEMINI.id);
+    expect(rateRef({ ...million, serviceTier: "provisioned" })).toBe(GEMINI.id);
+    expect(rateCardFor(GEMINI, million)).toBe(GEMINI);
+  });
+
+  it("bands by input size", () => {
+    const pro: RateCard = {
+      id: "pro",
+      currency: "USD",
+      perMTok: { input: 2_000_000 },
+      variants: [
+        { id: "pro>200k", when: { minInputTokens: 200_001 }, perMTok: { input: 4_000_000 } },
+      ],
+    };
+    expect(priceTick(usage({ inputTokens: 300_000, outputTokens: 0 }), pro).rateRef).toBe(
+      "pro>200k",
+    );
+    expect(priceTick(usage({ inputTokens: 200_000, outputTokens: 0 }), pro).rateRef).toBe("pro");
+  });
+
+  it("applies variants on both the declared-rates and resolver paths", () => {
+    const tick = (over: Partial<CostResolverInput>): CostResolverInput => ({
+      target: { kind: "language-model" },
+      usage: { ...million, serviceTier: "priority", location: "global" },
+      sessionId: "sess:1",
+      executionId: "exec:1",
+      tickId: "tick:1",
+      ...over,
+    });
+    const expected = "google:flash@2026#priority-global";
+    expect(
+      resolveTickCost(tick({ target: { kind: "language-model", rates: GEMINI } }))?.rateRef,
+    ).toBe(expected);
+    expect(resolveTickCost(tick({}), () => GEMINI)?.rateRef).toBe(expected);
   });
 });
 

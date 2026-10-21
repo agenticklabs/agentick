@@ -1,0 +1,110 @@
+{
+  "name": "@agentick/ledger",
+  "version": "1.0.0-next.233",
+  "description": "A durable ledger: append-only streams under a per-stream fence, with writeId idempotency, seal and archive, a hash-chained on-disk format, and a no-skip feed per partition. Backend-agnostic and dependency-free, with memory and SQLite stores; the contract is model-checked in TLA+.",
+  "keywords": [
+    "agentick",
+    "append-only",
+    "durable-execution",
+    "event-sourcing",
+    "journal",
+    "ledger",
+    "log",
+    "streams"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/ledger"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "import": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    },
+    "./streams": {
+      "types": "./src/streams/index.ts",
+      "import": "./src/streams/index.ts",
+      "default": "./src/streams/index.ts"
+    },
+    "./sqlite": {
+      "types": "./src/sqlite.ts",
+      "import": "./src/sqlite.ts",
+      "default": "./src/sqlite.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "import": "./dist/testing/index.js",
+        "default": "./dist/testing/index.js"
+      },
+      "./streams": {
+        "types": "./dist/streams/index.d.ts",
+        "import": "./dist/streams/index.js",
+        "default": "./dist/streams/index.js"
+      },
+      "./sqlite": {
+        "types": "./dist/sqlite.d.ts",
+        "import": "./dist/sqlite.js",
+        "default": "./dist/sqlite.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "testing": [
+          "./dist/testing/index.d.ts"
+        ],
+        "streams": [
+          "./dist/streams/index.d.ts"
+        ],
+        "sqlite": [
+          "./dist/sqlite.d.ts"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "build": "pnpm clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "specs": "sh specs/check.sh",
+    "traces": "LEDGER_WRITE_TRACES=1 vitest run --root ../.. packages/ledger/src/__tests__/engine/traces.spec.ts",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "peerDependencies": {
+    "vitest": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

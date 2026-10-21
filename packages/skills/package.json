@@ -1,6 +1,6 @@
 {
   "name": "@agentick/skills",
-  "version": "1.0.0-next.227",
+  "version": "1.0.0-next.233",
   "description": "SkillsHarness — durable library of reusable agent skills. OpenClaw / Hermes style: searchable, shareable, persistent across sessions. Audited, swappable backend, cross-session persistence.",
   "keywords": [
     "agent",

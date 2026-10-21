@@ -135,6 +135,7 @@ export interface MkResponseOpts {
     readonly totalTokenCount?: number;
     readonly thoughtsTokenCount?: number;
     readonly cachedContentTokenCount?: number;
+    readonly trafficType?: string;
   };
 }
 
@@ -173,6 +174,7 @@ export function mkResponse(opts: MkResponseOpts): GenerateContentResponse {
       ...omitUndefined({
         thoughtsTokenCount: u.thoughtsTokenCount,
         cachedContentTokenCount: u.cachedContentTokenCount,
+        trafficType: u.trafficType,
       }),
     },
   } as unknown as GenerateContentResponse;
@@ -249,6 +251,7 @@ export function mkFinishChunk(opts: {
       ...omitUndefined({
         thoughtsTokenCount: u.thoughtsTokenCount,
         cachedContentTokenCount: u.cachedContentTokenCount,
+        trafficType: u.trafficType,
       }),
     },
   } as unknown as GenerateContentResponse;

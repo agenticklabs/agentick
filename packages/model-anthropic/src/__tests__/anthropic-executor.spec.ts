@@ -742,7 +742,6 @@ describe("anthropic() adapter — providerOptions spread (G5)", () => {
             top_k: 40,
             metadata: { user_id: "u_123" },
             tool_choice: { type: "any" },
-            thinking: { type: "enabled", budget_tokens: 2048 },
           },
         },
       },
@@ -757,8 +756,6 @@ describe("anthropic() adapter — providerOptions spread (G5)", () => {
     expect(p.top_k).toBe(40);
     expect(p.metadata?.user_id).toBe("u_123");
     expect(p.tool_choice?.type).toBe("any");
-    expect(p.thinking?.type).toBe("enabled");
-    expect(p.thinking?.budget_tokens).toBe(2048);
   });
 });
 

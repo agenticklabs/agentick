@@ -108,6 +108,7 @@ const PACKAGE_GROUPS: Array<{ label: string; packages: string[] }> = [
       "@agentick/gateway",
       "@agentick/pubsub",
       "@agentick/store",
+      "@agentick/ledger",
       "@agentick/cluster",
       "@agentick/cluster-broker",
       "@agentick/cluster-net",

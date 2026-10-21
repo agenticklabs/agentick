@@ -14,7 +14,7 @@
  * spec.
  */
 
-import type { UsageStats } from "./execution-result.js";
+import type { ServiceTier, UsageStats } from "./execution-result.js";
 import type { ExecutionTarget } from "./execution-target.js";
 
 // ============================================================================
@@ -90,6 +90,58 @@ export interface RateCard {
   readonly perMTok: Partial<Record<TokenKind, number>>;
   /** Flat per-call fee in micro-units (gateway surcharge, request minimum). */
   readonly perCallMicros?: number;
+  /** Rates for situations priced differently from the base: tier, location, input size. */
+  readonly variants?: readonly RateVariant[];
+}
+
+/** A set of rates that applies when every one of its conditions holds. */
+export interface RateVariant {
+  /** Dated like a card's id, and stamped as the `rateRef` of what it prices. */
+  readonly id: string;
+  readonly when: RateConditions;
+  readonly perMTok: Partial<Record<TokenKind, number>>;
+}
+
+export interface RateConditions {
+  readonly serviceTier?: ServiceTier | readonly ServiceTier[];
+  readonly location?: string | readonly string[];
+  /** Long-context bands: the tick read at least this many input tokens. */
+  readonly minInputTokens?: number;
+}
+
+const matchesOne = <T>(want: T | readonly T[] | undefined, got: T | undefined): boolean =>
+  want === undefined ||
+  (Array.isArray(want) ? (want as readonly T[]).includes(got as T) : want === got);
+
+function conditionsHold(when: RateConditions, usage: UsageStats): boolean {
+  return (
+    matchesOne(when.serviceTier, usage.serviceTier ?? "standard") &&
+    matchesOne(when.location, usage.location) &&
+    (when.minInputTokens === undefined || usage.inputTokens >= when.minInputTokens)
+  );
+}
+
+const specificity = (when: RateConditions): number =>
+  Object.values(when).filter((condition) => condition !== undefined).length;
+
+/**
+ * The card that prices this tick: the matching variant with the most
+ * conditions (the first declared on a tie), else the card itself.
+ */
+export function rateCardFor(card: RateCard, usage: UsageStats): RateCard {
+  let best: RateVariant | undefined;
+  for (const variant of card.variants ?? []) {
+    if (!conditionsHold(variant.when, usage)) continue;
+    if (best === undefined || specificity(variant.when) > specificity(best.when)) best = variant;
+  }
+  if (best === undefined) return card;
+  const { variants: _variants, ...base } = card;
+  return { ...base, id: best.id, perMTok: best.perMTok };
+}
+
+/** Price a tick against the rates for the situation it was served in. */
+export function priceTick(usage: UsageStats, card: RateCard): Cost {
+  return priceUsage(usage, rateCardFor(card, usage));
 }
 
 // ============================================================================
@@ -187,11 +239,11 @@ export function resolveTickCost(
 ): Cost | undefined {
   const resolved = resolver?.(input);
   if (resolved !== undefined) {
-    return isCost(resolved) ? resolved : priceUsage(input.usage, resolved);
+    return isCost(resolved) ? resolved : priceTick(input.usage, resolved);
   }
   if (stamped !== undefined) return stamped;
   const declared = input.target.rates;
-  return declared !== undefined ? priceUsage(input.usage, declared) : undefined;
+  return declared !== undefined ? priceTick(input.usage, declared) : undefined;
 }
 
 // ============================================================================

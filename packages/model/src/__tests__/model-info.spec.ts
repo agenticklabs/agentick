@@ -41,7 +41,13 @@ describe("resolveModelInfo", () => {
     expect(flash?.pricing?.inputPerMTok).toBe(1.5);
     // Every Gemini 3.x flash row is sized — an absent window silently disables
     // utilization-driven rendering, so the seed states it or states nothing.
-    for (const id of ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]) {
+    for (const id of [
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.6-flash",
+      "gemini-3.7-flash",
+      "gemini-3.8-flash",
+    ]) {
       const info = resolveModelInfo({ provider: "google", modelId: id });
       expect(info?.contextWindow).toBe(1048576);
       expect(info?.maxOutputTokens).toBe(65536);
@@ -57,14 +63,14 @@ describe("resolveModelInfo", () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date("2026-08-01"));
-      for (const id of ["gemini-3.6-flash", "gemini-3.7-flash"]) {
+      for (const id of ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"]) {
         const p = resolveModelInfo({ provider: "google", modelId: id })?.pricing;
         expect(p?.inputPerMTok).toBe(0.75);
         expect(p?.outputPerMTok).toBe(3.75);
         expect(p?.cachedInputPerMTok).toBe(0.075);
       }
       vi.setSystemTime(new Date("2027-06-01"));
-      for (const id of ["gemini-3.6-flash", "gemini-3.7-flash"]) {
+      for (const id of ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"]) {
         const p = resolveModelInfo({ provider: "google", modelId: id })?.pricing;
         expect(p?.inputPerMTok).toBe(1.5);
         expect(p?.outputPerMTok).toBe(7.5);

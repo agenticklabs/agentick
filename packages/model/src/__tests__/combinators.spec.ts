@@ -7,11 +7,19 @@
 
 import { describe, expect, it } from "vitest";
 import type { EmbeddingModelAdapter, ImageModelAdapter } from "@agentick/spec";
+import { ProviderTimeout } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
 import { generate, generateStream } from "../generate.js";
 import { scriptedAdapter } from "../testing/index.js";
-import { isTransientProviderError, tapModel, withFallback, withRetry } from "../combinators.js";
+import {
+  isTransientProviderError,
+  tapModel,
+  withDeadline,
+  withFallback,
+  withRankedFallback,
+  withRetry,
+} from "../combinators.js";
 
 const MESSAGES = [{ role: "user" as const, content: [blocks.text("hi")] }];
 
@@ -198,6 +206,83 @@ describe("withFallback", () => {
   });
 });
 
+describe("withDeadline", () => {
+  /** Accepts the request, then holds it until the attempt is aborted. */
+  const held = (provider: string) => {
+    const inner = scriptedAdapter("never", { provider, tagOutput: true });
+    let abortedWith: unknown;
+    let attempts = 0;
+    return {
+      abortedWith: () => abortedWith,
+      attempts: () => attempts,
+      adapter: {
+        ...inner,
+        openStream: async function* (_request: never, signal: AbortSignal | undefined) {
+          attempts++;
+          await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve()));
+          abortedWith = signal?.reason;
+          throw Object.assign(new Error("aborted"), { name: "AbortError" });
+          yield* [];
+        },
+      },
+    };
+  };
+
+  /** First chunk at once, the rest after `laterMs`. */
+  const slowAfterStart = (laterMs: number) => {
+    const inner = scriptedAdapter("pong", { provider: "alpha", tagOutput: true });
+    return {
+      ...inner,
+      openStream: async function* (request: never, signal: AbortSignal | undefined) {
+        let first = true;
+        for await (const chunk of await inner.openStream!(request, signal)) {
+          if (!first) await new Promise((r) => setTimeout(r, laterMs));
+          first = false;
+          yield chunk;
+        }
+      },
+    };
+  };
+
+  it("aborts a stream that has not started in time with ProviderTimeout", async () => {
+    const stalled = held("alpha");
+    const handle = generateStream({
+      model: withDeadline(stalled.adapter, { firstChunkMs: 20 }),
+      messages: MESSAGES,
+    });
+    await expect(
+      (async () => {
+        for await (const _ of handle.stream);
+      })(),
+    ).rejects.toBeInstanceOf(ProviderTimeout);
+    await handle.result.catch(() => undefined);
+    expect(stalled.abortedWith()).toBeInstanceOf(ProviderTimeout);
+  });
+
+  it("a stalled primary falls over to the next adapter without being retried", async () => {
+    const stalled = held("alpha");
+    const secondary = scriptedAdapter("pong", { provider: "beta", tagOutput: true });
+    const model = withFallback(
+      withRetry(withDeadline(stalled.adapter, { firstChunkMs: 20 }), { backoffMs: 0 }),
+      withRetry(withDeadline(secondary, { firstChunkMs: 20 }), { backoffMs: 0 }),
+    );
+    const handle = generateStream({ model, messages: MESSAGES });
+    for await (const _ of handle.stream);
+    expect((await handle.result).output[0]).toMatchObject({ text: "beta:pong" });
+    expect(stalled.attempts()).toBe(1);
+    expect(secondary.calls()).toBe(1);
+  });
+
+  it("bounds only the start: a stream that began in time may run past the deadline", async () => {
+    const handle = generateStream({
+      model: withDeadline(slowAfterStart(60), { firstChunkMs: 20 }),
+      messages: MESSAGES,
+    });
+    for await (const _ of handle.stream);
+    expect((await handle.result).output[0]).toMatchObject({ text: "alpha:pong" });
+  });
+});
+
 describe("tapModel", () => {
   it("observes call/result/deltas without altering behavior; tap errors are swallowed", async () => {
     const seen = { calls: 0, results: 0, deltas: 0 };
@@ -291,5 +376,93 @@ describe("modality families — withRetry / withFallback (ADR 105)", () => {
     const result = await withRetry(adapter, { backoffMs: 0 }).embed({ input: ["a"] });
     expect(result.embeddings).toEqual([[1]]);
     expect(calls).toBe(2);
+  });
+});
+
+describe("withRankedFallback", () => {
+  const delay = (ms: number, signal: AbortSignal | undefined) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, ms);
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      });
+    });
+
+  /** `inner` with its first chunk held back `startMs`, counting calls. */
+  function slowToStart(inner: ReturnType<typeof scriptedAdapter>, startMs: () => number) {
+    const seen = { calls: 0 };
+    const adapter = {
+      ...inner,
+      openStream: async (request: never, signal: AbortSignal | undefined) => {
+        seen.calls++;
+        await delay(startMs(), signal);
+        return inner.openStream!(request, signal);
+      },
+    };
+    return { adapter, seen };
+  }
+
+  async function streamed(model: Parameters<typeof generateStream>[0]["model"]) {
+    const handle = generateStream({ model, messages: MESSAGES });
+    for await (const _ of handle.stream) void _;
+    return handle.result;
+  }
+
+  it("serves from the first model while it is healthy, one attempt at a time", async () => {
+    const primary = scriptedAdapter("a", { provider: "alpha", tagOutput: true });
+    const secondary = scriptedAdapter("b", { provider: "beta", tagOutput: true });
+    const model = withRankedFallback(primary, secondary);
+
+    await streamed(model);
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "alpha:a" });
+    expect(secondary.calls()).toBe(0);
+  });
+
+  it("tries a model that stalled past its deadline last on the next call", async () => {
+    const stalled = slowToStart(
+      scriptedAdapter("a", { provider: "alpha", tagOutput: true }),
+      () => 500,
+    );
+    const healthy = slowToStart(
+      scriptedAdapter("b", { provider: "beta", tagOutput: true }),
+      () => 5,
+    );
+    const model = withRankedFallback(
+      withDeadline(stalled.adapter, { firstChunkMs: 20 }),
+      healthy.adapter,
+    );
+
+    const first = await streamed(model);
+    const second = await streamed(model);
+
+    expect(first.output[0]).toMatchObject({ text: "beta:b" });
+    expect(second.output[0]).toMatchObject({ text: "beta:b" });
+    expect(stalled.seen.calls).toBe(1);
+  });
+
+  it("tries a model that failed last on the next call", async () => {
+    const failing = scriptedAdapter("a", { provider: "alpha", failures: 1, tagOutput: true });
+    const healthy = scriptedAdapter("b", { provider: "beta", tagOutput: true });
+    const model = withRankedFallback(failing, healthy);
+
+    await streamed(model);
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "beta:b" });
+    expect(failing.calls()).toBe(1);
+  });
+
+  it("still uses a benched model when nothing else is left", async () => {
+    const flaky = scriptedAdapter("a", { provider: "alpha", failures: 1, tagOutput: true });
+    const broken = scriptedAdapter("b", { provider: "beta", failures: 99, tagOutput: true });
+    const model = withRankedFallback(flaky, broken);
+
+    await expect(streamed(model)).rejects.toMatchObject({ status: 429 });
+    const second = await streamed(model);
+
+    expect(second.output[0]).toMatchObject({ text: "alpha:a" });
   });
 });

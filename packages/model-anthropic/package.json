@@ -1,6 +1,6 @@
 {
   "name": "@agentick/model-anthropic",
-  "version": "1.0.0-next.227",
+  "version": "1.0.0-next.233",
   "description": "Anthropic LanguageModelAdapter for Agentick v2 (ADR 52). anthropic(model?, options?) — Messages API with native thinking blocks + cache_control. Zero Effect, zero substrate.",
   "keywords": [
     "agent",
@@ -63,7 +63,21 @@
     "@agentick/model-executor": "workspace:*",
     "@agentick/runtime": "workspace:*",
     "@agentick/spec-conformance": "workspace:*",
+    "@anthropic-ai/bedrock-sdk": "^0.36.0",
+    "@anthropic-ai/vertex-sdk": "^0.22.0",
     "effect": "^3.22.0"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/bedrock-sdk": "^0.36.0",
+    "@anthropic-ai/vertex-sdk": "^0.22.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/bedrock-sdk": {
+      "optional": true
+    },
+    "@anthropic-ai/vertex-sdk": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24"

@@ -4247,7 +4247,7 @@ export class SessionHarness<P = unknown>
   ): Effect.Effect<ApplyResult, TimelineWriteFailed | SubstrateError, never> {
     return Effect.gen(this, function* () {
       const ids: string[] = [];
-      const { usage, cost, model } = input.result;
+      const { usage, cost, model, stopReason } = input.result;
       if (input.result.output.length > 0) {
         const id = yield* this.appendMessageEntryFx({
           role: "assistant",
@@ -4261,7 +4261,7 @@ export class SessionHarness<P = unknown>
           metadata: {
             executionId: input.executionId,
             tickId: input.tickId,
-            ...omitUndefined({ tickIndex: input.tickIndex, usage, cost, model }),
+            ...omitUndefined({ tickIndex: input.tickIndex, usage, cost, model, stopReason }),
           },
         });
         ids.push(id);

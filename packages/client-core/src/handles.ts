@@ -336,7 +336,12 @@ export function makeSessionHandle(
     // Built on FIRST ACCESS, not at handle construction: `app.session(id)` is a
     // cheap addressing call and must not open a wire subscription per call.
     get status(): SessionStatusView {
-      return (statusView ??= sessionStatusView(handleClient, sessionId));
+      // The handle is memoized per session, so a view one holder closed must not
+      // be handed to the next: a closed view ignores every frame.
+      if (statusView === undefined || statusView.status === "closed") {
+        statusView = sessionStatusView(handleClient, sessionId);
+      }
+      return statusView;
     },
     send<P = unknown>(input: ClientSendInput<P>): ClientSessionExecutionHandle {
       return createSessionExecutionHandle(client, sessionId, entry.appId, input);

@@ -6,6 +6,7 @@
  * ```ts
  * model: withFallback(openai("gpt-5"), anthropic("claude-sonnet-5"))
  * model: withRetry(openai("gpt-4o"), { attempts: 3 })
+ * model: withDeadline(google("gemini-3.7-flash"), { firstChunkMs: 60_000 })
  * model: tapModel(adapter, { onCall, onResult })
  * ```
  *
@@ -14,6 +15,9 @@
  *   (open + first chunk — generator-shaped adapters surface start
  *   failures only on first pull) on transient errors; once a chunk has
  *   been observed, errors propagate — no partial-stream replay.
+ * - `withDeadline` bounds the stream START: no first chunk in time aborts the
+ *   attempt with `ProviderTimeout`, which is not transient, so `withRetry`
+ *   passes it on and `withFallback` moves to the next adapter.
  * - `withFallback` engages the next adapter when the current one's
  *   call/open fails; NEVER on abort. Delegation starts at each adapter's OWN
  *   `prepareRequest` — the native request is provider-specific, so it is
@@ -38,6 +42,7 @@ import type {
   ExecutionTarget,
   ProjectInput,
 } from "@agentick/spec";
+import { ProviderTimeout } from "@agentick/spec";
 
 import {
   defaultFinalizeStream,
@@ -159,11 +164,60 @@ type TRequestOf<A> =
   A extends LanguageModelAdapter<infer _R, infer _C, infer TReq> ? TReq : unknown;
 
 // ============================================================================
+// withDeadline
+// ============================================================================
+
+export interface DeadlineOptions {
+  /** Longest one attempt may take to produce its first chunk. */
+  readonly firstChunkMs: number;
+}
+
+/**
+ * Abort a stream that has not started in time. A provider that accepts the
+ * request and then holds it produces no error to retry or fail over on, only
+ * a wait. Non-streaming `send` is not bounded: it has no first chunk.
+ */
+export function withDeadline<TRaw, TChunk>(
+  adapter: LanguageModelAdapter<TRaw, TChunk>,
+  { firstChunkMs }: DeadlineOptions,
+): LanguageModelAdapter<TRaw, TChunk> {
+  if (adapter.openStream === undefined) return adapter;
+  return {
+    ...adapter,
+    openStream: async (request: TRequestOf<typeof adapter>, signal: AbortSignal | undefined) => {
+      const attempt = new AbortController();
+      const linked = signal ? AbortSignal.any([signal, attempt.signal]) : attempt.signal;
+      const started = openThroughFirstChunk(adapter, request, linked);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expired = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          const timeout = new ProviderTimeout({ timeoutMs: firstChunkMs });
+          attempt.abort(timeout);
+          started.catch(() => undefined);
+          reject(timeout);
+        }, firstChunkMs);
+      });
+      try {
+        return await Promise.race([started, expired]);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
+
+// ============================================================================
 // withFallback
 // ============================================================================
 
 /** How long an adapter whose stream died mid-flight is tried last. */
 const MID_STREAM_BENCH_MS = 60_000;
+
+/** How long a ranked chain tries an adapter last after its attempt failed (a timeout included). */
+const FAILED_BENCH_MS = 60_000;
+
+/** Weight of the newest sample in an adapter's smoothed start time. */
+const START_MS_WEIGHT = 0.3;
 
 /** Internal currencies — the serving adapter rides with its raw/chunk. */
 interface FallbackRaw {
@@ -194,19 +248,45 @@ interface FallbackChunk {
  * // primary's transforms apply chain-wide.
  */
 function withLanguageModelFallback(
-  first: LanguageModelAdapter,
-  ...rest: readonly LanguageModelAdapter[]
+  chain: readonly [LanguageModelAdapter, ...LanguageModelAdapter[]],
+  ranked = false,
 ): LanguageModelAdapter<FallbackRaw, FallbackChunk> {
-  const chain = [first, ...rest];
+  const first = chain[0];
   const serving = new WeakMap<StreamAccumulatorView, LanguageModelAdapter>();
+
+  /** The request names the primary's model; a fallback asks for its own. The primary keeps a target the session set. */
+  const requestFor = (
+    a: LanguageModelAdapter,
+    request: unknown,
+  ): ExecuteInput<LanguageModelInput> => {
+    const input = request as ExecuteInput<LanguageModelInput>;
+    return a === first ? input : { ...input, target: a.target };
+  };
 
   const benchedUntil = new Map<LanguageModelAdapter, number>();
   const isBenched = (a: LanguageModelAdapter): boolean => (benchedUntil.get(a) ?? 0) > Date.now();
-  /** Healthy adapters in chain order, benched ones kept as the last resort. */
-  const candidates = (): readonly LanguageModelAdapter[] => [
-    ...chain.filter((a) => !isBenched(a)),
-    ...chain.filter(isBenched),
-  ];
+
+  /** Recent time to first chunk (to answer, for `send`), smoothed; ranked chains only. */
+  const startMs = new Map<LanguageModelAdapter, number>();
+  const observe = (a: LanguageModelAdapter, ms: number): void => {
+    const prior = startMs.get(a);
+    startMs.set(a, prior === undefined ? ms : prior + START_MS_WEIGHT * (ms - prior));
+  };
+  const unmeasuredLast = (a: LanguageModelAdapter): number =>
+    startMs.get(a) ?? Number.MAX_SAFE_INTEGER;
+
+  /**
+   * Healthy adapters first, benched ones kept as the last resort. A ranked chain
+   * orders the healthy ones by how fast they have been starting; one not yet
+   * measured keeps its declared place behind the measured ones.
+   */
+  const candidates = (): readonly LanguageModelAdapter[] => {
+    const healthy = chain.filter((a) => !isBenched(a));
+    const ordered = ranked
+      ? [...healthy].sort((x, y) => unmeasuredLast(x) - unmeasuredLast(y))
+      : healthy;
+    return [...ordered, ...chain.filter(isBenched)];
+  };
 
   async function tryChain<T>(
     signal: AbortSignal | undefined,
@@ -214,10 +294,17 @@ function withLanguageModelFallback(
   ): Promise<T> {
     let lastCause: unknown;
     for (const a of candidates()) {
+      const started = Date.now();
       try {
-        return await run(a);
+        const value = await run(a);
+        if (ranked) observe(a, Date.now() - started);
+        return value;
       } catch (cause) {
         if (isAborted(signal, a as LanguageModelAdapter<never, never>, cause)) throw cause;
+        if (ranked) {
+          observe(a, Date.now() - started);
+          benchedUntil.set(a, Date.now() + FAILED_BENCH_MS);
+        }
         lastCause = cause;
       }
     }
@@ -238,10 +325,7 @@ function withLanguageModelFallback(
 
     send: (request, signal) =>
       tryChain<FallbackRaw>(signal, async (a) => {
-        const raw = await a.send(
-          a.prepareRequest(request as ExecuteInput<LanguageModelInput>),
-          signal,
-        );
+        const raw = await a.send(a.prepareRequest(requestFor(a, request)), signal);
         return { adapter: a, raw };
       }),
 
@@ -249,7 +333,7 @@ function withLanguageModelFallback(
       tryChain<AsyncIterable<FallbackChunk>>(signal, async (a) => {
         const iter = await openThroughFirstChunk(
           a,
-          a.prepareRequest(request as ExecuteInput<LanguageModelInput>),
+          a.prepareRequest(requestFor(a, request)),
           signal,
         );
         return (async function* tag(): AsyncIterable<FallbackChunk> {
@@ -502,8 +586,21 @@ export function withFallback(first: unknown, ...rest: readonly unknown[]): unkno
       embed: (input, signal) => fallbackChain(chain, signal, (a) => a.embed(input, signal)),
     } satisfies EmbeddingModelAdapter;
   }
-  return withLanguageModelFallback(
+  return withLanguageModelFallback([
     first as LanguageModelAdapter,
     ...(rest as LanguageModelAdapter[]),
-  );
+  ]);
+}
+
+/**
+ * {@link withFallback} ordered by health: each call goes first to the adapter
+ * that has been starting fastest, and an adapter whose attempt failed (a
+ * deadline included) is tried last for a minute. One attempt at a time, as
+ * {@link withFallback}. For equivalent models: the order changes per call.
+ */
+export function withRankedFallback(
+  first: LanguageModelAdapter,
+  ...rest: readonly LanguageModelAdapter[]
+): LanguageModelAdapter<FallbackRaw, FallbackChunk> {
+  return withLanguageModelFallback([first, ...rest], true);
 }

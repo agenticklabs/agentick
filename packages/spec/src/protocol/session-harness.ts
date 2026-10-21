@@ -135,6 +135,8 @@ export interface SessionMessageMetadata {
    * is a fact, not a zero.
    */
   readonly cost?: import("../data/usage-cost.js").Cost;
+  /** Why the generation ended, in the canonical vocabulary. */
+  readonly stopReason?: import("../data/execution-result.js").LanguageModelStopReason;
   readonly [key: string]: unknown;
 }
 

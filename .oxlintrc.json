@@ -23,6 +23,7 @@
     "react/no-string-refs": "off",
     "react/no-children-prop": "off",
     "vitest/no-conditional-expect": "off",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     "vitest/expect-expect": "off",
     "@typescript-eslint/no-this-alias": "off",
     "@typescript-eslint/consistent-type-imports": "off",

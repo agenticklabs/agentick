@@ -49,6 +49,7 @@
     "../packages/utils",
     "../packages/pubsub",
     "../packages/store",
+    "../packages/ledger",
     "../packages/tasks",
     "../packages/live",
     "../packages/cluster",

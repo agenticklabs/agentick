@@ -90,6 +90,20 @@ describe("execution provenance on a user turn", () => {
     await tools.close();
   });
 
+  it("the assistant entry carries why the generation stopped", async () => {
+    const { session, tools } = await mkSession("prov-stop");
+    await session.mountReady;
+
+    const handle = await session.send({ messages: [{ role: "user", content: "hi" }] });
+    await handle.result;
+
+    const assistant = messages(session.timeline.read().entries).find((m) => m.role === "assistant");
+    expect(assistant?.metadata?.stopReason).toBe("end");
+
+    await session.close();
+    await tools.close();
+  });
+
   it("adopter metadata survives the stamp", async () => {
     const { session, tools } = await mkSession("prov-2");
     await session.mountReady;

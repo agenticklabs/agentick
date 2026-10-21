@@ -26,6 +26,7 @@ import {
   type GenerateContentConfig,
   type GenerateContentParameters,
   type GenerateContentResponse,
+  type GenerateContentResponseUsageMetadata,
   type GoogleGenAIOptions,
   type GroundingMetadata,
   type Part,
@@ -50,6 +51,7 @@ import type {
   NormalizeInput,
   ProviderOptions,
   RateCard,
+  ServiceTier,
   Source,
   TextBlock,
   ToolCall,
@@ -113,6 +115,9 @@ declare module "@agentick/spec" {
   }
   interface ProviderToolOptions {
     readonly google?: Partial<FunctionDeclaration>;
+  }
+  interface ProviderUsageMetadata {
+    readonly google?: GenerateContentResponseUsageMetadata;
   }
 }
 
@@ -262,6 +267,9 @@ export function google(
    * declaration cannot drift from the endpoint actually called.
    */
   const onVertex = isVertexConfig(options.clientOptions);
+  const endpointLocation = onVertex ? buildClientOptions(options).location : undefined;
+  const located = (usage: UsageStats): UsageStats =>
+    endpointLocation === undefined ? usage : { ...usage, location: endpointLocation };
   const urlSchemes: readonly string[] = onVertex
     ? ["https", "http", "data", "gs"]
     : ["https", "http", "data"];
@@ -473,7 +481,7 @@ export function google(
         // does both with consistent accumulator state. We just emit a
         // `usage` delta so the base's finalize message-end carries the
         // right token counts.
-        const usage = toUsageStats(chunk.usageMetadata);
+        const usage = located(toUsageStats(chunk.usageMetadata));
         out.push({ type: "usage", usage });
       }
       return out;
@@ -579,6 +587,9 @@ export function google(
         ],
         modelVersion: modelSeen ?? defaultModel ?? target.modelId,
         usageMetadata: {
+          // The provider's own record first, so what the counters do not
+          // carry (`trafficType`, modality breakdowns) survives the round-trip.
+          ...accum.usage.providerMetadata?.google,
           promptTokenCount: accum.usage.inputTokens,
           // Back-map to Gemini's wire shape, where `candidatesTokenCount`
           // EXCLUDES thoughts — take them back out or the round-trip
@@ -598,7 +609,8 @@ export function google(
     },
 
     normalize(raw: GenerateContentResponse): LanguageModelExecutionResult {
-      return normalizeImpl({ targetOutput: raw, target });
+      const result = normalizeImpl({ targetOutput: raw, target });
+      return result.usage === undefined ? result : { ...result, usage: located(result.usage) };
     },
 
     /**
@@ -1484,7 +1496,25 @@ function toUsageStats(usage: GenerateContentResponse["usageMetadata"]): UsageSta
     ...(usage.cachedContentTokenCount != null
       ? { cachedInputTokens: usage.cachedContentTokenCount }
       : {}),
+    ...omitUndefined({ serviceTier: serviceTierOf(usage.trafficType) }),
+    providerMetadata: { google: usage },
   };
+}
+
+/** Vertex's `trafficType`; the Developer API reports none. */
+function serviceTierOf(trafficType: string | undefined): ServiceTier | undefined {
+  switch (trafficType) {
+    case "ON_DEMAND":
+      return "standard";
+    case "ON_DEMAND_PRIORITY":
+      return "priority";
+    case "ON_DEMAND_FLEX":
+      return "flex";
+    case "PROVISIONED_THROUGHPUT":
+      return "provisioned";
+    default:
+      return undefined;
+  }
 }
 
 // ============================================================================
