@@ -145,6 +145,8 @@ export interface SessionMessageMetadata {
    * @see docs/proposals/v2/usage-cost.md §5
    */
   readonly cost?: import("../data/usage-cost.js").Cost;
+  /** Why the generation ended, in the canonical vocabulary. */
+  readonly stopReason?: import("../data/execution-result.js").LanguageModelStopReason;
   readonly [key: string]: unknown;
 }
 

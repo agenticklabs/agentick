@@ -72,7 +72,7 @@ import {
   HandlerError,
   isExecuteError,
   NormalizationFailed,
-  priceUsage,
+  priceTick,
   ProjectionFailed,
   ProviderAborted,
   StreamFailed,
@@ -443,7 +443,7 @@ export class LanguageModelExecutor<TRaw = unknown, TChunk = unknown>
     const served = this.adapter.servedTarget?.(raw) ?? requested;
     const cost =
       result.usage !== undefined && served.rates !== undefined
-        ? priceUsage(result.usage, served.rates)
+        ? priceTick(result.usage, served.rates)
         : undefined;
     const model =
       served.provider === undefined && served.modelId === undefined
