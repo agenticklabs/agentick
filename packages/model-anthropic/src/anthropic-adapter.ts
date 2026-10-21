@@ -39,6 +39,8 @@ import type {
 } from "@anthropic-ai/sdk/resources/messages";
 
 import {
+  defaultFinalizeStream,
+  defaultMapProviderError,
   buildMessages,
   buildParameters,
   buildTools,
@@ -62,6 +64,7 @@ import type {
   ExecuteInput,
   ExecutionTarget,
   LanguageModelExecutionResult,
+  MediaSupport,
   LanguageModelInput,
   LanguageModelMessage,
   LanguageModelMessagePart,
@@ -78,7 +81,12 @@ import type {
   ToolResultBlock,
   UsageStats,
 } from "@agentick/spec";
-import { mergeProviderOptions, SPEC_VERSION } from "@agentick/spec";
+import {
+  mergeProviderOptions,
+  ProviderRejected,
+  SPEC_VERSION,
+  type ExecuteErrorChannel,
+} from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { omitUndefined } from "@agentick/utils";
 
@@ -150,8 +158,12 @@ export interface AnthropicAdapterOptions {
   readonly clientOptions?: ClientOptions;
   /** Inject a pre-built Anthropic client (testing, advanced setups). */
   readonly client?: Anthropic;
-  /** Default `max_tokens`. Anthropic REQUIRES this. Defaults to 4096. */
+  /** Default `max_tokens`. Anthropic REQUIRES this. Defaults to `maxOutputTokens`, then 4096. */
   readonly maxTokens?: number;
+  /** The model's context window, declared on the target for context measurement. Defaults to 200k. */
+  readonly contextWindow?: number;
+  /** The most the model can write in one response, declared on the target. Defaults to 8192. */
+  readonly maxOutputTokens?: number;
   /** Whether `run()` streams by default. Per-call wins via the target. */
   readonly stream?: boolean;
   /**
@@ -230,6 +242,9 @@ interface AnthropicStreamState {
   blockKind: Map<number, "text" | "thinking" | "tool_use" | "redacted_thinking">;
   toolCallIdByBlock: Map<number, string>;
   redactedData: Map<number, string>;
+  signatureByBlock: Map<number, string>;
+  /** The wire's own stop reason; `undefined` until `message_delta` arrives, which a cut stream never sends. */
+  stopReason: AnthropicMessage["stop_reason"] | undefined;
 }
 
 function getAnthropicState(accum: StreamAccumulatorView): AnthropicStreamState {
@@ -241,6 +256,8 @@ function getAnthropicState(accum: StreamAccumulatorView): AnthropicStreamState {
       blockKind: new Map(),
       toolCallIdByBlock: new Map(),
       redactedData: new Map(),
+      signatureByBlock: new Map(),
+      stopReason: undefined,
     };
     accum.providerExtra = s;
   }
@@ -262,8 +279,40 @@ export function anthropic(
   model?: string,
   options: AnthropicAdapterOptions = {},
 ): LanguageModelAdapter<AnthropicMessage, RawMessageStreamEvent> {
+  let clientMemo: Anthropic | undefined = options.client;
+  const firstParty: MessagesSurface = {
+    client: async () => (clientMemo ??= new Anthropic(buildClientOptions(options))),
+    location: () => undefined,
+    // Anthropic fetches a `url` source server-side. `reference` / `gcs` / `s3` are
+    // not expressible in this SDK version's source unions.
+    media: { image: ["base64", "url"], document: ["base64", "url"] },
+  };
+  return anthropicOn(firstParty, model, options);
+}
+
+/** Every option except how the client is built. */
+export type AnthropicTargetOptions = Omit<AnthropicAdapterOptions, "clientOptions" | "client">;
+
+/** The part of a Messages API client the adapter calls; Anthropic's own and the cloud-hosted ones all have it. */
+export interface MessagesClient {
+  readonly messages: Pick<Anthropic["messages"], "create">;
+}
+
+/** Where the Messages API is served from: Anthropic itself, or a cloud that hosts Claude. */
+export interface MessagesSurface {
+  readonly client: () => Promise<MessagesClient>;
+  /** The region the client calls, stamped on usage the wire did not locate itself. */
+  readonly location: () => string | undefined;
+  readonly media: MediaSupport;
+}
+
+export function anthropicOn(
+  surface: MessagesSurface,
+  model: string | undefined,
+  options: AnthropicTargetOptions,
+): LanguageModelAdapter<AnthropicMessage, RawMessageStreamEvent> {
   const defaultModel = model;
-  const defaultMaxTokens = options.maxTokens;
+  const defaultMaxTokens = options.maxTokens ?? options.maxOutputTokens;
   const parseThinkTags = options.parseThinkTags ?? false;
   const customBlocks = options.customBlocks;
   const baseTarget: ExecutionTarget = options.target ?? {
@@ -274,15 +323,11 @@ export function anthropic(
       supportsTools: true,
       supportsStreaming: true,
       supportsVision: true,
-      // Images and documents take `base64` (inline) or `url` (Anthropic fetches
-      // server-side). `reference` / `gcs` / `s3` are not expressible in this SDK
-      // version's source unions.
-      //
       // `audio` and `video` are ABSENT deliberately, and that is the declaration
       // earning its keep: the message projection below has no arm for either, so
       // those parts used to fall off the end of the switch and disappear with no
       // `null` anywhere to observe. Stated here, they are dropped with a reason.
-      media: { image: ["base64", "url"], document: ["base64", "url"] },
+      media: surface.media,
       // Prompt caching: a five-minute entry by default, an hour when asked, and
       // a read restarts the clock at no charge.
       cache: {
@@ -291,8 +336,8 @@ export function anthropic(
         refreshedOnRead: true,
         explicit: { kind: "breakpoint", maxBoundaries: 4 },
       },
-      contextWindow: 200_000,
-      maxOutputTokens: 8_192,
+      contextWindow: options.contextWindow ?? 200_000,
+      maxOutputTokens: options.maxOutputTokens ?? 8_192,
     },
     // Anthropic charges an image at roughly `width × height / 750`, which tops
     // out near 1590 at the 1092² it recommends; a PDF page runs 1.5k–3k. A
@@ -323,8 +368,10 @@ export function anthropic(
     }),
   };
 
-  let clientMemo: Anthropic | undefined = options.client;
-  const client = (): Anthropic => (clientMemo ??= new Anthropic(buildClientOptions(options)));
+  const located = (usage: UsageStats): UsageStats => {
+    const location = usage.location ?? surface.location();
+    return location === undefined ? usage : { ...usage, location };
+  };
 
   return defineLanguageModelAdapter<AnthropicMessage, RawMessageStreamEvent, MessageCreateParams>({
     provider: "anthropic",
@@ -337,26 +384,34 @@ export function anthropic(
     },
 
     prepareRequest(input: ExecuteInput<LanguageModelInput>): MessageCreateParams {
-      return toAnthropicParams(input.targetInput, input.target, defaultModel, defaultMaxTokens);
+      return toAnthropicParams(
+        input.targetInput,
+        input.target,
+        defaultModel,
+        defaultMaxTokens,
+        surface.media,
+      );
     },
 
-    send(request: MessageCreateParams, signal: AbortSignal | undefined): Promise<AnthropicMessage> {
-      return client().messages.create(
+    async send(
+      request: MessageCreateParams,
+      signal: AbortSignal | undefined,
+    ): Promise<AnthropicMessage> {
+      const client = await surface.client();
+      return client.messages.create(
         { ...request, stream: false } as MessageCreateParamsNonStreaming,
         { signal },
       ) as unknown as Promise<AnthropicMessage>;
     },
 
-    openStream(
+    async openStream(
       request: MessageCreateParams,
       signal: AbortSignal | undefined,
     ): Promise<AsyncIterable<RawMessageStreamEvent>> {
-      return client().messages.create(
-        { ...request, stream: true } as MessageCreateParamsStreaming,
-        {
-          signal,
-        },
-      ) as unknown as Promise<AsyncIterable<RawMessageStreamEvent>>;
+      const client = await surface.client();
+      return client.messages.create({ ...request, stream: true } as MessageCreateParamsStreaming, {
+        signal,
+      }) as unknown as Promise<AsyncIterable<RawMessageStreamEvent>>;
     },
 
     /**
@@ -385,7 +440,7 @@ export function anthropic(
             // two paths must produce identical UsageStats for identical wire
             // numbers, or a streamed call reports zero cache writes and
             // under-bills the expensive kind (usage-cost.md D5).
-            out.push({ type: "usage", usage: toUsageStats(u) });
+            out.push({ type: "usage", usage: located(toUsageStats(u)) });
           }
           break;
         }
@@ -428,8 +483,13 @@ export function anthropic(
             });
           } else if (delta.type === "thinking_delta") {
             out.push({ type: "reasoning-delta", blockIndex: idx, delta: delta.thinking });
+          } else if (delta.type === "signature_delta") {
+            state.signatureByBlock.set(
+              idx,
+              (state.signatureByBlock.get(idx) ?? "") + delta.signature,
+            );
           }
-          // signature_delta + citations_delta: ignored (G3 §10.4/§10.5).
+          // citations_delta: ignored (G3 §10.5).
           break;
         }
         case "content_block_stop": {
@@ -476,6 +536,7 @@ export function anthropic(
         case "message_delta": {
           // Carries final stop_reason + last usage update.
           if (event.delta.stop_sequence != null) state.stopSequence = event.delta.stop_sequence;
+          state.stopReason = event.delta.stop_reason;
           const u = event.usage;
           // Input and both cache counters were captured (and folded) at
           // message_start; carry them forward verbatim so the terminal
@@ -538,7 +599,7 @@ export function anthropic(
           content.push({
             type: "thinking",
             thinking: accum.reasoningByBlock.get(idx) ?? "",
-            signature: "",
+            signature: state.signatureByBlock.get(idx) ?? "",
           } as AnthropicThinkingBlock);
           continue;
         }
@@ -577,7 +638,7 @@ export function anthropic(
         role: "assistant",
         model: modelSeen ?? fallbackModel,
         content,
-        stop_reason: mapBackStopReason(accum.stopReason),
+        stop_reason: state.stopReason ?? null,
         stop_sequence: state.stopSequence,
         usage: {
           ...accum.usage.providerMetadata?.anthropic,
@@ -595,16 +656,20 @@ export function anthropic(
       } as AnthropicMessage;
     },
 
+    finalizeStream(accum: StreamAccumulatorView): readonly AdapterDelta[] {
+      if (getAnthropicState(accum).stopReason === undefined) accum.stopReason = "other";
+      return defaultFinalizeStream(accum);
+    },
+
+    mapProviderError,
+
     adapterTransforms(): readonly DeltaTransform[] {
       return parseThinkTags ? [thinkTagTransform()] : [];
     },
 
-    // TODO(malformed-output): no `mapProviderError` — Anthropic publishes no
-    // error class or stop reason that positively names malformed model output.
-    // Its one occurrence, an unparseable `input_json_delta` run, is caught
-    // generically at stream finalize (ADR 99 slice 4a).
     normalize(raw: AnthropicMessage): LanguageModelExecutionResult {
-      return normalizeImpl({ targetOutput: raw, target });
+      const result = normalizeImpl({ targetOutput: raw, target });
+      return result.usage === undefined ? result : { ...result, usage: located(result.usage) };
     },
 
     /**
@@ -649,26 +714,6 @@ export function anthropic(
 }
 
 /**
- * Map our canonical stop reasons back to Anthropic's enum for the
- * synthesized AnthropicMessage. The forward mapping (anthropic →
- * canonical) lives in `mapFinishReason`.
- */
-function mapBackStopReason(reason: LanguageModelStopReason): AnthropicMessage["stop_reason"] {
-  switch (reason) {
-    case "end":
-      return "end_turn";
-    case "max_tokens":
-      return "max_tokens";
-    case "tool_use":
-      return "tool_use";
-    case "stop_sequence":
-      return "stop_sequence";
-    default:
-      return "end_turn";
-  }
-}
-
-/**
  * Reuse the OpenAI executor's tag-extraction primitive for the
  * non-streaming post-process path. Streaming uses the
  * `adapterTransforms` + `customBlocks` pipeline.
@@ -707,6 +752,53 @@ function applyTagsToText(
 }
 
 // ============================================================================
+// Provider errors
+// ============================================================================
+
+/** The HTTP status Anthropic answers each error type with; a mid-stream error event carries the type only. */
+const STATUS_BY_ERROR_TYPE: Readonly<Record<string, number>> = {
+  invalid_request_error: 400,
+  authentication_error: 401,
+  permission_error: 403,
+  not_found_error: 404,
+  request_too_large: 413,
+  rate_limit_error: 429,
+  api_error: 500,
+  timeout_error: 504,
+  overloaded_error: 529,
+};
+
+/**
+ * The SDK's message is `"<status> <JSON body>"`; the sentence is the body's `error.message`
+ * (Anthropic, and Vertex inside an array) or `message` (Bedrock). An error event mid-stream has no HTTP status, so it is
+ * given the one its type is served with — an `overloaded_error` must read as transient to
+ * retry and fallback, not as a failed stream.
+ */
+export function mapProviderError(cause: unknown): ExecuteErrorChannel {
+  const envelope = (cause as { error?: unknown } | null)?.error;
+  // Vertex wraps Google's `{ error: { code, message, status } }` in an array.
+  const body = (Array.isArray(envelope) ? envelope[0] : envelope) as
+    | { error?: { type?: unknown; status?: unknown; message?: unknown }; message?: unknown }
+    | undefined;
+  const type =
+    body?.error?.type ?? body?.error?.status ?? (cause as { type?: unknown } | null)?.type;
+  const message = body?.error?.message ?? body?.message;
+  if (typeof message !== "string" || message === "") return defaultMapProviderError(cause);
+  const reported = (cause as { status?: unknown }).status;
+  const status =
+    typeof reported === "number"
+      ? reported
+      : typeof type === "string"
+        ? STATUS_BY_ERROR_TYPE[type]
+        : undefined;
+  return new ProviderRejected({
+    ...omitUndefined({ status }),
+    message: typeof type === "string" ? `${message} [${type}]` : message,
+    cause,
+  });
+}
+
+// ============================================================================
 // Client construction
 // ============================================================================
 
@@ -733,8 +825,9 @@ function toAnthropicParams(
   target: ExecutionTarget,
   defaultModel: string | undefined,
   executorMaxTokens: number | undefined,
+  media: MediaSupport,
 ): MessageCreateParams {
-  const { system, messages } = toAnthropicMessages(input.messages);
+  const { system, messages } = toAnthropicMessages(input.messages, media);
   const fnTools = input.tools && input.tools.length > 0 ? toAnthropicTools(input.tools) : [];
   // Pass D request-half: append this adapter's own provider-EXECUTED tool
   // slice (`provider === "anthropic"`) onto the native `tools` array.
@@ -792,7 +885,54 @@ function toAnthropicParams(
   if (overrides && typeof overrides === "object") {
     Object.assign(params, overrides);
   }
-  return params;
+  return reconcileThinking(params, target.capabilities?.maxOutputTokens);
+}
+
+/**
+ * Settle a request whose thinking config the API would reject, keeping what the caller
+ * can least do without. A forced tool call and a tool loop begun without thinking both
+ * outrank thinking, so thinking is turned off for the request; sampling knobs thinking
+ * forbids are dropped; and `max_tokens` is raised past the budget, up to the model's
+ * declared output limit.
+ */
+function reconcileThinking(
+  params: MessageCreateParams,
+  maxOutputTokens: number | undefined,
+): MessageCreateParams {
+  const thinking = params.thinking;
+  if (thinking === undefined || thinking.type === "disabled") return params;
+
+  const forcedTool = params.tool_choice?.type === "any" || params.tool_choice?.type === "tool";
+  if (forcedTool || continuesUnthoughtToolTurn(params.messages)) {
+    const { thinking: _off, ...rest } = params;
+    return rest as MessageCreateParams;
+  }
+
+  const out = { ...params } as MessageCreateParams & { top_k?: number };
+  if (out.temperature !== undefined && out.temperature !== 1) delete out.temperature;
+  if (out.top_p !== undefined && out.top_p < 0.95) delete out.top_p;
+  delete out.top_k;
+  if (thinking.type === "enabled" && out.max_tokens <= thinking.budget_tokens) {
+    const wanted = thinking.budget_tokens + out.max_tokens;
+    out.max_tokens = maxOutputTokens === undefined ? wanted : Math.min(wanted, maxOutputTokens);
+  }
+  return out;
+}
+
+/**
+ * Claude requires the assistant turn whose tool results are being returned to open with
+ * its thinking block. One produced without thinking — by another model, or before thinking
+ * was turned on — cannot be continued with thinking enabled.
+ */
+function continuesUnthoughtToolTurn(messages: readonly MessageParam[]): boolean {
+  const last = messages.at(-1);
+  const turn = messages.at(-2);
+  if (last?.role !== "user" || turn?.role !== "assistant" || !Array.isArray(turn.content)) {
+    return false;
+  }
+  if (!turn.content.some((block) => block.type === "tool_use")) return false;
+  const first = turn.content[0]?.type;
+  return first !== "thinking" && first !== "redacted_thinking";
 }
 
 /** Read `providerOptions.anthropic.cacheControl` from an INPUT part as a
@@ -824,7 +964,10 @@ function cacheControlFromHint(
   return { type: "ephemeral", ttl: boundary.ttlMs <= FIVE_MINUTES_MS ? "5m" : "1h" };
 }
 
-function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
+function toAnthropicMessages(
+  messages: ReadonlyArray<LanguageModelMessage>,
+  media: MediaSupport,
+): {
   system: string | Array<TextBlockParam> | undefined;
   messages: Array<MessageParam>;
 } {
@@ -841,7 +984,7 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
   for (const message of messages) {
     if (message.role === "system") {
       for (const part of message.content) {
-        if (part.type !== "text" || !part.text) continue;
+        if (part.type !== "text" || isBlank(part.text)) continue;
         systemEntries.push({
           text: part.text,
           cache: readBlockCacheControl(part) ?? cacheControlFromHint(part.cache),
@@ -863,13 +1006,14 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
         cacheControlFromHint((part as { cache?: CacheBoundary }).cache ?? messageHint);
       switch (part.type) {
         case "text": {
+          if (isBlank(part.text)) break;
           const block: TextBlockParam = { type: "text", text: part.text };
           if (cache) block.cache_control = cache;
           content.push(block);
           break;
         }
         case "image": {
-          const source = anthropicImageSource(part.source, part.mediaType);
+          const source = accepted(anthropicImageSource(part.source, part.mediaType), media.image);
           // Declined → the block is skipped rather than sent in a form the API rejects.
           if (source === null) break;
           const block: ImageBlockParam = { type: "image", source };
@@ -889,7 +1033,7 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
           break;
         }
         case "tool_result": {
-          const inner = toolResultContent(part.content);
+          const inner = toolResultContent(part.content, media, part.isError === true);
           const block: ToolResultBlockParam = {
             type: "tool_result",
             tool_use_id: part.toolUseId,
@@ -902,7 +1046,10 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
         }
         case "document": {
           // Anthropic native document block (port of v1 anthropic.ts:537).
-          const source = anthropicDocumentSource(part.source, part.mediaType);
+          const source = accepted(
+            anthropicDocumentSource(part.source, part.mediaType),
+            media.document,
+          );
           if (source) {
             const block = { type: "document", source } as DocumentBlockParam;
             if (cache) (block as { cache_control?: { type: "ephemeral" } }).cache_control = cache;
@@ -922,10 +1069,14 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
               data: redactedData,
             } as RedactedThinkingBlockParam);
           } else {
+            // Claude verifies the signature, so reasoning it did not sign (another
+            // provider's thoughts, a <think> tag) cannot be replayed as thinking.
+            const signature = reasoningSignature(part);
+            if (signature === undefined) break;
             content.push({
               type: "thinking",
               thinking: part.text,
-              signature: reasoningSignature(part) ?? "",
+              signature,
             } as ThinkingBlockParam);
           }
           break;
@@ -950,6 +1101,12 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
     }
   }
 
+  for (const message of out) {
+    if (message.role === "user" && Array.isArray(message.content)) {
+      message.content = toolResultsFirst(message.content as ContentBlockParam[]);
+    }
+  }
+
   // System param: array form if any segment marked ephemeral, else
   // joined string.
   let systemOut: string | Array<TextBlockParam> | undefined;
@@ -967,18 +1124,34 @@ function toAnthropicMessages(messages: ReadonlyArray<LanguageModelMessage>): {
   return { system: systemOut, messages: out };
 }
 
+/** Claude rejects a text block with nothing but whitespace in it. */
+const isBlank = (text: string): boolean => text.trim().length === 0;
+
+/**
+ * Claude requires a tool turn's results to open the user message that answers it. Coalescing
+ * keeps arrival order, so a caption between two results, or a message sent while a tool ran,
+ * would otherwise land ahead of a result.
+ */
+function toolResultsFirst(content: ContentBlockParam[]): ContentBlockParam[] {
+  const results = content.filter((block) => block.type === "tool_result");
+  if (results.length === 0) return content;
+  return [...results, ...content.filter((block) => block.type !== "tool_result")];
+}
+
 function toolResultContent(
   parts: ReadonlyArray<LanguageModelMessagePart>,
+  media: MediaSupport,
+  isError: boolean,
 ): Array<TextBlockParam | ImageBlockParam | DocumentBlockParam> {
   const result: Array<TextBlockParam | ImageBlockParam | DocumentBlockParam> = [];
   for (const c of parts) {
     if (c.type === "text") {
-      result.push({ type: "text", text: c.text } as TextBlockParam);
+      if (!isBlank(c.text)) result.push({ type: "text", text: c.text } as TextBlockParam);
     } else if (c.type === "image") {
-      const source = anthropicImageSource(c.source, c.mediaType);
+      const source = accepted(anthropicImageSource(c.source, c.mediaType), media.image);
       if (source !== null) result.push({ type: "image", source } as ImageBlockParam);
     } else if (c.type === "document") {
-      const source = anthropicDocumentSource(c.source, c.mediaType);
+      const source = accepted(anthropicDocumentSource(c.source, c.mediaType), media.document);
       if (source !== null) result.push({ type: "document", source } as DocumentBlockParam);
     } else {
       // Flatten anything else to a JSON text representation (matches v1).
@@ -987,7 +1160,7 @@ function toolResultContent(
   }
   if (result.length === 0) {
     // Anthropic rejects empty tool_result.content — insert placeholder.
-    result.push({ type: "text", text: "Done" } as TextBlockParam);
+    result.push({ type: "text", text: isError ? "Tool failed" : "Done" } as TextBlockParam);
   }
   return result;
 }
@@ -1029,6 +1202,14 @@ function buildAnthropicProviderTools(
     out.push({ type: pt.type, name: pt.name, ...pt.config } as unknown as AnthropicTool);
   }
   return out;
+}
+
+/** A projected source of a kind this surface does not take is dropped, as its declaration says. */
+function accepted<T extends { readonly type: string }>(
+  source: T | null,
+  kinds: readonly string[] | undefined,
+): T | null {
+  return source !== null && kinds?.includes(source.type) ? source : null;
 }
 
 /**
@@ -1576,7 +1757,10 @@ function mapFinishReason(reason: string | null | undefined): LanguageModelStopRe
       // Long-running turn paused (server tools) — no clean canonical
       // equivalent; carry as `other` so it isn't masked as `end` (#216).
       return "other";
+    case "model_context_window_exceeded":
+      return "max_tokens";
     default:
-      return "end";
+      // Unknown, or absent because the stream was cut: never a clean answer.
+      return "other";
   }
 }

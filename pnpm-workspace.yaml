@@ -177,3 +177,5 @@ versioning:
 
 minimumReleaseAgeExclude:
   - openai@7.12.1
+  - '@anthropic-ai/bedrock-sdk@0.36.0'
+  - '@anthropic-ai/vertex-sdk@0.22.0'
