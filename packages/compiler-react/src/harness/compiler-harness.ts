@@ -52,13 +52,7 @@ import type {
   SubstrateError,
   UnmountInput,
 } from "@agentick/spec";
-import {
-  AlreadyMounted,
-  HandlerError,
-  NotMounted,
-  ReconcileError,
-  RenderFailed,
-} from "@agentick/spec";
+import { HandlerError, NotMounted, ReconcileError, RenderFailed } from "@agentick/spec";
 import { BaseHarness, type BaseHarnessOptions } from "@agentick/runtime";
 
 import {
@@ -181,14 +175,6 @@ export class CompilerHarness
   implements CompilerProtocol, LifecycleProjectionTarget, TreeInterceptionSource
 {
   private readonly mounts = new Map<string, MountState>();
-  /**
-   * Per-mountId activation generation. Folded into the mount idempotency opId
-   * so a reopen (same mountId, after an intervening `unmount`) is a fresh
-   * Operation — not an idempotent replay of the first, torn-down mount — while
-   * genuinely-concurrent mounts of one LIVE activation still share the opId and
-   * dedup. Bumped in `unmount`.
-   */
-  private readonly mountGen = new Map<string, number>();
   private readonly registry: ContributorRegistry;
   private readonly formatters: ReadonlyMap<string, DefinedFormatter>;
   private readonly defaultFormatterId: string;
@@ -238,11 +224,10 @@ export class CompilerHarness
   mount(input: MountInput): Promise<MountResult> {
     // HAND-BUILT by doctrine (ADR 51 §1.2): MountInput carries a live
     // React element + the HookBridges bag — non-serializable input can
-    // never be a declared command. Also preserves the deterministic
-    // mountId-keyed idempotency opId the registry (id-minted) can't.
-    const gen = this.mountGen.get(input.mountId) ?? 0;
+    // never be a declared command. A per-call opId: a mount is process
+    // state, so a journaled terminal must never stand in for it (ADR 109).
     const op: Operation<MountInput, MountResult> = {
-      opId: input.opId ?? `compiler:mount:${input.mountId}:${gen}`,
+      opId: input.opId ?? `compiler:mount:${input.mountId}:${generateId()}`,
       surface: "compiler",
       name: "compiler:command:mount",
       scope: { sessionId: input.sessionId, executionId: input.executionId },
@@ -268,7 +253,7 @@ export class CompilerHarness
         // live React element — non-serializable input can never be a
         // declared command.
         const op: Operation<RerenderInput, void> = {
-          opId: input.opId ?? `compiler:rerender:${input.mountId}`,
+          opId: input.opId ?? `compiler:rerender:${input.mountId}:${generateId()}`,
           surface: "compiler",
           name: "compiler:command:rerender",
           scope: { sessionId: state.bridges.session.id },
@@ -429,7 +414,6 @@ export class CompilerHarness
     state.container.children.length = 0;
     this.mounts.delete(input.mountId);
     this.suspenseWarnedMounts.delete(input.mountId);
-    this.mountGen.set(input.mountId, (this.mountGen.get(input.mountId) ?? 0) + 1);
   }
 
   // ──────────────────────── inbox dispatch ────────────────────────
@@ -493,9 +477,7 @@ export class CompilerHarness
   // ──────────────────────── internals ────────────────────────
 
   private async mountBody(input: MountInput): Promise<MountResult> {
-    if (this.mounts.has(input.mountId)) {
-      throw new AlreadyMounted({ mountId: input.mountId });
-    }
+    if (this.mounts.has(input.mountId)) return { mountId: input.mountId };
     const rootScope = createHostScope({
       // No caller ref → the harness's OWN default, named honestly. The
       // library-level sentinel (`{ id: "default" }`) would resolve to the same

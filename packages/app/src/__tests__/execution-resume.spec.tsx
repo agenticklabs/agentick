@@ -70,7 +70,7 @@ function crashedTimeline(): TimelineEntry[] {
   ];
 }
 
-async function mkCrashedApp(decision: "resume" | "drop") {
+async function mkCrashedApp(decision: "resume" | "drop", journal = new MemoryJournal()) {
   const sessionStore = new InMemorySessionStore();
   const timelineStore = new MemoryTimelineStore();
   await timelineStore.append("victim:timeline", crashedTimeline(), stubStoreCtx());
@@ -107,6 +107,7 @@ async function mkCrashedApp(decision: "resume" | "drop") {
   const app = await createApp(React.createElement(PlainAgent), {
     modelExecutor: executor,
     target,
+    journal,
     sessions: { store: sessionStore },
     timeline: { store: timelineStore },
     onInterruptedExecution: cb,
@@ -151,6 +152,31 @@ describe("execution resume — the re-drive (slice 3, end to end)", () => {
     expect(record?.executionCount).toBe(1);
 
     await app.closeApp();
+  });
+
+  it("completes when the crashed process's journal survives — the old mount is not replayed", async () => {
+    const journal = new MemoryJournal();
+    const crashed = await createApp(React.createElement(PlainAgent), {
+      modelExecutor: new FakeLanguageModelExecutor(
+        "crashed-process",
+        journal,
+        new LocalEventBus(),
+        new LocalInbox(),
+      ),
+      target,
+      journal,
+    });
+    await crashed.createSession({ sessionId: "victim" });
+
+    const { app } = await mkCrashedApp("resume", journal);
+    const session = await app.resumeSession("victim");
+    await waitFor(() => session!.timeline.executionCursor(CRASHED)?.boundary !== undefined, {
+      timeoutMs: 5000,
+    });
+    expect(session!.timeline.executionCursor(CRASHED)!.boundary).toBe("succeeded");
+
+    await app.closeApp();
+    await crashed.closeApp();
   });
 
   it("a `drop` leaves the session idle with the interruption as history — nothing runs", async () => {

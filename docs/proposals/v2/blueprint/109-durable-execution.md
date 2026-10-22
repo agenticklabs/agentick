@@ -129,3 +129,25 @@ system that already memoizes by opId — to buy a guarantee the domain cannot ho
   already built) composes unchanged: it rides the same tick spine and journal.
 - Exactly-once for the model loop; at-least-once + idempotency for keyless creates,
   with a short list of tools to give idempotency keys as they matter.
+
+## Amendment (2026-10-21) — a deterministic opId is a durable claim
+
+"No policy change" held for the op set as it is, with one exception it did not audit. A
+deterministic opId means its terminal replays wherever the journal survives, including in a
+new process. That is right only when the result lives outside the process. Process state (a
+mounted tree) is rebuilt on every recovery (checkpointing §4: the compiler "regenerates at
+mount"), so a journaled terminal must never stand in for it.
+
+`CompilerHarness.mount` and `rerender` violated this. Their ids predated the durable journal:
+`compiler:mount:<mountId>:<gen>`, with an in-memory generation (#292) that restarts at 0, and
+`compiler:rerender:<mountId>`, which replayed even within one process. Over a surviving journal
+a resumed session replayed the dead process's mount and failed `NotMounted`. Both now take a
+per-call opId (ADR 51 §1.2's canonical form, already what `defineCompiler` does); live-mount
+idempotency, the compiler conformance invariant, comes from the harness's own mount table,
+which a crash clears along with the mount.
+
+Audit of the deterministic opIds that remain, all results that outlive the process:
+`tool:dispatch`, `tool:confirm` and `tool:client-call` (by `toolCallId`), `model:generate_stream`
+(the memoized turn), and `loop:tick`, `loop:execution`, `loop:run-execution` (finished steps are
+facts; a re-drive re-runs the unfinished ones). Locked by `execution-resume.spec.tsx` ("completes
+when the crashed process's journal survives") and `compiler-harness.spec.tsx`.

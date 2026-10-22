@@ -141,6 +141,40 @@ describe("CompilerHarness — end-to-end", () => {
     const m2 = r2.tree.context.entries[0]!;
     if (m2.kind !== "message") throw new Error("expected message");
     expect(m2.content).toEqual([blocks.text("second")]);
+
+    await harness.rerender({
+      mountId: "m_3",
+      element: React.createElement("message", { role: "user" }, "third"),
+    });
+    const r3 = await harness.renderTree({ mountId: "m_3", sessionId: "s_3" });
+    const m3 = r3.tree.context.entries[0]!;
+    if (m3.kind !== "message") throw new Error("expected message");
+    expect(m3.content).toEqual([blocks.text("third")]);
+  });
+
+  it("a harness over a surviving journal mounts — the old process's mount is not replayed", async () => {
+    const { journal } = await makeHarness();
+    const mount = (harness: CompilerHarness) =>
+      harness.mount({
+        mountId: "m_survivor",
+        sessionId: "s_survivor",
+        element: React.createElement("message", { role: "user" }, "hello"),
+        bridges: fakeBridges(),
+      });
+    const crashed = new CompilerHarness(
+      "h_crashed",
+      journal,
+      new LocalEventBus(),
+      new LocalInbox(),
+    );
+    await crashed.ready;
+    await mount(crashed);
+
+    const fresh = new CompilerHarness("h_fresh", journal, new LocalEventBus(), new LocalInbox());
+    await fresh.ready;
+    await mount(fresh);
+    const tree = await fresh.renderTree({ mountId: "m_survivor", sessionId: "s_survivor" });
+    expect(tree.tree.context.entries).toHaveLength(1);
   });
 
   it("renderTree on an unmounted mountId rejects with NotMounted", async () => {
