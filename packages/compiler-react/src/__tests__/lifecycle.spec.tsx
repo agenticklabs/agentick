@@ -11,6 +11,7 @@ import {
   useOnTickEnd,
   useOnTickStart,
 } from "../react/declarations.js";
+import { useContextInfo } from "../react/hooks/use-context-info.js";
 import { LifecycleDispatch } from "@agentick/compiler";
 import { flush } from "../testing/flush.js";
 
@@ -502,5 +503,74 @@ describe("Lifecycle hooks — integration through CompilerHarness", () => {
   });
 });
 
-// Suppress unused-symbol warning when useState isn't otherwise touched.
-void useState;
+// Renders are synchronous (ADR 21 §11), so state a lifecycle handler sets must be
+// in the very next render — no Scheduler turn between dispatch and renderTree.
+describe("Lifecycle hooks — state set by a handler reaches the next render", () => {
+  async function renderedText(harness: CompilerHarness, mountId: string): Promise<string> {
+    const result = await harness.renderTree({ mountId, sessionId: "s" });
+    return JSON.stringify(result.tree.context.entries);
+  }
+
+  it("useState set in useOnTickStart is in that tick's render", async () => {
+    const harness = await makeHarness();
+    function Counter() {
+      const [ticks, setTicks] = useState(0);
+      useOnTickStart(() => setTicks((n) => n + 1));
+      return React.createElement("section", { id: "s.ticks" }, `ticks=${ticks}`);
+    }
+    await harness.mount({
+      mountId: "m_state",
+      sessionId: "s",
+      element: React.createElement(Counter),
+      bridges: fakeBridges(),
+    });
+    await flush();
+
+    const seen: string[] = [];
+    for (const tickId of ["t1", "t2", "t3"]) {
+      await harness.dispatchLifecycle({
+        mountId: "m_state",
+        event: { kind: "tick-start", tickId },
+      });
+      seen.push((await renderedText(harness, "m_state")).match(/ticks=\d+/)![0]);
+      await harness.dispatchLifecycle({
+        mountId: "m_state",
+        event: { kind: "tick-end", tickId, result: 0 },
+      });
+    }
+    expect(seen).toEqual(["ticks=1", "ticks=2", "ticks=3"]);
+  });
+
+  it("useContextInfo's usedTokens from tick-end is in the next tick's render", async () => {
+    const harness = await makeHarness();
+    function Meter() {
+      return React.createElement(
+        "section",
+        { id: "s.used" },
+        `used=${useContextInfo().usedTokens}`,
+      );
+    }
+    await harness.mount({
+      mountId: "m_used",
+      sessionId: "s",
+      element: React.createElement(Meter),
+      bridges: fakeBridges(),
+    });
+    await flush();
+
+    const seen: string[] = [];
+    for (const [tickId, inputTokens] of [
+      ["t1", 100],
+      ["t2", 200],
+      ["t3", 300],
+    ] as const) {
+      await harness.dispatchLifecycle({ mountId: "m_used", event: { kind: "tick-start", tickId } });
+      seen.push((await renderedText(harness, "m_used")).match(/used=\d+/)![0]);
+      await harness.dispatchLifecycle({
+        mountId: "m_used",
+        event: { kind: "tick-end", tickId, result: 0, metadata: { usage: { inputTokens } } },
+      });
+    }
+    expect(seen).toEqual(["used=0", "used=100", "used=200"]);
+  });
+});

@@ -8,7 +8,7 @@
  * plus useContextInfo's live window.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 
@@ -209,9 +209,8 @@ describe("lifecycle bridge — real loop drives the WHOLE hook family (#206 / AD
     // render sample immediately — no flush needed, no async race.
     expect(contextSamples.some((c) => c.contextWindow === 1000)).toBe(true);
 
-    // usedTokens is the ASYNC bridge half (historical) — flush React's
-    // Scheduler, then the latest render reflects it + utilization.
-    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(() => setImmediate(r), 0));
+    // usedTokens is the lifecycle-bridge half (historical): tick-end's usage is in
+    // the next render, with no Scheduler flush.
     const last = contextSamples[contextSamples.length - 1]!;
     expect(last.contextWindow).toBe(1000);
     expect(last.usedTokens).toBe(250);
@@ -712,6 +711,45 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(toolErrors[0]!.error.message).toContain("handler exploded");
 
     await session.end();
+    await tools.close();
+  });
+});
+
+// The model's second request is the proof: what a hook observed in tick 1 must
+// be in what tick 2 sends, with nothing but the loop itself in between.
+describe("lifecycle state in a real run — tick 1's observations reach tick 2's request", () => {
+  it("useState from useOnToolEnd and useContextInfo's usedTokens are in tick 2's request", async () => {
+    function Agent() {
+      const [toolsEnded, setToolsEnded] = useState(0);
+      useOnToolEnd(() => setToolsEnded((n) => n + 1));
+      const { usedTokens } = useContextInfo();
+      return React.createElement(
+        System,
+        null,
+        `tools ended: ${toolsEnded}; used tokens: ${usedTokens}`,
+      );
+    }
+    const stack = await mkStack("lc-state");
+    const executor = toolThenReplyExec();
+    const { session, tools } = await mkSession(
+      stack,
+      `lc-state-${Math.random()}`,
+      React.createElement(Agent),
+      executor,
+    );
+
+    const handle = await session.send({
+      messages: [{ role: "user", content: "hi" }],
+      tools: [echoTool],
+    });
+    await handle.result;
+
+    expect(executor.seenRuns).toHaveLength(2);
+    const tick2 = JSON.stringify(executor.seenRuns[1]!.compiled);
+    expect(tick2).toContain("tools ended: 1");
+    expect(tick2).toContain("used tokens: 250");
+
+    await session.close();
     await tools.close();
   });
 });

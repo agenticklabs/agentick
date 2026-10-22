@@ -89,7 +89,7 @@ export function runCompilerConformance(factory: CompilerConformanceFactory): voi
       expect(result.mountId).toBe("m_1");
     });
 
-    it("mount is idempotent on mountId (second call replays cached terminal)", async () => {
+    it("mount is idempotent on a live mountId (second call returns the existing mount)", async () => {
       const compiler = await factory.createCompiler();
       const input = {
         mountId: "m_idem",

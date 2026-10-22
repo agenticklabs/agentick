@@ -48,13 +48,7 @@ import type {
   TreeInterceptionSource,
   UnmountInput,
 } from "@agentick/spec";
-import {
-  AlreadyMounted,
-  HandlerError,
-  NotMounted,
-  ReconcileError,
-  RenderFailed,
-} from "@agentick/spec";
+import { HandlerError, NotMounted, ReconcileError, RenderFailed } from "@agentick/spec";
 import {
   builtInFormatters,
   formatTree,
@@ -118,11 +112,6 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   implements CompilerProtocol, LifecycleProjectionTarget, TreeInterceptionSource
 {
   private readonly mounts = new Map<string, M>();
-  /**
-   * Per-mountId activation generation, folded into the mount opId so a reopen
-   * after `unmount` is a fresh Operation rather than an idempotent replay.
-   */
-  private readonly mountGen = new Map<string, number>();
   private readonly registry: ContributorRegistry;
   private readonly formatters: ReadonlyMap<string, DefinedFormatter>;
   private readonly defaultFormatterId: string;
@@ -166,9 +155,10 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
 
   mount(input: MountInput): Promise<MountResult> {
     // Hand-built (ADR 51 §1.2): the input carries a live root and the bridges.
-    const gen = this.mountGen.get(input.mountId) ?? 0;
+    // A per-call opId: a mount is process state, so a journaled terminal must
+    // never stand in for it (ADR 109).
     const op: Operation<MountInput, MountResult> = {
-      opId: input.opId ?? `compiler:mount:${input.mountId}:${gen}`,
+      opId: input.opId ?? `compiler:mount:${input.mountId}:${generateId()}`,
       surface: "compiler",
       name: "compiler:command:mount",
       scope: {
@@ -193,7 +183,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
         const state = this.tryMountState(input.mountId);
         if (!state) return Effect.fail(new NotMounted({ mountId: input.mountId }));
         const op: Operation<RerenderInput, void> = {
-          opId: input.opId ?? `compiler:rerender:${input.mountId}`,
+          opId: input.opId ?? `compiler:rerender:${input.mountId}:${generateId()}`,
           surface: "compiler",
           name: "compiler:command:rerender",
           scope: { sessionId: state.bridges.session.id },
@@ -255,7 +245,6 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
       state.targets.lifecycle.clear();
       state.targets.interceptors.clear();
       this.mounts.delete(input.mountId);
-      this.mountGen.set(input.mountId, (this.mountGen.get(input.mountId) ?? 0) + 1);
     }
   }
 
@@ -309,7 +298,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   }
 
   private mountBody(input: MountInput): MountResult {
-    if (this.mounts.has(input.mountId)) throw new AlreadyMounted({ mountId: input.mountId });
+    if (this.mounts.has(input.mountId)) return { mountId: input.mountId };
     const renderContext = input.renderContext ?? {};
     const mount: CompilerMount = {
       mountId: input.mountId,

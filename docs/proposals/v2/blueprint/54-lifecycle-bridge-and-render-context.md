@@ -121,3 +121,22 @@ test injected at the store/harness boundary by hand.
 (a) + the render-context window + the lifecycle bridge + models injection
 = this ADR, hands-on (reconciler-render coordination). Adapter data
 fragments (#206) delegable. #169 force-render is a later wiring.
+
+## Amendment (2026-10-21) — lifecycle setState is synchronous
+
+Problem 2's premise, "tick-start → hook `setState` is React-async", was a defect, not React.
+The React 19 upgrade (`07b630c06`) left the host config returning `16` as
+`DefaultEventPriority`; in react-reconciler 0.33 that is `DefaultHydrationLane` (the
+`@types/react-reconciler` constants still declare React 18's numbers), and React 19 no longer
+gives a legacy root the sync lane. So an update from a lifecycle handler waited on the
+Scheduler, which `flushSyncWork` never runs: it reached a render only if some macrotask
+happened to intervene, so "one tick behind" was really "whenever I/O occurs".
+
+The host config now gives every update `DiscreteEventPriority` (the runtime constant), which
+restores ADR 21 §11's synchronous model: a `setState` in a lifecycle handler is in the next
+render. The decision above stands on its own merits: current-tick facts are render INPUTS, so
+the window stays on render-context. What changes is the tense of the bridge: tick-end's
+`usedTokens` is in the next tick's render deterministically, and state set in `useOnTickStart`
+is in that tick's own render. Locked by `compiler-react/src/__tests__/lifecycle.spec.tsx` and
+`session/src/__tests__/lifecycle-bridge.spec.tsx` (tick 2's request carries tick 1's
+observations).

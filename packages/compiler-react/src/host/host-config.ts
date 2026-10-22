@@ -15,6 +15,7 @@
  */
 
 import type ReactReconciler from "react-reconciler";
+import { DiscreteEventPriority } from "react-reconciler/constants.js";
 import {
   createElementInstance,
   createTextInstance,
@@ -207,9 +208,13 @@ export function createHostConfig(deps: HostConfigDeps): HC {
     cancelTimeout: clearTimeout,
 
     // ──────────────────────── React 19 priority + transition ───────
+    // Every update takes the sync lane, so `flushSyncWork` renders it: a setState
+    // from a lifecycle handler is in the next render (ADR 21 §11). React 19 gives
+    // legacy roots no sync lane of their own. Read the runtime constant — the
+    // 0.33 type declarations still carry React 18's lane numbers.
     setCurrentUpdatePriority() {},
-    getCurrentUpdatePriority: () => 16, // DefaultEventPriority
-    resolveUpdatePriority: () => 16,
+    getCurrentUpdatePriority: () => DiscreteEventPriority,
+    resolveUpdatePriority: () => DiscreteEventPriority,
 
     getInstanceFromNode: () => null,
     beforeActiveInstanceBlur() {},
