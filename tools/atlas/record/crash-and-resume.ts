@@ -113,8 +113,8 @@ export async function recordCrashAndResume({ journalSurvives = false } = {}): Pr
         "The process is abandoned without closing (the crash). Process 2 opens the same timeline and session stores with a fresh bus, app.resumeSession finds the record still 'running' " +
         "with no boundary, and onInterruptedExecution answers 'resume'. " +
         (journalSurvives
-          ? "Process 2 also reuses process 1's journal: compiler:command:mount has the deterministic opId compiler:mount:mount:<sessionId>:0, runOperation's lookupTerminal replays process 1's cached terminal instead of mounting, and the re-driven tick fails NotMounted. The turn ends with a failed boundary."
-          : "Each process has its own journal, and the turn completes under its original executionId."),
+          ? `Process 2 also reuses process 1's journal, so every completed op with a deterministic opId replays from it. The turn ends ${boundary}.`
+          : `Each process has its own journal. The turn ends ${boundary} under its original executionId.`),
       notes: [
         ...notes,
         "The crash is simulated in-process: process 1's app is never closed and its tick-2 model call is held open, so its in-flight operations stay requested with no terminal in the journal (orphans), exactly what a killed process leaves. Nothing kills the Node process.",

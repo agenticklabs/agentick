@@ -1,6 +1,7 @@
 /** @jsxImportSource ../../../packages/agentick/node_modules/react */
 import { fileURLToPath } from "node:url";
 
+import { useState } from "../../../packages/agentick/node_modules/react/index.js";
 import { z } from "zod";
 
 import {
@@ -10,7 +11,6 @@ import {
   System,
   Timeline,
   useOnToolEnd,
-  useSessionState,
 } from "../../../packages/agentick/src/react.ts";
 import { scriptedAdapter } from "../../../packages/agentick/src/testing.ts";
 import { LocalEventBus, MemoryJournal } from "../../../packages/runtime/src/index.ts";
@@ -36,7 +36,7 @@ const DeleteFile = createTool({
 });
 
 function Tidier() {
-  const [deleted, setDeleted] = useSessionState("deleted", 0);
+  const [deleted, setDeleted] = useState(0);
   useOnToolEnd((call) => {
     if (call.name === "delete_file" && call.outcome === "succeeded") setDeleted((n) => n + 1);
   });
@@ -99,15 +99,15 @@ export async function recordJsxAndHooks(): Promise<{ meta: TapeMeta; rows: TapeR
       description:
         "The tool-and-ask task with the agent as a React component (agentick/react). Tick 1: the scripted model streams text and calls delete_file; " +
         "the handler asks the person (ctx.elicit.confirm); the recorder answers through session.elicitation.respond; the tool returns. " +
-        "useOnToolEnd bumps a useSessionState counter, so the 'Session' section reads 'Files deleted this session: 1' in tick 2's render where tick 1 read 0. " +
+        "useOnToolEnd bumps a useState counter, so the 'Session' section reads 'Files deleted this session: 1' in tick 2's render where tick 1 read 0. " +
         "Tick 2: the model streams the final answer; the turn ends with a boundary entry.",
       notes: [
         ...notes,
         "Journal: one MemoryJournal (capacity 100000).",
         "Model: scriptedAdapter from agentick/testing with stream: true.",
         "Compiler: createApp from agentick/react defaults reactCompiler(); the root is the element <Tidier />.",
-        "Hook: useOnToolEnd fires at the tool dispatch's end and writes the 'deleted' key through useSessionState's setter; tick 2's render reads the stored value, which is the diff between the two render-tree rows.",
-        "Why not useState: the compiler's root renders with updateContainerSync (SyncLane) while an update from outside a render resolves to DefaultEventPriority, so a plain setState from an observer stays pending until the scheduler's macrotask; tick 2 runs entirely in microtasks and renders the old value.",
+        "Hook: useOnToolEnd fires at the tool dispatch's end and calls the useState setter; the update takes the sync lane, so tick 2's render reads the new value, which is the diff between the two render-tree rows.",
+        "The counter is component state: it lasts as long as the mount. useSessionState is the form that survives eviction and resume.",
         "Gap: the answer travels as an inbox request-response message to the elicitation harness's address; MessageInbox has no observation surface, so that delivery is not a row. Its effect is the elicit terminal row.",
       ],
     },

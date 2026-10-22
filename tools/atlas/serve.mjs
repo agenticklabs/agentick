@@ -148,6 +148,29 @@ const server = http.createServer(async (req, res) => {
         : [];
       return send(res, 200, JSON.stringify(names));
     }
+    if (p === "/generations") {
+      const root = path.join(here, "machine", "generations");
+      const generations = fs.existsSync(root)
+        ? fs.readdirSync(root).map((commit) => {
+            const names = fs
+              .readdirSync(path.join(root, commit))
+              .filter((f) => f.endsWith(".tape.jsonl"));
+            const meta = JSON.parse(
+              fs.readFileSync(path.join(root, commit, names[0]), "utf8").split("\n")[0],
+            );
+            return { commit, recordedAt: meta.recordedAt, names };
+          })
+        : [];
+      generations.sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
+      return send(res, 200, JSON.stringify(generations));
+    }
+    const generation = p.match(/^\/generations\/(\w+)\/([\w.-]+\.tape\.jsonl)$/);
+    if (generation) {
+      const file = path.join(here, "machine", "generations", generation[1], generation[2]);
+      return fs.existsSync(file)
+        ? send(res, 200, fs.readFileSync(file), "application/x-ndjson")
+        : send(res, 404, "{}");
+    }
     const specimen = p.match(/^\/specimens\/([\w.-]+\.tape\.jsonl)$/);
     if (specimen) {
       const file = path.join(here, "machine", "specimens", specimen[1]);

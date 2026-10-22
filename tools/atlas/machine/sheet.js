@@ -13,31 +13,38 @@ export function processes(rows) {
 }
 
 /**
- * Broken things the tape can prove.
+ * What the tape can prove about identity across a crash.
  *   dangling: an operation requested in a process that ended before its terminal.
- *   reused:   an op id that appears in more than one process (identity collides across a crash).
+ *   redriven: a dangling op's id requested again by a later process: the re-drive (ADR 109), by design.
+ *   collided: an op id that had FINISHED in an earlier process and appears again. Over a surviving
+ *             journal its old terminal replays in place of the new work, so this is the defect.
  */
 export function failures(rows) {
   const procs = processes(rows);
   const dangling = [],
-    reused = [];
-  const seenIn = new Map();
+    redriven = [],
+    collided = [];
+  const seenIn = new Map(),
+    finished = new Set();
   procs.forEach((p, k) => {
     const open = new Map();
     for (let i = p.from; i <= p.to; i++) {
       const r = rows[i];
       if (!r.op || r.track !== "journal") continue;
-      if (r.phase === "terminal") open.delete(r.op);
-      else if (!open.has(r.op)) open.set(r.op, i);
       const first = seenIn.get(r.op);
-      if (first && first.process !== k && !reused.some((u) => u.op === r.op))
-        reused.push({ op: r.op, from: first.index, at: i });
+      const counted = [...redriven, ...collided].some((u) => u.op === r.op);
+      if (first && first.process !== k && !counted)
+        (finished.has(r.op) ? collided : redriven).push({ op: r.op, from: first.index, at: i });
       if (!first) seenIn.set(r.op, { process: k, index: i });
+      if (r.phase === "terminal") {
+        open.delete(r.op);
+        finished.add(r.op);
+      } else if (!open.has(r.op)) open.set(r.op, i);
     }
     if (k < procs.length - 1)
       for (const [op, i] of open) dangling.push({ op, at: i, cut: procs[k + 1].from });
   });
-  return { dangling, reused };
+  return { dangling, redriven, collided };
 }
 
 const schemeOf = (op) =>
@@ -70,7 +77,7 @@ export function sheet(rows) {
   const schemes = {};
   for (const op of ops) schemes[schemeOf(op)] = (schemes[schemeOf(op)] ?? 0) + 1;
   const bytes = (rs) => rs.reduce((n, r) => n + (r.bytes ?? 0), 0);
-  const { dangling, reused } = failures(rows);
+  const { dangling, redriven, collided } = failures(rows);
   const boundaries = timeline.filter((r) => r.kind === "turn_boundary");
   const last = boundaries.at(-1);
   const verdict = !last
@@ -99,7 +106,8 @@ export function sheet(rows) {
     schemes,
     processes: processes(rows).length,
     dangling: dangling.length,
-    reused: reused.length,
+    redriven: redriven.length,
+    collided: collided.length,
     verdict,
     bySurface: [...surfaces]
       .map((s) => ({
@@ -132,18 +140,5 @@ export const PROPOSALS = {
     note: "the timeline is derived from the journal's append receipts, so its entries are not written twice.",
     apply: (rows) =>
       rows.filter((r) => !(r.track === "journal" && r.name === "timeline:command:append")),
-  },
-  "keyed-attempts": {
-    title: "key + attempt identity",
-    note: "every op id carries an attempt; a resumed process never collides with, or replays, the one before it.",
-    apply: (rows) => {
-      const cuts = processes(rows);
-      return rows.map((r, i) => {
-        const k = cuts.findIndex((p) => i >= p.from && i <= p.to);
-        return r.op && k > 0
-          ? { ...r, op: `${r.op}@${k}`, parentOp: r.parentOp ? `${r.parentOp}@${k}` : r.parentOp }
-          : r;
-      });
-    },
   },
 };

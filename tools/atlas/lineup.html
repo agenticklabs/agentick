@@ -99,9 +99,10 @@
       <h1>LINEUP</h1>
       <p>
         Each column is one recorded run, drawn from its own numbers: one slab per surface it
-        touched, as wide as the records it wrote and as tall as the operations it ran. Outlined
-        columns are proposals, estimated by transforming a real recording. Red marks what the tape
-        proves broken.
+        touched, as wide as the records it wrote and as tall as the operations it ran. A scenario's
+        generations stand side by side, oldest first, each recorded at the commit beneath it.
+        Outlined columns are proposals, estimated by transforming the newest recording. Red marks
+        what the tape proves broken.
       </p>
       <a href="/machine">← MACHINE</a>
     </header>
@@ -110,29 +111,42 @@
       <span><b>height</b> operations</span><span><b>footprint</b> records</span
       ><span><b>stencil</b> durable records per conversation entry</span>
       <span style="color: var(--alarm)"
-        ><b style="color: var(--alarm)">red</b> dangling operations · op ids reused across a crash ·
-        a failed turn</span
+        ><b style="color: var(--alarm)">red</b> an op id that finished before a crash and ran again
+        after it · a failed turn</span
       >
     </div>
     <script type="module">
       import { sheet, PROPOSALS } from "/machine/sheet.js";
 
       const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-      const names = await fetch("/specimens").then((r) => r.json());
-      const load = async (n) =>
-        (await fetch(`/specimens/${n}`).then((r) => r.text()))
+      const generations = await fetch("/generations").then((r) => r.json());
+      const load = async (commit, n) =>
+        (await fetch(`/generations/${commit}/${n}`).then((r) => r.text()))
           .split("\n")
           .filter(Boolean)
           .map((l) => JSON.parse(l))
           .filter((r) => r.type !== "meta");
-      const runs = [];
-      for (const n of names)
-        runs.push({ title: n.replace(".tape.jsonl", ""), rows: await load(n) });
+      const newest = generations.at(-1);
+      const columns = [];
+      for (const n of newest.names) {
+        let previous;
+        for (const g of generations.filter((g) => g.names.includes(n))) {
+          const rows = await load(g.commit, n);
+          const column = {
+            title: n.replace(".tape.jsonl", ""),
+            commit: g.commit,
+            rows,
+            sheet: sheet(rows),
+          };
+          if (previous) column.baseline = previous.sheet;
+          columns.push(column);
+          previous = column;
+        }
+      }
+      const runs = columns.filter((c) => c.commit === newest.commit);
       const base = runs.find((r) => r.title === "tool-and-ask") ?? runs[0];
-      const columns = runs.map((r) => ({ ...r, sheet: sheet(r.rows) }));
-      for (const [id, p] of Object.entries(PROPOSALS)) {
-        const on =
-          id === "keyed-attempts" ? (runs.find((r) => r.title.includes("shared")) ?? base) : base;
+      for (const p of Object.values(PROPOSALS)) {
+        const on = base;
         columns.push({
           title: p.title,
           note: p.note,
@@ -185,9 +199,13 @@
       const COLW = 300,
         H = 640,
         FLOOR = 420;
-      let svg = "";
+      const GROUP_GAP = 90;
+      let svg = "",
+        x = 150 - COLW;
       columns.forEach((col, k) => {
-        const ox = 150 + k * COLW,
+        const group = !col.baseline && k > 0;
+        x += COLW + (group ? GROUP_GAP : 0);
+        const ox = x,
           s = col.sheet;
         svg += `<g transform="translate(${ox},${FLOOR})">`;
         // The pallet.
@@ -202,12 +220,14 @@
           y += h;
         }
         const [tx, ty] = iso(0, y, 0);
-        const alarm = s.dangling || s.reused || s.verdict === "fails";
+        const alarm = s.collided || s.verdict === "fails";
         if (alarm) svg += `<circle cx="${tx}" cy="${ty - 16}" r="6" fill="${css("--alarm")}" />`;
         svg += `<text x="0" y="40" text-anchor="middle" fill="${css("--ink")}" font-family="Barlow Condensed" font-weight="700" font-size="44">${s.durablePerEntry}</text>`;
         svg += `<text x="0" y="62" text-anchor="middle" fill="${css("--ink")}" font-family="Barlow Condensed" font-weight="600" font-size="15" letter-spacing="1.5">${col.title.toUpperCase()}</text>`;
-        if (col.proposed)
-          svg += `<text x="0" y="78" text-anchor="middle" fill="${css("--ink-3")}" font-family="IBM Plex Mono" font-size="10">proposed · estimated from ${col.of}</text>`;
+        const subtitle = col.proposed
+          ? `proposed · estimated from ${col.of}`
+          : `@ ${col.commit}${col.commit === newest.commit ? " · newest" : ""}`;
+        svg += `<text x="0" y="78" text-anchor="middle" fill="${css("--ink-3")}" font-family="IBM Plex Mono" font-size="10">${subtitle}</text>`;
         const delta = (k2) =>
           col.baseline
             ? (() => {
@@ -228,8 +248,9 @@
             `${s.schemes.random ?? 0} / ${s.schemes.semantic ?? 0} / ${s.schemes.structural ?? 0}`,
           ],
           ["processes", `${s.processes}`],
-          ["dangling ops", `${s.dangling}`, s.dangling > 0],
-          ["op ids reused", `${s.reused}${delta("reused")}`, s.reused > 0],
+          ["dangling at a crash", `${s.dangling}`],
+          ["op ids re-driven", `${s.redriven}${delta("redriven")}`],
+          ["op ids collided", `${s.collided}${delta("collided")}`, s.collided > 0],
           ["verdict", s.verdict, s.verdict === "fails"],
         ];
         lines.forEach(([k2, v, red], i) => {
@@ -242,7 +263,7 @@
         svg += `</g>`;
       });
       document.getElementById("stage").innerHTML =
-        `<svg width="${150 + columns.length * COLW}" height="${H + 160}" viewBox="0 -40 ${150 + columns.length * COLW} ${H + 160}">${svg}</svg>`;
+        `<svg width="${x + COLW}" height="${H + 160}" viewBox="0 -40 ${x + COLW} ${H + 160}">${svg}</svg>`;
     </script>
   </body>
 </html>
