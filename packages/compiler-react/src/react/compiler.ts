@@ -110,7 +110,7 @@ export function createCompiler(deps: HostConfigDeps): Compiler {
       const createContainer = instance.createContainer as (...args: unknown[]) => FiberRoot;
       return createContainer(
         deps.container,
-        0, // LegacyRoot — we render synchronously
+        0, // LegacyRoot; updates are synchronous through the host config's priority
         null,
         false,
         null,
