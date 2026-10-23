@@ -30,6 +30,7 @@ import {
   useOnModelGenerateStart,
   useOnModelGenerateEnd,
   useOnError,
+  useRenderContext,
   type ContextInfo,
 } from "@agentick/compiler-react";
 import { System } from "@agentick/compiler-react";
@@ -66,14 +67,14 @@ const target: ExecutionTarget = {
  * run. Both ticks report 250 input tokens so useContextInfo's final
  * utilization stays 0.25 (250 / 1000).
  */
-function toolThenReplyExec() {
+function toolThenReplyExec(turns = 1) {
   return new FakeLanguageModelExecutor(
     `exec-${Math.random()}`,
     new MemoryJournal(),
     new LocalEventBus(),
     new LocalInbox(),
     {
-      scripted: [
+      scripted: Array.from({ length: turns }, () => [
         {
           result: {
             specVersion: "2026-05-08",
@@ -91,7 +92,7 @@ function toolThenReplyExec() {
             usage: { inputTokens: 250, outputTokens: 10, totalTokens: 260 },
           },
         },
-      ],
+      ]).flat(),
     },
   );
 }
@@ -748,6 +749,34 @@ describe("lifecycle state in a real run — tick 1's observations reach tick 2's
     const tick2 = JSON.stringify(executor.seenRuns[1]!.compiled);
     expect(tick2).toContain("tools ended: 1");
     expect(tick2).toContain("used tokens: 250");
+
+    await session.close();
+    await tools.close();
+  });
+  it("a render knows its tick and the execution's ceiling, counted per execution", async () => {
+    function Agent() {
+      const tick = useRenderContext().tick;
+      return React.createElement(System, null, `tick: ${tick?.index} of ${tick?.max}`);
+    }
+    const stack = await mkStack("lc-tick");
+    const executor = toolThenReplyExec(2);
+    const { session, tools } = await mkSession(
+      stack,
+      `lc-tick-${Math.random()}`,
+      React.createElement(Agent),
+      executor,
+    );
+
+    for (const content of ["one", "two"]) {
+      await (
+        await session.send({ messages: [{ role: "user", content }], tools: [echoTool] })
+      ).result;
+    }
+
+    const ticks = executor.seenRuns.map(
+      (run) => JSON.stringify(run.compiled).match(/tick: \d+ of \d+/)?.[0],
+    );
+    expect(ticks).toEqual(["tick: 1 of 8", "tick: 2 of 8", "tick: 1 of 8", "tick: 2 of 8"]);
 
     await session.close();
     await tools.close();

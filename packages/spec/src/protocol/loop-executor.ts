@@ -624,6 +624,8 @@ export interface TickInput {
   readonly tickId: string;
   /** 1-based index of this tick within the execution. */
   readonly tickIndex: number;
+  /** The execution's tick ceiling. */
+  readonly maxTicks: number;
 
   readonly executionId: string;
   readonly sessionId: string;
