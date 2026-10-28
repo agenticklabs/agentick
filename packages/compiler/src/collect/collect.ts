@@ -130,6 +130,19 @@ const MID_STREAM_SYSTEM: FormatDiagnostic = {
 /**
  * Walk the host tree and produce a `RenderedTree`.
  */
+const DECLARATION_KINDS: ReadonlySet<IRFragment["kind"]> = new Set([
+  "tool-declaration",
+  "provider-tool-declaration",
+  "model-declaration",
+  "resource-declaration",
+  "output-declaration",
+  "mcp-declaration",
+]);
+
+function isDeclaration(fragment: IRFragment): boolean {
+  return DECLARATION_KINDS.has(fragment.kind);
+}
+
 export function collect(input: CollectInput): CollectResult {
   const { roots, registry, rootScope } = input;
   const defaults = input.defaults ?? builtInDefaultProjections;
@@ -309,7 +322,9 @@ function makeContextFactory(
             outbound.push({ kind: "diagnostic", diagnostic: sectionRoleInMessage(f.role) });
           }
           for (const b of f.blocks) items.push({ kind: "block", value: b });
-        } else if (f.kind === "diagnostic" && outbound) {
+        } else if ((f.kind === "diagnostic" || isDeclaration(f)) && outbound) {
+          // A declaration is never content: written inside a message, it
+          // still declares, so it rides out to the top-level walk.
           outbound.push(f);
         }
       }

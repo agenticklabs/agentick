@@ -74,7 +74,7 @@ function stubCompiler(tree: RenderedTree): CompilerProtocol {
       ...stubHarnessFx(),
       renderTree: () => Effect.succeed({ tree, diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "stub-mount" }),
+    mount: async () => ({ mountId: "stub-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree, diagnostics: [], iterations: 1 }),
     renderToString: async () => ({

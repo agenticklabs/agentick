@@ -130,7 +130,7 @@ function mkStubCompiler(modelRefs: readonly (string | undefined)[] = []): Compil
       guard: () => () => {},
       renderTree: () => Effect.sync(() => ({ tree: treeFor(), diagnostics: [], iterations: 1 })),
     },
-    mount: async () => ({ mountId: "cost-mount" }),
+    mount: async () => ({ mountId: "cost-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree: treeFor(), diagnostics: [], iterations: 1 }),
     renderToString: async () => ({

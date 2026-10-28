@@ -42,13 +42,16 @@ describe("CompilerHarness — end-to-end", () => {
         }),
       );
 
-    await harness.mount({
+    const mounted = await harness.mount({
       mountId: "m_1",
       sessionId: "s_1",
       element: React.createElement(Agent),
       bridges,
       defaultFormatter: { id: "markdown", format: "markdown" },
     });
+    // The mount's own render already declares the tree's tools.
+    expect(mounted.declarations?.tools?.map((t) => t.name)).toEqual(["echo"]);
+    expect(mounted.settled).toBe(true);
 
     const { tree, iterations, diagnostics } = await harness.renderTree({
       mountId: "m_1",

@@ -41,6 +41,7 @@ import type {
   ModelInfoResult,
   ToolInfo,
   ToolGroupInfo,
+  RuntimeDeclarations,
 } from "@agentick/spec";
 import type {
   AppendEntryInput,
@@ -150,6 +151,7 @@ import {
   SessionClosedError,
   SpawnDepthExceededError,
   TimelineWriteFailed,
+  toRegistration,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { mergeAbortSignals, mergeLayered, omitUndefined, pick } from "@agentick/utils";
@@ -875,6 +877,7 @@ export class SessionHarness<P = unknown>
 
   private _closed = false;
   private _mountReady: Promise<void>;
+  private _treeReady: Promise<void>;
   /**
    * GENESIS barrier (ADR 93) — resolves once every store-bearing namespace's
    * `hydrate(ctx)` has run (or immediately, when none is configured or this is a
@@ -1340,17 +1343,19 @@ export class SessionHarness<P = unknown>
     // inbox registration; our mount is awaited via `_mountReady`. The
     // element type is opaque here — `MountInput.element: unknown` in
     // the spec — and the bound compiler impl interprets it.
-    this._mountReady = this._genesisReady
-      .then(() =>
-        this.compiler.mount({
-          mountId: this.mountId,
-          sessionId: options.sessionId,
-          element: options.agent,
-          ...(options.rootInput !== undefined ? { rootInput: options.rootInput } : {}),
-          bridges: this.bridges,
-        }),
-      )
-      .then(() => {});
+    const mounted = this._genesisReady.then(() =>
+      this.compiler.mount({
+        mountId: this.mountId,
+        sessionId: options.sessionId,
+        element: options.agent,
+        ...(options.rootInput !== undefined ? { rootInput: options.rootInput } : {}),
+        bridges: this.bridges,
+      }),
+    );
+    // The tree's own tools, bound before the first tick: a tick's allowlist is
+    // drawn from the registry at tick start, and the per-tick sync lands only
+    // after that tick's render.
+    this._mountReady = mounted.then((m) => this.bindTreeTools(m.declarations));
     // A failed GENESIS rejects `_genesisReady` (awaited at createSession — the
     // typed failure surfaces THERE) and therefore also rejects this derived
     // chain, which a never-created session will never await. Mark the derived
@@ -1358,6 +1363,10 @@ export class SessionHarness<P = unknown>
     // consumers (`sendBody` awaiting `_mountReady`) still observe it — `.catch`
     // returns a NEW promise and leaves this one's rejection intact.
     this._mountReady.catch(() => {});
+    this._treeReady = Promise.all([mounted, this._mountReady]).then(([m]) =>
+      m.settled ? undefined : this.settleTree(),
+    );
+    this._treeReady.catch(() => {});
 
     // E11 — the session's durable-registry mirror. The record write-through +
     // the metadata notifier the harness used to hand-roll here
@@ -1394,8 +1403,33 @@ export class SessionHarness<P = unknown>
    * `await session.mountReady` if they need to be sure the JSX tree
    * has rendered at least once.
    */
+  /**
+   * A tree that reads data at mount commits nothing until the data lands, so
+   * the mount declared nothing. The first tick waits for that data anyway;
+   * waiting here instead puts the tree's tools in the registry before it asks.
+   */
+  private async settleTree(): Promise<void> {
+    const tree = await this.compile();
+    await this.bindTreeTools(tree.declarations);
+  }
+
+  private async bindTreeTools(declarations: RuntimeDeclarations | undefined): Promise<void> {
+    const tools = declarations?.tools ?? [];
+    if (tools.length === 0) return;
+    const binding = { scope: "compiler", mountId: this.mountId } as const;
+    await this.toolExecutor.replaceCompilerTools({
+      mountId: this.mountId,
+      registrations: tools.map((tool) => toRegistration(tool, binding)),
+    });
+  }
+
   get mountReady(): Promise<void> {
     return this._mountReady;
+  }
+
+  /** Resolves once the tree's first render settled and what it declared is bound. */
+  get treeReady(): Promise<void> {
+    return this._treeReady;
   }
 
   /**
@@ -2255,7 +2289,8 @@ export class SessionHarness<P = unknown>
       // from tree effects, plus the gate verdicts from (a)). Provenance (ADR
       // 51): `stop` comes only from trusted tree code or a stop gate, which is
       // host-declared and model-invisible — the value-cell gates the model can
-      // write only ever `continue`. So a drained `stop` is a tier-1 halt.
+      // write only ever `continue`. So a drained `stop` is a tier-1 halt —
+      // outranked only by input the user appended this tick (c).
       const loopReq = this.bridges.loop.drainLoopRequests();
 
       // (a') Compaction (ADR 97). Here rather than in the tree because a
@@ -2289,11 +2324,17 @@ export class SessionHarness<P = unknown>
       const steering = count > this._inputEntriesSeen;
       if (steering) this._inputEntriesSeen = count;
 
-      // Tier resolution.
+      // Tier resolution. New input outranks a stop: the tree or gate that asked
+      // to halt did so before the steer landed, and the steer is already in the
+      // timeline — an execution that ends here leaves it appended and never
+      // answered, with nothing to re-dispatch it. `maxTicks` still bounds.
+      if (steering) {
+        return { kind: "continue" };
+      }
       if (loopReq.stop !== undefined) {
         return { kind: "stop", reason: loopReq.stop };
       }
-      if (loopReq.continue !== undefined || steering) {
+      if (loopReq.continue !== undefined) {
         return { kind: "continue" };
       }
       // (d) Tick-failure policy (ADR 99 slice 3). Last, because it is the
@@ -3570,7 +3611,7 @@ export class SessionHarness<P = unknown>
     // this, the throw escaped holding the reservation — `whenQuiescent`
     // never resolved, shutdown hung, and a queued send joined a dead turn.
     try {
-      await this._mountReady;
+      await this._treeReady;
 
       // Execution rung of the internal stamp (backlog F): fold the session's
       // durable `internal` with this send's `internal`, and park it BEFORE the

@@ -49,7 +49,7 @@ const stubCompiler = (): CompilerProtocol =>
       guard: () => () => {},
       renderTree: () => Effect.succeed({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "chunk-mount" }),
+    mount: async () => ({ mountId: "chunk-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     unmount: async () => undefined,

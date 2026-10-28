@@ -58,7 +58,12 @@
 import type { InstallerInterceptors } from "./app-extension.js";
 import type { HarnessFx, Middleware } from "./middleware.js";
 import type { Effect } from "effect";
-import type { FormatterRef, RenderedTree, ToolPresentation } from "../data/index.js";
+import type {
+  FormatterRef,
+  RenderedTree,
+  RuntimeDeclarations,
+  ToolPresentation,
+} from "../data/index.js";
 import type { SubstrateError } from "../data/errors.js";
 import type { ReconcileErrorChannel } from "../errors/harnesses.js";
 import type { ReconcileDiagnostic, RenderToStringPayload } from "../data/compiler-diagnostics.js";
@@ -131,6 +136,17 @@ export interface MountInput extends MountScopedInput {
 
 export interface MountResult {
   readonly mountId: string;
+  /**
+   * What the mount's first render declared — tools above all — so the host
+   * can bind them before the first tick asks what the model may see.
+   */
+  readonly declarations?: RuntimeDeclarations;
+  /**
+   * Whether that render committed with nothing still in flight. A tree that
+   * reads data at mount suspends, commits nothing, and declares nothing here;
+   * its first settled render is where the rest is.
+   */
+  readonly settled: boolean;
 }
 
 export interface UnmountInput extends MountScopedInput {}

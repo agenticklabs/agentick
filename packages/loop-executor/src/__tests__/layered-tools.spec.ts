@@ -81,7 +81,7 @@ function mkCompiler(tools: readonly ToolDeclaration[]): CompilerProtocol {
       guard: () => () => {},
       renderTree: () => Effect.succeed({ tree: mkTree(), diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "stub-mount" }),
+    mount: async () => ({ mountId: "stub-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree: mkTree(), diagnostics: [], iterations: 1 }),
     renderToString: async () => ({
@@ -332,7 +332,7 @@ describe("LoopExecutorHarness — layered tools (#138)", () => {
         guard: () => () => {},
         renderTree: () => Effect.succeed(renderResult()),
       },
-      mount: async () => ({ mountId: "m_5" }),
+      mount: async () => ({ mountId: "m_5", settled: true }),
       rerender: async () => undefined,
       renderTree: async () => renderResult(),
       renderToString: async () => ({

@@ -28,7 +28,7 @@ const result = (): RenderTreeResult => ({
 
 function makeCompiler(): CompilerProtocol {
   const factory = defineCompiler({
-    mount: async () => ({ mountId: "m" }),
+    mount: async () => ({ mountId: "m", settled: true }),
     unmount: async () => {},
     renderTree: async () => result(),
   });

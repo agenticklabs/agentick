@@ -477,7 +477,7 @@ export class CompilerHarness
   // ──────────────────────── internals ────────────────────────
 
   private async mountBody(input: MountInput): Promise<MountResult> {
-    if (this.mounts.has(input.mountId)) return { mountId: input.mountId };
+    if (this.mounts.has(input.mountId)) return { mountId: input.mountId, settled: true };
     const rootScope = createHostScope({
       // No caller ref → the harness's OWN default, named honestly. The
       // library-level sentinel (`{ id: "default" }`) would resolve to the same
@@ -561,7 +561,21 @@ export class CompilerHarness
     // IR with no way for us to clean that up. Warn loudly once.
     this.maybeWarnSuspense(input.element);
 
-    return { mountId: input.mountId };
+    // Declarations off the committed host tree: no second render, and only the
+    // projection that turns authored `<tool>`s into declarations.
+    const { tree } = collect({
+      roots: state.container.children,
+      registry: state.registry,
+      rootScope: state.rootScope,
+      defaults: [builtInToolsProjection],
+    });
+    const data = state.bridges.data;
+    const settled = data instanceof InMemoryDataBridge ? data.pending().length === 0 : true;
+    return {
+      mountId: input.mountId,
+      ...(tree.declarations !== undefined ? { declarations: tree.declarations } : {}),
+      settled,
+    };
   }
 
   /**
