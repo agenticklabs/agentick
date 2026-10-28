@@ -2,9 +2,11 @@
  * `SessionExecutionHandle` constructor — direct emit chain (no bus
  * subscription).
  *
- * Each handle owns a private event queue. The session pushes StreamEvents
- * onto the queue via the returned `emit` callback. The handle's
- * AsyncIterator pulls from the queue (or awaits the next push when empty).
+ * Each handle owns a private event log. The session pushes StreamEvents onto
+ * it via the returned `emit` callback; every `events()` iterator reads the log
+ * from the start at its own pace. A steer returns the in-flight handle to a
+ * second consumer, so the log is what keeps two consumers from splitting one
+ * execution between them, and what lets the late one see the whole turn.
  *
  * Per-session cost is O(1) per event — no cross-session iteration, no
  * bus-subscriber count blow-up at scale (compare: 1000 sessions × bus
@@ -91,8 +93,8 @@ export function createSessionExecutionHandle(args: SessionExecutionHandleArgs): 
   // same handle share the same queue — events flow to whichever iterator
   // is currently awaiting next(). v1 semantics; multi-subscriber fan-out
   // can be layered later if needed.
-  const queue: StreamEvent[] = [];
-  const resolvers: Array<(r: IteratorResult<StreamEvent>) => void> = [];
+  const log: StreamEvent[] = [];
+  const waiting = new Set<() => void>();
   let done = false;
   let sequence = 0;
 
@@ -108,34 +110,45 @@ export function createSessionExecutionHandle(args: SessionExecutionHandleArgs): 
       executionId,
       ...(spawnPath !== undefined && spawnPath.length > 0 ? { spawnPath } : {}),
     } as StreamEvent;
-    const r = resolvers.shift();
-    if (r) r({ value: full, done: false });
-    else queue.push(full);
+    log.push(full);
+    const wake = [...waiting];
+    waiting.clear();
+    for (const w of wake) w();
   };
 
   const close = (): void => {
     if (done) return;
     done = true;
-    for (const r of resolvers.splice(0)) {
-      r({ value: undefined as unknown as StreamEvent, done: true });
-    }
+    const wake = [...waiting];
+    waiting.clear();
+    for (const w of wake) w();
   };
 
-  const makeAsyncIterator = (): AsyncIterator<StreamEvent> => ({
-    next(): Promise<IteratorResult<StreamEvent>> {
-      if (queue.length > 0) {
-        return Promise.resolve({ value: queue.shift()!, done: false });
-      }
-      if (done) {
-        return Promise.resolve({ value: undefined as unknown as StreamEvent, done: true });
-      }
-      return new Promise((resolve) => resolvers.push(resolve));
-    },
-    return(): Promise<IteratorResult<StreamEvent>> {
-      close();
-      return Promise.resolve({ value: undefined as unknown as StreamEvent, done: true });
-    },
-  });
+  const END: IteratorResult<StreamEvent> = {
+    value: undefined as unknown as StreamEvent,
+    done: true,
+  };
+
+  // One cursor per iterator; `return()` ends that iterator alone.
+  const makeAsyncIterator = (): AsyncIterator<StreamEvent> => {
+    let cursor = 0;
+    let closed = false;
+    const next = (): Promise<IteratorResult<StreamEvent>> => {
+      if (closed) return Promise.resolve(END);
+      if (cursor < log.length) return Promise.resolve({ value: log[cursor++]!, done: false });
+      if (done) return Promise.resolve(END);
+      return new Promise((resolve) => {
+        waiting.add(() => void resolve(next()));
+      });
+    };
+    return {
+      next,
+      return(): Promise<IteratorResult<StreamEvent>> {
+        closed = true;
+        return Promise.resolve(END);
+      },
+    };
+  };
 
   const handle: SessionExecutionHandle = {
     executionId,
