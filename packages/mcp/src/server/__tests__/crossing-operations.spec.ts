@@ -639,11 +639,15 @@ describe("security stages ride the crossing's guard seam", () => {
 
     await expect(
       client.callTool({ name: "search", arguments: {} }, CallToolResultSchema),
-    ).rejects.toThrow(/Forbidden|no role/);
+    ).rejects.toMatchObject({
+      code: -32003,
+      message: expect.stringMatching(/no role/),
+      data: { reason: "no role" },
+    });
     expect(order).toEqual([]);
   });
 
-  it("a rate-limit rejection carries retryAfterMs to the wire error", async () => {
+  it("a rate-limit rejection is a -32040 wire error carrying retryAfterMs in data", async () => {
     const { rig: r } = await staged({
       rateLimiter: async () => ({ allowed: false, retryAfterMs: 5000 }),
     });
@@ -651,7 +655,11 @@ describe("security stages ride the crossing's guard seam", () => {
 
     await expect(
       client.callTool({ name: "search", arguments: {} }, CallToolResultSchema),
-    ).rejects.toThrow(/rate|limit/i);
+    ).rejects.toMatchObject({
+      code: -32040,
+      message: expect.stringMatching(/rate limited/i),
+      data: { retryAfterMs: 5000 },
+    });
   });
 
   it("the sanitizer rewrites the tool input the handler receives", async () => {

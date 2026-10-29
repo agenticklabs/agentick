@@ -13,13 +13,15 @@
  * `securityStageInterceptors` in `../projection/crossing.ts`. There is ONE
  * enforcement path; the staged `auth: {...}` config is sugar over it.
  *
- * Each rejection still throws its `McpServerError` subclass, which the
- * transport layer maps to the HTTP-equivalent JSON-RPC code:
+ * Each rejection throws its `McpServerError` subclass. The connection guard's
+ * `McpServerConnectionRejected` and the HTTP door's missing-credential case
+ * are admission failures the transport answers itself. The in-crossing
+ * rejections reach the SDK's JSON-RPC serializer as-is, so their own `code`
+ * / `data` are the frame a client sees:
  *
- *   McpServerConnectionRejected  →  403  (-32000)
- *   McpServerAuthRejected        →  401
- *   McpServerAuthzDenied         →  403
- *   McpServerRateLimited         →  429  (Retry-After)
+ *   McpServerAuthRejected   →  -32002 AuthFailed   { reason }
+ *   McpServerAuthzDenied    →  -32003 Forbidden    { reason }
+ *   McpServerRateLimited    →  -32040 RateLimited  { retryAfterMs }
  */
 
 import type { McpServerError } from "@agentick/spec";

@@ -157,13 +157,14 @@ export interface McpServerConnectionInfo {
  * security pipeline. Each tag is a discriminator usable in
  * `_tag`-based switches.
  *
- * Security-pipeline rejections use this same union — the transport
- * layer maps each tag to an HTTP-equivalent code + JSON-RPC error:
+ * Security-pipeline rejections use this same union. The connection guard's
+ * `McpServerConnectionRejected` is answered by the transport at the door;
+ * the in-crossing rejections carry their own JSON-RPC `code` / `data` and
+ * reach the SDK serializer as-is:
  *
- *   McpServerConnectionRejected → 403 / JSON-RPC -32000
- *   McpServerAuthRejected       → 401
- *   McpServerAuthzDenied        → 403
- *   McpServerRateLimited        → 429 / Retry-After
+ *   McpServerAuthRejected       → -32002 AuthFailed   { reason }
+ *   McpServerAuthzDenied        → -32003 Forbidden    { reason }
+ *   McpServerRateLimited        → -32040 RateLimited  { retryAfterMs }
  *
  * TODO(error-infra): when the AgentickError class hierarchy lands
  * (filed), every tag here becomes `instanceof`-checkable AgentickError
