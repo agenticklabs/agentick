@@ -1131,6 +1131,52 @@ importers:
         specifier: ^19.0.0
         version: 19.2.4
 
+  packages/journal-ledger:
+    dependencies:
+      '@agentick/ledger':
+        specifier: workspace:*
+        version: link:../ledger
+      '@agentick/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@agentick/spec':
+        specifier: workspace:*
+        version: link:../spec
+      effect:
+        specifier: ^3.22.0
+        version: 3.22.0
+    devDependencies:
+      '@agentick/app':
+        specifier: workspace:*
+        version: link:../app
+      '@agentick/compiler-react':
+        specifier: workspace:*
+        version: link:../compiler-react
+      '@agentick/model-executor':
+        specifier: workspace:*
+        version: link:../model-executor
+      '@agentick/session':
+        specifier: workspace:*
+        version: link:../session
+      '@agentick/spec-conformance':
+        specifier: workspace:*
+        version: link:../spec-conformance
+      '@agentick/store':
+        specifier: workspace:*
+        version: link:../store
+      '@agentick/timeline':
+        specifier: workspace:*
+        version: link:../timeline
+      '@agentick/utils':
+        specifier: workspace:*
+        version: link:../utils
+      '@types/react':
+        specifier: ^19.2.5
+        version: 19.2.13
+      react:
+        specifier: ^19.2.4
+        version: 19.2.4
+
   packages/knobs:
     dependencies:
       '@agentick/client-core':

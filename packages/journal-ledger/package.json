@@ -1,0 +1,74 @@
+{
+  "name": "@agentick/journal-ledger",
+  "version": "1.0.0-next.241",
+  "description": "An OperationJournal over @agentick/ledger: one stream per operation, written under the operation's writeId and sealed by its terminal, so a memoized operation replays by opId from any process. The durable journal, over the ledger's memory and SQLite stores today.",
+  "keywords": [
+    "agent",
+    "agentick",
+    "ai",
+    "durable",
+    "journal",
+    "ledger"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/journal-ledger"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo.build"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts"
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "dependencies": {
+    "@agentick/ledger": "workspace:*",
+    "@agentick/runtime": "workspace:*",
+    "@agentick/spec": "workspace:*",
+    "effect": "^3.22.0"
+  },
+  "devDependencies": {
+    "@agentick/app": "workspace:*",
+    "@agentick/compiler-react": "workspace:*",
+    "@agentick/model-executor": "workspace:*",
+    "@agentick/session": "workspace:*",
+    "@agentick/spec-conformance": "workspace:*",
+    "@agentick/store": "workspace:*",
+    "@agentick/timeline": "workspace:*",
+    "@agentick/utils": "workspace:*",
+    "@types/react": "^19.2.5",
+    "react": "^19.2.4"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
