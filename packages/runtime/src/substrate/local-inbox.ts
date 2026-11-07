@@ -85,14 +85,23 @@ export interface LocalInboxOptions {
    */
   readonly idempotencyMaxEntries?: number;
   /**
-   * Called when a tell-mode handler fails. Useful for surfacing errors to
-   * telemetry without crashing the inbox. Default: swallow.
+   * Called when a tell-mode handler fails. Default: {@link defaultTellErrorSink},
+   * the console. A tell has no caller left to fail, so silence here is a lost
+   * failure.
    */
   readonly onTellError?: (
     address: string,
     message: MessageEnvelope,
     error: MessageHandlerError | unknown,
   ) => void;
+}
+
+export function defaultTellErrorSink(
+  address: string,
+  message: MessageEnvelope,
+  error: unknown,
+): void {
+  console.error(`[agentick] inbox handler failed for ${message.type} at ${address}:`, error);
 }
 
 export class LocalInbox implements MessageInbox {
@@ -106,7 +115,7 @@ export class LocalInbox implements MessageInbox {
   constructor(options: LocalInboxOptions = {}) {
     this.ttlMs = options.idempotencyTtlMs ?? 600_000;
     this.maxEntries = options.idempotencyMaxEntries ?? 10_000;
-    this.onTellError = options.onTellError ?? (() => {});
+    this.onTellError = options.onTellError ?? defaultTellErrorSink;
   }
 
   /**
@@ -251,6 +260,10 @@ export class LocalInbox implements MessageInbox {
           duration: `${timeoutMs} millis`,
           onTimeout: (): InboxError => new AskTimeout({ timeoutMs }),
         }),
+        // The timeout fails the join, not the handler; nobody is left to observe it.
+        Effect.tapError((error) =>
+          error instanceof AskTimeout ? Fiber.interruptFork(fiber) : Effect.void,
+        ),
       );
     });
   }
