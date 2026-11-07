@@ -4,12 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
-import {
-  isCompilerFactory,
-  type MountResult,
-  type ProtocolEvent,
-  type RenderTreeResult,
-} from "@agentick/spec";
+import { isCompilerFactory, type ProtocolEvent, type RenderTreeResult } from "@agentick/spec";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 
@@ -42,7 +37,7 @@ const fakeRenderTreeResult = (_mountId: string): RenderTreeResult => ({
 describe("defineCompiler — factory shape", () => {
   it("returns a CompilerFactory (passes marker)", () => {
     const factory = defineCompiler({
-      mount: async () => ({ mountId: "m_1" }) as MountResult,
+      mount: async () => ({ mountId: "m_1", settled: true }),
       unmount: async () => {},
       renderTree: async (i) => fakeRenderTreeResult(i.mountId),
     });
@@ -54,7 +49,7 @@ describe("defineCompiler — factory shape", () => {
     const factory = defineCompiler({
       mount: async () => {
         events.push("mount");
-        return { mountId: "m_1" };
+        return { mountId: "m_1", settled: true };
       },
       unmount: async () => {
         events.push("unmount");
@@ -92,7 +87,7 @@ describe("defineCompiler — standalone construction (no deps)", () => {
   // the fallback substrate actually working (run-time).
   it("constructs with NO deps — the local-substrate fallback", async () => {
     const factory = defineCompiler({
-      mount: async () => ({ mountId: "m_1" }),
+      mount: async () => ({ mountId: "m_1", settled: true }),
       unmount: async () => {},
       renderTree: async (i) => fakeRenderTreeResult(i.mountId),
     });
@@ -103,7 +98,7 @@ describe("defineCompiler — standalone construction (no deps)", () => {
 
   it("the fallback substrate is live — envelopes flow on the private bus", async () => {
     const factory = defineCompiler({
-      mount: async () => ({ mountId: "m_1" }),
+      mount: async () => ({ mountId: "m_1", settled: true }),
       unmount: async () => {},
       renderTree: async (i) => fakeRenderTreeResult(i.mountId),
     });
@@ -123,7 +118,7 @@ describe("defineCompiler — standalone construction (no deps)", () => {
 describe("defineCompiler — defaults + envelopes", () => {
   it("unconfigured renderToString rejects; rerender no-ops", async () => {
     const factory = defineCompiler({
-      mount: async () => ({ mountId: "m_1" }),
+      mount: async () => ({ mountId: "m_1", settled: true }),
       unmount: async () => {},
       renderTree: async (i) => fakeRenderTreeResult(i.mountId),
     });
@@ -141,7 +136,7 @@ describe("defineCompiler — defaults + envelopes", () => {
   it("mount + renderTree + unmount emit envelopes on the supplied bus", async () => {
     const bus = new LocalEventBus();
     const factory = defineCompiler({
-      mount: async () => ({ mountId: "m_1" }),
+      mount: async () => ({ mountId: "m_1", settled: true }),
       unmount: async () => {},
       renderTree: async (i) => fakeRenderTreeResult(i.mountId),
     });

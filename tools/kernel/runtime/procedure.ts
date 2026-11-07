@@ -141,7 +141,9 @@ export const asMiddleware =
   <I, O>(guard: Guard<I>): Middleware<I, O> =>
   async (input, ctx, next) => {
     const verdict = await guard(input, ctx);
-    if (verdict.kind === "veto") throw new Vetoed(verdict);
+    if (verdict.kind === "veto") {
+      throw new Vetoed({ reason: verdict.reason, vetoCode: verdict.code });
+    }
     return next(input);
   };
 

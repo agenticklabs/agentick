@@ -348,7 +348,9 @@ describe("OpenTodos, the spec's example in both forms", () => {
     expect(requests.fn).toEqual(requests.react);
     expect(sent(requests.fn[0])).not.toContain("- milk");
     expect(sent(requests.fn[1])).toContain("- milk");
-    expect(recordCounts[0]).toBeGreaterThan(0);
-    expect(recordCounts.at(-1)).toBeGreaterThan(recordCounts[0]!);
+    // The session's settle compile renders once before the first message lands.
+    const inTicks = recordCounts.filter((n) => n > 0);
+    expect(inTicks.length).toBeGreaterThan(1);
+    expect(inTicks.at(-1)).toBeGreaterThan(inTicks[0]!);
   });
 });

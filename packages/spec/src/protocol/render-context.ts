@@ -94,4 +94,9 @@ export interface RenderContext {
    * the set of paths); it just renders without prose.
    */
   readonly toolGroups?: readonly ToolGroupInfo[];
+  /**
+   * Where this render falls in its execution: the 1-based tick and the
+   * execution's ceiling. Produced by the loop; absent outside a tick.
+   */
+  readonly tick?: { readonly index: number; readonly max: number };
 }

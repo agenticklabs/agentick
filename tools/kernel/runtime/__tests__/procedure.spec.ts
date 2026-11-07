@@ -184,7 +184,7 @@ describe("procedure", () => {
     }).use(asMiddleware((_input, ctx) => (ctx.actor ? veto("not the owner", "E_ACTOR") : proceed)));
     const call = guarded({ text: "x" }, Context.derive(root, { actor: "guest" }));
     await expect(call).rejects.toBeInstanceOf(Vetoed);
-    await expect(call).rejects.toMatchObject({ message: "not the owner", code: "E_ACTOR" });
+    await expect(call).rejects.toMatchObject({ message: "not the owner", vetoCode: "E_ACTOR" });
     expect(ran).toBe(false);
     expect(journal.entries[0]?.outcome).toMatchObject({ kind: "failed" });
   });

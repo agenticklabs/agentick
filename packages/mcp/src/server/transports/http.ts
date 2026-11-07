@@ -118,9 +118,18 @@ export interface OAuthTransportOptions {
    * path on the resource's origin). When neither is available and the
    * pre-gate fires, the `401` carries a bare `WWW-Authenticate: Bearer` (RFC 6750 MUST; a
    * bare challenge — there is nothing to point a client at).
+   *
+   * A function form resolves the URL per request. A server reachable at
+   * several paths needs this: RFC 9728 §3 makes the metadata's `resource`
+   * the URL the client connected to, so each mount must point at its own
+   * document. Returning `undefined` falls back to the derived URL.
+   *
+   * @see https://datatracker.ietf.org/doc/html/rfc9728 §5.1
    */
-  readonly resourceMetadataUrl?: string;
+  readonly resourceMetadataUrl?: string | ResourceMetadataUrlResolver;
 }
+
+export type ResourceMetadataUrlResolver = (req: IncomingMessage) => string | undefined;
 
 export interface HttpTransportOptions {
   /**
@@ -389,13 +398,18 @@ function createHttpCore(options: {
   // HTTP auth pre-gate config (RFC 9728). `oauthConfigured` is the
   // transport's half of the enforcement split — the pre-gate fires only
   // when oauth is configured here AND the harness marks the authenticator
-  // real (`gate.enforce`). `challengeUrl` populates the `resource_metadata`
-  // parameter: an explicit `resourceMetadataUrl`, else derived from the
-  // served `metadata.resource`, else `undefined` (bare 401, no header).
+  // real (`gate.enforce`). `challengeUrlFor` populates the `resource_metadata`
+  // parameter: the explicit `resourceMetadataUrl` (resolved per request when
+  // it is a function), else derived from the served `metadata.resource`,
+  // else `undefined` (bare 401, no header).
   const oauthConfigured = options.oauth !== undefined;
-  const challengeUrl =
-    options.oauth?.resourceMetadataUrl ??
-    (oauthMetadata !== undefined ? deriveResourceMetadataUrl(oauthMetadata.resource) : undefined);
+  const derivedChallengeUrl =
+    oauthMetadata !== undefined ? deriveResourceMetadataUrl(oauthMetadata.resource) : undefined;
+  const challengeUrlFor = (req: IncomingMessage): string | undefined => {
+    const explicit = options.oauth?.resourceMetadataUrl;
+    const resolved = typeof explicit === "function" ? explicit(req) : explicit;
+    return resolved ?? derivedChallengeUrl;
+  };
 
   /** Live SDK transports keyed by `Mcp-Session-Id`. */
   const sessions = new Map<string, ManagedSession>();
@@ -493,7 +507,7 @@ function createHttpCore(options: {
     if (oauthConfigured && gate?.enforce) {
       const verdict = await gate.verify(buildConnectionInfo(req));
       if (!verdict.ok) {
-        writeUnauthorized(res, challengeUrl);
+        writeUnauthorized(res, challengeUrlFor(req));
         return { proceed: false };
       }
       // Carry the pre-gate's authenticated identity forward

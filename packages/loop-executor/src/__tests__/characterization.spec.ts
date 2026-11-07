@@ -76,7 +76,7 @@ function mkStubCompiler(): CompilerProtocol {
       guard: () => () => {},
       renderTree: () => Effect.succeed({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "ch-mount" }),
+    mount: async () => ({ mountId: "ch-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     renderToString: async () => ({

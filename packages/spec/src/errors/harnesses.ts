@@ -11,6 +11,7 @@
 import { AgentickError, type SerializedAgentickError } from "./base.js";
 import { registerAgentickError } from "./registry.js";
 import { JournalError } from "./substrate.js";
+import { ErrorCode } from "../wire/errors.js";
 import type { ToolConfirmationResolution } from "../protocol/tool-executor.js";
 
 // ============================================================================
@@ -1369,28 +1370,41 @@ export class McpServerConnectionRejected extends McpServerError {
 }
 registerAgentickError("McpServerConnectionRejected", McpServerConnectionRejected);
 
+// The per-request security rejections are thrown inside a crossing and reach
+// the SDK's JSON-RPC serializer unchanged, so each carries its wire `code` and
+// `data` — without them every one of these would render as -32603 Internal.
+
 export class McpServerAuthRejected extends McpServerError {
   readonly _tag = "McpServerAuthRejected" as const;
+  readonly code = ErrorCode.AuthFailed;
   readonly reason: string;
   constructor(args: { readonly reason: string; readonly cause?: unknown }) {
     super(`mcp server auth rejected: ${args.reason}`, { cause: args.cause });
     this.reason = args.reason;
+  }
+  get data(): { readonly reason: string } {
+    return { reason: this.reason };
   }
 }
 registerAgentickError("McpServerAuthRejected", McpServerAuthRejected);
 
 export class McpServerAuthzDenied extends McpServerError {
   readonly _tag = "McpServerAuthzDenied" as const;
+  readonly code = ErrorCode.Forbidden;
   readonly reason: string;
   constructor(args: { readonly reason: string; readonly cause?: unknown }) {
     super(`mcp server authorization denied: ${args.reason}`, { cause: args.cause });
     this.reason = args.reason;
+  }
+  get data(): { readonly reason: string } {
+    return { reason: this.reason };
   }
 }
 registerAgentickError("McpServerAuthzDenied", McpServerAuthzDenied);
 
 export class McpServerRateLimited extends McpServerError {
   readonly _tag = "McpServerRateLimited" as const;
+  readonly code = ErrorCode.RateLimited;
   readonly retryAfterMs?: number;
   constructor(args?: { readonly retryAfterMs?: number; readonly cause?: unknown }) {
     super(
@@ -1400,6 +1414,9 @@ export class McpServerRateLimited extends McpServerError {
       { cause: args?.cause },
     );
     if (args?.retryAfterMs !== undefined) this.retryAfterMs = args.retryAfterMs;
+  }
+  get data(): { readonly retryAfterMs: number } | undefined {
+    return this.retryAfterMs === undefined ? undefined : { retryAfterMs: this.retryAfterMs };
   }
 }
 registerAgentickError("McpServerRateLimited", McpServerRateLimited);

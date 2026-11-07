@@ -35,11 +35,14 @@ export const veto = (reason?: string, code?: string): Verdict =>
 export class Vetoed extends AgentickError {
   readonly _tag = "Vetoed" as const;
   readonly reason?: string;
-  declare readonly code?: string;
-  constructor(args: { readonly reason?: string; readonly code?: string } = {}) {
+  /** The verdict's code; `code` on the base is the JSON-RPC number. */
+  readonly vetoCode?: string;
+  constructor(
+    args: { readonly reason?: string | undefined; readonly vetoCode?: string | undefined } = {},
+  ) {
     super(args.reason ?? "vetoed");
     if (args.reason !== undefined) this.reason = args.reason;
-    if (args.code !== undefined) this.code = args.code;
+    if (args.vetoCode !== undefined) this.vetoCode = args.vetoCode;
   }
 }
 registerAgentickError("Vetoed", Vetoed);

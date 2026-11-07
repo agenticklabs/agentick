@@ -28,16 +28,24 @@ export interface SlidingWindowLimiterOptions {
    * who want per-IP or per-tool limits supply a custom function.
    */
   readonly keyFn?: (ctx: McpRequestContext, operation: OperationInfo) => string;
+  /**
+   * Points an operation spends against `max`. Default: 1 each. A cost of
+   * `0` is never rejected, so a throttled client can still `ping` or
+   * re-`initialize` and read its retry hint.
+   */
+  readonly cost?: (ctx: McpRequestContext, operation: OperationInfo) => number;
 }
 
 export function slidingWindowLimiter(options: SlidingWindowLimiterOptions): RateLimiter {
   const window = options.windowMs;
   const max = options.max;
   const keyFn = options.keyFn ?? defaultKeyFn;
+  const costFn = options.cost ?? one;
   const buckets = new Map<string, number[]>();
 
   return async (ctx, operation) => {
     const key = keyFn(ctx, operation);
+    const cost = costFn(ctx, operation);
     const now = Date.now();
     const cutoff = now - window;
 
@@ -52,17 +60,23 @@ export function slidingWindowLimiter(options: SlidingWindowLimiterOptions): Rate
       timestamps.shift();
     }
 
-    if (timestamps.length >= max) {
-      const oldest = timestamps[0]!;
-      const retryAfterMs = oldest + window - now;
-      return { allowed: false, retryAfterMs: Math.max(0, retryAfterMs) };
+    if (timestamps.length + cost > max) {
+      // The request fits once enough of the oldest entries have expired.
+      const admitting = timestamps[timestamps.length + cost - max - 1];
+      if (admitting === undefined) return { allowed: false };
+      return { allowed: false, retryAfterMs: Math.max(0, admitting + window - now) };
     }
 
-    timestamps.push(now);
+    // One ring slot per point keeps the memory bound at `max` per key.
+    for (let i = 0; i < cost; i += 1) timestamps.push(now);
     return { allowed: true };
   };
 }
 
 function defaultKeyFn(ctx: McpRequestContext): string {
   return ctx.mcp.user?.id ?? ctx.mcp.connectionId;
+}
+
+function one(): number {
+  return 1;
 }

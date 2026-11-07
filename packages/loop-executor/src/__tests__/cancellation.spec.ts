@@ -56,7 +56,7 @@ function stubCompiler(): CompilerProtocol {
       guard: () => () => {},
       renderTree: () => Effect.succeed({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "c-mount" }),
+    mount: async () => ({ mountId: "c-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree: EMPTY_TREE, diagnostics: [], iterations: 1 }),
     renderToString: async () => ({

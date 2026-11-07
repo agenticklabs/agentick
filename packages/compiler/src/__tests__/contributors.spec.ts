@@ -195,6 +195,24 @@ describe("declaration contributors align with spec", () => {
 });
 
 describe("block contributors — jsx-drift fields land", () => {
+  it("a tool declared inside a message still declares, and leaves no content behind", () => {
+    const { tree } = run(
+      el("message", { role: "system" }, [
+        el("p", {}, [createTextInstance("Call done when finished.")]),
+        el("tool", {
+          name: "done",
+          description: "Ends the turn.",
+          inputSchema: { type: "object", properties: {} },
+          exposure: ["model"],
+          handlerRef: "handlers/done",
+        }),
+      ]),
+    );
+    expect(tree.declarations?.tools?.map((t) => t.name)).toEqual(["done"]);
+    expect(tree.context.entries).toHaveLength(1);
+    expect(tree.context.entries[0]!.content).toHaveLength(1);
+  });
+
   it("csv forwards text + headers (not the drifted `data` prop)", () => {
     const { tree } = run(
       // The wrapper is a `<message>`, not a `<section>`: a section lowers a

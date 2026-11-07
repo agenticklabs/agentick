@@ -42,7 +42,7 @@ function mkCompiler(config?: SpecConfig): CompilerProtocol {
   const render = () => ({ tree: mkTree(), diagnostics: [], iterations: 1 });
   return {
     fx: { use: () => () => {}, guard: () => () => {}, renderTree: () => Effect.succeed(render()) },
-    mount: async () => ({ mountId: "rf-mount" }),
+    mount: async () => ({ mountId: "rf-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => render(),
     renderToString: async () => ({

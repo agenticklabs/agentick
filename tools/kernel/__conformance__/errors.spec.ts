@@ -26,7 +26,7 @@ const issues = [{ message: "expected a string", path: ["text"] }];
 
 const kernelErrors: readonly AgentickError[] = [
   new OwnerClosed({ label: "host/session:s1" }),
-  new Vetoed({ reason: "not the owner", code: "E_ACTOR" }),
+  new Vetoed({ reason: "not the owner", vetoCode: "E_ACTOR" }),
   new SchemaViolation({ issues }),
   new OutputInvalid({ issues }),
   new AddressInUse({ address: "host/session:s1" }),

@@ -27,6 +27,7 @@ export {
   type HttpMiddlewareTransportOptions,
   type HttpMiddlewareTransportHandle,
   type OAuthTransportOptions,
+  type ResourceMetadataUrlResolver,
 } from "./http.js";
 export {
   inMemoryEventStore,

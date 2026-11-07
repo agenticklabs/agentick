@@ -62,7 +62,7 @@ function mkEmptyCompiler(): CompilerProtocol {
       guard: () => () => {},
       renderTree: () => Effect.succeed({ tree, diagnostics: [], iterations: 1 }),
     },
-    mount: async () => ({ mountId: "nd-mount" }),
+    mount: async () => ({ mountId: "nd-mount", settled: true }),
     rerender: async () => undefined,
     renderTree: async () => ({ tree, diagnostics: [], iterations: 1 }),
     renderToString: async () => ({

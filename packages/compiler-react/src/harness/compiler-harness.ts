@@ -20,6 +20,7 @@ import {
   type BaseCompilerHarnessOptions,
   type CompilerContainer,
   type CompilerMount,
+  type HostInstance,
   type HostRender,
 } from "@agentick/compiler";
 import { isThenable } from "@agentick/utils";
@@ -89,6 +90,10 @@ export class CompilerHarness extends BaseCompilerHarness<ReactMount> {
     this.renderOnce(state);
     this.maybeWarnSuspense(state);
     return state;
+  }
+
+  protected mountedRoots(state: ReactMount): readonly HostInstance[] {
+    return state.container.children;
   }
 
   protected async renderHost(

@@ -376,11 +376,15 @@ describe("AppHarness — middleware on app commands (command refactor)", () => {
     // `fx.use` is NOT op-scoped — it composes on every op the construction fold
     // reaches, which is the documented contract (see the `runOnce` twin below).
     // The createSession op is wrapped, in order.
-    // The compiler's mount nests INSIDE the createSession op, in order.
+    // The compiler's mount nests INSIDE the createSession op, in order, and so
+    // does binding what the mount declared — the tree's own tools are in the
+    // registry before createSession returns.
     expect(ops).toEqual([
       "in:AppCreateSession",
       "in:CompilerMount",
       "out:CompilerMount",
+      "in:ToolReplaceCompilerTools",
+      "out:ToolReplaceCompilerTools",
       "out:AppCreateSession",
     ]);
 

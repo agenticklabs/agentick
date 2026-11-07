@@ -536,6 +536,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         const tickInput: TickInput = {
           tickId,
           tickIndex,
+          maxTicks: input.maxTicks,
           executionId,
           sessionId: input.sessionId,
           mountId: input.mountId,
@@ -827,6 +828,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
         const wrapInput: TickInput = {
           tickId: wrapTickId,
           tickIndex: acc.ticks,
+          maxTicks: input.maxTicks,
           executionId,
           sessionId: input.sessionId,
           mountId: input.mountId,
@@ -1098,6 +1100,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           executionId,
           renderContext: {
             ...input.resolveRenderContext?.(model),
+            tick: { index: tickIndex, max: input.maxTicks },
             tools,
             ...(toolGroups.length > 0 ? { toolGroups } : {}),
           },

@@ -12,7 +12,7 @@
  *
  * ```ts
  * const myCompiler = defineCompiler({
- *   mount: async (input) => ({ mountId: generateId() }),
+ *   mount: async (input) => ({ mountId: generateId(), settled: true }),
  *   unmount: async () => {},
  *   renderTree: async (input) => ({
  *     mountId: input.mountId,

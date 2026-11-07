@@ -238,6 +238,67 @@ describe("gates ↔ session — one controller, two front-ends", () => {
     await tools.close();
   });
 
+  // A steer is user input the model has not seen. A tree stop issued in the
+  // tick it lands would end the execution with the steer appended to the
+  // timeline and nothing to answer it — nothing re-dispatches a drained steer.
+  it("steering-beats-stop: a steer enqueued in the tick a tree stopAfterTick ends still gets its tick", async () => {
+    let session: SessionHarness | undefined;
+    let tickEnds = 0;
+    function Agent() {
+      const loop = useLoopControl();
+      useOnTickEnd(async () => {
+        tickEnds += 1;
+        if (tickEnds === 1) {
+          await session?.send({
+            messages: [{ role: "user", content: "and this" }],
+            onBusy: "steer",
+          });
+        }
+        loop.stopAfterTick("tree-stop");
+      });
+      return React.createElement(System, null, "hi");
+    }
+
+    const journal = new MemoryJournal();
+    const bus = new LocalEventBus();
+    const inbox = new LocalInbox();
+    const compiler = new CompilerHarness("gi-sbs-r", journal, bus, inbox);
+    const loop = new LoopExecutorHarness("gi-sbs-l", journal, bus, inbox);
+    const resolver = new InMemoryHandlerResolver();
+    const elicitation = new ElicitationHarness("gi-sbs:elicitation", journal, bus, inbox);
+    const tools = new ToolExecutorHarness("gi-sbs-t", journal, bus, inbox, {
+      handlerResolver: resolver,
+      elicitation,
+    });
+    const executor = endExec();
+    await Promise.all([compiler.ready, loop.ready, tools.ready, elicitation.ready, executor.ready]);
+
+    session = new SessionHarness(journal, bus, inbox, {
+      sessionId: `gi-sbs-${Math.random()}`,
+      agent: React.createElement(Agent),
+      compiler,
+      loop,
+      modelExecutor: executor,
+      toolExecutor: tools,
+      target,
+    });
+    await session.ready;
+    await session.mountReady;
+
+    const handle = await session.send({
+      messages: [{ role: "user", content: "hi" }],
+      maxTicks: 4,
+    });
+    const result = await handle.result;
+
+    // Tick 1 stopped with a steer pending → tick 2 answers it; tick 2's stop
+    // has no steer to outrank it → the run ends at 2, not at maxTicks.
+    expect(result.ticks).toBe(2);
+
+    await session.close();
+    await tools.close();
+  });
+
   /**
    * A gate transition WRITES — every engage/clear sets the gate's backing knob.
    * That write must land inside the tick that caused it.

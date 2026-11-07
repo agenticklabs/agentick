@@ -43,6 +43,7 @@ import {
   McpServerHarness,
   type HttpMiddlewareTransportHandle,
   type McpServerAuthOptions,
+  type ResourceMetadataUrlResolver,
   type ToolHandlerResolver,
 } from "../../index.js";
 
@@ -106,7 +107,7 @@ function makeHost(
       res.end("host-handled");
       return;
     }
-    if (url.pathname === "/mcp") {
+    if (url.pathname === "/mcp" || url.pathname === "/api/v2/mcp") {
       if (parseBody && req.method === "POST") {
         const chunks: Buffer[] = [];
         req.on("data", (c) => chunks.push(c as Buffer));
@@ -128,6 +129,7 @@ function makeHost(
 async function standUp(opts: {
   readonly parseBody?: boolean;
   readonly oauth?: boolean;
+  readonly resourceMetadataUrl?: ResourceMetadataUrlResolver;
   readonly auth?: McpServerAuthOptions;
   readonly idleTtlMs?: number;
   readonly maxSessions?: number;
@@ -140,7 +142,14 @@ async function standUp(opts: {
   readonly cleanup: () => Promise<void>;
 }> {
   const mcp = httpMiddlewareTransport({
-    ...(opts.oauth ? { oauth: { metadata: OAUTH_METADATA } } : {}),
+    ...(opts.oauth
+      ? {
+          oauth: {
+            metadata: OAUTH_METADATA,
+            ...(opts.resourceMetadataUrl ? { resourceMetadataUrl: opts.resourceMetadataUrl } : {}),
+          },
+        }
+      : {}),
     ...(opts.idleTtlMs !== undefined ? { idleTtlMs: opts.idleTtlMs } : {}),
     ...(opts.maxSessions !== undefined ? { maxSessions: opts.maxSessions } : {}),
     ...(opts.cleanupIntervalMs !== undefined ? { cleanupIntervalMs: opts.cleanupIntervalMs } : {}),
@@ -288,6 +297,38 @@ describe("httpMiddlewareTransport — RFC 9728 pre-gate through the door", () =>
 
     // The crossing was rejected before the SDK saw it — no session opened.
     expect(ctx.harness.connections()).toHaveLength(0);
+    await ctx.cleanup();
+  });
+
+  it("resolves the challenge's resource_metadata per request when given a function", async () => {
+    // One server mounted at two paths: each mount must name ITS OWN metadata
+    // document (RFC 9728 §3 — `resource` is the URL the client connected to).
+    const ctx = await standUp({
+      oauth: true,
+      resourceMetadataUrl: (req) =>
+        req.url === "/api/v2/mcp"
+          ? "https://api.example.com/.well-known/oauth-protected-resource/api/v2/mcp"
+          : undefined,
+      auth: { authenticator: bearerTokenAuth({ tokens: { [TOKEN]: { id: "alice" } } }) },
+    });
+    const challengeFor = async (path: string): Promise<string | null> => {
+      const res = await fetch(`${ctx.base}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }),
+      });
+      expect(res.status).toBe(401);
+      await res.body?.cancel();
+      return res.headers.get("www-authenticate");
+    };
+
+    expect(await challengeFor("/api/v2/mcp")).toBe(
+      'Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/api/v2/mcp"',
+    );
+    // `undefined` from the resolver falls back to the URL derived from `metadata.resource`.
+    expect(await challengeFor("/mcp")).toBe(
+      'Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/mcp"',
+    );
     await ctx.cleanup();
   });
 

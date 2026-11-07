@@ -59,6 +59,7 @@ import {
 import { omitUndefined } from "@agentick/utils";
 
 import { assembleAgentContext, assembleHandlerCtx } from "../agent-context.js";
+import { InMemoryDataBridge } from "../bridges/in-memory-data-bridge.js";
 import { CommandInterceptorRegistry } from "../command-interceptor-registry.js";
 import type { DeclarationTargets } from "../declarations.js";
 import { LifecycleDispatch } from "../lifecycle-dispatch.js";
@@ -148,6 +149,15 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   /** `startPass` gives a render outside `renderTree` a pass that never commits. */
   protected abstract replaceRoot(state: M, root: unknown, startPass: () => AgentContext): void;
   protected abstract release(state: M): void;
+  /**
+   * The host tree `createMount` committed, for a host that renders at mount.
+   * `undefined` for one that renders only on `renderTree`: the mount then
+   * reports nothing declared and not settled, and the session's first
+   * out-of-tick compile binds what the tree declares.
+   */
+  protected mountedRoots(_state: M): readonly HostInstance[] | undefined {
+    return undefined;
+  }
 
   registerContributor(contributor: Contributor): void {
     this.registry.register(contributor);
@@ -298,7 +308,7 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
   }
 
   private mountBody(input: MountInput): MountResult {
-    if (this.mounts.has(input.mountId)) return { mountId: input.mountId };
+    if (this.mounts.has(input.mountId)) return { mountId: input.mountId, settled: true };
     const renderContext = input.renderContext ?? {};
     const mount: CompilerMount = {
       mountId: input.mountId,
@@ -320,7 +330,21 @@ export abstract class BaseCompilerHarness<M extends CompilerMount>
       assembleAgentContext(input.bridges, renderContext),
     );
     this.mounts.set(input.mountId, state);
-    return { mountId: input.mountId };
+    return this.mountResult(input.mountId, state);
+  }
+
+  /** Declarations off the committed host tree: no second render, no formatter pass. */
+  private mountResult(mountId: string, state: M): MountResult {
+    const roots = this.mountedRoots(state);
+    if (roots === undefined) return { mountId, settled: false };
+    const { tree } = collect({ roots, registry: this.registry, rootScope: state.rootScope });
+    const data = state.bridges.data;
+    const settled = data instanceof InMemoryDataBridge ? data.pending().length === 0 : true;
+    return {
+      mountId,
+      ...(tree.declarations !== undefined ? { declarations: tree.declarations } : {}),
+      settled,
+    };
   }
 
   private handlerCtx(

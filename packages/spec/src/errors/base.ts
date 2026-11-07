@@ -67,11 +67,13 @@ export abstract class AgentickError extends Error {
   abstract readonly _tag: AgentickErrorTag;
 
   /**
-   * Optional stable framework-wide error code for telemetry /
-   * customer-facing surfaces. Empty unless a concrete class explicitly
-   * overrides. Most errors leave this unset — `_tag` is enough.
+   * The error's JSON-RPC code (`ErrorCode` in `../wire/errors.ts`), set by
+   * the concrete classes that have a wire rendering. A JSON-RPC serializer
+   * (the MCP SDK's included) reads `code` and `data` straight off a thrown
+   * error, so for those classes the two fields ARE the frame a client sees.
+   * Most errors leave this unset — `_tag` is enough.
    */
-  readonly code?: string;
+  readonly code?: number;
 
   protected constructor(message: string, options?: AgentickErrorOptions) {
     super(message, options);

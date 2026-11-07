@@ -46,6 +46,7 @@ export function fakeCompiler(): ReturnType<typeof defineCompiler> {
   return defineCompiler({
     mount: async () => ({
       mountId: "fake-compiler-mount",
+      settled: true,
     }),
     unmount: async () => {},
     renderTree: async () =>
