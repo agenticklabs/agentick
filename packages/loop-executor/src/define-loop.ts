@@ -161,6 +161,7 @@ class CallbackLoopExecutor extends BaseHarness<"loop"> implements LoopExecutorPr
   ): Effect.Effect<ExecutionTerminal, LoopExecutorError | SubstrateError, never> {
     const op: Operation<RunExecutionInput, ExecutionTerminal, LoopExecutorError> = {
       opId: `loop:run-execution:${input.executionId}`,
+      memoized: true,
       surface: "loop",
       name: "loop:command:run-execution",
       scope: {

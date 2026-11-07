@@ -122,6 +122,8 @@ export interface CommandDef<I, R, E> {
    * for a re-invocation that must replay the cached terminal.
    */
   readonly opId?: (input: I) => string;
+  /** The operation's `memoized` claim. Defaults to whether `opId` is supplied. */
+  readonly memoized?: boolean;
   readonly handler: (input: I) => Effect.Effect<R, E, never>;
 }
 
@@ -138,6 +140,8 @@ export interface StreamCommandDef<I, Chunk, R, E> {
   readonly scope?: (input: I) => EventScope;
   /** Deterministic opId derivation (idempotency). */
   readonly opId?: (input: I) => string;
+  /** The operation's `memoized` claim. Defaults to whether `opId` is supplied. */
+  readonly memoized?: boolean;
   /**
    * Emits chunks via `sink`, returns the final result. Runs INSIDE the
    * operation cascade — guard/onBefore already applied to `input`, onAfter
@@ -573,13 +577,19 @@ class CommandRunnerImpl implements CommandRunner {
   private manufactureCommandRun<I, R, E>(
     name: string,
     opName: string,
-    def: { readonly scope?: (input: I) => EventScope; readonly opId?: (input: I) => string },
+    def: {
+      readonly scope?: (input: I) => EventScope;
+      readonly opId?: (input: I) => string;
+      readonly memoized?: boolean;
+    },
     body: (input: I) => Effect.Effect<R, E, never>,
   ): (input: I, opts: RunOpts) => Effect.Effect<R, E | SubstrateError, never> {
+    const memoized = def.memoized ?? def.opId !== undefined;
     return (input, opts) =>
       this.runOperation<I, R, E>(
         {
           opId: def.opId?.(input) ?? `${name}:${generateId()}`,
+          memoized,
           surface: this.surface,
           name: opName,
           ...omitUndefined({ parentOpId: opts.parentOpId, correlationId: opts.correlationId }),

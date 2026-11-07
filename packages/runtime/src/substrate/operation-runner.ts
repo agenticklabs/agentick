@@ -155,8 +155,11 @@ export interface OperationRunner {
     scope: EventScope,
     extra?: { payload?: unknown; outcome?: CommandOutcome; error?: ProtocolEvent["error"] },
   ): ProtocolEvent;
-  /** Publish to bus + (conditionally) journal per {@link JournalingPolicy}. */
-  publish(envelope: ProtocolEvent): Effect.Effect<void, JournalError, never>;
+  /**
+   * Publish to bus + (conditionally) journal per {@link JournalingPolicy}.
+   * `memoized` is the operation's claim; a discrete emitter passes none.
+   */
+  publish(envelope: ProtocolEvent, memoized?: boolean): Effect.Effect<void, JournalError, never>;
   /**
    * The bus this fiber's emissions land on: the ambient per-call
    * target when one is scoped, else the harness's own.
@@ -167,7 +170,11 @@ export interface OperationRunner {
    * emitters, which probe that bus's subscriber index before building an
    * envelope and must not resolve it twice.
    */
-  publishTo(bus: EventBus, envelope: ProtocolEvent): Effect.Effect<void, JournalError, never>;
+  publishTo(
+    bus: EventBus,
+    envelope: ProtocolEvent,
+    memoized?: boolean,
+  ): Effect.Effect<void, JournalError, never>;
   /**
    * Policy routing keyed by the cheapest-to-compute envelope subset
    * (name + phase) — lets the harness's lazy emitters decide whether to build
@@ -365,10 +372,14 @@ class OperationRunnerImpl implements OperationRunner {
         ctxScope,
         Effect.scoped(
           Effect.gen(this, function* () {
-            // 1. Idempotency: replay terminal if op already completed.
-            const cached = yield* this.journal.lookupTerminal(resolvedOp.opId);
-            if (cached.some) {
-              return yield* this.replayTerminal<R>(cached.value);
+            // 1. Idempotency: a memoized op replays its terminal if it already
+            //    completed. Any other op's id is fresh, so there is nothing to find.
+            const memoized = resolvedOp.memoized === true;
+            if (memoized) {
+              const cached = yield* this.journal.lookupTerminal(resolvedOp.opId);
+              if (cached.some) {
+                return yield* this.replayTerminal<R>(cached.value);
+              }
             }
 
             // 2. Append `requested`. The blueprint's phase contract pins
@@ -378,6 +389,7 @@ class OperationRunnerImpl implements OperationRunner {
             //    having to reach into the operation by opId.
             yield* this.publish(
               this.makeEvent(resolvedOp, "requested", scope, { payload: resolvedOp.input }),
+              memoized,
             );
 
             // 3. Append the `before` marker (observe-only). The verdict GUARD is
@@ -385,7 +397,7 @@ class OperationRunnerImpl implements OperationRunner {
             //    interceptor seam below (a `guard`-kind interceptor raising an
             //    OperationSignal). This event is kept verbatim so subscribers
             //    still see the phase boundary.
-            yield* this.publish(this.makeEvent(resolvedOp, "before", scope));
+            yield* this.publish(this.makeEvent(resolvedOp, "before", scope), memoized);
 
             // 4. Assemble the ONE interceptor list around the body and compose
             //    it. Assembly order (outermost → innermost):
@@ -519,14 +531,21 @@ class OperationRunnerImpl implements OperationRunner {
     (target) => target ?? this.bus,
   );
 
-  publish(envelope: ProtocolEvent): Effect.Effect<void, JournalError, never> {
-    return Effect.flatMap(this.emissionBus, (bus) => this.publishTo(bus, envelope));
+  publish(envelope: ProtocolEvent, memoized = false): Effect.Effect<void, JournalError, never> {
+    return Effect.flatMap(this.emissionBus, (bus) => this.publishTo(bus, envelope, memoized));
   }
 
-  publishTo(bus: EventBus, envelope: ProtocolEvent): Effect.Effect<void, JournalError, never> {
+  publishTo(
+    bus: EventBus,
+    envelope: ProtocolEvent,
+    memoized = false,
+  ): Effect.Effect<void, JournalError, never> {
     const decision = this.decideFromShape(envelope.name, envelope.phase);
     if (decision === "drop") return Effect.void;
-    if (decision === "always" || decision === "journal") {
+    const journaled =
+      decision === "always" ||
+      (decision === "journal" && (this.journal.keeps !== "memoized" || memoized));
+    if (journaled) {
       return Effect.zipRight(bus.append(envelope), this.journal.append(envelope));
     }
     return bus.append(envelope);
@@ -565,7 +584,7 @@ class OperationRunnerImpl implements OperationRunner {
   ): Effect.Effect<void, JournalError, never> {
     const error = outcome === "failed" ? (payload.error as ProtocolEvent["error"]) : undefined;
     const envelope = this.makeEvent(op, "terminal", scope, { payload, outcome, error });
-    return this.publish(envelope);
+    return this.publish(envelope, op.memoized === true);
   }
 
   private terminate<R>(

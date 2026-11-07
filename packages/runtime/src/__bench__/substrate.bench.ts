@@ -57,6 +57,7 @@ class BenchHarness extends BaseHarness<"tool"> {
   runEmpty(opId: string): Promise<number> {
     const op: Operation<undefined, number> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:bench:noop",
       scope: { sessionId: "s_bench" },

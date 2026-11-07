@@ -21,13 +21,21 @@ import type { EventEnvelope, EventScope, EventSurface } from "./events.js";
  * Operations emit a sequence of `EventEnvelope`s:
  *   requested ─► before? ─► delta* ─► terminal
  *
- * Idempotency: each operation has a stable `opId`. Re-running with the
- * same opId returns the cached terminal payload via
- * `OperationJournal.lookupTerminal`.
+ * Idempotency: a memoized operation re-run with its `opId` returns the
+ * cached terminal payload via `OperationJournal.lookupTerminal`.
  */
 export interface Operation<I, R = unknown, E = unknown> {
   /** Stable identity. Caller-supplied (gateway boundary) or system ULID. */
   readonly opId: string;
+
+  /**
+   * The terminal is a durable claim: journaled, and replayed by `opId` on a
+   * re-run in any process. A command sets it when its declaration derives the
+   * `opId` from the input; a hand-built operation with a deterministic id sets
+   * it itself. Absent, the operation is process work: nothing is looked up or
+   * replayed, and a journal that `keeps: "memoized"` never sees it.
+   */
+  readonly memoized?: boolean;
 
   /** Causality: parent operation that initiated this one. */
   readonly parentOpId?: string;

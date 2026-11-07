@@ -39,6 +39,7 @@ class DeriveProbe extends BaseHarness<"tool"> {
   childOp(opId: string, produce: () => string): Promise<string> {
     const op: Operation<undefined, string> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:derive:child",
       scope: { sessionId: "s", executionId: "e", tickId: "t" },

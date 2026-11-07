@@ -1948,6 +1948,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
      * of re-executing. Static/non-idempotent commands omit it.
      */
     readonly opId?: (input: I) => string;
+    /** The operation's `memoized` claim. Defaults to whether `opId` is supplied. */
+    readonly memoized?: boolean;
     readonly handler: (input: I) => Effect.Effect<R, E, never>;
   }): (input: I, opts?: { readonly origin?: OperationOrigin }) => Promise<R> {
     return this.commandRunner.command<I, R, E>(def);
@@ -2049,6 +2051,8 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
     readonly scope?: (input: I) => EventScope;
     /** Deterministic opId derivation (idempotency). */
     readonly opId?: (input: I) => string;
+    /** The operation's `memoized` claim. Defaults to whether `opId` is supplied. */
+    readonly memoized?: boolean;
     /**
      * Emits chunks via `sink`, returns the final result. Runs INSIDE the
      * operation cascade — guard/onBefore already applied to `input`, onAfter

@@ -42,6 +42,7 @@ class ReplayProbe extends BaseHarness<"tool"> {
   step<R>(opId: string, produce: () => R): Promise<R> {
     const op: Operation<undefined, R> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:replay:step",
       scope: { sessionId: "s", executionId: "e", tickId: "t" },
@@ -169,6 +170,7 @@ class WorkflowProbe extends BaseHarness<"tool"> {
   activity<R>(opId: string, produce: () => R): Promise<R> {
     const op: Operation<undefined, R> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:replay:activity",
       scope: { sessionId: "s", executionId: "e", tickId: "t" },
@@ -261,6 +263,7 @@ class AutoKeyProbe extends BaseHarness<"tool"> {
     const opId = `wf:${this.index++}`;
     const op: Operation<undefined, R> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:auto:step",
       scope: { sessionId: "s", executionId: "e", tickId: "t" },

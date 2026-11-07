@@ -1315,6 +1315,7 @@ export class ToolExecutorHarness
           // the same seam `elicitation:command:elicit` gives an ask.
           const clientCallOp: Operation<ToolCallRequestPayload, ToolResultInput, RequestError> = {
             opId: `tool:client-call:${input.toolCallId}`,
+            memoized: true,
             surface: "tool",
             name: TOOL_CLIENT_CALL_COMMAND,
             scope: dispatchScope,

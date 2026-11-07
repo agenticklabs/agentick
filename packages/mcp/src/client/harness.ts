@@ -517,6 +517,8 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     this.callToolCmd = this.command({
       name: "mcp:call-tool",
       opId: (i: McpCallToolInput) => `mcp:call-tool:${i.name}:${generateId()}`,
+      // The id names the tool for readers; its random tail means nothing replays.
+      memoized: false,
       handler: (i: McpCallToolInput) => this.callToolBody(i),
     });
     this.callToolAsTaskCmd = this.command({

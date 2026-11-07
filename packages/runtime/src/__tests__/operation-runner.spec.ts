@@ -60,13 +60,17 @@ const NO_METRICS = {
  * typed — the unused stream/query members are inert (`Stream.empty`) so a spec
  * change to a member the runner USES breaks this double at compile time.
  */
-function fakeJournal(seedTerminals: Record<string, TerminalEvent> = {}): OperationJournal & {
+function fakeJournal(
+  seedTerminals: Record<string, TerminalEvent> = {},
+  keeps?: OperationJournal["keeps"],
+): OperationJournal & {
   readonly appended: ProtocolEvent[];
 } {
   const appended: ProtocolEvent[] = [];
   const terminals = new Map<string, TerminalEvent>(Object.entries(seedTerminals));
   return {
     appended,
+    ...(keeps !== undefined ? { keeps } : {}),
     append: (e) =>
       Effect.sync(() => {
         appended.push(e);
@@ -128,8 +132,9 @@ function fixture(opts?: {
   principal?: string;
   policy?: JournalingPolicy;
   parentScope?: EventScope;
+  keeps?: OperationJournal["keeps"];
 }): Fixture {
-  const journal = fakeJournal(opts?.seedTerminals);
+  const journal = fakeJournal(opts?.seedTerminals, opts?.keeps);
   const bus = fakeBus();
   const trace: string[] = [];
   const state: { interceptors: Middleware<unknown, unknown, unknown>[] } = { interceptors: [] };
@@ -163,6 +168,7 @@ function op<I>(
 ): Operation<I, unknown, unknown> {
   return {
     opId: "op:1",
+    memoized: true,
     surface: "test",
     name: "test:command:doThing",
     scope: {},
@@ -250,6 +256,49 @@ describe("OperationRunner — idempotent replay", () => {
       expect(err).toBeInstanceOf(OperationOutcomeError);
       expect((err as OperationOutcomeError).outcome).toBe("failed");
     }
+  });
+
+  it("an operation that is not memoized never consults the journal and runs again", async () => {
+    const f = fixture({ seedTerminals: { "op:1": { outcome: "succeeded", result: 99 } } });
+    let calls = 0;
+    const r = await Effect.runPromise(
+      f.runner.runOperation(op({}, { memoized: false }), () => {
+        calls += 1;
+        return Effect.succeed(1);
+      }),
+    );
+    expect(r).toBe(1);
+    expect(calls).toBe(1);
+    expect(f.bus.appended.map((e) => e.phase)).toEqual(["requested", "before", "terminal"]);
+  });
+});
+
+describe("OperationRunner — a journal that keeps only memoized operations", () => {
+  it("receives a memoized operation's requested and terminal, and only those", async () => {
+    const f = fixture({ keeps: "memoized" });
+    await Effect.runPromise(f.runner.runOperation(op({}), () => Effect.succeed(1)));
+    expect(f.journal.appended.map((e) => e.phase)).toEqual(["requested", "terminal"]);
+    expect(f.bus.appended.map((e) => e.phase)).toEqual(["requested", "before", "terminal"]);
+  });
+
+  it("receives nothing of an operation that is not memoized; the bus still sees it", async () => {
+    const f = fixture({ keeps: "memoized" });
+    await Effect.runPromise(
+      f.runner.runOperation(op({}, { memoized: false }), () => Effect.succeed(1)),
+    );
+    expect(f.journal.appended).toHaveLength(0);
+    expect(f.bus.appended.map((e) => e.phase)).toEqual(["requested", "before", "terminal"]);
+  });
+
+  it("an 'always' override journals an operation that is not memoized", async () => {
+    const f = fixture({
+      keeps: "memoized",
+      policy: { ...DEFAULT_JOURNALING_POLICY, override: { "test:command:doThing": "always" } },
+    });
+    await Effect.runPromise(
+      f.runner.runOperation(op({}, { memoized: false }), () => Effect.succeed(1)),
+    );
+    expect(f.journal.appended.map((e) => e.phase)).toEqual(["requested", "before", "terminal"]);
   });
 });
 

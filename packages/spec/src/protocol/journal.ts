@@ -78,6 +78,14 @@ export type Maybe<T> = { readonly some: true; readonly value: T } | { readonly s
  */
 export interface OperationJournal extends EventLog<ProtocolEvent, JournalError> {
   /**
+   * What this journal keeps. `"all"`, the default when absent: every envelope
+   * the policy routes to it. `"memoized"`: only operations marked `memoized`,
+   * the ones a re-run can replay, which is what a durable journal is for. The
+   * runner then sends it nothing else, so its payloads are JSON by contract.
+   */
+  readonly keeps?: "all" | "memoized";
+
+  /**
    * Idempotency lookup. Returns the cached terminal envelope's payload
    * if the operation has already terminated; otherwise `{ some: false }`.
    *

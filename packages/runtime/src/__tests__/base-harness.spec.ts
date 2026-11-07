@@ -47,6 +47,7 @@ class TestHarness extends BaseHarness<"tool"> {
   async add(opId: string, input: AddInput): Promise<number> {
     const op: Operation<AddInput, number> = {
       opId,
+      memoized: true,
       surface: "tool",
       name: "tool:test:add",
       scope: { sessionId: "s_1", executionId: "e_1", tickId: "t_1" },
