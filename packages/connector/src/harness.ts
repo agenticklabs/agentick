@@ -44,6 +44,7 @@ import type {
   InboundMessage,
   InboundSessionInit,
   MessageInbox,
+  MessageSource,
   Operation,
   OperationJournal,
   ProtocolEvent,
@@ -108,15 +109,18 @@ type SessionWithElicitation = SessionHarnessProtocol & {
   };
 };
 
-function normalizeMessages(msg: InboundMessage): readonly SendMessageInput[] {
+/** The event's messages as sent: each carries its source (its own, else the event's) and the connector it came through. */
+export function normalizeMessages(
+  spec: ConnectorSpec,
+  msg: InboundMessage,
+): readonly SendMessageInput[] {
   const base: readonly SendMessageInput[] =
     typeof msg.messages === "string" ? [{ role: "user", content: msg.messages }] : msg.messages;
-  if (msg.source === undefined) return base;
-  return base.map((m) =>
-    (m.metadata as { source?: unknown } | undefined)?.source !== undefined
-      ? m
-      : { ...m, metadata: { ...m.metadata, source: msg.source } },
-  );
+  return base.map((m) => {
+    const own = (m.metadata as { source?: MessageSource } | undefined)?.source;
+    const source: MessageSource = { ...(own ?? msg.source), connector: { name: spec.name } };
+    return { ...m, metadata: { ...m.metadata, source } };
+  });
 }
 
 /** The resolved routing decision for one inbound — spec policy layered under the event. */
@@ -569,7 +573,7 @@ export class ConnectorsHarness
 
   private async routeInbound(entry: ConnectorEntry, msg: InboundMessage): Promise<void> {
     const { spec } = entry;
-    const messages = normalizeMessages(msg);
+    const messages = normalizeMessages(spec, msg);
     const plan = planInbound(spec, msg);
     const door = this.resolveDoor(spec, msg);
 

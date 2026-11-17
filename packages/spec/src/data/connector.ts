@@ -30,6 +30,22 @@ import type { GatewayInstallerHost } from "../protocol/app-extension.js";
 // Inbound
 // ============================================================================
 
+/** The connector a message arrived through — stamped by the harness, never by the connector. */
+export interface ConnectorMessageSource {
+  /** The connector's {@link ConnectorSpec.name}. */
+  readonly name: string;
+}
+
+declare module "./message-source.js" {
+  interface MessageSource {
+    /**
+     * Present on every message a connector delivered, beside the connector's
+     * own key: this is the route, the connector's key holds the coordinates on it.
+     */
+    readonly connector?: ConnectorMessageSource;
+  }
+}
+
 /** Session-opening contribution an event may carry (used when it opens the session). */
 export type InboundSessionInit = Pick<CreateSessionInput, "metadata" | "initialProps" | "title">;
 
@@ -51,7 +67,8 @@ export interface InboundMessage {
   /**
    * Provenance, stamped at `metadata.source` on each message that doesn't
    * already carry one. Typed against the module-augmentable
-   * {@link MessageSource} seed.
+   * {@link MessageSource} seed. The harness adds `connector` to every
+   * message's source either way.
    */
   readonly source?: MessageSource;
   /**
