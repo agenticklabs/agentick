@@ -293,31 +293,27 @@ export interface AbortExecutionTreeResult {
   readonly originAborted: boolean;
 }
 
-export interface RunOnceInput<P = unknown> {
+/**
+ * A session opened, sent to once, and disposed. It opens with everything
+ * {@link CreateSessionInput} takes — principal, `internal`, title, tools,
+ * props, knobs, state — and with the same meaning, because an ephemeral
+ * session is still a session: stores, hooks and the dispatch gate read it like
+ * any other. Two fields stay out: `eager` (the send is the first write anyway)
+ * and `from`, whose ownership check (ADR 100 law 4) only the create door runs.
+ *
+ * `sessionId` defaults to a generated `runonce:` id; supply one to observe the
+ * run's events before the result resolves.
+ */
+export interface RunOnceInput<P = unknown> extends Omit<CreateSessionInput<P>, "eager" | "from"> {
   /** What to send to the ephemeral session. */
   readonly send: SendInput<P>;
   /**
-   * Initial component props for the ephemeral session. Merges with
-   * (and overrides) the app-level `initialProps`.
+   * Keep the session's record in the session store once it is disposed, so the
+   * run can be read back like any session's. Off by default: a one-shot leaves
+   * no row. A kept run is listed as sessions are; `internal` keeps it out of a
+   * conversation list.
    */
-  readonly initialProps?: P;
-  /** Optional metadata applied to the ephemeral registry entry. */
-  readonly metadata?: Readonly<Record<string, unknown>>;
-  /**
-   * If supplied, the ephemeral session is registered with this id; the
-   * default behavior generates one. Useful when the caller needs to
-   * observe events by sessionId before the result resolves.
-   */
-  readonly sessionId?: string;
-  /** Override the app-level default `maxTicks`. */
-  readonly maxTicks?: number;
-  /**
-   * ADR 48 — the owning principal stamped onto the ephemeral session, same
-   * field and semantics as {@link CreateSessionInput.principal}. An ephemeral
-   * session is still a session: attribution-aware stores and the wire
-   * dispatch gate read the stamp regardless of lifetime.
-   */
-  readonly principal?: string;
+  readonly durable?: boolean;
 }
 
 export interface RunOnceResult {

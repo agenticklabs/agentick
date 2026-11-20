@@ -766,6 +766,8 @@ export interface AppendEntryInput {
   readonly entry: {
     readonly role: SessionMessageRole;
     readonly content: readonly ContentBlock[];
+    /** Carried on the message as a send's is: where it came from (`source`), and anything else the adopter reads back. */
+    readonly metadata?: Readonly<Record<string, unknown>>;
   };
 }
 

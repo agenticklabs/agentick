@@ -578,9 +578,13 @@ export class ConnectorsHarness
     const door = this.resolveDoor(spec, msg);
 
     if (spec.ephemeral) {
+      // The run opens as a held session would — title, props, `internal` — and is gone after one send.
       const { result, sessionId } = await door.runOnce({
+        ...plan.sessionInit,
+        ...(typeof spec.ephemeral === "object" && spec.ephemeral.durable === true
+          ? { durable: true }
+          : {}),
         send: { ...plan.send, ...pick(msg, ["identity"]), messages },
-        ...(plan.sessionInit.metadata !== undefined ? { metadata: plan.sessionInit.metadata } : {}),
       });
       // No held session to watch on the bus — hand the result off inside
       // this op (the delivery is part of handling this inbound). A

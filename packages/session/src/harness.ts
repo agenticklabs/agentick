@@ -4397,6 +4397,7 @@ export class SessionHarness<P = unknown>
     return this.appendMessageEntryFx({
       role: input.entry.role,
       content: input.entry.content,
+      ...omitUndefined({ metadata: input.entry.metadata }),
     }).pipe(Effect.map((id) => ({ appendedEntryIds: [id] })));
   }
 

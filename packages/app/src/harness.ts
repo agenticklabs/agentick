@@ -960,6 +960,8 @@ interface SessionBuildOverrides {
   /** EX1 — the origin edge: which execution (and call) spawned the child. */
   readonly originExecutionId?: string;
   readonly originCallId?: string;
+  /** An ephemeral session that keeps its record anyway (`RunOnceInput.durable`). */
+  readonly durable?: boolean;
 }
 
 // ============================================================================
@@ -3228,7 +3230,7 @@ export class AppHarness<P = unknown>
       // the critical path. Ephemeral (`runOnce`) sessions get NO store — they
       // are throwaway and must not pollute the durable "list my sessions"
       // superset (parity with the old registry-listing's `ephemeral` skip).
-      ...(ephemeral ? {} : { sessionStore: this.sessionStore }),
+      ...(ephemeral && overrides.durable !== true ? {} : { sessionStore: this.sessionStore }),
       appId: this.id,
       // App-owned descriptive slots seeded at construction (E11) — the
       // framework stores, never populates. `metadata` already flows above.
@@ -3528,21 +3530,13 @@ export class AppHarness<P = unknown>
 
   private async runOnceBody(input: RunOnceInput<P>): Promise<RunOnceResult> {
     this.assertOpen();
+    const { send: _send, durable, ...opening } = input;
     const sessionId = input.sessionId ?? `runonce:${generateId()}`;
-    const createInput: CreateSessionInput<P> = {
-      sessionId,
-      ...omitUndefined({
-        metadata: input.metadata,
-        initialProps: input.initialProps,
-        maxTicks: input.maxTicks,
-        // ADR 48 — an ephemeral session is still a session; the stamp rides
-        // the same construction path as a durable one.
-        principal: input.principal,
-      }),
-    };
+    const createInput: CreateSessionInput<P> = { ...opening, sessionId };
     const session = (await this.createSessionBody(
       createInput,
       /* ephemeral */ true,
+      omitUndefined({ durable }),
     )) as SessionHarness<P>;
 
     try {

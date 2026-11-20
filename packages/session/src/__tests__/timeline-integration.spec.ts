@@ -93,6 +93,27 @@ describe("SessionHarness + timeline — state applicators", () => {
     await session.close();
   });
 
+  it("appendEntry carries the message's metadata, as a send does", async () => {
+    const session = await mkSession("tl-int-apply-meta");
+    await session.appendEntry({
+      sessionId: "tl-int-apply-meta",
+      entry: {
+        role: "assistant",
+        content: [blocks.text("posted")],
+        metadata: { source: { automation: { ruleId: "r1" } } },
+      },
+    });
+    const posted = persisted(session).find(
+      (e) =>
+        e.kind === "message" &&
+        e.message.content.some((b) => b.type === "text" && b.text === "posted"),
+    );
+    expect(posted?.kind === "message" ? posted.message.metadata : undefined).toEqual({
+      source: { automation: { ruleId: "r1" } },
+    });
+    await session.close();
+  });
+
   it("applyExecutorResult appends an assistant message carrying the output", async () => {
     const session = await mkSession("tl-int-apply-2");
     await session.applyExecutorResult({

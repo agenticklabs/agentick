@@ -155,6 +155,25 @@ describe("connector — identity + session init + ephemeral", () => {
     expect(probe.delivered[0]!.response).toBe("reply");
     expect(app.getSession(probe.delivered[0]!.sessionId)).toBeUndefined();
   });
+
+  it("a durable ephemeral run opens with the connector's session policy and keeps its record", async () => {
+    const probe = connectorProbe();
+    const { app } = await buildStack(probe, {
+      ephemeral: { durable: true },
+      session: { title: "Feed run", internal: true, metadata: { channel: "test" } },
+    });
+
+    probe.emit({ messages: "classify this", identity: IDENTITY });
+    await waitFor(() => (probe.delivered.length > 0 ? true : undefined), { timeoutMs: 3000 });
+
+    const record = await app.getSessionRecord(probe.delivered[0]!.sessionId);
+    expect(record).toMatchObject({
+      title: "Feed run",
+      internal: true,
+      principal: IDENTITY.principal,
+      metadata: { channel: "test" },
+    });
+  });
 });
 
 describe("connector — gateway.connectors", () => {
