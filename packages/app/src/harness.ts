@@ -45,7 +45,7 @@ import { ElicitationHarness, buildElicitSugar } from "@agentick/elicitation";
 import { CredentialsHarness, inMemoryCredentialProvider } from "@agentick/credentials";
 import { TasksHarness, InMemoryTaskStore } from "@agentick/tasks";
 import type { TaskExecutor, TaskStore } from "@agentick/tasks";
-import { isToolDefinition, type NoDeps, type ToolDefinition } from "@agentick/tool";
+import { isToolDefinition, type AnyToolDefinition } from "@agentick/tool";
 import type {
   ImageModelAdapter,
   ImageModelExecutorProtocol,
@@ -637,9 +637,7 @@ export interface AppHarnessOptions<P = unknown> extends NamespaceSlots {
    *
    * @see ToolBinding in `@agentick/spec` for the precedence ladder.
    */
-  readonly tools?: ReadonlyArray<
-    import("@agentick/spec").ToolDeclaration | ToolDefinition<any, NoDeps>
-  >;
+  readonly tools?: ReadonlyArray<import("@agentick/spec").ToolDeclaration | AnyToolDefinition>;
   /**
    * Pre-tagged tool registrations propagated from a parent context
    * (today: a `Gateway` hosting this app, slice 7 #141). These

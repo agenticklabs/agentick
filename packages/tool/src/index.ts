@@ -1,4 +1,5 @@
 export {
+  type AnyToolDefinition,
   defineTool,
   isToolDefinition,
   type NoDeps,

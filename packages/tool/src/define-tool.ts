@@ -212,6 +212,12 @@ export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDep
 }
 
 /**
+ * A definition held where its input type is not known — a list of tools, a server's or an app's
+ * `tools`. Each handler takes its own input, so such a list cannot be `ToolDefinition<unknown>`.
+ */
+export type AnyToolDefinition = ToolDefinition<any, NoDeps>;
+
+/**
  * Discriminates a {@link ToolDefinition} from a raw `ToolDeclaration`: the
  * definition nests its declaration. Admits functions, since a compiler's
  * tool value may be a component that is also a definition.
