@@ -1,6 +1,6 @@
 {
   "name": "@agentick/journal-ledger",
-  "version": "1.0.0-next.241",
+  "version": "1.0.0-next.246",
   "description": "An OperationJournal over @agentick/ledger: one stream per operation, written under the operation's writeId and sealed by its terminal, so a memoized operation replays by opId from any process. The durable journal, over the ledger's memory and SQLite stores today.",
   "keywords": [
     "agent",
