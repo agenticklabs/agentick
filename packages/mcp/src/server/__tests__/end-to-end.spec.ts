@@ -321,4 +321,18 @@ describe("end-to-end: multi-connection isolation", () => {
     unsub();
     await harness.close();
   });
+
+  it("a connection's record names its client once the client has initialized", async () => {
+    const { harness, transport } = await makeServer([tool("x")], {
+      "handler:x": async () => [blocks.text("ok")],
+    });
+
+    const client = await makeClient(await transport.connect());
+    // `notifications/initialized` is sent after `connect` resolves.
+    await new Promise((r) => setTimeout(r, 10));
+    expect(harness.connections()[0]?.clientInfo).toEqual({ name: "test-client", version: "0.0.0" });
+
+    await client.close();
+    await harness.close();
+  });
 });

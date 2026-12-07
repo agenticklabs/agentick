@@ -770,6 +770,15 @@ export class McpServerHarness
     const clientRootsIngest = installClientRootsIngest(sdkServer);
     cleanup.push(clientRootsIngest.unsubscribe);
 
+    // The client named itself in `initialize`; its record carries that from here.
+    const rootsOnInitialized = sdkServer.oninitialized;
+    sdkServer.oninitialized = (): void => {
+      rootsOnInitialized?.();
+      const client = sdkServer.getClientVersion();
+      if (client)
+        this.nameConnectionClient(connectionId, { name: client.name, version: client.version });
+    };
+
     // 4. Install request-handler projections.
 
     // Per-connection structured logging. The level holder is
@@ -1418,6 +1427,17 @@ export class McpServerHarness
       throw new McpServerClosed({ serverId: this.scopeId });
     }
     this.openConnections.set(info.connectionId, info);
+    this.connectionsCache = null;
+    this.connectionNotifier.notify();
+  }
+
+  private nameConnectionClient(
+    connectionId: string,
+    clientInfo: McpServerConnectionInfo["clientInfo"],
+  ): void {
+    const record = this.openConnections.get(connectionId);
+    if (!record) return;
+    this.openConnections.set(connectionId, { ...record, clientInfo });
     this.connectionsCache = null;
     this.connectionNotifier.notify();
   }

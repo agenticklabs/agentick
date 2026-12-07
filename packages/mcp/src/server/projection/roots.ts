@@ -72,7 +72,7 @@ export function installClientRootsIngest(sdkServer: SdkServer): ClientRootsInges
 
   // `oninitialized` fires when the client's `notifications/initialized`
   // arrives — the first moment client capabilities are known. A single
-  // callback slot; the server harness does not otherwise use it.
+  // callback slot; the harness chains its own after this one.
   sdkServer.oninitialized = (): void => {
     void pull();
   };
