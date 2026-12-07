@@ -2327,9 +2327,28 @@ export class SessionHarness<P = unknown>
    */
   private terminalStatus: SessionStatus = "closed";
 
+  private readonly endHandlers: Array<() => void | Promise<void>> = [];
+
+  /**
+   * Run when the session ends — an end, an eviction or a process shutdown —
+   * BEFORE its harnesses close, last registered first: what was installed on top
+   * of the session's harnesses comes off while they still answer. A failure is
+   * isolated so the rest still run. {@link onClose} runs after the harnesses close.
+   */
+  onEnd(handler: () => void | Promise<void>): void {
+    this.endHandlers.push(handler);
+  }
+
   protected override async teardown(): Promise<void> {
     if (this._closed) return;
     this._closed = true;
+    for (const handler of [...this.endHandlers].reverse()) {
+      try {
+        await handler();
+      } catch {
+        // best effort, like the onClose unwind: one release never skips the rest
+      }
+    }
     this.runtime.setStatus(this.terminalStatus);
     // ADR 89 §4 — unhook the lifecycle forwarders from the (app-shared)
     // loop + tool executor before the mount goes away.

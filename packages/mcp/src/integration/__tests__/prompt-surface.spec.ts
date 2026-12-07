@@ -292,3 +292,27 @@ describe("teardown, which is what makes list_changed correct", () => {
     await prompts.close();
   });
 });
+
+describe("unsurfacing", () => {
+  it("removing from a catalog that already closed leaves no rejection behind", async () => {
+    const prompts = await harness();
+    const unsubscribes = await surfaceRemotePrompts(
+      prompts,
+      "acme",
+      "acme__",
+      fakeClient({ prompts: [{ name: "jobs" }] }),
+    );
+    await prompts.close();
+
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => unhandled.push(reason);
+    process.on("unhandledRejection", record);
+    try {
+      for (const unsubscribe of unsubscribes) unsubscribe();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off("unhandledRejection", record);
+    }
+    expect(unhandled).toEqual([]);
+  });
+});

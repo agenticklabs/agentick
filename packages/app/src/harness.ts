@@ -3336,10 +3336,9 @@ export class AppHarness<P = unknown, R = unknown>
       }
     }
 
-    // Installer `onClose` handlers, then tool-handler and bus unsubscribers, each LIFO.
-    (session as unknown as { onClose: (h: () => Promise<void>) => void }).onClose(
-      releaseExtensions,
-    );
+    // Installer `onClose` handlers, then tool-handler and bus unsubscribers, each LIFO —
+    // before the session's harnesses close, since the extensions were installed on them.
+    session.onEnd(releaseExtensions);
 
     const entry: InternalSessionEntry<P> = {
       id: sessionId,

@@ -175,7 +175,8 @@ export async function surfaceRemotePrompts(
         },
       });
       unsubscribes.push(() => {
-        void prompts.remove({ name: localName });
+        // A catalog that already closed has nothing to remove.
+        prompts.remove({ name: localName }).catch(() => undefined);
       });
     }
     cursor = page.nextCursor;
