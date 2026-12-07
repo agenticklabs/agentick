@@ -180,7 +180,10 @@ describe("sessionRelay", () => {
         message: expect.objectContaining({
           content: [blocks.text("hello b")],
           metadata: expect.objectContaining({
-            source: { relay: { fromSessionId: "a", fromActor: "owner-a" } },
+            source: {
+              relay: { fromSessionId: "a", fromActor: "owner-a" },
+              connector: { name: "relay" },
+            },
           }),
         }),
       }),
@@ -285,6 +288,7 @@ describe("sessionRelay", () => {
 
     expect(relayed(target)[0]?.message.metadata?.source).toEqual({
       relay: { fromSessionId: "a" },
+      connector: { name: "relay" },
     });
     expect(relayed(sender)[0]?.message).toMatchObject({
       content: [blocks.text("pong")],

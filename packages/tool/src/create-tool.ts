@@ -211,6 +211,12 @@ export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDep
   readonly validator?: Validator;
 }
 
+/**
+ * A definition held where its input type is not known — a list of tools, a server's or an app's
+ * `tools`. Each handler takes its own input, so such a list cannot be `ToolDefinition<unknown>`.
+ */
+export type AnyToolDefinition = ToolDefinition<any, NoDeps>;
+
 /** A definition that is also its mount: `Weather(options)` is `tool(Weather, options)`, so `<Weather />` works in agentick JSX. */
 export type AgentToolComponent<TInput = unknown, TDeps extends ToolDeps = NoDeps> = ToolDefinition<
   TInput,

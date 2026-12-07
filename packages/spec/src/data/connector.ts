@@ -29,7 +29,10 @@ import type { GatewayInstallerHost } from "../protocol/app-extension.js";
 // ============================================================================
 
 /** Session-opening contribution an event may carry (used when it opens the session). */
-export type InboundSessionInit = Pick<CreateSessionInput, "metadata" | "initialProps" | "title">;
+export type InboundSessionInit = Pick<
+  CreateSessionInput,
+  "metadata" | "initialProps" | "title" | "internal"
+>;
 
 /** An external event, pushed into the connector via `ctx.inbound(...)`. */
 export interface InboundMessage {
@@ -49,7 +52,8 @@ export interface InboundMessage {
   /**
    * Provenance, stamped at `metadata.source` on each message that doesn't
    * already carry one. Typed against the module-augmentable
-   * {@link MessageSource} seed.
+   * {@link MessageSource} seed. The harness adds `connector` to every
+   * message's source either way.
    */
   readonly source?: MessageSource;
   /**
@@ -232,9 +236,10 @@ export interface ConnectorSpec {
    * Ephemeral mode: each inbound is `app.runOnce` — create, send once,
    * dispose — for one-way processors (classifiers, webhook handlers) that
    * hold no conversation. The run's result goes straight to {@link deliver}
-   * when one is defined.
+   * when one is defined. `{ durable: true }` keeps each run's session record
+   * (`RunOnceInput.durable`), so a run can be read back after it is gone.
    */
-  readonly ephemeral?: boolean;
+  readonly ephemeral?: boolean | { readonly durable?: boolean };
   /**
    * Begin operation: subscribe your source and push events through
    * `ctx.inbound`. Return a teardown to run at gateway close.

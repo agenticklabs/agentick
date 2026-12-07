@@ -114,7 +114,12 @@ describe("connector — wake: false", () => {
         visibility: "internal",
         message: expect.objectContaining({
           content: [blocks.text("fyi")],
-          metadata: { source: { relay: { fromSessionId: "elsewhere", fromActor: "staff-1" } } },
+          metadata: {
+            source: {
+              relay: { fromSessionId: "elsewhere", fromActor: "staff-1" },
+              connector: { name: "test" },
+            },
+          },
         }),
       }),
     ]);

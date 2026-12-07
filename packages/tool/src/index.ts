@@ -1,6 +1,7 @@
 export {
   createTool,
   type AgentToolComponent,
+  type AnyToolDefinition,
   isToolDefinition,
   type NoDeps,
   type ToolDefinition,

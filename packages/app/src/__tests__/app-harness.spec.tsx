@@ -217,6 +217,30 @@ describe("AppHarness — runOnce", () => {
     expect(app.getSession(sessionId)).toBeUndefined();
     await app.closeApp();
   });
+
+  it("opens the session as createSession would, and a durable run keeps its record after disposal", async () => {
+    const app = await mkApp();
+    const { sessionId } = await app.runOnce({
+      sessionId: "feed-run-1",
+      durable: true,
+      internal: true,
+      principal: "7:42",
+      title: "Morning brief",
+      metadata: { channel: "automations" },
+      send: { messages: [{ role: "user", content: "calc?" }] },
+    });
+
+    expect(app.getSession(sessionId)).toBeUndefined();
+    const record = await app.getSessionRecord("feed-run-1");
+    expect(record).toMatchObject({
+      id: "feed-run-1",
+      internal: true,
+      principal: "7:42",
+      title: "Morning brief",
+      metadata: { channel: "automations" },
+    });
+    await app.closeApp();
+  });
 });
 
 describe("AppHarness — events()", () => {

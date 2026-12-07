@@ -39,7 +39,7 @@ import {
   isToolDefinition,
   isToolCatalog,
   staticToolCatalog,
-  type NoDeps,
+  type AnyToolDefinition,
   type ToolCatalog,
   type ToolDefinition,
 } from "@agentick/tool";
@@ -90,7 +90,7 @@ export type ToolsFilter = (tool: ToolDeclaration, ctx: McpRequestContext) => boo
  */
 export interface McpServerToolsConfig {
   /** Inline tools — server builds an internal handler registry from each. */
-  readonly tools?: readonly ToolDefinition<any, NoDeps>[];
+  readonly tools?: readonly AnyToolDefinition[];
   /**
    * Low-level: explicit canonical registry (paired with `resolveHandler`).
    *
@@ -125,7 +125,7 @@ export interface McpServerToolsConfig {
  * Discrimination is structural — arrays go to form 1, plain objects go
  * to form 2.
  */
-export type McpServerToolsOptions = readonly ToolDefinition<any, NoDeps>[] | McpServerToolsConfig;
+export type McpServerToolsOptions = readonly AnyToolDefinition[] | McpServerToolsConfig;
 
 /**
  * Per-connection visibility predicate for prompts. Hidden prompts are
@@ -927,7 +927,7 @@ export function resolveToolsOption(option: McpServerToolsOptions): ResolvedTools
 }
 
 function resolveFromToolDefinitions(
-  created: readonly ToolDefinition<any, NoDeps>[],
+  created: readonly AnyToolDefinition[],
   filter: ToolsFilter | null,
   transforms: readonly ToolTransform<McpRequestContext>[],
 ): ResolvedToolsOptions {

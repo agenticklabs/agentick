@@ -29,12 +29,12 @@ import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/
 import { waitFor } from "@agentick/utils/testing";
 import type { ContentBlock } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
-import { createTool, type NoDeps, type ToolDefinition } from "@agentick/tool";
+import { createTool, type AnyToolDefinition } from "@agentick/tool";
 import { z } from "zod";
 
 import { inMemoryServerTransport, McpServerHarness } from "../index.js";
 
-async function makeServerWith(tools: ToolDefinition<any, NoDeps>[]): Promise<{
+async function makeServerWith(tools: AnyToolDefinition[]): Promise<{
   harness: McpServerHarness;
   transport: ReturnType<typeof inMemoryServerTransport>;
 }> {

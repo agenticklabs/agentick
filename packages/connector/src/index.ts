@@ -25,6 +25,7 @@
  */
 
 import "./augment.js";
+export type { ConnectorMessageSource } from "./augment.js";
 
 export { defineConnector } from "./define-connector.js";
 export {
