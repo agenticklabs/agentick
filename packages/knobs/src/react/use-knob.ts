@@ -14,6 +14,7 @@ import type { KnobPrimitive } from "@agentick/spec";
 import { useAgentContext, useOnExecutionEnd } from "@agentick/compiler-react";
 
 import type { KnobOptions } from "../knob.js";
+import { detach } from "@agentick/runtime";
 
 export interface UseKnobOptions extends KnobOptions {
   readonly momentary?: boolean;
@@ -68,13 +69,14 @@ export function useKnob(
           typeof next === "function" ? next(knobs.get(id) ?? initialRef.current) : next,
         );
       lastWrite.current = lastWrite.current.then(write, write);
+      detach(lastWrite.current);
     },
     [knobs, id],
   );
 
   const momentary = options?.momentary === true;
   useOnExecutionEnd(() => {
-    if (momentary) void knobs.set(id, initialRef.current);
+    if (momentary) detach(knobs.set(id, initialRef.current));
   });
 
   return [value, set] as const;

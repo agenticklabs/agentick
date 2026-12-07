@@ -43,7 +43,7 @@ import type {
   TickResult,
   Unsubscribe,
 } from "@agentick/spec";
-import { runHarnessProtocol } from "@agentick/runtime";
+import { detach, runHarnessProtocol } from "@agentick/runtime";
 import { createKeyedNotifier, type KeyedNotifier } from "@agentick/pubsub";
 
 import {
@@ -411,7 +411,7 @@ export class GatesController {
   // stakes than the write — a registration is idempotent metadata, not a
   // value change — but it is the same defect and it is not fixed.
   private registerKnob(name: string, descriptor: ValueGateDescriptor): void {
-    void this.deps.knobs.register({ id: name, descriptor: this.knobRegistration(descriptor) });
+    detach(this.deps.knobs.register({ id: name, descriptor: this.knobRegistration(descriptor) }));
   }
 
   /** Remove a gate and tear down its knob subscription. */

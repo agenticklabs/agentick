@@ -43,6 +43,7 @@ import type {
 } from "@agentick/spec";
 
 import type { McpCompletionContext, McpGetPromptResult, McpPromptPage } from "../client/types.js";
+import { detach } from "@agentick/runtime";
 
 /** The slice of an MCP client this projection needs. */
 export interface RemotePromptClient {
@@ -175,8 +176,7 @@ export async function surfaceRemotePrompts(
         },
       });
       unsubscribes.push(() => {
-        // A catalog that already closed has nothing to remove.
-        prompts.remove({ name: localName }).catch(() => undefined);
+        detach(prompts.remove({ name: localName }));
       });
     }
     cursor = page.nextCursor;

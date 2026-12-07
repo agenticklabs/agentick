@@ -25,6 +25,7 @@ import {
   runHarnessProtocolOn,
   generateId,
   reserveChannel,
+  detach,
 } from "@agentick/runtime";
 import { BaseHarness, type RequestError, type TelemetryRuntime } from "@agentick/runtime";
 import type {
@@ -1533,12 +1534,12 @@ export class ToolExecutorHarness
               // Wire the dispatch's abort signal to the task's
               // cancel — caller abort propagates to the task.
               if (controller.signal.aborted) {
-                void resolved.cancel("dispatch_aborted");
+                detach(resolved.cancel("dispatch_aborted"));
               } else {
                 controller.signal.addEventListener(
                   "abort",
                   () => {
-                    void resolved.cancel("dispatch_aborted");
+                    detach(resolved.cancel("dispatch_aborted"));
                   },
                   { once: true },
                 );
@@ -1549,7 +1550,7 @@ export class ToolExecutorHarness
             // Pattern A — await the handle's result. Abort the task
             // on dispatch abort so we don't orphan in-flight work.
             const cancelOnAbort = (): void => {
-              void resolved.cancel("dispatch_aborted");
+              detach(resolved.cancel("dispatch_aborted"));
             };
             if (controller.signal.aborted) {
               cancelOnAbort();

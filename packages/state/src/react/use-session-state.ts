@@ -11,6 +11,7 @@
 
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import { useAgentContext } from "@agentick/compiler-react";
+import { detach } from "@agentick/runtime";
 
 /** `useState`-compatible: a value, or a function of the previous value. */
 export type SessionStateSetter<T> = (next: T | ((previous: T) => T)) => void;
@@ -31,12 +32,14 @@ export function useSessionState<T>(key: string, initial: T): readonly [T, Sessio
   const set = useCallback<SessionStateSetter<T>>(
     (next) => {
       if (typeof next !== "function") {
-        void state.set(key, next);
+        detach(state.set(key, next));
         return;
       }
       const updater = next as (previous: T) => T;
-      void state.update<T>(key, (current) =>
-        updater(state.has(key) ? (current as T) : initialRef.current),
+      detach(
+        state.update<T>(key, (current) =>
+          updater(state.has(key) ? (current as T) : initialRef.current),
+        ),
       );
     },
     [state, key],

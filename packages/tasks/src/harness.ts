@@ -59,6 +59,7 @@ import {
   type EscalationHop,
   type SessionTaskWakePayload,
   reserveChannel,
+  detach,
 } from "@agentick/runtime";
 import { createLocalPubSub, type LocalPubSub } from "@agentick/pubsub";
 import { View } from "@agentick/store";
@@ -583,7 +584,7 @@ export class TasksHarness
     if (live.execution !== undefined) {
       const execution = live.execution;
       live.execution = undefined;
-      void this.executors.get(live.record.executorKind)?.cancel(execution, "ttl_timeout");
+      detach(this.executors.get(live.record.executorKind)?.cancel(execution, "ttl_timeout"));
     }
   }
 

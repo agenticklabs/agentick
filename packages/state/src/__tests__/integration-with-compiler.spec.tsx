@@ -213,3 +213,39 @@ describe("useSessionState — setter", () => {
     expect(bridges.state.get("count")).toBe(20);
   });
 });
+
+describe("useSessionState — a write the harness refuses", () => {
+  it("reaches the detached sink, for a value and for an updater, never the process", async () => {
+    const harness = await makeHarness();
+    const bridges = bridgesWithState();
+    vi.spyOn(bridges.state, "set").mockRejectedValue(new Error("refused"));
+    vi.spyOn(bridges.state, "update").mockRejectedValue(new Error("refused"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let write: (() => void) | undefined;
+
+    function Counter() {
+      const [, setCount] = useSessionState("count", 1);
+      write = () => {
+        setCount(5);
+        setCount((previous) => previous + 1);
+      };
+      return React.createElement("message", { role: "user" }, "ok");
+    }
+
+    await harness.mount({
+      mountId: "m_refused",
+      sessionId: "s",
+      element: React.createElement(Counter),
+      bridges,
+    });
+    await harness.renderTree({ mountId: "m_refused", sessionId: "s" });
+    try {
+      write!();
+      await new Promise((r) => setTimeout(r, 10));
+      expect(logged).toHaveBeenCalledTimes(2);
+      expect(logged).toHaveBeenCalledWith("[agentick] detached work failed:", new Error("refused"));
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});

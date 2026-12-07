@@ -43,6 +43,7 @@ import { useBridges } from "@agentick/compiler-react";
 
 import { type GateValue, type ValueGateDescriptor } from "../descriptor.js";
 import { useGatesController } from "./gates-context.js";
+import { detach } from "@agentick/runtime";
 
 // ============================================================================
 // Hook return shape (React-flavored — embeds a ReactElement)
@@ -100,10 +101,10 @@ export function useGate(name: string, options: ValueGateDescriptor): GateState {
   // surface stays fire-and-forget (`() => void`) — the value re-reads reactively
   // off the backing knob subscription above once the transition lands.
   const clear = useCallback(() => {
-    void controller.get(name)?.clear();
+    detach(controller.get(name)?.clear());
   }, [controller, name]);
   const defer = useCallback(() => {
-    void controller.get(name)?.defer();
+    detach(controller.get(name)?.defer());
   }, [controller, name]);
 
   const active = value === "active";

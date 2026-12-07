@@ -32,6 +32,7 @@ import {
   type SessionTaskWakePayload,
   type TelemetryProvider,
   reserveChannel,
+  detach,
 } from "@agentick/runtime";
 import type {
   CompilerProtocol,
@@ -2004,7 +2005,7 @@ export class SessionHarness<P = unknown>
   /** Release now when idle; otherwise when the in-flight execution settles. */
   private retireModel(model: RealizedModel): void {
     this.retiredModels.push(model);
-    if (this._currentExecution === null) void this.releaseRetiredModels();
+    if (this._currentExecution === null) detach(this.releaseRetiredModels());
   }
 
   private async releaseRetiredModels(): Promise<void> {
@@ -3646,7 +3647,7 @@ export class SessionHarness<P = unknown>
       if (input.model !== undefined && !isRegisteredModel(input.model)) {
         this.retiredModels.push(sendModel as RealizedModel);
       }
-      void this.releaseRetiredModels();
+      detach(this.releaseRetiredModels());
       this._currentExecution = null;
       this._currentHandle = null;
       this._currentEmit = null;

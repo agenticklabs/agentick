@@ -1,12 +1,14 @@
 /**
- * `runDetached` — the one sanctioned fire-and-forget runner (#315).
+ * `runDetached` and `detach` — the sanctioned fire-and-forget runners (#315).
  * A failure reaches the sink; it never becomes an unhandled rejection.
  */
 
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
-import { runDetached } from "../substrate/run-detached.js";
+import { OwnerClosed } from "@agentick/utils/crossings";
+
+import { detach, runDetached } from "../substrate/run-detached.js";
 
 describe("runDetached", () => {
   it("runs the effect", async () => {
@@ -37,5 +39,25 @@ describe("runDetached", () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe("detach", () => {
+  it("routes a rejection to the sink, never the process", async () => {
+    const sink = vi.fn();
+    detach(Promise.reject(new Error("boom")), sink);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sink).toHaveBeenCalledWith(new Error("boom"));
+  });
+
+  it("drops OwnerClosed: the harness the work was for has closed", async () => {
+    const sink = vi.fn();
+    detach(Promise.reject(new OwnerClosed()), sink);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sink).not.toHaveBeenCalled();
+  });
+
+  it("takes no work, for an optional call", () => {
+    expect(() => detach(undefined)).not.toThrow();
   });
 });

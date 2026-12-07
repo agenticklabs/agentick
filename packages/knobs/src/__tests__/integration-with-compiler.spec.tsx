@@ -425,3 +425,56 @@ describe("<Knobs /> — reactivity", () => {
     expect(textOf(sectionOf(r2.tree, "knobs")!.content)).toContain('mood [select]: "decisive"');
   });
 });
+
+describe("useKnob — a write the harness refuses", () => {
+  async function mountRefusing(element: () => React.ReactElement, mountId: string) {
+    const knobs = stubKnobsHarness();
+    vi.spyOn(knobs, "set").mockRejectedValue(new Error("vetoed"));
+    const harness = await makeHarness();
+    await harness.mount({
+      mountId,
+      sessionId: "s",
+      element: React.createElement(element),
+      bridges: { ...fakeBridges(), knobs },
+    });
+    await harness.renderTree({ mountId, sessionId: "s" });
+    return harness;
+  }
+
+  it("reaches the detached sink from the setter, never the process", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    let set: ((value: string) => void) | undefined;
+    await mountRefusing(function App() {
+      const [, setMood] = useKnob<string>("mood", "curious");
+      set = setMood;
+      return React.createElement("message", { role: "user" }, "ok");
+    }, "m_refused");
+    try {
+      set!("playful");
+      await new Promise((r) => setTimeout(r, 10));
+      expect(logged).toHaveBeenCalledWith("[agentick] detached work failed:", new Error("vetoed"));
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it("reaches the detached sink from a momentary reset, never the process", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const harness = await mountRefusing(function App() {
+      useKnob<boolean>("trigger", false, { momentary: true });
+      return React.createElement("message", { role: "user" }, "ok");
+    }, "m_refused_momentary");
+    try {
+      const event: LifecycleExecutionEnd = {
+        kind: "execution-end",
+        executionId: "e1",
+        outcome: "ok",
+      };
+      await harness.dispatchLifecycle({ mountId: "m_refused_momentary", event });
+      await new Promise((r) => setTimeout(r, 10));
+      expect(logged).toHaveBeenCalledWith("[agentick] detached work failed:", new Error("vetoed"));
+    } finally {
+      logged.mockRestore();
+    }
+  });
+});

@@ -15,9 +15,10 @@
  */
 
 import { Effect } from "effect";
+import { OwnerClosed } from "@agentick/utils/crossings";
 
 export function defaultDetachedSink(error: unknown): void {
-  console.error("[agentick] detached effect failed:", error);
+  console.error("[agentick] detached work failed:", error);
 }
 
 export function runDetached<A, E>(
@@ -25,4 +26,18 @@ export function runDetached<A, E>(
   onError: (error: unknown) => void = defaultDetachedSink,
 ): void {
   Effect.runPromise(effect).then(undefined, onError);
+}
+
+/**
+ * {@link runDetached} for work that is already a promise: a command on a
+ * harness, a release. `OwnerClosed` is dropped — the harness the work was
+ * for has closed, and closed is where the work was headed.
+ */
+export function detach(
+  work: PromiseLike<unknown> | void,
+  onError: (error: unknown) => void = defaultDetachedSink,
+): void {
+  Promise.resolve(work).then(undefined, (error: unknown) => {
+    if (!(error instanceof OwnerClosed)) onError(error);
+  });
 }
