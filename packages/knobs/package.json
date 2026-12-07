@@ -1,6 +1,6 @@
 {
   "name": "@agentick/knobs",
-  "version": "1.0.0-next.246",
+  "version": "1.0.0-next.247",
   "description": "KnobsHarness — model-visible reactive state with sync reads + async writes. Bundled into the agentick metapackage; not published independently.",
   "keywords": [
     "agent",

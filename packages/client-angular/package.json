@@ -1,6 +1,6 @@
 {
   "name": "@agentick/client-angular",
-  "version": "1.0.0-next.246",
+  "version": "1.0.0-next.247",
   "description": "Angular binding for the agentick chat store: provideAgentick, injectChat, injectValue and fromHandle, signals over @agentick/client.",
   "keywords": [
     "agent",

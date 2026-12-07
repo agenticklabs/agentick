@@ -1,6 +1,6 @@
 {
   "name": "agentick",
-  "version": "1.0.0-next.246",
+  "version": "1.0.0-next.247",
   "description": "Applications for models, as functions or React. The agentick framework in one install.",
   "keywords": [
     "agent",
