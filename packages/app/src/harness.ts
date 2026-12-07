@@ -44,7 +44,7 @@ import { ElicitationHarness, buildElicitSugar } from "@agentick/elicitation";
 import { CredentialsHarness, inMemoryCredentialProvider } from "@agentick/credentials";
 import { TasksHarness, InMemoryTaskStore } from "@agentick/tasks";
 import type { TaskExecutor, TaskStore } from "@agentick/tasks";
-import { isToolDefinition, type AnyToolDefinition } from "@agentick/tool";
+import { erasedHandler, isToolDefinition, type ToolDefinition } from "@agentick/tool";
 import type {
   ImageModelAdapter,
   ImageModelExecutorProtocol,
@@ -643,7 +643,7 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
    *
    * @see ToolBinding in `@agentick/spec` for the precedence ladder.
    */
-  readonly tools?: ReadonlyArray<import("@agentick/spec").ToolDeclaration | AnyToolDefinition>;
+  readonly tools?: ReadonlyArray<import("@agentick/spec").ToolDeclaration | ToolDefinition<never>>;
   /**
    * Pre-tagged tool registrations propagated from a parent context
    * (today: a `Gateway` hosting this app). These
@@ -1600,8 +1600,9 @@ export class AppHarness<P = unknown, R = unknown>
       }
     }
     for (const tool of options.tools ?? []) {
-      if (isToolDefinition(tool) && tool.handler) {
-        this.handlerResolver.register(tool.declaration.handlerRef!, tool.handler, tool.validator);
+      const handler = isToolDefinition(tool) ? erasedHandler(tool) : undefined;
+      if (isToolDefinition(tool) && handler) {
+        this.handlerResolver.register(tool.declaration.handlerRef!, handler, tool.validator);
       }
     }
 

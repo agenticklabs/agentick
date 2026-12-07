@@ -33,13 +33,14 @@ import {
   type Resources,
   type ToolDeclaration,
   type ToolGroupInfo,
+  type ToolHandler,
   type ToolResultInput,
 } from "@agentick/spec";
 import {
+  erasedHandler,
   isToolDefinition,
   isToolCatalog,
   staticToolCatalog,
-  type AnyToolDefinition,
   type ToolCatalog,
   type ToolDefinition,
 } from "@agentick/tool";
@@ -90,7 +91,7 @@ export type ToolsFilter = (tool: ToolDeclaration, ctx: McpRequestContext) => boo
  */
 export interface McpServerToolsConfig {
   /** Inline tools — server builds an internal handler registry from each. */
-  readonly tools?: readonly AnyToolDefinition[];
+  readonly tools?: readonly ToolDefinition<never>[];
   /**
    * Low-level: explicit canonical registry (paired with `resolveHandler`).
    *
@@ -114,7 +115,7 @@ export interface McpServerToolsConfig {
  * The tools slot accepts two shapes (Form B / instance shorthand is
  * deferred; see {@link McpServerToolsConfig} for the rationale):
  *
- *   1. `readonly ToolDefinition[]` — array shorthand. Server builds the
+ *   1. `readonly ToolDefinition<never>[]` — array shorthand. Server builds the
  *      underlying registry + handler resolver internally and owns its
  *      lifecycle.
  *   2. {@link McpServerToolsConfig} — config object: either inline
@@ -125,7 +126,7 @@ export interface McpServerToolsConfig {
  * Discrimination is structural — arrays go to form 1, plain objects go
  * to form 2.
  */
-export type McpServerToolsOptions = readonly AnyToolDefinition[] | McpServerToolsConfig;
+export type McpServerToolsOptions = readonly ToolDefinition<never>[] | McpServerToolsConfig;
 
 /**
  * Per-connection visibility predicate for prompts. Hidden prompts are
@@ -927,12 +928,12 @@ export function resolveToolsOption(option: McpServerToolsOptions): ResolvedTools
 }
 
 function resolveFromToolDefinitions(
-  created: readonly AnyToolDefinition[],
+  created: readonly ToolDefinition<never>[],
   filter: ToolsFilter | null,
   transforms: readonly ToolTransform<McpRequestContext>[],
 ): ResolvedToolsOptions {
   const registry: ToolDeclaration[] = [];
-  const handlersByRef = new Map<string, NonNullable<ToolDefinition["handler"]>>();
+  const handlersByRef = new Map<string, ToolHandler>();
   for (const [i, t] of created.entries()) {
     if (!isToolDefinition(t)) {
       throw invalid(`tools[${i}] is not a ToolDefinition (missing declaration)`, [
@@ -951,7 +952,7 @@ function resolveFromToolDefinitions(
       );
     }
     registry.push(t.declaration);
-    handlersByRef.set(handlerRef, t.handler);
+    handlersByRef.set(handlerRef, erasedHandler(t)!);
   }
   const resolveHandler: ResolvedToolsOptions["resolveHandler"] = (handlerRef) => {
     const h = handlersByRef.get(handlerRef);

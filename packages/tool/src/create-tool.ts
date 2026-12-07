@@ -5,6 +5,7 @@ import type {
   ToolAnnotations,
   ToolDeclaration,
   ToolExposure,
+  ToolHandler,
   ToolHandlerCtx,
   ToolHandlerResult,
   Validator,
@@ -211,12 +212,6 @@ export interface ToolDefinition<TInput = unknown, TDeps extends ToolDeps = NoDep
   readonly validator?: Validator;
 }
 
-/**
- * A definition held where its input type is not known — a list of tools, a server's or an app's
- * `tools`. Each handler takes its own input, so such a list cannot be `ToolDefinition<unknown>`.
- */
-export type AnyToolDefinition = ToolDefinition<any, NoDeps>;
-
 /** A definition that is also its mount: `Weather(options)` is `tool(Weather, options)`, so `<Weather />` works in agentick JSX. */
 export type AgentToolComponent<TInput = unknown, TDeps extends ToolDeps = NoDeps> = ToolDefinition<
   TInput,
@@ -229,7 +224,16 @@ export type AgentToolComponent<TInput = unknown, TDeps extends ToolDeps = NoDeps
  * definition nests its declaration. Admits functions, since a compiler's
  * tool value may be a component that is also a definition.
  */
-export function isToolDefinition(value: unknown): value is ToolDefinition {
+/**
+ * The handler as a registry holds it, its input type erased. The caller owes it what erasing drops:
+ * input the definition's own validator accepted.
+ */
+export function erasedHandler(tool: ToolDefinition<never, never>): ToolHandler | undefined {
+  return tool.handler as ToolHandler | undefined;
+}
+
+/** Any definition — `ToolDefinition<never, never>` is the type every definition fits. */
+export function isToolDefinition(value: unknown): value is ToolDefinition<never, never> {
   if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
   const obj = value as Record<string, unknown>;
   if (typeof obj.declaration !== "object" || obj.declaration === null) return false;

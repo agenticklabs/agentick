@@ -89,7 +89,6 @@ export {
   createTool,
   createToolGroup,
   type AgentToolComponent,
-  type AnyToolDefinition,
   type ToolDefinition,
 } from "@agentick/tool";
 export { gate, stopOnTools } from "@agentick/gates";

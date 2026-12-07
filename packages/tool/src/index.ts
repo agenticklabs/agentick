@@ -1,7 +1,7 @@
 export {
   createTool,
+  erasedHandler,
   type AgentToolComponent,
-  type AnyToolDefinition,
   isToolDefinition,
   type NoDeps,
   type ToolDefinition,
