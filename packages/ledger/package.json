@@ -1,6 +1,6 @@
 {
   "name": "@agentick/ledger",
-  "version": "1.0.0-next.243",
+  "version": "1.0.0-next.244",
   "description": "A durable ledger: append-only streams under a per-stream fence, with writeId idempotency, seal and archive, a hash-chained on-disk format, and a no-skip feed per partition. Backend-agnostic and dependency-free, with memory and SQLite stores; the contract is model-checked in TLA+.",
   "keywords": [
     "agentick",
