@@ -71,7 +71,8 @@ export function typesafeDecisions(
     kind: "decision-model",
     provider: "typesafe",
     modelId: model,
-    capabilities: { contextWindow: CONTEXT_WINDOW },
+    // Text-only: declaring no media makes the executor refuse a call that carries any.
+    capabilities: { contextWindow: CONTEXT_WINDOW, media: {} },
     ...(options.rates !== undefined ? { rates: options.rates } : {}),
   };
 

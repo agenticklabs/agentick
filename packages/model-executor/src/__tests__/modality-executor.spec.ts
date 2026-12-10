@@ -208,4 +208,26 @@ describe("DecisionModelExecutor", () => {
     expect(isExecuteError(failure)).toBe(true);
     expect(failure).toMatchObject({ status: 429 });
   });
+  it("fails a call whose media the target cannot carry, before the adapter runs", async () => {
+    const { journal, bus, inbox } = substrate();
+    const calls: unknown[] = [];
+    const base = decisionAdapter(calls);
+    const adapter: DecisionModelAdapter = {
+      ...base,
+      target: { ...base.target, capabilities: { media: { image: ["base64"] } } },
+    };
+    const exec = new DecisionModelExecutor("t:decisions", journal, bus, inbox, { adapter });
+    await exec.ready;
+    const questions = { receipt: decisions.noul("Is this a receipt?") };
+    const photo = blocks.image({ type: "base64", data: "AAAA", mimeType: "image/png" });
+
+    await exec.decide({ state: "x", media: [photo], questions });
+    expect(calls).toHaveLength(1);
+
+    const pdf = blocks.document({ type: "base64", data: "AAAA", mimeType: "application/pdf" });
+    const failure = await exec.decide({ state: "x", media: [pdf], questions }).catch((e) => e);
+    expect(failure).toMatchObject({ _tag: "ProviderRejected" });
+    expect(String(failure.message)).toContain("carries no document parts");
+    expect(calls).toHaveLength(1);
+  });
 });

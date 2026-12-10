@@ -3,6 +3,7 @@
  * typed answers with probability distributions out. No messages, no text.
  */
 
+import type { MediaBlock } from "./content-blocks.js";
 import type { ExecutionResult } from "./execution-result.js";
 import type { ProviderOptions } from "./rendered-tree.js";
 
@@ -92,6 +93,8 @@ export type AnswerFor<Q extends DecisionQuestion> = Q extends NoulQuestion
 
 export interface DecideInput<Q extends DecisionQuestions = DecisionQuestions> {
   readonly state: DecisionState;
+  /** Judged with the state, in order after it. Screened against `target.capabilities.media`. */
+  readonly media?: readonly MediaBlock[];
   readonly questions: Q;
   readonly providerOptions?: ProviderOptions;
 }

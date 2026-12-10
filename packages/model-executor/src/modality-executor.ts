@@ -36,8 +36,8 @@ import type {
   OperationJournal,
   SubstrateError,
 } from "@agentick/spec";
-import { HandlerError, isExecuteError } from "@agentick/spec";
-import { defaultMapProviderError } from "@agentick/model";
+import { HandlerError, ProviderRejected, isExecuteError } from "@agentick/spec";
+import { defaultMapProviderError, mediaDeclineReason } from "@agentick/model";
 import { BaseHarness, type BaseHarnessOptions } from "@agentick/runtime";
 
 const SURFACE = "model" as const;
@@ -233,6 +233,19 @@ export class EmbeddingModelExecutor
   }
 }
 
+/**
+ * A decision judged without media the caller sent is a wrong answer, not a degraded one,
+ * so a medium the target cannot carry fails the call rather than being dropped.
+ */
+function assertMediaCarried(input: DecideInput, target: ExecutionTarget): void {
+  const support = target.capabilities?.media;
+  if (support === undefined || input.media === undefined) return;
+  for (const block of input.media) {
+    const reason = mediaDeclineReason(block.type, block.source, support, target);
+    if (reason !== undefined) throw new ProviderRejected({ message: reason });
+  }
+}
+
 export class DecisionModelExecutor
   extends ModalityExecutor<DecideInput, DecideResult>
   implements DecisionModelExecutorProtocol
@@ -255,7 +268,10 @@ export class DecisionModelExecutor
       options,
       {
         target: adapter.target,
-        call: (input, signal) => adapter.decide(input, signal),
+        call: (input, signal) => {
+          assertMediaCarried(input, adapter.target);
+          return adapter.decide(input, signal);
+        },
         ...(adapter.mapProviderError
           ? { mapProviderError: adapter.mapProviderError.bind(adapter) }
           : {}),

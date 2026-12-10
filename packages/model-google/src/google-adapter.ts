@@ -800,6 +800,8 @@ export function mapProviderError(cause: unknown): ExecuteErrorChannel {
  * and an API key are mutually exclusive, and the env fallback would poison an
  * explicit Vertex config) and the media declaration (only Vertex reads `gs://`).
  */
+export const DEVELOPER_API_VERSION = "v1beta";
+
 export function isVertexConfig(opts: GoogleGenAIOptions | undefined): boolean {
   return opts?.vertexai === true || opts?.project !== undefined || opts?.location !== undefined;
 }
@@ -830,6 +832,10 @@ export function buildClientOptions(opts: GoogleAdapterOptions): GoogleGenAIOptio
   // the SDK's error, and should — that conflict is theirs, and inventing a
   // precedence between two explicit instructions would be worse than reporting it.
   if (envApiKey !== undefined && !vertex) base.apiKey = envApiKey;
+  // genai 3 moved the Developer API default to v1, which serves no preview models and no decisions.
+  if (!vertex && process.env["GOOGLE_GENAI_API_VERSION"] === undefined) {
+    base.apiVersion = DEVELOPER_API_VERSION;
+  }
   const envBaseUrl = process.env["GOOGLE_GENAI_BASE_URL"];
   if (envBaseUrl !== undefined) {
     base.httpOptions = { baseUrl: envBaseUrl };

@@ -10,6 +10,7 @@
  */
 
 import { google as languageModel } from "./google-adapter.js";
+import { googleDecisions } from "./google-decisions.js";
 import { googleEmbeddings, googleImages } from "./google-modalities.js";
 
 export {
@@ -20,12 +21,14 @@ export {
 
 /**
  * The Google provider family: `google(model)` is the language-model
- * adapter; `google.images(model)` / `google.embeddings(model)` are the
- * image-model and embedding-model adapters, sharing options + client resolution.
+ * adapter; `google.images(model)` / `google.embeddings(model)` /
+ * `google.decisions(model)` are the image-, embedding- and decision-model
+ * adapters, sharing options + client resolution.
  */
 export const google = Object.assign(languageModel, {
   images: googleImages,
   embeddings: googleEmbeddings,
+  decisions: googleDecisions,
 });
 
 export {
@@ -35,3 +38,12 @@ export {
   type GoogleEmbeddingsOptions,
   type GoogleModalityClient,
 } from "./google-modalities.js";
+
+export {
+  googleDecisions,
+  mapProviderError as mapDecisionProviderError,
+  DEFAULT_DECISION_MODEL,
+  DECISION_CONTEXT_WINDOW,
+  type GoogleDecisionsOptions,
+  type GoogleDecisionClient,
+} from "./google-decisions.js";

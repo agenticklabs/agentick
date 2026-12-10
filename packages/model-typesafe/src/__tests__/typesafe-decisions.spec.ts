@@ -60,13 +60,13 @@ describe("typesafe.decisions", () => {
     expect(result.output[0]).toMatchObject({ type: "json" });
   });
 
-  it("declares the target: the family, the provider, the 64k window, and a card only when given", () => {
+  it("declares the target: the family, the provider, the 64k window, no media, and a card only when given", () => {
     const bare = typesafe.decisions();
     expect(bare.target).toEqual({
       kind: "decision-model",
       provider: "typesafe",
       modelId: "jev-latest",
-      capabilities: { contextWindow: 64_000 },
+      capabilities: { contextWindow: 64_000, media: {} },
     });
     const card = {
       id: "typesafe:jev@2026-09-18",

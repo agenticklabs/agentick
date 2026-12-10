@@ -20,7 +20,9 @@ import type {
   ExecutionTarget,
   LanguageModelMessage,
   LanguageModelMessagePart,
+  MediaSource,
   MediaSourceKind,
+  MediaSupport,
 } from "@agentick/spec";
 import { DEFAULT_URL_SCHEMES } from "@agentick/spec";
 
@@ -80,28 +82,42 @@ export function applyMediaSupport(
   const support = target.capabilities?.media;
   if (support === undefined) return { messages, declined: [] };
 
-  const schemes = support.urlSchemes ?? DEFAULT_URL_SCHEMES;
   const declined: PartDeclined[] = [];
   const kept = filterMessageParts(messages, (part, messageIndex, partIndex) => {
     if (!isMediaPart(part)) return true;
-    const allowed = support[part.type] ?? [];
-    const sourceType = part.source.type;
-    const reason = !allowed.includes(sourceType)
-      ? declineReason(target, part.type, sourceType, allowed)
-      : // A `url` is not one thing. `gs://` reaches Vertex natively and is inert to
-        // Anthropic, so the SCHEME is the fact that decides it — and checking it here is
-        // what let `s3` / `gcs` leave `MediaSource` without re-opening the hole those
-        // variants were closing.
-        sourceType === "url" && !schemes.includes(schemeOf(part.source.url))
-        ? `${target.provider ?? target.kind} cannot fetch a '${schemeOf(part.source.url)}:' URI ` +
-          `(fetches: ${schemes.join(", ")})`
-        : undefined;
+    const reason = mediaDeclineReason(part.type, part.source, support, target);
     if (reason === undefined) return true;
+    const sourceType = part.source.type;
     declined.push({ messageIndex, partIndex, partType: part.type, sourceType, reason });
     return false;
   });
 
   return { messages: kept, declined };
+}
+
+/**
+ * Why `target` cannot carry one media item, or `undefined` when it can — the verdict
+ * {@link applyMediaSupport} applies per part, for families that take media outside messages.
+ */
+export function mediaDeclineReason(
+  type: MediaPartType,
+  source: MediaSource,
+  support: MediaSupport,
+  target: ExecutionTarget,
+): string | undefined {
+  const allowed = support[type] ?? [];
+  if (!allowed.includes(source.type)) return declineReason(target, type, source.type, allowed);
+  // A `url` is not one thing. `gs://` reaches Vertex natively and is inert to Anthropic,
+  // so the SCHEME is the fact that decides it — and checking it here is what let
+  // `s3` / `gcs` leave `MediaSource` without re-opening the hole those variants were closing.
+  const schemes = support.urlSchemes ?? DEFAULT_URL_SCHEMES;
+  if (source.type === "url" && !schemes.includes(schemeOf(source.url))) {
+    return (
+      `${target.provider ?? target.kind} cannot fetch a '${schemeOf(source.url)}:' URI ` +
+      `(fetches: ${schemes.join(", ")})`
+    );
+  }
+  return undefined;
 }
 
 /**

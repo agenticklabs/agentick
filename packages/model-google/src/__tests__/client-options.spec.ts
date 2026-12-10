@@ -22,7 +22,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { buildClientOptions } from "../google-adapter.js";
 
-const KEYS = ["GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENAI_BASE_URL"] as const;
+const KEYS = [
+  "GOOGLE_API_KEY",
+  "GEMINI_API_KEY",
+  "GOOGLE_GENAI_BASE_URL",
+  "GOOGLE_GENAI_API_VERSION",
+] as const;
 const saved = new Map<string, string | undefined>();
 
 function setEnv(key: string, value: string | undefined): void {
@@ -112,5 +117,26 @@ describe("buildClientOptions — the env API key is a fallback, not an override"
       clientOptions: { apiKey: "k", httpOptions: { timeout: 5000 } },
     });
     expect(resolved.httpOptions).toEqual({ baseUrl: "https://proxy.internal", timeout: 5000 });
+  });
+});
+
+describe("buildClientOptions — the Developer API stays on v1beta", () => {
+  it("defaults the Developer API to v1beta, where preview models and decisions live", () => {
+    setEnv("GOOGLE_GENAI_API_VERSION", undefined);
+    expect(buildClientOptions({ clientOptions: { apiKey: "k" } }).apiVersion).toBe("v1beta");
+  });
+
+  it("leaves Vertex to the SDK's own default", () => {
+    setEnv("GOOGLE_GENAI_API_VERSION", undefined);
+    expect("apiVersion" in buildClientOptions({ clientOptions: { project: "p-1" } })).toBe(false);
+  });
+
+  it("yields to GOOGLE_GENAI_API_VERSION and to an explicit apiVersion", () => {
+    setEnv("GOOGLE_GENAI_API_VERSION", "v1");
+    expect("apiVersion" in buildClientOptions({ clientOptions: { apiKey: "k" } })).toBe(false);
+    setEnv("GOOGLE_GENAI_API_VERSION", undefined);
+    expect(
+      buildClientOptions({ clientOptions: { apiKey: "k", apiVersion: "v1" } }).apiVersion,
+    ).toBe("v1");
   });
 });

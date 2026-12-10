@@ -108,6 +108,21 @@ near-identity: `noul` → `probability`; choice and score answers pass through; 
 executor is taken as is. Folded into `ctxExtensions` as `ctx.decisions`. Absent slot, absent
 facet.
 
+### 6. Amendment 2026-12-10 — media, and the second provider
+
+Gemini's Decisions API (`gemini-decision-1`) judges images, documents, audio and video beside
+text, so `DecideInput` gains `media?: readonly MediaBlock[]`, judged in order after `state`.
+It is a field of its own, as ADR 105's `references` is, because an array of content blocks
+cannot be told apart from a `DecisionValue[]` state. `DecisionModelExecutor` screens it
+against `target.capabilities.media` with the verdict `applyMediaSupport` uses
+(`mediaDeclineReason`), but **fails** the call instead of dropping the item: a judgment made
+without the evidence the caller sent is wrong, not degraded. TypeSafe declares `media: {}`.
+
+`google.decisions(model = "gemini-decision-1")` in `@agentick/model-google` is the second
+provider, on `@google/genai`'s `decisions.create` (3.2+). Google requires `instructions` on
+every question, so a question without any is described by its key; its noul `confidence` is
+`max(p, 1 − p)` and is not carried. Developer API only until Google puts the model on Vertex.
+
 ## Consequences
 
 - Third family, zero changes to the two shipped ones or to the language-model contract.
