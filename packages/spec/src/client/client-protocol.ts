@@ -325,8 +325,8 @@ export interface ClientProtocol {
   gateway(): GatewayHandle;
   app(id: string): AppHandle;
   session(id: string): SessionHandle;
-  /** Every session `id` owns, across apps — see {@link PrincipalHandle}. */
-  principal(id: string): PrincipalHandle;
+  /** Every session the caller owns, or `id` owns, across apps — see {@link PrincipalHandle}. */
+  principal(id?: string): PrincipalHandle;
 
   // ── Vercel-style shortcuts ─────────────────────────────────────────────
 

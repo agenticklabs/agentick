@@ -181,6 +181,18 @@ describe("pre-scoped handle onLog / onProgress", () => {
     expect(captured.scope).toEqual({ kind: "principal", id: "acme/user-42" });
   });
 
+  it("client.principal() names no one: the gateway resolves the caller's own", async () => {
+    const captured: Captured = {};
+    const client = await createClient({
+      transport: subscribeOnlyTransport(pushStream(), captured),
+    });
+    const own = client.principal();
+    expect(own.id).toBeUndefined();
+
+    own.events();
+    expect(captured.scope).toEqual({ kind: "principal" });
+  });
+
   it("client.app(id).onLog subscribes with the app scope", async () => {
     const captured: Captured = {};
     const client = await createClient({

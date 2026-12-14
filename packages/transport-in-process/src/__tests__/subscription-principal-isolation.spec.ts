@@ -632,6 +632,34 @@ describe("principal scope: every session one principal owns, across apps", () =>
     await gateway.close();
   });
 
+  it("with no id, is the caller's own: a client needs to know nothing of how its principal is spelled", async () => {
+    const { gateway, app } = await makeGateway();
+    const alices = await app.createSession({ sessionId: "alice-own", principal: "alice" });
+    const bobs = await app.createSession({ sessionId: "bob-own", principal: "bob" });
+
+    const alice = await watchStatus(gateway, ALICE, { kind: "principal" });
+    await bobs.end();
+    await alices.end();
+
+    await waitFor(() => alice.ids().length > 0, { description: "alice's frame" });
+    expect(alice.ids()).toEqual(["alice-own"]);
+
+    await alice.close();
+    await gateway.close();
+  });
+
+  it("with no id and no identity, there is no one to be, and it is refused", async () => {
+    const { gateway } = await makeGateway(false);
+    const transport = identifiedTransport(gateway, {});
+    await transport.connect();
+
+    const stream = transport.subscribe({ kind: "principal" }, sessionStatusEventQuery());
+    await expect(stream.opened).rejects.toThrow(/not authorized for "principal"/);
+
+    await transport.close();
+    await gateway.close();
+  });
+
   it("refuses a principal whose node the caller may not attach to", async () => {
     const { gateway } = await makeGateway();
     const transport = identifiedTransport(gateway, ALICE);

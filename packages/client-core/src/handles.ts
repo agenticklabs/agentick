@@ -134,8 +134,9 @@ export function makeGatewayHandle(client: InternalClient): GatewayHandle {
   };
 }
 
-export function makePrincipalHandle(client: InternalClient, principal: string): PrincipalHandle {
-  const scope: SubscriptionScope = { kind: "principal", id: principal };
+export function makePrincipalHandle(client: InternalClient, principal?: string): PrincipalHandle {
+  const scope: SubscriptionScope =
+    principal === undefined ? { kind: "principal" } : { kind: "principal", id: principal };
   return {
     ...scopedSubscriptions(client, scope),
     id: principal,

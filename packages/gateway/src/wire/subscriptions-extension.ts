@@ -19,9 +19,10 @@
  * ## Scope, and what each one is for
  *
  * `gateway` / `app` / `session` / `session-tree` / `principal` ({@link SubscriptionScope}).
- * `principal` is every session one principal owns, across apps: the caller's
- * own node by default, and another principal's only when that principal's node
- * lies within the caller's attachable nodes (refused otherwise, at subscribe).
+ * `principal` is every session one principal owns, across apps: with no `id`,
+ * the caller's own, resolved here from their identity (refused for a caller
+ * with none); with an `id`, only when that principal's node lies within the
+ * caller's attachable nodes (refused otherwise, at subscribe).
  * `session-tree` is the living-subtree rung: a session AND its live spawn
  * descendants, which is how a client attached to a root sees a detached task's
  * or a cross-turn sub-agent's channels — work that outlives any turn and so has
@@ -228,6 +229,8 @@ function openScopeEvents(
   gateway: GatewayHarnessProtocol,
   params: SubscribeParams,
   paths: readonly (readonly string[])[],
+  /** Who is subscribing, for a `principal` scope that names no one. */
+  caller: string | undefined,
 ): OpenedScope | null {
   const scope = params.scope;
   if (scope.kind === "gateway") {
@@ -244,11 +247,14 @@ function openScopeEvents(
     );
   }
   if (scope.kind === "principal") {
-    if (!withinAttachment(gateway, paths, scope.id))
-      throw WireRpcError.forbidden(`principal:${scope.id}`);
-    const node = gateway.sessionNodeFor({ principal: scope.id });
+    const principal = scope.id ?? caller;
+    if (principal === undefined) throw WireRpcError.forbidden("principal");
+    if (!withinAttachment(gateway, paths, principal)) {
+      throw WireRpcError.forbidden(`principal:${principal}`);
+    }
+    const node = gateway.sessionNodeFor({ principal });
     // A principal resolved to the root shares it with everyone, so only there does a topic narrow it.
-    const query = node.length === 0 ? narrowToPrincipal(params.query, scope.id) : params.query;
+    const query = node.length === 0 ? narrowToPrincipal(params.query, principal) : params.query;
     return opened(attachToOwnNodes(gateway, [node], query, gateway));
   }
   if (scope.kind === "session-tree") {
@@ -495,7 +501,7 @@ export const subscriptionsWireExtension: WireExtension = defineWireExtension({
       // ONE node resolution per subscribe: the attachment set and the opening
       // snapshot both answer to it.
       const paths = ctx.gateway.attachableNodesFor(identityOf(ctx));
-      const opened = openScopeEvents(ctx.gateway, params, paths);
+      const opened = openScopeEvents(ctx.gateway, params, paths, identityOf(ctx)?.principal);
       if (!opened) {
         // Name the thing that is missing. Not cosmetic: a client deciding
         // whether to re-ask needs to tell "this scope is not here (yet)" from

@@ -934,7 +934,7 @@ class AgentickClient implements ClientProtocol {
     return makeSessionHandle(this, id);
   }
 
-  principal(id: string) {
+  principal(id?: string) {
     return makePrincipalHandle(this, id);
   }
 

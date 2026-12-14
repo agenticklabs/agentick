@@ -22,8 +22,10 @@
  * - `principal` — every session one principal owns, across apps: the stream a
  *   client folds a view of ALL its sessions from (which are running, what
  *   changed since it last looked), picking the events it needs with the query.
- *   Admitted only when that principal's scope node lies within the caller's
- *   attachable nodes, which by default means only their own.
+ *   Without an `id` it is the caller's own, resolved by the gateway from the
+ *   caller's identity, so a client needs to know nothing of how principals are
+ *   spelled. With one, it is admitted only when that principal's scope node lies
+ *   within the caller's attachable nodes, which by default means only their own.
  *
  * The turn-scoped twin of `session-tree` is `session/send`'s `fanIn`, which
  * widens ONE turn's progress stream to that turn's descendants. Interiors of a
@@ -34,7 +36,7 @@ export type SubscriptionScope =
   | { readonly kind: "app"; readonly id: string }
   | { readonly kind: "session"; readonly id: string }
   | { readonly kind: "session-tree"; readonly id: string }
-  | { readonly kind: "principal"; readonly id: string };
+  | { readonly kind: "principal"; readonly id?: string };
 
 export function isGatewayScope(s: SubscriptionScope): s is { kind: "gateway" } {
   return s.kind === "gateway";
@@ -54,6 +56,6 @@ export function isSessionTreeScope(
   return s.kind === "session-tree";
 }
 
-export function isPrincipalScope(s: SubscriptionScope): s is { kind: "principal"; id: string } {
+export function isPrincipalScope(s: SubscriptionScope): s is { kind: "principal"; id?: string } {
   return s.kind === "principal";
 }
