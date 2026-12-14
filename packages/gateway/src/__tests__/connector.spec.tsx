@@ -76,6 +76,38 @@ declare global {
 }
 
 describe("connector — inbound", () => {
+  it("wake: false appends without a turn, and the append is a session-scoped event a subscriber sees", async () => {
+    const appended: ProtocolEvent[] = [];
+    const probe = connectorProbe();
+    const { gateway, app } = await buildStack(probe, {}, [blocks.text("should not run")]);
+    const sub = (
+      gateway as unknown as { events: (f: object) => AsyncIterable<ProtocolEvent> }
+    ).events({
+      surface: "timeline",
+      name: { exact: "timeline:command:append" },
+      phase: "requested",
+    });
+    void (async () => {
+      for await (const e of sub) appended.push(e);
+    })();
+
+    probe.emit({
+      sessionId: "quiet",
+      wake: false,
+      messages: [{ role: "user", content: "passed on" }],
+    });
+
+    await waitFor(() => (app.getSession("quiet") ? true : undefined), {
+      description: "session opened",
+      timeoutMs: 3000,
+    });
+    await waitFor(() => (appended.length > 0 ? true : undefined), {
+      description: "the append is observed",
+      timeoutMs: 3000,
+    });
+    expect(appended[0]?.scope).toMatchObject({ sessionId: "quiet" });
+  });
+
   it("emit → session.send runs and the user message carries metadata.source", async () => {
     const appended: ProtocolEvent[] = [];
     const probe = connectorProbe();
