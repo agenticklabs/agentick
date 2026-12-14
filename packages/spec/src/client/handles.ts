@@ -122,6 +122,22 @@ export interface GatewayHandle extends HandleSubscriptions {
 }
 
 // ============================================================================
+// PrincipalHandle
+// ============================================================================
+
+/**
+ * Every session one principal owns, across apps, as one stream: `events(query)`
+ * picks what to hear, and the caller folds whatever view it keeps (which
+ * sessions are running, which changed since it last looked) from that. The
+ * gateway admits a principal whose scope node lies within the caller's
+ * attachable nodes, which by default means only the caller's own.
+ */
+export interface PrincipalHandle extends ResourceHandle, HandleSubscriptions {
+  /** The payload type rides the query, as on every handle. */
+  events<T = unknown>(query?: EventQuery<T>, fromCursor?: Cursor): SubscriptionStream<T>;
+}
+
+// ============================================================================
 // AppHandle
 // ============================================================================
 

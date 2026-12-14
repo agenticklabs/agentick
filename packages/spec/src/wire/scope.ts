@@ -19,6 +19,11 @@
  *   watching work that outlives a turn: detached tasks and cross-turn
  *   sub-agents have no turn stream to ride, so a client attached to the root
  *   sees their channels here or nowhere.
+ * - `principal` — every session one principal owns, across apps: the stream a
+ *   client folds a view of ALL its sessions from (which are running, what
+ *   changed since it last looked), picking the events it needs with the query.
+ *   Admitted only when that principal's scope node lies within the caller's
+ *   attachable nodes, which by default means only their own.
  *
  * The turn-scoped twin of `session-tree` is `session/send`'s `fanIn`, which
  * widens ONE turn's progress stream to that turn's descendants. Interiors of a
@@ -28,7 +33,8 @@ export type SubscriptionScope =
   | { readonly kind: "gateway" }
   | { readonly kind: "app"; readonly id: string }
   | { readonly kind: "session"; readonly id: string }
-  | { readonly kind: "session-tree"; readonly id: string };
+  | { readonly kind: "session-tree"; readonly id: string }
+  | { readonly kind: "principal"; readonly id: string };
 
 export function isGatewayScope(s: SubscriptionScope): s is { kind: "gateway" } {
   return s.kind === "gateway";
@@ -46,4 +52,8 @@ export function isSessionTreeScope(
   s: SubscriptionScope,
 ): s is { kind: "session-tree"; id: string } {
   return s.kind === "session-tree";
+}
+
+export function isPrincipalScope(s: SubscriptionScope): s is { kind: "principal"; id: string } {
+  return s.kind === "principal";
 }

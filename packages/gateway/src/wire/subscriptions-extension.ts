@@ -18,8 +18,11 @@
  *
  * ## Scope, and what each one is for
  *
- * `gateway` / `app` / `session` / `session-tree` ({@link SubscriptionScope}).
- * The last is the living-subtree rung: a session AND its live spawn
+ * `gateway` / `app` / `session` / `session-tree` / `principal` ({@link SubscriptionScope}).
+ * `principal` is every session one principal owns, across apps: the caller's
+ * own node by default, and another principal's only when that principal's node
+ * lies within the caller's attachable nodes (refused otherwise, at subscribe).
+ * `session-tree` is the living-subtree rung: a session AND its live spawn
  * descendants, which is how a client attached to a root sees a detached task's
  * or a cross-turn sub-agent's channels — work that outlives any turn and so has
  * no turn stream to ride. Its turn-scoped twin is `session/send`'s `fanIn`
@@ -68,6 +71,7 @@ import {
   GATEWAY_CAPABILITIES_CHANGED,
   SESSION_STATUS_CHANNEL,
   SessionNotFoundError,
+  WireRpcError,
   defineWireExtension,
   type SessionStatusFrame,
   type AppHarnessProtocol,
@@ -239,6 +243,14 @@ function openScopeEvents(
       attachToOwnNodes(gateway, paths, narrowToSession(params.query, scope.id), gateway),
     );
   }
+  if (scope.kind === "principal") {
+    if (!withinAttachment(gateway, paths, scope.id))
+      throw WireRpcError.forbidden(`principal:${scope.id}`);
+    const node = gateway.sessionNodeFor({ principal: scope.id });
+    // A principal resolved to the root shares it with everyone, so only there does a topic narrow it.
+    const query = node.length === 0 ? narrowToPrincipal(params.query, scope.id) : params.query;
+    return opened(attachToOwnNodes(gateway, [node], query, gateway));
+  }
   if (scope.kind === "session-tree") {
     const app = ownerApp(gateway, scope.id);
     if (!app) return null;
@@ -337,6 +349,11 @@ function attachUnbounded(
  */
 function narrowToSession(query: EventQuery | undefined, sessionId: string): EventQuery {
   return { ...(query ?? {}), scope: { ...(query?.scope ?? {}), sessionId } };
+}
+
+/** The caller's query, narrowed to one principal's events. */
+function narrowToPrincipal(query: EventQuery | undefined, principal: string): EventQuery {
+  return { ...(query ?? {}), scope: { ...(query?.scope ?? {}), principal } };
 }
 
 /**

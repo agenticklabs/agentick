@@ -25,6 +25,7 @@ import type {
   AppHandle,
   ClientSessionExecutionHandle,
   GatewayHandle,
+  PrincipalHandle,
   SessionHandle,
 } from "./handles.js";
 import type { ClientCapabilities, ServerInfo } from "./capabilities.js";
@@ -324,6 +325,8 @@ export interface ClientProtocol {
   gateway(): GatewayHandle;
   app(id: string): AppHandle;
   session(id: string): SessionHandle;
+  /** Every session `id` owns, across apps — see {@link PrincipalHandle}. */
+  principal(id: string): PrincipalHandle;
 
   // ── Vercel-style shortcuts ─────────────────────────────────────────────
 

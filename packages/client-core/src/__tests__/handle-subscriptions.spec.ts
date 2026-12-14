@@ -164,6 +164,23 @@ describe("pre-scoped handle onLog / onProgress", () => {
     expect((stream as PushStream).isClosed).toBe(true);
   });
 
+  it("client.principal(id) subscribes with the principal scope, for events and the pre-scoped helpers alike", async () => {
+    const captured: Captured = {};
+    const client = await createClient({
+      transport: subscribeOnlyTransport(pushStream(), captured),
+    });
+    const principal = client.principal("acme/user-42");
+    expect(principal.id).toBe("acme/user-42");
+
+    principal.events({ name: { exact: "session:channel:status" } });
+    expect(captured.scope).toEqual({ kind: "principal", id: "acme/user-42" });
+    expect(captured.query).toEqual({ name: { exact: "session:channel:status" } });
+
+    principal.onLog(() => {});
+    await tick();
+    expect(captured.scope).toEqual({ kind: "principal", id: "acme/user-42" });
+  });
+
   it("client.app(id).onLog subscribes with the app scope", async () => {
     const captured: Captured = {};
     const client = await createClient({

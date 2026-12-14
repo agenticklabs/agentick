@@ -71,7 +71,12 @@ import { buildClientCapabilities } from "./capabilities.js";
 import { ClientHandlerRegistry } from "./handler-registry.js";
 import { commandForMethod } from "./hook-keys.js";
 import { createDeclarations } from "./declarations.js";
-import { makeAppHandle, makeGatewayHandle, makeSessionHandle } from "./handles.js";
+import {
+  makeAppHandle,
+  makeGatewayHandle,
+  makePrincipalHandle,
+  makeSessionHandle,
+} from "./handles.js";
 import { composeRequest } from "./pipeline.js";
 
 /** Fixed client identity broadcast in `initialize.clientInfo`. */
@@ -927,6 +932,10 @@ class AgentickClient implements ClientProtocol {
 
   session(id: string) {
     return makeSessionHandle(this, id);
+  }
+
+  principal(id: string) {
+    return makePrincipalHandle(this, id);
   }
 
   /**

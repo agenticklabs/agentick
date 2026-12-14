@@ -611,3 +611,79 @@ describe("a session subscription filters your own subtree instead of naming a se
     await gateway.close();
   });
 });
+
+describe("principal scope: every session one principal owns, across apps", () => {
+  it("alice hears her sessions in every app, and none of bob's", async () => {
+    const { gateway, app } = await makeGateway();
+    const other = await gateway.createApp(null, { appId: "iso-app-2", compiler: fakeCompiler() });
+    const here = await app.createSession({ sessionId: "alice-here", principal: "alice" });
+    const there = await other.createSession({ sessionId: "alice-there", principal: "alice" });
+    const bobs = await app.createSession({ sessionId: "bob-here", principal: "bob" });
+
+    const alice = await watchStatus(gateway, ALICE, { kind: "principal", id: "alice" });
+    await here.end();
+    await there.end();
+    await bobs.end();
+
+    await waitFor(() => alice.ids().length >= 2, { description: "both of alice's sessions" });
+    expect(new Set(alice.ids())).toEqual(new Set(["alice-here", "alice-there"]));
+
+    await alice.close();
+    await gateway.close();
+  });
+
+  it("refuses a principal whose node the caller may not attach to", async () => {
+    const { gateway } = await makeGateway();
+    const transport = identifiedTransport(gateway, ALICE);
+    await transport.connect();
+
+    const stream = transport.subscribe({ kind: "principal", id: "bob" }, sessionStatusEventQuery());
+    await expect(stream.opened).rejects.toThrow(/not authorized for "principal:bob"/);
+
+    await transport.close();
+    await gateway.close();
+  });
+
+  it("lets a caller attachable above another principal's node name that principal, and only that one", async () => {
+    const gateway = await createGateway({
+      authorizer: staticGrants({ grants: { alice: ["*"], bob: ["*"], ops: ["*"] } }),
+      sessionNode: (auth) => ["acme", auth.principal ?? ""],
+      attachableNodes: (auth) =>
+        auth.principal === "ops" ? [["acme"]] : [["acme", auth.principal ?? ""]],
+    });
+    await gateway.listen();
+    const app = await gateway.createApp(null, { appId: "iso-app", compiler: fakeCompiler() });
+    const bobs = await app.createSession({ sessionId: "bob-acme", principal: "bob" });
+    const alices = await app.createSession({ sessionId: "alice-acme", principal: "alice" });
+
+    const ops = await watchStatus(
+      gateway,
+      { principal: "ops", scopes: ["*"] },
+      { kind: "principal", id: "bob" },
+    );
+    await alices.end();
+    await bobs.end();
+
+    await waitFor(() => ops.ids().length > 0, { description: "bob's frame" });
+    expect(ops.ids()).toEqual(["bob-acme"]);
+
+    await ops.close();
+    await gateway.close();
+  });
+
+  it("at the local pole, where every session shares the root, still narrows to the one principal", async () => {
+    const { gateway, app } = await makeGateway(false);
+    const alices = await app.createSession({ sessionId: "alice-root", principal: "alice" });
+    const bobs = await app.createSession({ sessionId: "bob-root", principal: "bob" });
+
+    const watcher = await watchStatus(gateway, {}, { kind: "principal", id: "alice" });
+    await bobs.end();
+    await alices.end();
+
+    await waitFor(() => watcher.ids().length > 0, { description: "alice's frame" });
+    expect(watcher.ids()).toEqual(["alice-root"]);
+
+    await watcher.close();
+    await gateway.close();
+  });
+});
