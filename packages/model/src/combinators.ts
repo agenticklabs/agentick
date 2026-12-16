@@ -32,6 +32,7 @@
 
 import type {
   ExecutionResult,
+  DecisionModelAdapter,
   EmbeddingModelAdapter,
   ImageModelAdapter,
   AdapterDelta,
@@ -462,7 +463,7 @@ export function tapModel<TRaw, TChunk>(
 // Modality families (ADR 105) — the same combinators over a single call
 // ============================================================================
 //
-// An image or embedding adapter has ONE async call, so retry and fallback are
+// An image, embedding or decision adapter has ONE async call, so retry and fallback are
 // the language-model semantics minus the stream: transient → retry with the
 // same jittered backoff; a chain serves the first adapter that succeeds and
 // stamps `finishMetadata.fallback` (same shape as the LM's) when it wasn't
@@ -472,6 +473,8 @@ const isImageModelAdapter = (a: unknown): a is ImageModelAdapter =>
   typeof (a as ImageModelAdapter).generate === "function";
 const isEmbeddingModelAdapter = (a: unknown): a is EmbeddingModelAdapter =>
   typeof (a as EmbeddingModelAdapter).embed === "function";
+const isDecisionModelAdapter = (a: unknown): a is DecisionModelAdapter =>
+  typeof (a as DecisionModelAdapter).decide === "function";
 
 function retryCall<A extends unknown[], R>(
   call: (...args: A) => Promise<R>,
@@ -532,13 +535,17 @@ async function fallbackChain<
 /**
  * Retry transient provider failures with exponential, full-jitter backoff.
  * Works on every adapter family: language models (streaming retries the
- * START only), image models, embedding models.
+ * START only), image models, embedding models, decision models.
  */
 export function withRetry(adapter: ImageModelAdapter, options?: RetryOptions): ImageModelAdapter;
 export function withRetry(
   adapter: EmbeddingModelAdapter,
   options?: RetryOptions,
 ): EmbeddingModelAdapter;
+export function withRetry(
+  adapter: DecisionModelAdapter,
+  options?: RetryOptions,
+): DecisionModelAdapter;
 export function withRetry<TRaw, TChunk>(
   adapter: LanguageModelAdapter<TRaw, TChunk>,
   options?: RetryOptions,
@@ -549,6 +556,12 @@ export function withRetry(adapter: unknown, options: RetryOptions = {}): unknown
   }
   if (isEmbeddingModelAdapter(adapter)) {
     return { ...adapter, embed: retryCall(adapter.embed.bind(adapter), 1, options) };
+  }
+  if (isDecisionModelAdapter(adapter)) {
+    return {
+      ...adapter,
+      decide: retryCall(adapter.decide.bind(adapter), 1, options) as DecisionModelAdapter["decide"],
+    };
   }
   return withLanguageModelRetry(adapter as LanguageModelAdapter, options);
 }
@@ -565,6 +578,10 @@ export function withFallback(
   first: EmbeddingModelAdapter,
   ...rest: readonly EmbeddingModelAdapter[]
 ): EmbeddingModelAdapter;
+export function withFallback(
+  first: DecisionModelAdapter,
+  ...rest: readonly DecisionModelAdapter[]
+): DecisionModelAdapter;
 export function withFallback(
   first: LanguageModelAdapter,
   ...rest: readonly LanguageModelAdapter[]
@@ -585,6 +602,17 @@ export function withFallback(first: unknown, ...rest: readonly unknown[]): unkno
       target: first.target,
       embed: (input, signal) => fallbackChain(chain, signal, (a) => a.embed(input, signal)),
     } satisfies EmbeddingModelAdapter;
+  }
+  if (isDecisionModelAdapter(first)) {
+    const chain = [first, ...(rest as DecisionModelAdapter[])];
+    return {
+      provider: first.provider,
+      target: first.target,
+      decide: ((input, signal) =>
+        fallbackChain(chain, signal, (a) =>
+          a.decide(input, signal),
+        )) as DecisionModelAdapter["decide"],
+    } satisfies DecisionModelAdapter;
   }
   return withLanguageModelFallback([
     first as LanguageModelAdapter,

@@ -6,7 +6,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { EmbeddingModelAdapter, ImageModelAdapter } from "@agentick/spec";
+import type {
+  DecisionModelAdapter,
+  EmbeddingModelAdapter,
+  ImageModelAdapter,
+} from "@agentick/spec";
 import { ProviderTimeout } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
@@ -376,6 +380,44 @@ describe("modality families — withRetry / withFallback (ADR 105)", () => {
     const result = await withRetry(adapter, { backoffMs: 0 }).embed({ input: ["a"] });
     expect(result.embeddings).toEqual([[1]]);
     expect(calls).toBe(2);
+  });
+
+  it("decision adapters get the same combinators, answers typed by their questions", async () => {
+    const decisionAdapter = (modelId: string, failures: number) => {
+      let calls = 0;
+      const adapter: DecisionModelAdapter = {
+        provider: "stub",
+        target: { kind: "decision-model", provider: "stub", modelId },
+        async decide(input) {
+          calls++;
+          if (calls <= failures) throw transient();
+          const answers = Object.fromEntries(
+            Object.keys(input.questions).map((name) => [name, { type: "noul", probability: 0.9 }]),
+          );
+          return { specVersion: SPEC, output: [], answers } as never;
+        },
+      };
+      return { adapter, calls: () => calls };
+    };
+    const questions = { finished: { type: "noul" as const } };
+
+    const flaky = decisionAdapter("decision-2", 1);
+    const retried = await withRetry(flaky.adapter, { backoffMs: 0 }).decide({
+      state: "x",
+      questions,
+    });
+    expect(retried.answers.finished.probability).toBe(0.9);
+    expect(flaky.calls()).toBe(2);
+
+    const down = decisionAdapter("decision-2", 99);
+    const backup = decisionAdapter("decision-1", 0);
+    const degraded = await withFallback(down.adapter, backup.adapter).decide({
+      state: "x",
+      questions,
+    });
+    expect(degraded.finishMetadata).toMatchObject({
+      fallback: { provider: "stub", modelId: "decision-1", primary: "decision-2" },
+    });
   });
 });
 
