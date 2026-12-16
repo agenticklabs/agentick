@@ -1,6 +1,6 @@
 /**
  * `google.decisions()` — Gemini's Decisions API (`decisions.create`) as a
- * DecisionModelAdapter. Served on the Developer API only, at `v1beta`.
+ * DecisionModelAdapter, on the Developer API at `v1beta` or on Vertex.
  */
 
 import type {
@@ -31,9 +31,9 @@ import {
   type GoogleAdapterOptions,
 } from "./google-adapter.js";
 
-export const DEFAULT_DECISION_MODEL = "gemini-decision-1";
+export const DEFAULT_DECISION_MODEL = "gemini-decision-2";
 
-/** Gemini Decision 1's published context. */
+/** The Gemini Decision models' published context. */
 export const DECISION_CONTEXT_WINDOW = 262_144;
 
 /** The Decisions API takes inline bytes or a URI per item; `gs:` only once it reaches Vertex. */
@@ -69,7 +69,11 @@ export function googleDecisions(
   let client = injected;
   const clientFor = (): GoogleDecisionClient =>
     (client ??= new GoogleGenAI(buildClientOptions(adapterOptions)));
-  const apiVersion = isVertexConfig(options.clientOptions) ? undefined : DEVELOPER_API_VERSION;
+  const onVertex = isVertexConfig(options.clientOptions);
+  const apiVersion = onVertex ? undefined : DEVELOPER_API_VERSION;
+  // Vertex refuses any prefixed name ("Unexpected model name format"); the Developer API takes `models/`.
+  const bare = model.replace(/^models\//, "");
+  const modelName = onVertex ? bare : `models/${bare}`;
 
   const target: ExecutionTarget = {
     kind: "decision-model",
@@ -86,7 +90,7 @@ export function googleDecisions(
     async decide<Q extends DecisionQuestions>(input: DecideInput<Q>, signal?: AbortSignal) {
       const response = await clientFor().decisions.create(
         {
-          model: model.startsWith("models/") ? model : `models/${model}`,
+          model: modelName,
           input: toGoogleInput(input),
           questions: mapValues(input.questions, toGoogleQuestion),
           ...(apiVersion !== undefined ? { api_version: apiVersion } : {}),
