@@ -140,12 +140,16 @@ describe("google.decisions", () => {
     });
   });
 
-  it("leaves the API version to the SDK on Vertex", async () => {
+  it("leaves the API version to the SDK on Vertex, and names the model bare as Vertex requires", async () => {
     const { client, create } = fakeClient({ answers: { spam: answers.spam } });
     await google
-      .decisions("gemini-decision-1", { client, clientOptions: { vertexai: true, project: "p" } })
+      .decisions("models/gemini-decision-2", {
+        client,
+        clientOptions: { vertexai: true, project: "p" },
+      })
       .decide({ state: "x", questions: { spam: questions.spam } });
     expect(create.mock.calls[0]![0]).not.toHaveProperty("api_version");
+    expect(create.mock.calls[0]![0]).toMatchObject({ model: "gemini-decision-2" });
   });
 
   it("passes the abort signal through as a request option", async () => {
@@ -161,7 +165,7 @@ describe("google.decisions", () => {
     expect(google.decisions().target).toEqual({
       kind: "decision-model",
       provider: "google",
-      modelId: "gemini-decision-1",
+      modelId: "gemini-decision-2",
       capabilities: {
         contextWindow: 262_144,
         media: {

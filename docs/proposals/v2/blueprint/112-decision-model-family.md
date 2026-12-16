@@ -123,6 +123,14 @@ provider, on `@google/genai`'s `decisions.create` (3.2+). Google requires `instr
 every question, so a question without any is described by its key; its noul `confidence` is
 `max(p, 1 − p)` and is not carried. Developer API only until Google puts the model on Vertex.
 
+### 7. Amendment 2026-12-15 — Vertex, and Gemini Decision 2
+
+Google released `gemini-decision-2` on Vertex (Preview; `global`, `us`, `eu`) and the Developer
+API on 2026-12-15, and it is the default. The SDK's `decisions.create` reaches Vertex unchanged
+(`v1beta1/projects/{p}/locations/{l}/decisions`), but Vertex accepts only the bare model id: a
+`models/` or `publishers/google/models/` name is refused as an unexpected format. The adapter
+names the model bare on Vertex and `models/…` on the Developer API. Verified with a live call.
+
 ## Consequences
 
 - Third family, zero changes to the two shipped ones or to the language-model contract.
