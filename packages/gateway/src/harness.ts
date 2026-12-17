@@ -74,6 +74,7 @@ import type {
   Operation,
   OperationJournal,
   ProtocolEvent,
+  PrincipalEvent,
   ScopeNodeLease,
   RunOnceInput,
   RunOnceResult,
@@ -1161,6 +1162,29 @@ export class GatewayHarness<R = unknown>
   /** Hold a node of the shared tree open for one attachment. */
   attachScopeNode(path: readonly string[]): ScopeNodeLease {
     return this.scopeNodes.node(path);
+  }
+
+  async publishFor(identity: IngressIdentity, event: PrincipalEvent): Promise<void> {
+    const principal = identity.principal;
+    if (principal === undefined) {
+      throw new Error("publishFor: an identity without a principal has no channel of its own");
+    }
+    const lease = this.attachScopeNode(this.sessionNodeFor(identity));
+    try {
+      await Effect.runPromise(
+        lease.bus.append({
+          id: generateId(),
+          surface: event.surface,
+          name: event.name,
+          phase: "terminal",
+          timestamp: Date.now(),
+          scope: { principal },
+          ...omitUndefined({ payload: event.payload, tags: event.tags }),
+        }),
+      );
+    } finally {
+      lease.release();
+    }
   }
 
   as(identity: IngressIdentity): IdentityScopedGateway {

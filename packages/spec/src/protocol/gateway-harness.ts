@@ -17,7 +17,7 @@
  * `GatewayExtension` shape (see `app-extension.ts`).
  */
 
-import type { EventQuery, ProtocolEvent } from "../data/events.js";
+import type { EventQuery, EventSurface, ProtocolEvent } from "../data/events.js";
 import type { EventBus, ScopeNodeLease, SubscribeOptions } from "./bus.js";
 import type { OperationJournal } from "./journal.js";
 import type { MessageInbox } from "./inbox.js";
@@ -134,6 +134,14 @@ export interface GatewaySessionEntry extends SessionEntry {
  */
 export type RemoteParentPolicy = "ignore" | "link" | "parent";
 
+/** A discrete event for one principal. The gateway fills its id, time, phase and scope. */
+export interface PrincipalEvent {
+  readonly surface: EventSurface;
+  readonly name: string;
+  readonly payload?: unknown;
+  readonly tags?: readonly string[];
+}
+
 /**
  * A gateway handle scoped to an authenticated identity — the return of
  * {@link GatewayHarnessProtocol.as}, and the local pole's door onto the SAME
@@ -234,6 +242,16 @@ export interface GatewayHarnessProtocol {
    * lease when its attachment ends; the last release out closes the node.
    */
   attachScopeNode(path: readonly string[]): ScopeNodeLease;
+
+  /**
+   * Publish a discrete event to one principal: onto the node their sessions live on,
+   * where a `{ kind: "principal" }` subscription reads it. Host code's door to a
+   * person's channel for what is theirs but belongs to no session (a connection
+   * made, a schedule fired). The event is stamped with the principal, which is what
+   * narrows it to them where their node is the shared root. Refuses an identity
+   * without a principal: a root-wide event is the gateway bus's, not this.
+   */
+  publishFor(identity: IngressIdentity, event: PrincipalEvent): Promise<void>;
 
   /**
    * Which mounted app owns this session — gateway-level ADDRESS RESOLUTION, so a

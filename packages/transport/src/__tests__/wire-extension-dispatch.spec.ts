@@ -147,6 +147,7 @@ function fakeGateway(
       bus: undefined as unknown as EventBus,
       release: () => {},
     }),
+    publishFor: async () => {},
     runWireDispatch: (_m, _p, _ctx, run) => run(_p),
     wireExtensions: () => registry,
     _wireExtensions: registry,
@@ -321,6 +322,7 @@ describe("dispatchRequest — wire extension registry integration", () => {
         bus: undefined as unknown as EventBus,
         release: () => {},
       }),
+      publishFor: async () => {},
       runWireDispatch: (_m, _p, _ctx, run) => run(_p),
     };
     const resp = await dispatchRequest(bareGw, req("_extensions/list", {}), stubSink());

@@ -64,6 +64,7 @@ export interface FakeGatewayHarnessOptions extends Partial<
     filter?: EventQuery,
     options?: SubscribeOptions,
   ) => AsyncIterable<ProtocolEvent>;
+  readonly publishFor?: GatewayHarnessProtocol["publishFor"];
   /** Backs the default `attachScopeNode` lease. Omit and the seam throws. */
   readonly bus?: EventBus;
   readonly credentials?: CredentialsHarnessProtocol;
@@ -149,6 +150,11 @@ export function fakeGatewayHarness(
           );
         }
         return { path, bus: options.bus, release: () => {} };
+      }),
+    publishFor:
+      options.publishFor ??
+      (async () => {
+        throw new Error("fakeGatewayHarness: publishFor needs its own override");
       }),
 
     appForSession,

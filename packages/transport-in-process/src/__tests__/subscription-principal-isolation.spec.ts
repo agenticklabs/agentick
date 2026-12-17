@@ -715,3 +715,68 @@ describe("principal scope: every session one principal owns, across apps", () =>
     await gateway.close();
   });
 });
+
+describe("publishFor: host code's door to one principal's channel", () => {
+  const changed = {
+    surface: "integrations",
+    name: "integrations:changed",
+    payload: { integrationId: "i-1" },
+  } as const;
+  const query: EventQuery = { surface: "integrations" };
+
+  it("reaches that principal's subscription and no one else's", async () => {
+    const { gateway } = await makeGateway();
+    const alice = await watch(gateway, ALICE, { kind: "principal" }, query);
+    const bob = await watch(gateway, BOB, { kind: "principal" }, query);
+
+    await gateway.publishFor(ALICE, changed);
+
+    await waitFor(() => alice.seen.length === 1, { timeoutMs: 1000, pollMs: 10 });
+    expect(alice.seen[0]).toMatchObject({
+      surface: "integrations",
+      name: "integrations:changed",
+      phase: "terminal",
+      scope: { principal: "alice" },
+      payload: { integrationId: "i-1" },
+    });
+    await gateway.publishFor(BOB, changed);
+    await waitFor(() => bob.seen.length >= 1, { timeoutMs: 1000, pollMs: 10 });
+    // Alice's was published first: had it leaked, it would lead bob's list.
+    expect(bob.seen.map((e) => e.scope.principal)).toEqual(["bob"]);
+    expect(alice.seen.map((e) => e.scope.principal)).toEqual(["alice"]);
+
+    await alice.close();
+    await bob.close();
+    await gateway.close();
+  });
+
+  it("is narrowed by its principal stamp where every principal shares the root", async () => {
+    const bus = new LocalEventBus();
+    const gateway = await createGateway({
+      bus,
+      authorizer: staticGrants({ grants: { alice: ["*"], bob: ["*"] } }),
+      sessionNode: () => [],
+    });
+    await gateway.listen();
+    const alice = await watch(gateway, ALICE, { kind: "principal" }, query);
+    const bob = await watch(gateway, BOB, { kind: "principal" }, query);
+
+    await gateway.publishFor(ALICE, changed);
+
+    await waitFor(() => alice.seen.length === 1, { timeoutMs: 1000, pollMs: 10 });
+    await gateway.publishFor(BOB, changed);
+    await waitFor(() => bob.seen.length >= 1, { timeoutMs: 1000, pollMs: 10 });
+    expect(bob.seen.map((e) => e.scope.principal)).toEqual(["bob"]);
+    expect(alice.seen.map((e) => e.scope.principal)).toEqual(["alice"]);
+
+    await alice.close();
+    await bob.close();
+    await gateway.close();
+  });
+
+  it("refuses an identity with no principal", async () => {
+    const { gateway } = await makeGateway();
+    await expect(gateway.publishFor({}, changed)).rejects.toThrow(/no channel of its own/);
+    await gateway.close();
+  });
+});
