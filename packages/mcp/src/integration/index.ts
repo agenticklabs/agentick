@@ -8,7 +8,13 @@ export {
   mapResourceContents,
   type MappedCallToolResult,
 } from "./content-mapper.js";
-export { withMCP, type McpServerConfig, type WithMCPOptions } from "./with-mcp.js";
+export {
+  withMCP,
+  type McpServerConfig,
+  type McpServerSource,
+  type McpServersFor,
+  type WithMCPOptions,
+} from "./with-mcp.js";
 export { mcpServersText, mcpServerLine } from "./server-summary.js";
 export { mcpServers, McpServers, type McpServersOptions } from "./mcp-servers-node.js";
 export {

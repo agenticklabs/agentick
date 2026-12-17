@@ -22,6 +22,12 @@ import type { McpClientHarness } from "./client/harness.js";
 export interface McpHookBridge extends PlacementSource {
   /** Look up a client by server id. Returns undefined if not registered. */
   readonly client: (serverId: string) => McpClientHarness | undefined;
-  /** All registered clients (snapshot — not reactive). */
+  /** The clients mounted now. Read it again after a sync: the set can change. */
   readonly clients: ReadonlyArray<McpClientHarness>;
+  /**
+   * Resolve this session's servers again and bring the mounts in line: new ids mount,
+   * missing ids unmount (their tools, resources and prompts with them), ids still
+   * answered are left alone. A fixed `servers` list makes this a no-op.
+   */
+  readonly sync: () => Promise<void>;
 }

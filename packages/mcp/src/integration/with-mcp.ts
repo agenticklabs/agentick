@@ -19,7 +19,9 @@
  * ## Lifecycle
  *
  *   1. Each session install runs `withMCP`'s `install(installer)`
- *      against a fresh `SessionInstaller`.
+ *      against a fresh `SessionInstaller`, and resolves that session's
+ *      servers: the fixed list, or the host's answer for this session
+ *      and its owner (see {@link McpServerSource}).
  *   2. For each server config, the extension constructs a per-session
  *      `McpClientHarness` on the shared substrate, with the
  *      installer's elicit harness address fixed at construction.
@@ -39,8 +41,11 @@
  *      projection re-exposes them. Re-surfaced on
  *      `notifications/resources/list_changed`. See `resource-surface.ts`.
  *   4. Exposes the per-session clients on the `bridges.mcp` slot via
- *      `installer.registerNamespace("mcp", { client, clients })`.
- *   5. `installer.onClose` cascades — each harness's `close()` runs
+ *      `installer.registerNamespace("mcp", { client, clients, sync })`.
+ *      `sync()` resolves the servers again and mounts / unmounts the
+ *      difference by server id, so a session follows its host's store
+ *      without being recreated.
+ *   5. `installer.onClose` cascades — every mounted server is unmounted
  *      when the session closes (NOT when the app closes — each
  *      session owns its connections).
  *
@@ -246,8 +251,26 @@ export interface McpServerConfig {
   readonly defaultTaskTtl?: number;
 }
 
+/** Who a session's servers are resolved for: the session, and its owner when it has one. */
+export interface McpServersFor {
+  readonly sessionId: string;
+  readonly principal?: string;
+}
+
+/**
+ * A session's MCP servers: a fixed list, or a function the host answers from its own
+ * store. The function is called when the session installs (again on every rehydrate)
+ * and on `bridges.mcp.sync()`, never on a timer, so a server added to the store needs
+ * no restart and a server that does not apply to this owner never exists for them.
+ * A host composing fixed and stored servers returns both from its function. Server ids
+ * must be unique within one answer.
+ */
+export type McpServerSource =
+  | readonly McpServerConfig[]
+  | ((session: McpServersFor) => readonly McpServerConfig[] | Promise<readonly McpServerConfig[]>);
+
 export interface WithMCPOptions {
-  readonly servers: readonly McpServerConfig[];
+  readonly servers: McpServerSource;
 
   /**
    * Model narration for ALL MCP tools these servers register (see
@@ -493,6 +516,12 @@ function mapMcpTaskSupport(
     default:
       return undefined;
   }
+}
+
+/** A server mounted in one session: its client, and how to take it out again. */
+interface Mounted {
+  readonly harness: McpClientHarness;
+  readonly unmount: () => Promise<void>;
 }
 
 /** The tools one server registered, by their session-local name. */
@@ -786,14 +815,13 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
     name: EXTENSION_NAME,
     target: "session",
     async install(installer: SessionInstaller): Promise<void> {
-      const clientsById = new Map<string, McpClientHarness>();
-      const harnesses: McpClientHarness[] = [];
-
       // Absent unless an extension registered a `credentials` namespace;
       // OAuth providers then fall back to in-memory persistence.
       const credentials = installer.getNamespace<CredentialsHarnessProtocol>("credentials");
+      const mounted = new Map<string, Mounted>();
+      let closed = false;
 
-      for (const config of options.servers) {
+      const mount = async (config: McpServerConfig): Promise<Mounted> => {
         // Per-server key resolver. Reads `RuntimeContext` at every
         // call (not once per session) so request-scoped principals
         // (e.g. `ctx.user?.tenantId` after adopter augments
@@ -806,9 +834,6 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
             ? options.credentialKey(readContext(), { serverId: config.serverId, field })
             : defaultCredentialKey(config.serverId, field);
         const harness = await mkClient(installer, config, credentials, serverKeyOf);
-        clientsById.set(config.serverId, harness);
-        harnesses.push(harness);
-        installer.onClose(() => harness.close());
 
         // What this server surfaces into the session. Tools are refreshed in place:
         // the new set registers over the old (a tool that persists is replaced, never
@@ -880,25 +905,81 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         }
         await refreshing;
 
-        installer.onClose(() => {
-          unsubStatus();
-          unsubListChanged();
-          for (const unsubs of tools.values()) for (const u of unsubs) u();
-          for (const surface of Object.values(surfaces)) for (const u of surface.unsubs) u();
+        return {
+          harness,
+          unmount: async () => {
+            unsubStatus();
+            unsubListChanged();
+            await refreshing;
+            for (const unsubs of tools.values()) for (const u of unsubs) u();
+            for (const surface of Object.values(surfaces)) for (const u of surface.unsubs) u();
+            await installer.toolsSettled().catch(() => undefined);
+            await harness.close();
+          },
+        };
+      };
+
+      const resolve = async (): Promise<readonly McpServerConfig[]> => {
+        const configs =
+          typeof options.servers === "function"
+            ? await options.servers({
+                sessionId: installer.sessionId,
+                ...(installer.principal !== undefined ? { principal: installer.principal } : {}),
+              })
+            : options.servers;
+        const ids = new Set<string>();
+        for (const config of configs) {
+          if (ids.has(config.serverId))
+            throw new Error(`withMCP: two servers share the id "${config.serverId}"`);
+          ids.add(config.serverId);
+        }
+        return configs;
+      };
+
+      // Mounts and unmounts are serialized, so a sync never interleaves with the
+      // install or another sync. A server whose id stays in the answer is left alone.
+      let syncing: Promise<void> = Promise.resolve();
+      const sync = (): Promise<void> => {
+        const next = syncing.then(async () => {
+          if (closed) return;
+          const wanted = await resolve();
+          const keep = new Set(wanted.map((config) => config.serverId));
+          for (const [serverId, server] of [...mounted]) {
+            if (keep.has(serverId)) continue;
+            mounted.delete(serverId);
+            await server.unmount();
+          }
+          for (const config of wanted) {
+            if (mounted.has(config.serverId) || closed) continue;
+            mounted.set(config.serverId, await mount(config));
+          }
         });
-      }
+        syncing = next.catch(() => undefined);
+        return next;
+      };
+
+      await sync();
+      installer.onClose(async () => {
+        closed = true;
+        await syncing;
+        for (const server of mounted.values()) await server.unmount();
+        mounted.clear();
+      });
 
       const bridge: McpHookBridge = {
-        client: (serverId) => clientsById.get(serverId),
-        clients: harnesses,
+        client: (serverId) => mounted.get(serverId)?.harness,
+        get clients() {
+          return [...mounted.values()].map((server) => server.harness);
+        },
+        sync,
         placement: {
           key: "mcpServers",
           unplaced: () =>
-            harnesses.length === 0
+            mounted.size === 0
               ? undefined
               : {
-                  message: `${harnesses.length} connected MCP servers are not in the model's context.`,
-                  count: harnesses.length,
+                  message: `${mounted.size} connected MCP servers are not in the model's context.`,
+                  count: mounted.size,
                 },
         },
       };
