@@ -450,7 +450,8 @@ export class ToolExecutorHarness
     return runHarnessProtocol(
       this.runOperation(op, (i) =>
         Effect.sync(() => {
-          this.registry.remove(i.name);
+          if (i.binding) this.registry.removeBound(i.name, i.binding);
+          else this.registry.remove(i.name);
         }),
       ),
     );

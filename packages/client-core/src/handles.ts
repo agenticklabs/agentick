@@ -25,6 +25,7 @@ import type {
   ProgressEventPayload,
   ProgressFrame,
   GatewayHandle,
+  PrincipalHandle,
   GatewayListAppsResult,
   HandleSubscriptions,
   SendInput,
@@ -129,6 +130,18 @@ export function makeGatewayHandle(client: InternalClient): GatewayHandle {
     },
     app(id: string): AppHandle {
       return makeAppHandle(client, id);
+    },
+  };
+}
+
+export function makePrincipalHandle(client: InternalClient, principal?: string): PrincipalHandle {
+  const scope: SubscriptionScope =
+    principal === undefined ? { kind: "principal" } : { kind: "principal", id: principal };
+  return {
+    ...scopedSubscriptions(client, scope),
+    id: principal,
+    events<T = unknown>(query?: EventQuery<T>, fromCursor?: Cursor): SubscriptionStream<T> {
+      return client.transport.subscribe(scope, query, fromCursor) as SubscriptionStream<T>;
     },
   };
 }

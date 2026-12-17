@@ -442,9 +442,12 @@ export interface SessionInstaller extends BaseInstaller {
   registerToolHandler(handlerRef: string, handler: ToolHandler, validator?: Validator): Unsubscribe;
 
   /**
-   * Pre-register a session-level tool declaration. Auto-installed into
-   * the session's `ToolExecutor.initialTools` BEFORE the tool executor
-   * is constructed. Binding shape: `{ scope: "extension",
+   * Register a session-level tool declaration. During install it is
+   * collected into the session's `ToolExecutor.initialTools` (the executor
+   * is constructed after every install returns); after install it is
+   * registered with the live executor, replacing this binding's previous
+   * declaration of the name. The unsubscribe removes only this binding's
+   * entry, in either phase. Binding shape: `{ scope: "extension",
    * extensionName, level: "session" }`. Per the layered-tools
    * precedence ladder, session-extension tools rank above
    * app-extension tools and below caller-supplied session tools.
@@ -452,10 +455,19 @@ export interface SessionInstaller extends BaseInstaller {
   registerExtensionTool(registration: import("./tool-executor.js").ToolRegistration): Unsubscribe;
 
   /**
+   * Resolves once every tool registration and removal made through this
+   * installer after install has reached the session's executor (they apply
+   * in order, asynchronously). Rejects if the latest of them failed.
+   * Resolved during install, where registration is synchronous.
+   */
+  toolsSettled(): Promise<void>;
+
+  /**
    * Declare capability-tree group prose (upsert by path — see
    * `ToolGroupsHandle`). Accumulated before the per-session executor is
-   * constructed and seeded into its `groups` registry, the same lifecycle as
-   * extension tools. No unregister: prose is description, not capability.
+   * constructed and seeded into its `groups` registry; after install,
+   * upserted into the live registry. The same lifecycle as extension
+   * tools. No unregister: prose is description, not capability.
    */
   registerToolGroups(groups: readonly import("../data/declarations.js").ToolGroupInfo[]): void;
 

@@ -331,6 +331,8 @@ class CallbackToolExecutor extends BaseHarness<"tool"> implements ToolExecutorPr
           try: async () => {
             if (this.spec.unregister) {
               await this.spec.unregister(i);
+            } else if (i.binding) {
+              this.registry.removeBound(i.name, i.binding);
             } else {
               this.registry.remove(i.name);
             }

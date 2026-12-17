@@ -483,6 +483,21 @@ function methodScope(method: string): string {
  *     requires BOTH `verb:scope` AND the role.
  *   - absent → verb-derived scope, gated (the default; unchanged).
  */
+/**
+ * The session a request acts on: its `sessionId`, or the id of the `session` or
+ * `session-tree` scope `sub/subscribe` names it by. Without the scope, a tree
+ * subscription reached the authorizer with no target, so `allow({ sessions: "own" })`
+ * had nothing to refuse and another principal's or an unowned session's events flowed.
+ */
+export function targetSessionIdOf(params: Record<string, unknown>): string | undefined {
+  if (typeof params.sessionId === "string") return params.sessionId;
+  const scope = params.scope as { readonly kind?: unknown; readonly id?: unknown } | undefined;
+  return (scope?.kind === "session" || scope?.kind === "session-tree") &&
+    typeof scope.id === "string"
+    ? scope.id
+    : undefined;
+}
+
 async function authorizeDispatch(
   host: DispatchHost,
   method: string,
@@ -491,12 +506,10 @@ async function authorizeDispatch(
   methodAuth?: WireMethodAuth,
 ): Promise<void> {
   const params = (rawParams ?? {}) as Record<string, unknown>;
-  const sessionId = typeof params.sessionId === "string" ? params.sessionId : undefined;
-  // NOTE: session resolution keys on the `sessionId` param by
-  // convention — the same convention buildWireExtensionContext uses.
-  // TODO(trail-session-resolution-seam): methods that reach a session
-  // via other params (a future app/run_once) must route through the
-  // same resolution or the ceiling won't see them.
+  const sessionId = targetSessionIdOf(params);
+  // TODO(trail-session-resolution-seam): a method that reaches a session through
+  // another param (a future app/run_once) must be named in targetSessionIdOf, or
+  // the ceiling and the authorizer won't see its session.
   const targetSession = sessionId ? findSessionOrUndef(host, sessionId)?.session : undefined;
   // OWNERSHIP OUTLIVES LIVENESS. A session that is closed, paged out by the
   // reaper, or held only in a durable store from a previous process resolves to

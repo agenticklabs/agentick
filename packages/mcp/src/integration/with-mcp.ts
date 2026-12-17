@@ -105,7 +105,7 @@ import "@agentick/elicitation";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
 import type { McpHookBridge } from "../bridge-types.js";
-import { McpClientHarness } from "../client/harness.js";
+import { McpClientHarness, type McpListChangedEvent } from "../client/harness.js";
 import type { McpAuth } from "../client/auth.js";
 import { NoneAuth } from "../client/auth.js";
 import type { McpToolDescriptor, ReconnectPolicy } from "../client/types.js";
@@ -495,6 +495,23 @@ function mapMcpTaskSupport(
   }
 }
 
+/** The tools one server registered, by their session-local name. */
+type RegisteredTools = ReadonlyMap<string, readonly Unsubscribe[]>;
+
+interface Surface {
+  unsubs: readonly Unsubscribe[];
+  readonly discover: () => Promise<readonly Unsubscribe[]>;
+}
+
+/** A transport that never opens: `start` rejects with why it could not be built. */
+function failedTransport(cause: unknown): Transport {
+  return {
+    start: () => Promise.reject(cause),
+    send: () => Promise.reject(cause),
+    close: () => Promise.resolve(),
+  };
+}
+
 /**
  * Construct one per-session `McpClientHarness` for a server config.
  * The harness's elicit address is fixed at construction to the
@@ -527,29 +544,21 @@ async function mkClient(
     ...(credentials !== undefined ? { credentials } : {}),
   });
 
-  // Resolve the initial transport — optimistic build (interactive=false).
-  // `config.transport` may be a pre-built `Transport` or a
-  // `TransportFactory`. The factory path is the canonical way to wire
-  // OAuth-over-HTTP.
-  const transport = isTransportFactory(config.transport)
-    ? await config.transport(baseDeps(false))
-    : config.transport;
-
-  // If the adopter supplied a factory, expose a rebuild closure on
-  // the harness so `reauthenticate()` can re-run it with
-  // `interactive: true`. Pre-built transports skip this — there's no
-  // factory to re-run, and reauthenticate falls back to a
-  // disconnect+connect against the original transport.
-  const rebuildTransport: ((deps: { interactive: boolean }) => Promise<Transport>) | undefined =
-    isTransportFactory(config.transport)
-      ? async (deps): Promise<Transport> => {
-          const factory = config.transport;
-          if (!isTransportFactory(factory)) {
-            throw new Error(`unreachable: transport became non-factory mid-session`);
-          }
-          return factory(baseDeps(deps.interactive));
-        }
-      : undefined;
+  // A factory that throws yields a transport whose start rejects with the same error, so
+  // the failure lands on this server's status (credentials-missing for
+  // `McpCredentialsRequiredError`, else `error`) instead of aborting the session's install.
+  const build = async (interactive: boolean): Promise<Transport> => {
+    if (!isTransportFactory(config.transport)) return config.transport;
+    try {
+      return await config.transport(baseDeps(interactive));
+    } catch (err) {
+      return failedTransport(err);
+    }
+  };
+  const transport = await build(false);
+  const rebuildTransport = isTransportFactory(config.transport)
+    ? ({ interactive }: { interactive: boolean }) => build(interactive)
+    : undefined;
 
   const harness = new McpClientHarness(
     `${installer.sessionId}:mcp:${config.serverId}`,
@@ -614,12 +623,12 @@ async function discoverAndRegisterTools(
   config: McpServerConfig,
   harness: McpClientHarness,
   defaultNarrate: boolean | undefined,
-): Promise<readonly Unsubscribe[]> {
+): Promise<RegisteredTools> {
   const prefix = config.toolPrefix ?? `${config.serverId}__`;
   // Per-server `narrate` overrides the `withMCP`-level default; `undefined`
   // at both levels = narration ON (the framework default).
   const narrate = config.narrate ?? defaultNarrate;
-  const unsubscribes: Unsubscribe[] = [];
+  const registered = new Map<string, readonly Unsubscribe[]>();
 
   // Paginated, like the prompt and resource surfaces: a server with more tools
   // than one page advertises them across pages, and stopping at the first would
@@ -632,80 +641,86 @@ async function discoverAndRegisterTools(
   // A server that ships a real manifest (`_meta["agentick/toolGroups"]` on the
   // list RESULT) upserts over the synthesized default — registration order
   // below makes the manifest win.
-  let sawGroupless = false;
+  //
+  // Every page is listed before anything is registered, so a listing that fails
+  // part-way changes nothing and the server's previous tools stay.
   const manifests: ToolGroupInfo[] = [];
+  const listed: McpToolDescriptor[] = [];
   do {
     const page = await harness.listTools(cursor);
     manifests.push(...toolGroupManifest(page._meta));
-    for (const tool of page.tools) {
-      if (tool._meta?.["agentick/group"] === undefined) sawGroupless = true;
-      const localName = `${prefix}${tool.name}`;
-      const handlerRef = mcpHandlerRef(installer.sessionId, config.serverId, tool.name);
-      // Detect REMOTE task support from MCP's canonical
-      // `execution.taskSupport` (per SDK 1.29.0 ToolSchema), translated
-      // via {@link mapMcpTaskSupport} to our framework vocabulary.
-      // The three branches mirror the three MCP enum values:
-      //
-      //   "required" (= local "required")  — every call goes through the
-      //     task wire. Handler always submits via `ctx.tasks.submit`;
-      //     the executor's Pattern A/B branching governs whether the
-      //     model sees a `task_ref` or the eventual blocks.
-      //   "optional" (= local "supported") — server CAN run as a
-      //     task; client picks per call. Handler reads the resolved
-      //     dispatch task mode from `ctx.task`:
-      //       - `"ref"`              → use task wire + return TaskHandle.
-      //       - `"auto"` / `"inline"` → call inline + return blocks.
-      //     Default behavior is inline — matches the framework-wide
-      //     decision that `supported` tools behave like every other
-      //     tool unless the adopter explicitly opts in.
-      //   "forbidden" / undefined (= local "unsupported" / undefined) —
-      //     handler always calls inline; the task wire is never
-      //     exercised. Pre-flight rejects `task: "ref"` for these.
-      const localTaskSupport = mapMcpTaskSupport(tool.execution?.taskSupport);
-      const handler: ToolHandler =
-        localTaskSupport === "required"
-          ? (input, { ctx }) =>
-              ctx.tasks!.submit<readonly ContentBlock[]>((workCtx) =>
-                mcpTaskEffect(
-                  harness,
-                  {
-                    name: tool.name,
-                    args: input as Readonly<Record<string, unknown>>,
-                    taskOptions:
-                      config.defaultTaskTtl !== undefined ? { ttl: config.defaultTaskTtl } : {},
-                  },
-                  workCtx,
-                ),
-              )
-          : localTaskSupport === "supported"
-            ? makeSupportedHandler(harness, tool, config)
-            : async (input): Promise<ToolResultEnvelope> => {
-                const result = await harness.callTool(
-                  tool.name,
-                  input as Readonly<Record<string, unknown>>,
-                );
-                // The FULL result, not just its blocks: `_meta` (the MCP-Apps
-                // `ui` descriptor's carriage), `structuredContent`, and the
-                // domain-error flag all belong on the DispatchResult. The
-                // mapped shape IS a `ToolResultEnvelope`.
-                return mapCallToolResult(result);
-              };
-      unsubscribes.push(installer.registerToolHandler(handlerRef, handler));
-      unsubscribes.push(
-        installer.registerExtensionTool(
-          toRegistration(
-            mcpDeclaration(installer.sessionId, config.serverId, tool, localName, narrate),
-            {
-              scope: "extension",
-              extensionName: EXTENSION_NAME,
-              level: "session",
-            },
-          ),
-        ),
-      );
-    }
+    listed.push(...page.tools);
     cursor = page.nextCursor;
   } while (cursor !== undefined);
+
+  let sawGroupless = false;
+  for (const tool of listed) {
+    if (tool._meta?.["agentick/group"] === undefined) sawGroupless = true;
+    const localName = `${prefix}${tool.name}`;
+    const handlerRef = mcpHandlerRef(installer.sessionId, config.serverId, tool.name);
+    // Detect REMOTE task support from MCP's canonical
+    // `execution.taskSupport` (per SDK 1.29.0 ToolSchema), translated
+    // via {@link mapMcpTaskSupport} to our framework vocabulary.
+    // The three branches mirror the three MCP enum values:
+    //
+    //   "required" (= local "required")  — every call goes through the
+    //     task wire. Handler always submits via `ctx.tasks.submit`;
+    //     the executor's Pattern A/B branching governs whether the
+    //     model sees a `task_ref` or the eventual blocks.
+    //   "optional" (= local "supported") — server CAN run as a
+    //     task; client picks per call. Handler reads the resolved
+    //     dispatch task mode from `ctx.task`:
+    //       - `"ref"`              → use task wire + return TaskHandle.
+    //       - `"auto"` / `"inline"` → call inline + return blocks.
+    //     Default behavior is inline — matches the framework-wide
+    //     decision that `supported` tools behave like every other
+    //     tool unless the adopter explicitly opts in.
+    //   "forbidden" / undefined (= local "unsupported" / undefined) —
+    //     handler always calls inline; the task wire is never
+    //     exercised. Pre-flight rejects `task: "ref"` for these.
+    const localTaskSupport = mapMcpTaskSupport(tool.execution?.taskSupport);
+    const handler: ToolHandler =
+      localTaskSupport === "required"
+        ? (input, { ctx }) =>
+            ctx.tasks!.submit<readonly ContentBlock[]>((workCtx) =>
+              mcpTaskEffect(
+                harness,
+                {
+                  name: tool.name,
+                  args: input as Readonly<Record<string, unknown>>,
+                  taskOptions:
+                    config.defaultTaskTtl !== undefined ? { ttl: config.defaultTaskTtl } : {},
+                },
+                workCtx,
+              ),
+            )
+        : localTaskSupport === "supported"
+          ? makeSupportedHandler(harness, tool, config)
+          : async (input): Promise<ToolResultEnvelope> => {
+              const result = await harness.callTool(
+                tool.name,
+                input as Readonly<Record<string, unknown>>,
+              );
+              // The FULL result, not just its blocks: `_meta` (the MCP-Apps
+              // `ui` descriptor's carriage), `structuredContent`, and the
+              // domain-error flag all belong on the DispatchResult. The
+              // mapped shape IS a `ToolResultEnvelope`.
+              return mapCallToolResult(result);
+            };
+    registered.set(localName, [
+      installer.registerToolHandler(handlerRef, handler),
+      installer.registerExtensionTool(
+        toRegistration(
+          mcpDeclaration(installer.sessionId, config.serverId, tool, localName, narrate),
+          {
+            scope: "extension",
+            extensionName: EXTENSION_NAME,
+            level: "session",
+          },
+        ),
+      ),
+    ]);
+  }
 
   if (sawGroupless) {
     installer.registerToolGroups([
@@ -717,7 +732,7 @@ async function discoverAndRegisterTools(
     ]);
   }
   if (manifests.length > 0) installer.registerToolGroups(manifests);
-  return unsubscribes;
+  return registered;
 }
 
 /**
@@ -795,126 +810,81 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         harnesses.push(harness);
         installer.onClose(() => harness.close());
 
-        // Eager optimistic connect on install + inline tool
-        // discovery. Connect failure surfaces on `harness.status`
-        // as `error` (visible through `onStatusChange` subscribers);
-        // it does NOT throw out of the install loop. Discovery runs
-        // only after a successful connect — must complete before
-        // the install loop moves on so tool registrations are
-        // visible to session.dispatch by the time the install
-        // returns. Discovery failures are non-fatal (caught + logged
-        // via the substrate bus by the ToolExecutor; the harness's
-        // status remains `connected`).
+        // What this server surfaces into the session. Tools are refreshed in place:
+        // the new set registers over the old (a tool that persists is replaced, never
+        // absent in between), then only the tools that disappeared are removed.
+        // Resources and prompts are torn down and discovered again.
+        let tools: RegisteredTools = new Map();
+        const surfaces: Record<"resources" | "prompts", Surface> = {
+          resources: {
+            unsubs: [],
+            discover: () =>
+              surfaceRemoteResources(
+                installer.resources,
+                config.resourceAlias ?? config.serverId,
+                harness,
+              ),
+          },
+          prompts: {
+            unsubs: [],
+            discover: () => discoverAndRegisterPrompts(installer, config, harness),
+          },
+        };
+        const refreshTools = async (): Promise<void> => {
+          const previous = tools;
+          try {
+            tools = await discoverAndRegisterTools(installer, config, harness, options.narrate);
+          } catch {
+            // The listing failed; the previous tools stay until one succeeds.
+            return;
+          }
+          for (const [name, unsubs] of previous) if (!tools.has(name)) for (const u of unsubs) u();
+        };
+        const refreshSurface = async (surface: Surface): Promise<void> => {
+          for (const u of surface.unsubs) u();
+          try {
+            surface.unsubs = await surface.discover();
+          } catch {
+            // Non-fatal: a server that can't list a kind surfaces none of it.
+            surface.unsubs = [];
+          }
+        };
+        // Serialized, so overlapping refreshes never interleave; each ends when its
+        // tool changes have reached the session's executor.
+        let refreshing: Promise<void> = Promise.resolve();
+        const refresh = (kinds: readonly McpListChangedEvent["kind"][]): Promise<void> => {
+          refreshing = refreshing.then(async () => {
+            for (const kind of kinds)
+              await (kind === "tools" ? refreshTools() : refreshSurface(surfaces[kind]));
+            await installer.toolsSettled().catch(() => undefined);
+          });
+          return refreshing;
+        };
+
+        // Discovery follows the harness into `connected` — at install, and after any later
+        // `reconnect()` or `reauthenticate()`. A server whose first connect failed (no
+        // credentials yet) gains its tools the moment it connects. Leaving `connected` keeps
+        // the registrations: a transient drop should not churn the tool list.
+        const unsubStatus = harness.onStatusChange((status) => {
+          if (status.kind === "connected") void refresh(["tools", "resources", "prompts"]);
+        });
+        const unsubListChanged = harness.onListChanged((event) => void refresh([event.kind]));
+
+        // Eager optimistic connect. A failure surfaces on `harness.status`, not out of the
+        // install loop; a success has queued discovery, which completes before install
+        // returns so the tools are dispatchable when the session starts.
         try {
           await harness.connect();
         } catch {
-          continue;
+          // status carries it
         }
-        // Track per-harness tool registration teardowns so the
-        // reactive re-discovery path can swap in a fresh set when
-        // the MCP server pushes `notifications/tools/list_changed`.
-        // Also caches the teardowns for session close.
-        let currentUnsubs: readonly Unsubscribe[] = [];
-        // Symmetric teardown set for surfaced remote RESOURCES.
-        // The server's resources are proxy-registered into the session's
-        // ResourcesHarness (`installer.resources`) under the adopter
-        // alias — see `surfaceRemoteResources`.
-        let currentResourceUnsubs: readonly Unsubscribe[] = [];
-        // And for projected PROMPTS — registered into the session's prompts namespace,
-        // torn down and re-registered on `notifications/prompts/list_changed`.
-        let currentPromptUnsubs: readonly Unsubscribe[] = [];
-        if (harness.status.kind === "connected") {
-          try {
-            currentUnsubs = await discoverAndRegisterTools(
-              installer,
-              config,
-              harness,
-              options.narrate,
-            );
-          } catch {
-            // Tool-discovery failures are non-fatal for the
-            // connection-status FSM. Adopters watching for "tools
-            // registered" subscribe to the ToolExecutor's
-            // registration stream, not the harness.
-          }
-          try {
-            currentResourceUnsubs = await surfaceRemoteResources(
-              installer.resources,
-              config.resourceAlias ?? config.serverId,
-              harness,
-            );
-          } catch {
-            // Resource surfacing failures are non-fatal — a server that
-            // doesn't support `resources/*` (or errors listing) simply
-            // surfaces no resources. Tools + the connection remain live.
-          }
-          try {
-            currentPromptUnsubs = await discoverAndRegisterPrompts(installer, config, harness);
-          } catch {
-            // Same non-fatal rule: a server without `prompts/*` surfaces no prompts.
-          }
-        }
-
-        // Reactive re-discovery — the MCP server MAY emit
-        // `notifications/{tools,resources}/list_changed` when its
-        // catalog mutates. On each such signal, tear down our previous
-        // registrations for THAT kind and re-run discovery. Serialized
-        // via a rolling promise so overlapping notifications don't race
-        // (a second re-discovery waits for the first to finish clearing
-        // + re-registering).
-        //
-        // All three kinds are handled. Teardown-then-rediscover rather than a diff:
-        // the set is small, and re-registering is the same path genesis took, so there
-        // is one code path to be correct in instead of two.
-        let rediscoveryInFlight: Promise<void> = Promise.resolve();
-        const unsubListChanged = harness.onListChanged((event) => {
-          if (event.kind === "tools") {
-            rediscoveryInFlight = rediscoveryInFlight.then(async () => {
-              for (const u of currentUnsubs) u();
-              try {
-                currentUnsubs = await discoverAndRegisterTools(
-                  installer,
-                  config,
-                  harness,
-                  options.narrate,
-                );
-              } catch {
-                // Discovery failed on the way back — leave torn down
-                // rather than a partial re-registration. Next
-                // notification triggers another attempt.
-                currentUnsubs = [];
-              }
-            });
-          } else if (event.kind === "prompts") {
-            rediscoveryInFlight = rediscoveryInFlight.then(async () => {
-              for (const u of currentPromptUnsubs) u();
-              try {
-                currentPromptUnsubs = await discoverAndRegisterPrompts(installer, config, harness);
-              } catch {
-                currentPromptUnsubs = [];
-              }
-            });
-          } else if (event.kind === "resources") {
-            rediscoveryInFlight = rediscoveryInFlight.then(async () => {
-              for (const u of currentResourceUnsubs) u();
-              try {
-                currentResourceUnsubs = await surfaceRemoteResources(
-                  installer.resources,
-                  config.resourceAlias ?? config.serverId,
-                  harness,
-                );
-              } catch {
-                currentResourceUnsubs = [];
-              }
-            });
-          }
-        });
+        await refreshing;
 
         installer.onClose(() => {
+          unsubStatus();
           unsubListChanged();
-          for (const u of currentUnsubs) u();
-          for (const u of currentResourceUnsubs) u();
-          for (const u of currentPromptUnsubs) u();
+          for (const unsubs of tools.values()) for (const u of unsubs) u();
+          for (const surface of Object.values(surfaces)) for (const u of surface.unsubs) u();
         });
       }
 
