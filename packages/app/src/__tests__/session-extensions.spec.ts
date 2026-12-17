@@ -23,6 +23,10 @@
  *      sessions created after their install() returned — the cached
  *      list is captured at construction; ordering between sibling
  *      extensions of the SAME target follows array order.
+ *   8. After install, `registerExtensionTool` registers with the live
+ *      executor (`toolsSettled()` resolves once it has landed), and an
+ *      unsubscribe removes only the extension's own entry — never another
+ *      layer's tool of the same name.
  */
 
 import React from "react";
@@ -129,6 +133,88 @@ describe("SessionExtension — install lifecycle", () => {
     const result = await session.tools.dispatch("hello", {});
     expect(handlerCalls).toBe(1);
     expect((result[0] as { text: string }).text).toBe("from session s-dispatch");
+
+    await session.end();
+    await app.closeApp();
+  });
+
+  it("after install, a tool registers with the live executor and unregisters from it", async () => {
+    let captured: SessionInstaller | undefined;
+    const ext: SessionExtension = {
+      name: "late-tool",
+      target: "session",
+      install: (installer) => void (captured = installer),
+    };
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      extensions: [ext],
+    });
+    const session = await app.createSession({ sessionId: "s-late" });
+    const installer = captured!;
+
+    const handlerRef = "session-ext:s-late:later";
+    installer.registerToolHandler(handlerRef, async () => [
+      blocks.text("later ok") satisfies ContentBlock,
+    ]);
+    const unsubscribe = installer.registerExtensionTool(
+      extensionTool("later", handlerRef, "late-tool"),
+    );
+    await installer.toolsSettled();
+
+    expect((await session.tools.list()).map((t) => t.name)).toContain("later");
+    expect(await session.tools.dispatch("later", {})).toEqual([blocks.text("later ok")]);
+
+    unsubscribe();
+    await installer.toolsSettled();
+    expect((await session.tools.list()).map((t) => t.name)).not.toContain("later");
+
+    await session.end();
+    await app.closeApp();
+  });
+
+  it("an extension's unsubscribe after install leaves another layer's tool of the same name", async () => {
+    let unsubscribe: (() => void) | undefined;
+    let captured: SessionInstaller | undefined;
+    const ext: SessionExtension = {
+      name: "shadowed",
+      target: "session",
+      install: (installer) => {
+        captured = installer;
+        installer.registerToolHandler("ext:shared", async () => [
+          blocks.text("extension") satisfies ContentBlock,
+        ]);
+        installer.registerToolHandler("caller:shared", async () => [
+          blocks.text("caller") satisfies ContentBlock,
+        ]);
+        unsubscribe = installer.registerExtensionTool(
+          extensionTool("shared", "ext:shared", "shadowed"),
+        );
+      },
+    };
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      extensions: [ext],
+    });
+    // The same name, supplied by the caller: a higher rung of the ladder.
+    const session = await app.createSession({
+      sessionId: "s-shared",
+      tools: [
+        {
+          id: "caller:shared",
+          name: "shared",
+          description: "caller",
+          inputSchema: jsonSchema({ type: "object", properties: {} }),
+          exposure: ["model", "dispatch"],
+          handlerRef: "caller:shared",
+        },
+      ],
+    });
+
+    unsubscribe!();
+    await captured!.toolsSettled();
+
+    expect((await session.tools.list()).map((t) => t.name)).toContain("shared");
+    expect(await session.tools.dispatch("shared", {})).toEqual([blocks.text("caller")]);
 
     await session.end();
     await app.closeApp();
@@ -331,3 +417,17 @@ describe("SessionExtension — install lifecycle", () => {
     await app.closeApp();
   });
 });
+
+function extensionTool(name: string, handlerRef: string, extensionName: string) {
+  return toRegistration(
+    {
+      id: handlerRef,
+      name,
+      description: name,
+      inputSchema: jsonSchema({ type: "object", properties: {} }),
+      exposure: ["model", "dispatch"],
+      handlerRef,
+    },
+    { scope: "extension", extensionName, level: "session" },
+  );
+}

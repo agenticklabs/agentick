@@ -774,34 +774,18 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
         // The lifecycle's onStateChange callback lifts `ready` to
         // `connected` via setStatus — no explicit call needed here.
       } catch (err) {
-        // Race-guarded: only bucket into a terminal status if status
-        // is still `connecting`. A concurrent disconnect would have
-        // moved status to `disconnected`; don't clobber the user's
-        // intent.
+        // Race-guarded: only bucket into a terminal status if status is still
+        // `connecting`; a concurrent disconnect already moved it and wins.
         //
-        // Order matters: classify-and-set BEFORE markDisconnected.
-        // Without a reconnect policy markDisconnected transitions
-        // straight to `degraded`, whose lift is `error` — that would
-        // clobber a credentials-* classification. The lifecycle's
-        // onStateChange callback has a credential-aware skip guard
-        // so once we set credentials-*, the lift won't overwrite.
-        // For non-credential errors we let the lift assign `error`
-        // (the prior behavior) — explicit setStatus would only
-        // duplicate the emission.
+        // Classify BEFORE markDisconnected. Without a reconnect policy that
+        // transition lifts straight to a generic `error` ("transport drop;
+        // reconnect exhausted"); the lift never overwrites a credentials-* status
+        // and skips a same-kind one, so setting the classified status first keeps
+        // the real reason, credential or not.
         const classified =
           this._status.kind === "connecting" ? this.classifyConnectFailure(err) : undefined;
-        if (
-          classified &&
-          (classified.kind === "credentials-missing" || classified.kind === "credentials-expired")
-        ) {
-          this.setStatus(classified);
-        }
+        if (classified) this.setStatus(classified);
         this.lifecycle.markDisconnected();
-        // Non-credential errors: if the lift didn't run (status was
-        // already non-connecting), still surface as `error`.
-        if (classified && classified.kind === "error" && this._status.kind === "connecting") {
-          this.setStatus(classified);
-        }
         throw err;
       } finally {
         this.inFlightConnect = undefined;
@@ -854,13 +838,15 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   /**
-   * `disconnect()` + `connect()` in sequence. Convenience for "I
-   * suspect the wire is stale, try again" — does NOT delete stored
-   * credentials. For OAuth-backed servers, use {@link reauthenticate}
-   * if you want the OAuth dance to fire (delete + re-auth).
+   * `disconnect()` + `connect()` in sequence, over a freshly built transport when a
+   * {@link McpClientHarnessOptions.rebuildTransport} closure is wired (non-interactive,
+   * so it uses whatever credentials exist now and never prompts). Credentials that
+   * appeared since the last connect are picked up here. Does NOT delete stored
+   * credentials; use {@link reauthenticate} for the interactive OAuth dance.
    */
   async reconnect(): Promise<void> {
     await this.disconnect();
+    await this.rebuild(false);
     await this.connect();
   }
 
@@ -886,16 +872,20 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    */
   async reauthenticate(): Promise<void> {
     await this.disconnect();
-    if (this.options.rebuildTransport) {
-      try {
-        this.currentTransport = await this.options.rebuildTransport({ interactive: true });
-      } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        this.setStatus({ kind: "error", reason });
-        throw err;
-      }
-    }
+    await this.rebuild(true);
     await this.connect();
+  }
+
+  /** Replace the transport from the factory, when there is one. */
+  private async rebuild(interactive: boolean): Promise<void> {
+    if (!this.options.rebuildTransport) return;
+    try {
+      this.currentTransport = await this.options.rebuildTransport({ interactive });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.setStatus({ kind: "error", reason });
+      throw err;
+    }
   }
 
   /**

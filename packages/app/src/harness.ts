@@ -1836,6 +1836,8 @@ export class AppHarness<P = unknown, R = unknown>
     closeHandlers: Array<() => void | Promise<void>>,
     toolHandlerUnregs: Array<() => void>,
     busUnregs: Array<() => void>,
+    /** Where tool registrations go once the session's executor exists. */
+    live: LiveTools,
     /**
      * The per-session interceptor snapshot (app layer +
      * this session's declarative hooks), exposed to extensions so an
@@ -1909,16 +1911,31 @@ export class AppHarness<P = unknown, R = unknown>
           unreg();
         };
       },
+      // During install the executor does not exist yet, so registrations are
+      // collected into its initial tools; after install they go to it live.
       registerExtensionTool(registration): Unsubscribe {
-        extensionTools.push(registration);
+        const { name } = registration.declaration;
+        if (live.executor) {
+          const executor = live.executor;
+          applyLive(live, () => executor.register({ registration, replace: true }));
+        } else {
+          extensionTools.push(registration);
+        }
         return () => {
+          const executor = live.executor;
+          if (executor) {
+            applyLive(live, () => executor.unregister({ name, binding: registration.binding }));
+            return;
+          }
           const idx = extensionTools.indexOf(registration);
           if (idx >= 0) extensionTools.splice(idx, 1);
         };
       },
       registerToolGroups(groups): void {
-        extensionToolGroups.push(...groups);
+        if (live.executor?.groups) live.executor.groups.register(groups);
+        else extensionToolGroups.push(...groups);
       },
+      toolsSettled: () => live.settled,
       provideToolCtx: (slot, resolve) => provideToolCtx(toolCtxProviders, slot, resolve),
       subscribeBus(filter, listener): Unsubscribe {
         // forkBusSubscription = shared fork/interrupt semantics; the
@@ -2930,6 +2947,7 @@ export class AppHarness<P = unknown, R = unknown>
     const sessionCloseHandlers: Array<() => void | Promise<void>> = [];
     const sessionToolHandlerUnregs: Array<() => void> = [];
     const sessionBusUnregs: Array<() => void> = [];
+    const liveTools: LiveTools = { settled: Promise.resolve() };
     let extensionsReleased = false;
     const releaseExtensions = async (): Promise<void> => {
       if (extensionsReleased) return;
@@ -2961,6 +2979,7 @@ export class AppHarness<P = unknown, R = unknown>
         sessionCloseHandlers,
         sessionToolHandlerUnregs,
         sessionBusUnregs,
+        liveTools,
         // ADR 93 landmine 11 — the same ONE fold every per-session sub-harness
         // gets, now also reachable by extension-installed namespaces.
         inheritedInterceptors,
@@ -3076,6 +3095,7 @@ export class AppHarness<P = unknown, R = unknown>
           interceptorParent: this,
         });
     claimed.push(tools);
+    liveTools.executor = tools;
 
     // Cascade: per-call `createSession.*` > per-app `session.*` >
     // shorthand (`defaultMaxTicks`/`initialProps`/`initialKnobs`).
@@ -4449,4 +4469,20 @@ class InMemoryServiceRegistry implements ServiceRegistry {
   has(token: string): boolean {
     return this.store.has(token);
   }
+}
+
+/**
+ * A session installer's path to the session's executor once it exists. Changes made
+ * after install apply in order; `settled` is the latest of them.
+ */
+interface LiveTools {
+  executor?: ToolExecutorProtocol;
+  settled: Promise<void>;
+}
+
+function applyLive(live: LiveTools, change: () => Promise<void>): void {
+  const next = live.settled.catch(() => undefined).then(change);
+  live.settled = next;
+  // Observed through `toolsSettled()`; unobserved, a failure must not surface as unhandled.
+  next.catch(() => undefined);
 }

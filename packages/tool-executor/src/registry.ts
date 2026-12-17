@@ -125,6 +125,18 @@ export class InMemoryToolRegistry {
     if (existed) this.notifyChange(name);
   }
 
+  /** Remove the registration of `name` bound at `binding`, leaving other layers' entries. */
+  removeBound(name: string, binding: ToolBinding): void {
+    const list = this.byName.get(name);
+    if (!list) return;
+    const kept = list.filter((r) => !sameBindingKey(r.binding, binding));
+    if (kept.length === list.length) return;
+    if (kept.length === 0) this.byName.delete(name);
+    else this.byName.set(name, kept);
+    this.reindexAliases();
+    this.notifyChange(name);
+  }
+
   /**
    * Bulk-remove every registration whose binding matches `predicate`.
    * Used by lifecycle hooks — e.g., when a session closes the harness

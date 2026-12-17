@@ -162,8 +162,12 @@ describe("withMCP — notifications/tools/list_changed reactivity", () => {
       { timeoutMs: 1000, pollMs: 20 },
     );
 
-    // Sanity: the old tool is gone (dispatching it now fails to
-    // resolve a handler on the ToolExecutor).
+    // The model's view follows: the session's tool list carries the new tool and
+    // not the old one, and the old one no longer dispatches. (Dispatch alone is
+    // not enough: a refresh that never reached the executor once passed here.)
+    await expect
+      .poll(async () => (await session.tools.list()).map((t) => t.name))
+      .toEqual(["srv__after"]);
     await expect(session.tools.dispatch("srv__before", {})).rejects.toBeDefined();
 
     await session.end();

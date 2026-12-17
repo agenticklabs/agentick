@@ -579,6 +579,12 @@ export interface RespondToToolCallInput {
 
 export interface UnregisterToolInput {
   readonly name: string;
+  /**
+   * Remove only the registration bound here. Absent, every registration of
+   * `name` goes, whichever layer bound it — so a layer removing its own entry
+   * names its binding, or it takes another layer's same-named tool with it.
+   */
+  readonly binding?: ToolBinding;
   readonly opId?: string;
 }
 
