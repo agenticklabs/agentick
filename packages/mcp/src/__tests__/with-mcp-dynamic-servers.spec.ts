@@ -12,6 +12,7 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { SessionHarnessProtocol } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
+import { waitFor } from "@agentick/utils/testing";
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -22,6 +23,7 @@ import {
   NoneAuth,
   withMCP,
   type McpServerConfig,
+  type McpServerStore,
   type McpServersFor,
 } from "../index.js";
 import type { McpHookBridge } from "../bridge-types.js";
@@ -64,11 +66,44 @@ async function connectTo(tool: string): Promise<Transport> {
   return client;
 }
 
-const server = (serverId: string, tool = serverId): McpServerConfig => ({
+const server = (serverId: string, tool = serverId, revision?: string): McpServerConfig => ({
   serverId,
   transport: () => connectTo(tool),
   auth: new NoneAuth(),
+  ...(revision !== undefined ? { revision } : {}),
 });
+
+/** A host store: an answer per owner, and the listeners it tells when an owner's answer changes. */
+function hostStore(initial: Record<string, McpServerConfig[]>) {
+  const answers = { ...initial };
+  const listeners = new Map<string, Set<() => void>>();
+  let failNext = false;
+  const store: McpServerStore = {
+    servers: (session) => {
+      if (failNext) {
+        failNext = false;
+        throw new Error("store unavailable");
+      }
+      return answers[session.principal ?? ""] ?? [];
+    },
+    subscribe: (session, onChange) => {
+      const owner = session.principal ?? "";
+      const own = listeners.get(owner) ?? new Set();
+      own.add(onChange);
+      listeners.set(owner, own);
+      return () => own.delete(onChange);
+    },
+  };
+  return {
+    store,
+    set(owner: string, servers: McpServerConfig[]) {
+      answers[owner] = servers;
+      for (const listener of listeners.get(owner) ?? []) listener();
+    },
+    failNextRead: () => (failNext = true),
+    listening: (owner: string) => listeners.get(owner)?.size ?? 0,
+  };
+}
 
 async function appWith(servers: Parameters<typeof withMCP>[0]["servers"]) {
   return createApp(React.createElement(Agent), {
@@ -172,5 +207,84 @@ describe("withMCP — servers resolved per session", () => {
     await session.end();
     expect(clients.map((c) => c.status.kind)).toEqual(["disconnected", "disconnected"]);
     await app.closeApp();
+  });
+
+  describe("a host store", () => {
+    it("re-resolves when the store says an owner's answer changed, and only for that owner", async () => {
+      const host = hostStore({ alice: [server("knowify")], bob: [server("knowify")] });
+      const app = await appWith(host.store);
+      const alice = await app.createSession({ sessionId: "s-a", principal: "alice" });
+      const bob = await app.createSession({ sessionId: "s-b", principal: "bob" });
+
+      host.set("alice", [server("knowify"), server("calendar")]);
+
+      await waitFor(async () => (await toolNames(alice)).includes("calendar__calendar"), {
+        timeoutMs: 1000,
+        pollMs: 10,
+      });
+      expect(await toolNames(bob)).toEqual(["knowify__knowify"]);
+      await app.closeApp();
+    });
+
+    it("remounts a server whose id stays but whose revision moves", async () => {
+      const host = hostStore({ alice: [server("calendar", "calendar", "not-connected")] });
+      const app = await appWith(host.store);
+      const session = await app.createSession({ sessionId: "s-rev", principal: "alice" });
+      const mcp = mcpOf(session);
+      const before = mcp.client("calendar");
+
+      host.set("alice", [server("calendar", "events", "connected:1")]);
+
+      await waitFor(() => mcp.client("calendar") !== before, { timeoutMs: 1000, pollMs: 10 });
+      expect(before?.status.kind).toBe("disconnected");
+      await waitFor(async () => (await toolNames(session)).includes("calendar__events"), {
+        timeoutMs: 1000,
+        pollMs: 10,
+      });
+      expect(await toolNames(session)).toEqual(["calendar__events"]);
+      await app.closeApp();
+    });
+
+    it("leaves a server alone when its revision is unchanged", async () => {
+      const host = hostStore({ alice: [server("calendar", "calendar", "connected:1")] });
+      const app = await appWith(host.store);
+      const session = await app.createSession({ sessionId: "s-same", principal: "alice" });
+      const mcp = mcpOf(session);
+      const before = mcp.client("calendar");
+
+      host.set("alice", [server("calendar", "calendar", "connected:1")]);
+      await mcp.sync();
+
+      expect(mcp.client("calendar")).toBe(before);
+      await app.closeApp();
+    });
+
+    it("keeps the mounts when a re-read fails, and catches up on the next change", async () => {
+      const host = hostStore({ alice: [server("knowify")] });
+      const app = await appWith(host.store);
+      const session = await app.createSession({ sessionId: "s-fail", principal: "alice" });
+
+      host.failNextRead();
+      host.set("alice", [server("knowify"), server("calendar")]);
+      await new Promise((r) => setTimeout(r, 50));
+      expect(await toolNames(session)).toEqual(["knowify__knowify"]);
+
+      host.set("alice", [server("knowify"), server("calendar")]);
+      await waitFor(async () => (await toolNames(session)).includes("calendar__calendar"), {
+        timeoutMs: 1000,
+        pollMs: 10,
+      });
+      await app.closeApp();
+    });
+
+    it("unsubscribes when the session closes", async () => {
+      const host = hostStore({ alice: [server("knowify")] });
+      const app = await appWith(host.store);
+      const session = await app.createSession({ sessionId: "s-unsub", principal: "alice" });
+      expect(host.listening("alice")).toBe(1);
+      await session.end();
+      expect(host.listening("alice")).toBe(0);
+      await app.closeApp();
+    });
   });
 });

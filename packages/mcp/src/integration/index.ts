@@ -12,6 +12,7 @@ export {
   withMCP,
   type McpServerConfig,
   type McpServerSource,
+  type McpServerStore,
   type McpServersFor,
   type WithMCPOptions,
 } from "./with-mcp.js";

@@ -141,6 +141,14 @@ export interface McpServerConfig {
   readonly serverId: string;
 
   /**
+   * What this server is, as of now, in the host's own terms: opaque, compared only for
+   * equality. A sync that answers the same id with a different revision unmounts the
+   * server and mounts it again, so a change of meaning under a stable id (signed in,
+   * moved to another URL) is not mistaken for no change. Absent, the id alone decides.
+   */
+  readonly revision?: string;
+
+  /**
    * Transport for this server. Two shapes:
    *
    *   - `Transport` — pre-built SDK transport instance (stdio,
@@ -258,16 +266,35 @@ export interface McpServersFor {
 }
 
 /**
- * A session's MCP servers: a fixed list, or a function the host answers from its own
- * store. The function is called when the session installs (again on every rehydrate)
- * and on `bridges.mcp.sync()`, never on a timer, so a server added to the store needs
- * no restart and a server that does not apply to this owner never exists for them.
- * A host composing fixed and stored servers returns both from its function. Server ids
- * must be unique within one answer.
+ * The host's store of servers, read per session the way agentick reads any host-owned
+ * state: a snapshot, and a subscription that says when it may have changed.
+ *
+ * `servers` is called when the session installs (so again on every rehydrate) and after
+ * every `onChange`, never on a timer. `subscribe` is called once per session at install;
+ * `withMCP` unsubscribes when the session closes. A store that never changes needs no
+ * `subscribe`. The host answers only what applies to the session's owner, so a server
+ * they may not use never exists for them. Server ids must be unique within one answer.
  */
+export interface McpServerStore {
+  servers(session: McpServersFor): readonly McpServerConfig[] | Promise<readonly McpServerConfig[]>;
+  subscribe?(session: McpServersFor, onChange: () => void): () => void;
+}
+
+/** A session's MCP servers: a fixed list, a function (a store that never changes), or a store. */
 export type McpServerSource =
   | readonly McpServerConfig[]
-  | ((session: McpServersFor) => readonly McpServerConfig[] | Promise<readonly McpServerConfig[]>);
+  | ((session: McpServersFor) => readonly McpServerConfig[] | Promise<readonly McpServerConfig[]>)
+  | McpServerStore;
+
+function storeOf(source: McpServerSource): McpServerStore {
+  if (typeof source === "function") return { servers: source };
+  if (isServerStore(source)) return source;
+  return { servers: () => source };
+}
+
+function isServerStore(source: McpServerSource): source is McpServerStore {
+  return !Array.isArray(source) && typeof (source as McpServerStore).servers === "function";
+}
 
 export interface WithMCPOptions {
   readonly servers: McpServerSource;
@@ -522,6 +549,8 @@ function mapMcpTaskSupport(
 interface Mounted {
   readonly harness: McpClientHarness;
   readonly unmount: () => Promise<void>;
+  /** The revision it was mounted at; a sync answering another remounts it. */
+  readonly revision?: string | undefined;
 }
 
 /** The tools one server registered, by their session-local name. */
@@ -919,14 +948,13 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         };
       };
 
+      const store = storeOf(options.servers);
+      const session: McpServersFor = {
+        sessionId: installer.sessionId,
+        ...(installer.principal !== undefined ? { principal: installer.principal } : {}),
+      };
       const resolve = async (): Promise<readonly McpServerConfig[]> => {
-        const configs =
-          typeof options.servers === "function"
-            ? await options.servers({
-                sessionId: installer.sessionId,
-                ...(installer.principal !== undefined ? { principal: installer.principal } : {}),
-              })
-            : options.servers;
+        const configs = await store.servers(session);
         const ids = new Set<string>();
         for (const config of configs) {
           if (ids.has(config.serverId))
@@ -943,15 +971,15 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         const next = syncing.then(async () => {
           if (closed) return;
           const wanted = await resolve();
-          const keep = new Set(wanted.map((config) => config.serverId));
+          const revisionOf = new Map(wanted.map((config) => [config.serverId, config.revision]));
           for (const [serverId, server] of [...mounted]) {
-            if (keep.has(serverId)) continue;
+            if (revisionOf.has(serverId) && revisionOf.get(serverId) === server.revision) continue;
             mounted.delete(serverId);
             await server.unmount();
           }
           for (const config of wanted) {
             if (mounted.has(config.serverId) || closed) continue;
-            mounted.set(config.serverId, await mount(config));
+            mounted.set(config.serverId, { ...(await mount(config)), revision: config.revision });
           }
         });
         syncing = next.catch(() => undefined);
@@ -959,8 +987,12 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
       };
 
       await sync();
+      // A change the store reports is applied like any sync; a failed one leaves the
+      // mounts as they were, and the next change or sync tries again.
+      const unsubscribe = store.subscribe?.(session, () => void sync().catch(() => undefined));
       installer.onClose(async () => {
         closed = true;
+        unsubscribe?.();
         await syncing;
         for (const server of mounted.values()) await server.unmount();
         mounted.clear();
