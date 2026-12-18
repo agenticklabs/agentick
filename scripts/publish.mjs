@@ -68,8 +68,18 @@ const aws = (args) =>
     .toString()
     .trim();
 
+// The unscoped `agentick` collides too: CodeArtifact blocks publishing a name once it
+// has ingested a version of it from the npmjs upstream.
+const COLLIDING_PACKAGES = [
+  { label: "agentick", args: ["--package", "agentick"] },
+  ...COLLISION_NAMES.map((name) => ({
+    label: `@agentick/${name}`,
+    args: ["--namespace", "agentick", "--package", name],
+  })),
+];
+
 function allowBothOrigins(label) {
-  for (const name of COLLISION_NAMES) {
+  for (const pkg of COLLIDING_PACKAGES) {
     try {
       aws([
         "put-package-origin-configuration",
@@ -77,16 +87,13 @@ function allowBothOrigins(label) {
         REPO,
         "--format",
         "npm",
-        "--namespace",
-        "agentick",
-        "--package",
-        name,
+        ...pkg.args,
         "--restrictions",
         "publish=ALLOW,upstream=ALLOW",
       ]);
-      console.log(`origin-config (${label}): @agentick/${name} -> publish=ALLOW,upstream=ALLOW`);
+      console.log(`origin-config (${label}): ${pkg.label} -> publish=ALLOW,upstream=ALLOW`);
     } catch {
-      console.log(`origin-config (${label}): @agentick/${name} not in repo yet, skipping`);
+      console.log(`origin-config (${label}): ${pkg.label} not in repo yet, skipping`);
     }
   }
 }
