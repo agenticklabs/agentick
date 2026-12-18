@@ -13,7 +13,7 @@
  * reason about the round-trip.
  */
 
-import type { CallToolResult, ResourceContents } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, ResourceContents } from "@modelcontextprotocol/client";
 import type { ContentBlock, ResourceContents as SpecResourceContents } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { omitUndefined } from "@agentick/utils";

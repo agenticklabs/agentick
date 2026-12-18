@@ -20,13 +20,8 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { waitFor } from "@agentick/utils/testing";
 import { withResources } from "@agentick/resources";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import {
-  ListResourcesRequestSchema,
-  ListResourceTemplatesRequestSchema,
-  ReadResourceRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import type { Resource } from "@modelcontextprotocol/sdk/types.js";
+import type { Resource } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../index.js";
 import { text } from "@agentick/spec/blocks";
@@ -71,11 +66,11 @@ async function mkResourceServer(): Promise<{
     { capabilities: { resources: { listChanged: true } } },
   );
 
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: [...current] }));
-  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+  server.setRequestHandler("resources/list", async () => ({ resources: [...current] }));
+  server.setRequestHandler("resources/templates/list", async () => ({
     resourceTemplates: [{ uriTemplate: "file://{path}", name: "Files" }],
   }));
-  server.setRequestHandler(ReadResourceRequestSchema, async (req) => ({
+  server.setRequestHandler("resources/read", async (req) => ({
     contents: [{ uri: req.params.uri, text: `remote:${req.params.uri}` }],
   }));
 

@@ -9,6 +9,7 @@
  *   - oauth/provider + default-provider (interface + pending-auth gate)
  */
 
+import { ProtocolError } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -21,7 +22,6 @@ import {
   normalizeCompletionResult,
   protocolError,
   sanitizeErrorMessage,
-  stripMcpErrorPrefix,
   toMCPResult,
   toolError,
   toolResult,
@@ -117,27 +117,18 @@ describe("toolError / toolResult / toMCPResult", () => {
   });
 });
 
-describe("protocolError + stripMcpErrorPrefix", () => {
-  it("protocolError throws a plain Error with code + data", () => {
+describe("protocolError", () => {
+  it("throws the SDK's ProtocolError with code, unprefixed message and data", () => {
     try {
       protocolError(ErrorCodes.METHOD_NOT_FOUND, "missing", { hint: "x" });
       throw new Error("should not reach");
     } catch (e) {
-      const err = e as Error & { code: number; data?: unknown };
-      expect(err).toBeInstanceOf(Error);
+      if (!(e instanceof ProtocolError)) throw e;
+      const err = e;
       expect(err.code).toBe(ErrorCodes.METHOD_NOT_FOUND);
       expect(err.message).toBe("missing");
       expect(err.data).toEqual({ hint: "x" });
     }
-  });
-
-  it("stripMcpErrorPrefix removes the SDK's prefix when present", () => {
-    expect(stripMcpErrorPrefix("MCP error -32601: thing")).toBe("thing");
-    expect(stripMcpErrorPrefix("MCP error 0: zero")).toBe("zero");
-  });
-
-  it("stripMcpErrorPrefix leaves clean messages alone", () => {
-    expect(stripMcpErrorPrefix("no prefix here")).toBe("no prefix here");
   });
 });
 

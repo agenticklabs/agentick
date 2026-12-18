@@ -37,12 +37,7 @@
  * @see https://modelcontextprotocol.io/specification/basic/transports — resumability
  */
 
-import type {
-  EventId,
-  EventStore,
-  StreamId,
-} from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import type { EventId, EventStore, StreamId, JSONRPCMessage } from "@modelcontextprotocol/server";
 
 /** Events retained across all streams when no cap is configured. */
 export const DEFAULT_MAX_EVENTS = 1000;

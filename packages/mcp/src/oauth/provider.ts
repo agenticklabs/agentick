@@ -28,12 +28,10 @@
 import type {
   OAuthClientProvider as SDKOAuthClientProvider,
   OAuthDiscoveryState,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import type {
   OAuthClientMetadata,
   OAuthClientInformationMixed,
   OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
+} from "@modelcontextprotocol/client";
 
 // ============================================================================
 // OAuthProvider — the agentick abstraction

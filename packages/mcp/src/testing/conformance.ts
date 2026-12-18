@@ -15,7 +15,7 @@
  *     {@link McpClientHarness} over the linked in-memory transport
  *     (`InMemoryMcpTransport.createLinkedPair`, via the harness's own
  *     `inMemoryServerTransport` listener). Both roles live in this
- *     package; both wrap the same `@modelcontextprotocol/sdk`. Drives
+ *     package; both wrap the MCP SDK (`@modelcontextprotocol/client` and `/server`). Drives
  *     every landed capability through OUR translation layers on both
  *     sides. No fakes — real transport, real harnesses, real substrate
  *     (only the "model" is scripted, and only via direct verb calls).
@@ -43,11 +43,8 @@ import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 
-import { Client as SdkClient } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  PingRequestSchema,
-  ResourceUpdatedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Client as SdkClient } from "@modelcontextprotocol/client";
+import { PingRequestSchema } from "@modelcontextprotocol/core";
 
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type {
@@ -778,7 +775,7 @@ function referenceClientSection(factories: McpConformanceFactories): void {
 
     it("resources/subscribe → notifications/resources/updated; unsubscribe stops it", async () => {
       const updated: string[] = [];
-      client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (n) => {
+      client.setNotificationHandler("notifications/resources/updated", async (n) => {
         updated.push(n.params.uri);
       });
 

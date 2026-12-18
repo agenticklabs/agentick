@@ -10,6 +10,16 @@ export function headerString(value: string | string[] | undefined): string | und
   return Array.isArray(value) ? value.join(", ") : value;
 }
 
+/** Headers as a fetch `Request` carries them, which is how the SDK hands a request's headers over. */
+export function fetchHeaders(headers: WireHeaders): Headers {
+  const out = new Headers();
+  for (const [key, value] of Object.entries(headers)) {
+    for (const each of Array.isArray(value) ? value : value === undefined ? [] : [value])
+      out.append(key, each);
+  }
+  return out;
+}
+
 export function flattenHeaders(headers: WireHeaders): ConnectionHeaders {
   const flat: Record<string, string | undefined> = {};
   for (const [key, value] of Object.entries(headers)) flat[key] = headerString(value);

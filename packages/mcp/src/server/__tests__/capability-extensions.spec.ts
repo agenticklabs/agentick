@@ -22,7 +22,7 @@
  *  - the client harness surfaces extensions through `serverInfo`.
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import { McpServerConfigInvalid } from "@agentick/spec";
@@ -188,7 +188,7 @@ describe("buildCapabilities — extensions merge", () => {
   });
 
   it("copies the bag — a later mutation cannot rewrite a negotiated result", () => {
-    const live: Record<string, object> = { "vendor/ext": { v: 1 } };
+    const live: Record<string, { v: number }> = { "vendor/ext": { v: 1 } };
     const caps = buildCapabilities(NOTHING_WIRED, undefined, live);
     live["vendor/other"] = { v: 2 };
     expect(Object.keys(caps.extensions ?? {})).toEqual(["vendor/ext"]);

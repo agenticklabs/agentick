@@ -51,32 +51,35 @@ import type {
 } from "@agentick/spec";
 import { HandlerError } from "@agentick/spec";
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import {
+  Client,
+  type CallToolResult,
+  type CancelTaskResult,
+  type GetTaskResult,
+  type ListTasksResult,
+  type LoggingMessageNotification,
+  type ProgressNotification,
+  type TaskStatusNotification,
+  type Tool,
+} from "@modelcontextprotocol/client";
+import { TasksClientExtension } from "@modelcontextprotocol/client/ext/tasks";
 import {
   CallToolResultSchema,
   CancelTaskResultSchema,
   CreateMessageRequestSchema,
   ElicitRequestSchema,
   GetTaskResultSchema,
-  ListRootsRequestSchema,
   ListTasksResultSchema,
-  LoggingMessageNotificationSchema,
-  ProgressNotificationSchema,
-  PromptListChangedNotificationSchema,
-  ResourceListChangedNotificationSchema,
   TaskStatusNotificationSchema,
-  ToolListChangedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import type {
-  CallToolResult,
-  CancelTaskResult,
-  GetTaskResult,
-  ListTasksResult,
-  LoggingMessageNotification,
-  ProgressNotification,
-  TaskStatusNotification,
-  Tool,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/core";
+
+import {
+  completedResult,
+  legacyTask,
+  settleTask,
+  taskSnapshots,
+  type FulfilInput,
+} from "./modern-tasks.js";
 
 import { mapResourceContents, mcpContentToBlocks } from "../integration/content-mapper.js";
 
@@ -337,6 +340,10 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   private readonly lifecycle: McpLifecycle;
   private codec: EraCodec;
   private client: Client | undefined;
+  /** The current client's Tasks extension; used only once the connection negotiated 2026-07-28. */
+  private tasksExtension: TasksClientExtension | undefined;
+  /** The `elicitation/create` handler, kept so a task's embedded elicitations are answered by it too. */
+  private elicitHandler: ReturnType<typeof makeElicitRequestHandler> | undefined;
   /**
    * Active SDK Transport used by the next `connect()`. Initialized from
    * `options.transport`; replaced by `reauthenticate()` when a
@@ -344,7 +351,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
    * so the OAuth-interactive transport replaces the optimistic one for
    * the duration of the re-auth attempt.
    */
-  private currentTransport: import("@modelcontextprotocol/sdk/shared/transport.js").Transport;
+  private currentTransport: import("@modelcontextprotocol/client").Transport;
   /**
    * Fixed elicit-harness inbox address — set at construction by
    * `withMCP` to the owning session's elicit harness address. The
@@ -889,15 +896,15 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
   }
 
   /**
-   * Discover the server's tools, ONE PAGE at a time. Era codec normalizes each
-   * entry to the canonical descriptor shape ({@link McpToolPage}).
+   * Discover the server's tools. Era codec normalizes each entry to the
+   * canonical descriptor shape ({@link McpToolPage}).
    *
    * Same pagination contract as {@link listPrompts} / {@link listResources}: the
    * `cursor` passes through untouched and the returned `nextCursor` (when
-   * present) feeds the next call. A caller that wants the whole catalog walks
-   * until `nextCursor` is absent — which is what tool discovery does
-   * (`discoverAndRegisterTools`), because a server with more tools than one page
-   * would otherwise register a truncated set with no error to explain it.
+   * present) feeds the next call. Without a cursor the SDK walks every page
+   * itself (up to its `listMaxPages`, 64) and answers with no `nextCursor`. A
+   * caller that wants the whole catalog still walks until `nextCursor` is
+   * absent — which is what tool discovery does (`discoverAndRegisterTools`).
    */
   listTools(cursor?: string): Promise<McpToolPage> {
     return this.listToolsCmd({ cursor });
@@ -938,23 +945,25 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
 
   private callToolBody(i: McpCallToolInput): Effect.Effect<CallToolResult, McpClientError, never> {
     return Effect.tryPromise({
-      try: async (): Promise<CallToolResult> => {
+      try: async (signal): Promise<CallToolResult> => {
         const c = this.requireReadyClient();
-        // SDK's `callTool` return type is a union covering a legacy
-        // `{toolResult}` shape; cast to the modern `{content}`
-        // shape so downstream consumers (ToolBridge) work against
-        // one type.
-        const res = (await c.callTool({
-          name: i.name,
-          arguments: i.args as Record<string, unknown> | undefined,
-        })) as CallToolResult;
-        return res;
+        const params = { name: i.name, arguments: i.args as Record<string, unknown> | undefined };
+        const tasks = this.modernTasks();
+        if (!tasks) return await c.callTool(params, { signal });
+        // On 2026-07-28 the server may answer with a task; a plain call follows it to its result.
+        const outcome = await tasks.callTool(params, { signal });
+        return outcome.kind === "result"
+          ? outcome.result
+          : await settleTask(tasks, outcome.task.taskId, this.fulfilInput, signal);
       },
       catch: (cause) => cause as McpClientError,
     });
   }
 
-  // ─────────── Task wire (draft tasks/* extension) ───────────
+  // ─────────── Task wire ───────────
+  // A legacy-era connection speaks the 2025-11-25 experimental task wire below; a
+  // 2026-07-28 one speaks the Tasks extension (`./modern-tasks.ts`), answered in the
+  // same 2025 vocabulary so callers do not see the era.
 
   /**
    * Call a tool with task-augmented params (`task: { ttl?, pollInterval? }`).
@@ -983,8 +992,19 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     i: CallToolAsTaskParams,
   ): Effect.Effect<CallToolOrTaskOutcome, McpClientError, never> {
     return Effect.tryPromise({
-      try: async (): Promise<CallToolOrTaskOutcome> => {
+      try: async (signal): Promise<CallToolOrTaskOutcome> => {
         const c = this.requireReadyClient();
+        const tasks = this.modernTasks();
+        if (tasks) {
+          // 2026-07-28: the server decides; the `task` hint has no place on this revision.
+          const outcome = await tasks.callTool(
+            { name: i.name, arguments: i.arguments },
+            { signal },
+          );
+          return outcome.kind === "result"
+            ? { _tag: "inline", result: outcome.result }
+            : { _tag: "task", result: { task: legacyTask(outcome.task) } };
+        }
         // We can't use `c.callTool(...)` here — its SDK signature
         // strips the `task` param. Use the underlying request()
         // with the SDK's CallToolResult schema; the server's
@@ -994,6 +1014,7 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
         const raw = await c.request(
           { method: "tools/call", params: i as Record<string, unknown> },
           CallToolResultSchema.passthrough(),
+          { signal },
         );
         return discriminateCallToolResponse(raw);
       },
@@ -1026,6 +1047,33 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     type Out =
       | { readonly kind: "status"; readonly notification: TaskStatusNotification }
       | { readonly kind: "progress"; readonly notification: ProgressNotification };
+    const tasks = this.modernTasks();
+    if (tasks) {
+      // 2026-07-28 pushes nothing: each polled snapshot stands in for a status notification.
+      // The subscriber stopping aborts the follow, which ends the poll in progress.
+      return Stream.async<Out>((emit) => {
+        const controller = new AbortController();
+        void (async () => {
+          try {
+            for await (const task of taskSnapshots(
+              tasks,
+              taskId,
+              this.fulfilInput,
+              controller.signal,
+            )) {
+              await emit.single({
+                kind: "status",
+                notification: { method: "notifications/tasks/status", params: legacyTask(task) },
+              });
+            }
+            await emit.end();
+          } catch (cause) {
+            if (!controller.signal.aborted) await emit.die(cause);
+          }
+        })();
+        return Effect.sync(() => controller.abort());
+      });
+    }
     return Stream.map(
       this.taskNotificationBus.subscribe((event) => event.taskId === taskId),
       (event): Out =>
@@ -1046,11 +1094,14 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     readonly taskId: string;
   }): Effect.Effect<GetTaskResult, McpClientError, never> {
     return Effect.tryPromise({
-      try: async (): Promise<GetTaskResult> => {
+      try: async (signal): Promise<GetTaskResult> => {
         const c = this.requireReadyClient();
+        const tasks = this.modernTasks();
+        if (tasks) return legacyTask(await tasks.get(i.taskId, { signal }));
         return await c.request(
           { method: TASKS_GET_METHOD, params: { taskId: i.taskId } },
           GetTaskResultSchema,
+          { signal },
         );
       },
       catch: (cause) => cause as McpClientError,
@@ -1071,14 +1122,17 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     readonly taskId: string;
   }): Effect.Effect<CallToolResult, McpClientError, never> {
     return Effect.tryPromise({
-      try: async (): Promise<CallToolResult> => {
+      try: async (signal): Promise<CallToolResult> => {
         const c = this.requireReadyClient();
+        const tasks = this.modernTasks();
+        if (tasks) return completedResult(await tasks.get(i.taskId, { signal }));
         // tasks/result returns the original request's result shape
         // (loose); for tools/call tasks that means the payload IS
         // a CallToolResult. Re-parse via the codec for type safety.
         const raw = await c.request(
           { method: TASKS_RESULT_METHOD, params: { taskId: i.taskId } },
           CallToolResultSchema.passthrough(),
+          { signal },
         );
         return parseTaskPayloadAsCallToolResult(raw);
       },
@@ -1106,6 +1160,8 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     return Effect.tryPromise({
       try: async (): Promise<ListTasksResult> => {
         const c = this.requireReadyClient();
+        if (this.modernTasks())
+          throw new Error("tasks/list is not part of the 2026-07-28 revision");
         return await c.request({ method: TASKS_LIST_METHOD }, ListTasksResultSchema);
       },
       catch: (cause) => cause as McpClientError,
@@ -1125,11 +1181,18 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     readonly taskId: string;
   }): Effect.Effect<CancelTaskResult, McpClientError, never> {
     return Effect.tryPromise({
-      try: async (): Promise<CancelTaskResult> => {
+      try: async (signal): Promise<CancelTaskResult> => {
         const c = this.requireReadyClient();
+        const tasks = this.modernTasks();
+        if (tasks) {
+          // The extension acknowledges a cancel without a snapshot; the caller reads one.
+          await tasks.cancel(i.taskId, { signal });
+          return legacyTask(await tasks.get(i.taskId, { signal }));
+        }
         return await c.request(
           { method: TASKS_CANCEL_METHOD, params: { taskId: i.taskId } },
           CancelTaskResultSchema,
+          { signal },
         );
       },
       catch: (cause) => cause as McpClientError,
@@ -1548,43 +1611,58 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     // gets the SDK's automatic method-not-found (we never fake).
     if (this.options.samplingHandler) capabilities.sampling = {};
     if (this.options.roots !== undefined) capabilities.roots = { listChanged: true };
+    const tasksExtension = new TasksClientExtension();
+    this.tasksExtension = tasksExtension;
     const client = new Client(
       {
         name: this.options.clientInfo?.name ?? "@agentick/mcp-client",
         version: this.options.clientInfo?.version ?? "1.0.0",
       },
-      { capabilities },
+      // `auto` speaks 2026-07-28 to a server that answers `server/discover` and falls
+      // back to `initialize` for one that does not. On the new revision an
+      // `input_required` result is answered through the `elicitation/create` handler
+      // below and the call retried, inside the same `callTool`.
+      {
+        capabilities,
+        versionNegotiation: { mode: "auto" },
+        extensions: [tasksExtension],
+        // The SDK's default sink writes its debug diagnostics to stdout, which is the
+        // host's output; warnings stay on stderr.
+        logger: { warn: (...args: unknown[]) => console.warn(...args) },
+      },
     );
     // Bind the inbound `elicitation/create` handler once at client
     // construction. The handler dispatches inbound elicits to the
     // FIXED `elicitAddress` set at construction — per-session
     // harness construction means each McpClientHarness serves
     // one session; no slot, no cross-session race.
-    client.setRequestHandler(
-      ElicitRequestSchema,
-      makeElicitRequestHandler({
-        elicitAddress: this.elicitAddress,
-        inbox: this.inbox,
-        bus: this.bus,
-        replyToAddress: this.address,
-        requests: this.requests as RequestResponseRegistry<ElicitationResult<unknown>>,
-        serverId: this.serverId,
-        defaultTimeoutMs: this.options.elicitTimeoutMs ?? 5 * 60_000,
-      }),
-    );
+    this.elicitHandler = makeElicitRequestHandler({
+      elicitAddress: this.elicitAddress,
+      inbox: this.inbox,
+      bus: this.bus,
+      replyToAddress: this.address,
+      requests: this.requests as RequestResponseRegistry<ElicitationResult<unknown>>,
+      serverId: this.serverId,
+      defaultTimeoutMs: this.options.elicitTimeoutMs ?? 5 * 60_000,
+    });
+    client.setRequestHandler("elicitation/create", this.elicitHandler);
     // Task notification fan-out — once registered, every inbound
     // `notifications/tasks/status` is matched against active task
     // subscribers (keyed by taskId) and offered to each. Subscribers
     // are torn down by the Stream-side `onCancel` in
     // `taskNotifications()` so the maps stay tight.
-    client.setNotificationHandler(TaskStatusNotificationSchema, (note) => {
-      this.taskNotificationBus.publish({
-        kind: "status",
-        taskId: note.params.taskId,
-        notification: note,
-      });
-    });
-    client.setNotificationHandler(ProgressNotificationSchema, (note) => {
+    client.setNotificationHandler(
+      "notifications/tasks/status",
+      { params: TaskStatusNotificationSchema.shape.params },
+      (params) => {
+        this.taskNotificationBus.publish({
+          kind: "status",
+          taskId: params.taskId,
+          notification: { method: "notifications/tasks/status", params },
+        });
+      },
+    );
+    client.setNotificationHandler("notifications/progress", (note) => {
       // Progress notifications carry a related-task key in either
       // params._meta or top-level _meta. We extract the taskId once
       // here; subscribers downstream filter on it via the PubSub.
@@ -1605,13 +1683,13 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     // McpClientHarness doesn't currently expose fetch methods for
     // them — the wire contract lands here so consumers observing at
     // the harness layer see all three uniformly (spec conformance).
-    client.setNotificationHandler(ToolListChangedNotificationSchema, () => {
+    client.setNotificationHandler("notifications/tools/list_changed", () => {
       this.listChangedNotifier.notify({ kind: "tools" });
     });
-    client.setNotificationHandler(PromptListChangedNotificationSchema, () => {
+    client.setNotificationHandler("notifications/prompts/list_changed", () => {
       this.listChangedNotifier.notify({ kind: "prompts" });
     });
-    client.setNotificationHandler(ResourceListChangedNotificationSchema, () => {
+    client.setNotificationHandler("notifications/resources/list_changed", () => {
       this.listChangedNotifier.notify({ kind: "resources" });
     });
 
@@ -1624,23 +1702,23 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     // agentick's own executor by default is undecided.
     const samplingHandler = this.options.samplingHandler;
     if (samplingHandler) {
-      client.setRequestHandler(CreateMessageRequestSchema, (request, extra) =>
-        samplingHandler(request.params, { signal: extra.signal }),
+      client.setRequestHandler("sampling/createMessage", (request, ctx) =>
+        samplingHandler(request.params, { signal: ctx.mcpReq.signal }),
       );
     }
 
     // Roots — the server asks the client which filesystem roots it may
     // operate on. Registered only when a `roots` source is configured.
     if (this.options.roots !== undefined) {
-      client.setRequestHandler(ListRootsRequestSchema, async () => ({
-        roots: await this.resolveRoots(),
+      client.setRequestHandler("roots/list", async () => ({
+        roots: [...(await this.resolveRoots())],
       }));
     }
 
     // Logging — surface inbound `notifications/message` entries to
     // subscribers (onLogMessage) + mirror to the bus. Always registered;
     // harmless when the server never logs.
-    client.setNotificationHandler(LoggingMessageNotificationSchema, (note) => {
+    client.setNotificationHandler("notifications/message", (note) => {
       this.publishLogMessage(note);
     });
     return client;
@@ -1695,6 +1773,29 @@ export class McpClientHarness extends BaseHarness<"mcp"> {
     }
     return this.client;
   }
+
+  /** The Tasks extension when this connection speaks 2026-07-28; a legacy connection speaks the 2025 task wire. */
+  private modernTasks(): TasksClientExtension | undefined {
+    return this.requireReadyClient().getProtocolEra() === "modern"
+      ? this.tasksExtension
+      : undefined;
+  }
+
+  /** Answers a task's embedded request with the handler the same request sent directly would reach. */
+  private readonly fulfilInput: FulfilInput = async (request, signal) => {
+    if (request.method === "elicitation/create" && this.elicitHandler) {
+      return await this.elicitHandler(ElicitRequestSchema.parse(request), { mcpReq: { signal } });
+    }
+    if (request.method === "sampling/createMessage" && this.options.samplingHandler) {
+      return await this.options.samplingHandler(CreateMessageRequestSchema.parse(request).params, {
+        signal,
+      });
+    }
+    if (request.method === "roots/list" && this.options.roots !== undefined) {
+      return { roots: [...(await this.resolveRoots())] };
+    }
+    throw new Error(`a task asked for ${request.method}, which this client does not answer`);
+  };
 
   private publishStateChange(state: McpClientState): void {
     // Fire-and-forget bus emit. The envelope name uses the harness's

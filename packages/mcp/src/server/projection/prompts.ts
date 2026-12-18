@@ -33,19 +33,15 @@
  * use one mapping.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
 import type {
+  Server as SdkServer,
   GetPromptRequest,
   GetPromptResult,
   ListPromptsRequest,
   ListPromptsResult,
   Prompt as McpWirePrompt,
   PromptMessage as McpWirePromptMessage,
-} from "@modelcontextprotocol/sdk/types.js";
-import {
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/server";
 import type {
   McpRequestContext,
   MessageEntry,
@@ -89,7 +85,7 @@ export function installPromptsHandlers(
 
   // ─────────── prompts/list ───────────
   sdkServer.setRequestHandler(
-    ListPromptsRequestSchema,
+    "prompts/list",
     async (request: ListPromptsRequest, extra: McpHandlerExtra): Promise<ListPromptsResult> =>
       options.runCrossing({
         verb: "list-prompts",
@@ -110,7 +106,7 @@ export function installPromptsHandlers(
 
   // ─────────── prompts/get ───────────
   sdkServer.setRequestHandler(
-    GetPromptRequestSchema,
+    "prompts/get",
     async (request: GetPromptRequest, extra: McpHandlerExtra): Promise<GetPromptResult> =>
       options.runCrossing({
         verb: "get-prompt",

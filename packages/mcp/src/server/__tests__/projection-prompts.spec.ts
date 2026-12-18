@@ -15,8 +15,7 @@
  *  - Connection close unsubscribes the change-notifier (no leak after close)
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { PromptListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { MessageEntry } from "@agentick/spec";
@@ -166,7 +165,8 @@ describe("prompts projection — list + get", () => {
     const clientTransport = await transport.connect();
     const client = await makeClient(clientTransport);
 
-    const first = await client.listPrompts();
+    // The raw request: the SDK's `listPrompts()` without a cursor walks every page itself.
+    const first = await client.request({ method: "prompts/list", params: {} });
     expect(first.prompts).toHaveLength(100);
     expect(first.nextCursor).toBe("100");
 
@@ -492,7 +492,7 @@ describe("prompts projection — list_changed notifications", () => {
     const client = await makeClient(clientTransport);
 
     let notified = 0;
-    client.setNotificationHandler(PromptListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/prompts/list_changed", async () => {
       notified += 1;
     });
 
@@ -525,7 +525,7 @@ describe("prompts projection — list_changed notifications", () => {
     const client = await makeClient(clientTransport);
 
     let notified = 0;
-    client.setNotificationHandler(PromptListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/prompts/list_changed", async () => {
       notified += 1;
     });
 

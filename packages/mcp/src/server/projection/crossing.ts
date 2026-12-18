@@ -49,7 +49,6 @@ import {
 import { omitUndefined } from "@agentick/utils";
 
 import type { OperationInfo, ResolvedSecurity } from "../security/stages.js";
-import type { WireHeaders } from "../transports/headers.js";
 
 /**
  * The kebab verbs the MCP server projects, one per SDK request crossing. The
@@ -109,11 +108,11 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
   readonly progressToken?: string | number;
   /**
    * The SDK request this crossing answers ({@link McpHandlerExtra}). Its
-   * `signal` becomes the body's `ctx.signal`, so a handler's own async work
+   * `mcpReq.signal` becomes the body's `ctx.signal`, so a handler's own async work
    * aborts when the CALLER gives up: the SDK fires it on both
    * `notifications/cancelled` for this request id and connection close
    * (`Protocol._onclose` aborts every in-flight handler). Its
-   * `requestInfo.headers` are the credential material the crossing
+   * `http.req` headers are the credential material the crossing
    * authenticates — this message's, not the connection's first.
    *
    * Absent ⇒ a signal that never aborts (the pre-cancellation behavior, also
@@ -150,15 +149,15 @@ export interface McpCrossing<R, X extends object = Record<never, never>> {
 }
 
 /**
- * The slice of the SDK's `RequestHandlerExtra` the crossings read — its
- * per-request cancellation signal and the request's own headers. Narrowed
- * deliberately: a projection that grew a dependency on `authInfo` /
- * `sessionId` / `sendRequest` would be reaching around the harness's own
- * admission + ctx mint.
+ * The slice of the SDK's request context (`ServerContext`) the crossings read —
+ * its per-request cancellation signal and the HTTP request it arrived on, whose
+ * headers are this message's own. Narrowed deliberately: a projection that grew a
+ * dependency on `http.authInfo` / `sessionId` / `mcpReq.send` would be reaching
+ * around the harness's own admission + ctx mint.
  */
 export interface McpHandlerExtra {
-  readonly signal: AbortSignal;
-  readonly requestInfo?: { readonly headers: WireHeaders };
+  readonly mcpReq: { readonly signal: AbortSignal };
+  readonly http?: { readonly req?: { readonly headers: Headers } };
 }
 
 /**

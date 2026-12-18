@@ -27,8 +27,7 @@
  * @see docs/proposals/v2/blueprint/91-ctx-spine.md §Phase 2
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -232,7 +231,7 @@ describe("crossings are operations (name + scope)", () => {
     const client = await r.connect();
 
     await client.listTools();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await client.listResources();
     await client.listResourceTemplates();
     await client.readResource({ uri: "mem://a" });
@@ -278,7 +277,7 @@ describe("crossings are operations (name + scope)", () => {
       auth: alwaysAda,
     }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     const call = opsNamed(r.events, "mcp:command:call-tool").find((e) => e.phase === "requested")!;
@@ -310,7 +309,7 @@ describe("work inside a crossing journals as a CHILD", () => {
       auth: alwaysAda,
     }));
     const client = await r.connect();
-    await client.callTool({ name: "work", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "work", arguments: {} });
     await settle();
 
     const crossing = opsNamed(r.events, "mcp:command:call-tool").find(
@@ -339,7 +338,7 @@ describe("work inside a crossing journals as a CHILD", () => {
       auth: alwaysAda,
     }));
     const client = await r.connect();
-    await client.callTool({ name: "work", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "work", arguments: {} });
     await settle();
 
     const inner = opsNamed(r.events, "mcpServer:run:inner").find((e) => e.phase === "requested")!;
@@ -367,7 +366,7 @@ describe("identity reaches the handler ctx over the wire", () => {
       auth: alwaysAda,
     }));
     const client = await r.connect();
-    await client.callTool({ name: "who", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "who", arguments: {} });
     await settle();
 
     // The TRUNK — not a bespoke MCP field — carries the authenticated identity.
@@ -545,9 +544,9 @@ describe("guard veto blocks a crossing", () => {
     );
     const client = await r.connect();
 
-    await expect(
-      client.callTool({ name: "danger", arguments: {} }, CallToolResultSchema),
-    ).rejects.toThrow(/policy|vetoed/);
+    await expect(client.callTool({ name: "danger", arguments: {} })).rejects.toThrow(
+      /policy|vetoed/,
+    );
     await settle();
 
     expect(ran).toBe(0);
@@ -624,7 +623,7 @@ describe("security stages ride the crossing's guard seam", () => {
       order,
     );
     const client = await r.connect();
-    await client.callTool({ name: "search", arguments: { q: "hello" } }, CallToolResultSchema);
+    await client.callTool({ name: "search", arguments: { q: "hello" } });
 
     expect(order).toEqual(["authn", "authz", "rate", "sanitize", 'body:{"q":"hello"}']);
   });
@@ -637,9 +636,7 @@ describe("security stages ride the crossing's guard seam", () => {
     );
     const client = await r.connect();
 
-    await expect(
-      client.callTool({ name: "search", arguments: {} }, CallToolResultSchema),
-    ).rejects.toMatchObject({
+    await expect(client.callTool({ name: "search", arguments: {} })).rejects.toMatchObject({
       code: -32003,
       message: expect.stringMatching(/no role/),
       data: { reason: "no role" },
@@ -653,9 +650,7 @@ describe("security stages ride the crossing's guard seam", () => {
     });
     const client = await r.connect();
 
-    await expect(
-      client.callTool({ name: "search", arguments: {} }, CallToolResultSchema),
-    ).rejects.toMatchObject({
+    await expect(client.callTool({ name: "search", arguments: {} })).rejects.toMatchObject({
       code: -32040,
       message: expect.stringMatching(/rate limited/i),
       data: { retryAfterMs: 5000 },
@@ -678,7 +673,7 @@ describe("security stages ride the crossing's guard seam", () => {
       order,
     );
     const client = await r.connect();
-    await client.callTool({ name: "search", arguments: { q: "hi" } }, CallToolResultSchema);
+    await client.callTool({ name: "search", arguments: { q: "hi" } });
 
     expect(order).toEqual(['body:{"q":"hi","_sanitized":true}']);
   });
@@ -731,7 +726,7 @@ describe("security stages ride the crossing's guard seam", () => {
       },
     }));
     const client = await r.connect();
-    await client.callTool({ name: "search", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "search", arguments: {} });
 
     expect(seen).toEqual([
       { id: "u9", roles: ["admin"] },
@@ -755,7 +750,7 @@ describe("journal policy is honored per op class", () => {
     }));
     const client = await r.connect();
     await client.listTools();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     // Bus sees every crossing.
@@ -810,7 +805,7 @@ describe("single authentication per crossing", () => {
     }));
     const client = await r.connect();
     const before = calls;
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     expect(calls - before).toBe(1);
   });
 });
@@ -833,9 +828,9 @@ describe("admission failure leaves a trace", () => {
     }));
     const client = await r.connect();
 
-    await expect(
-      client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema),
-    ).rejects.toThrow(/bad token|Authentication/);
+    await expect(client.callTool({ name: "echo", arguments: {} })).rejects.toThrow(
+      /bad token|Authentication/,
+    );
     await settle();
 
     const failures = opsNamed(r.events, MCP_SERVER_ADMISSION_FAILED);
@@ -861,9 +856,7 @@ describe("admission failure leaves a trace", () => {
       auth: { authenticator: async () => ({ authenticated: false, reason: "denied" }) },
     }));
     const client = await r.connect();
-    await client
-      .callTool({ name: "echo", arguments: {} }, CallToolResultSchema)
-      .catch(() => undefined);
+    await client.callTool({ name: "echo", arguments: {} }).catch(() => undefined);
     await settle();
 
     const payload = opsNamed(r.events, MCP_SERVER_ADMISSION_FAILED)[0]!.payload as Record<

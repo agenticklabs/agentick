@@ -6,8 +6,11 @@
  * shapes.
  */
 
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import type { CreateMessageRequest, CreateMessageResult } from "@modelcontextprotocol/sdk/types.js";
+import type {
+  Transport,
+  CreateMessageRequest,
+  CreateMessageResult,
+} from "@modelcontextprotocol/client";
 import type { ContentBlock, McpRoot, ResourceContents } from "@agentick/spec";
 import type { McpAuth } from "./auth.js";
 import type { EraCodec } from "./era-codec.js";

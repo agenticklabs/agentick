@@ -62,7 +62,7 @@ import type {
   ElicitRequestFormParams,
   ElicitRequestURLParams,
   ElicitResult,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
 
 import { RELATED_TASK_META_KEY } from "../wire/task-codec.js";
 
@@ -93,7 +93,7 @@ export interface ElicitDispatchDeps {
 
 /**
  * Build the request-handler closure to register with
- * `client.setRequestHandler(ElicitRequestSchema, …)`.
+ * `client.setRequestHandler("elicitation/create", …)`.
  *
  *   1. Read the fixed elicit address.
  *   2. Send an `elicit-request` inbox envelope.
@@ -108,8 +108,11 @@ export interface ElicitDispatchDeps {
  */
 export function makeElicitRequestHandler(
   deps: ElicitDispatchDeps,
-): (request: ElicitRequest, extra: { readonly signal: AbortSignal }) => Promise<ElicitResult> {
-  return async (request, extra) => {
+): (
+  request: ElicitRequest,
+  ctx: { readonly mcpReq: { readonly signal: AbortSignal } },
+) => Promise<ElicitResult> {
+  return async (request, ctx) => {
     if (deps.elicitAddress === undefined) {
       emitRoutingWarning(deps, "no-elicit-address", request);
       return { action: "cancel" };
@@ -124,7 +127,7 @@ export function makeElicitRequestHandler(
     const registered = deps.requests.register({
       correlationId,
       timeoutMs: deps.defaultTimeoutMs,
-      signal: extra.signal,
+      signal: ctx.mcpReq.signal,
     });
 
     try {

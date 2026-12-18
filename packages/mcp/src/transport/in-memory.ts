@@ -16,8 +16,9 @@
 import type {
   Transport,
   TransportSendOptions,
-} from "@modelcontextprotocol/sdk/shared/transport.js";
-import type { JSONRPCMessage, MessageExtraInfo } from "@modelcontextprotocol/sdk/types.js";
+  JSONRPCMessage,
+  MessageExtraInfo,
+} from "@modelcontextprotocol/client";
 
 interface QueuedMessage {
   readonly message: JSONRPCMessage;
@@ -62,7 +63,7 @@ export class InMemoryMcpTransport implements Transport {
   }
 
   /**
-   * Attach `source()`'s extra (e.g. `requestInfo.headers`) to every message this side sends,
+   * Attach `source()`'s extra (e.g. the `request` whose headers it carries) to every message this side sends,
    * the way an HTTP transport attaches each request's own headers. A stamped side delivers in
    * send order but no longer synchronously, so stamp the side whose messages are requests.
    */

@@ -14,8 +14,7 @@
  *    notifications ever fire (subscribeAll is a no-op)
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { ToolListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, ToolDeclaration } from "@agentick/spec";
@@ -96,7 +95,7 @@ describe("notifications/tools/list_changed emission (#310)", () => {
     const client = await makeClient(clientTransport);
 
     let notified = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/tools/list_changed", async () => {
       notified += 1;
     });
 
@@ -129,14 +128,14 @@ describe("notifications/tools/list_changed emission (#310)", () => {
     const t1 = await transport.connect();
     const c1 = await makeClient(t1);
     let n1 = 0;
-    c1.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    c1.setNotificationHandler("notifications/tools/list_changed", async () => {
       n1 += 1;
     });
 
     const t2 = await transport.connect();
     const c2 = await makeClient(t2);
     let n2 = 0;
-    c2.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    c2.setNotificationHandler("notifications/tools/list_changed", async () => {
       n2 += 1;
     });
 
@@ -157,7 +156,7 @@ describe("notifications/tools/list_changed emission (#310)", () => {
     const client = await makeClient(clientTransport);
 
     let notified = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/tools/list_changed", async () => {
       notified += 1;
     });
 
@@ -187,7 +186,7 @@ describe("notifications/tools/list_changed emission (#310)", () => {
     const client = await makeClient(clientTransport);
 
     let notified = 0;
-    client.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/tools/list_changed", async () => {
       notified += 1;
     });
 

@@ -107,7 +107,7 @@ import { readContext, type RuntimeContext } from "@agentick/runtime";
 // `session.elicitation` after the fact.
 import "@agentick/elicitation";
 
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
 
 import type { McpHookBridge } from "../bridge-types.js";
 import { McpClientHarness, type McpListChangedEvent } from "../client/harness.js";

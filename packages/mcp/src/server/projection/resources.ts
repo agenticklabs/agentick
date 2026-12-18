@@ -23,8 +23,8 @@
  * compose it via a wrapping resolver, not here.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
 import type {
+  Server as SdkServer,
   ListResourcesRequest,
   ListResourcesResult,
   ListResourceTemplatesRequest,
@@ -32,17 +32,10 @@ import type {
   ReadResourceRequest,
   ReadResourceResult,
   Resource as McpWireResource,
-  ResourceTemplate as McpWireResourceTemplate,
+  ResourceTemplateType as McpWireResourceTemplate,
   SubscribeRequest,
   UnsubscribeRequest,
-} from "@modelcontextprotocol/sdk/types.js";
-import {
-  ListResourcesRequestSchema,
-  ListResourceTemplatesRequestSchema,
-  ReadResourceRequestSchema,
-  SubscribeRequestSchema,
-  UnsubscribeRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/server";
 import type {
   McpRequestContext,
   ResourceContents,
@@ -98,7 +91,7 @@ export function installResourcesHandlers(
 
   // ─────────── resources/list ───────────
   sdkServer.setRequestHandler(
-    ListResourcesRequestSchema,
+    "resources/list",
     async (request: ListResourcesRequest, extra: McpHandlerExtra): Promise<ListResourcesResult> =>
       runCrossing({
         verb: "list-resources",
@@ -116,7 +109,7 @@ export function installResourcesHandlers(
 
   // ─────────── resources/templates/list ───────────
   sdkServer.setRequestHandler(
-    ListResourceTemplatesRequestSchema,
+    "resources/templates/list",
     async (
       request: ListResourceTemplatesRequest,
       extra: McpHandlerExtra,
@@ -138,7 +131,7 @@ export function installResourcesHandlers(
 
   // ─────────── resources/read ───────────
   sdkServer.setRequestHandler(
-    ReadResourceRequestSchema,
+    "resources/read",
     async (request: ReadResourceRequest, extra: McpHandlerExtra): Promise<ReadResourceResult> =>
       runCrossing({
         verb: "read-resource",
@@ -184,7 +177,7 @@ export function installResourcesHandlers(
   const perUriUnsub = new Map<string, Unsubscribe>();
 
   sdkServer.setRequestHandler(
-    SubscribeRequestSchema,
+    "resources/subscribe",
     async (request: SubscribeRequest, extra: McpHandlerExtra): Promise<Record<string, never>> =>
       runCrossing({
         verb: "subscribe-resource",
@@ -208,7 +201,7 @@ export function installResourcesHandlers(
   );
 
   sdkServer.setRequestHandler(
-    UnsubscribeRequestSchema,
+    "resources/unsubscribe",
     async (request: UnsubscribeRequest, extra: McpHandlerExtra): Promise<Record<string, never>> =>
       runCrossing({
         verb: "unsubscribe-resource",

@@ -9,7 +9,7 @@
  * deployments.
  */
 
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 import type { ServerTransport } from "./types.js";
 

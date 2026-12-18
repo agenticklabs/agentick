@@ -29,8 +29,7 @@
  *    NOT depend on `resources`.
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, ToolDeclaration } from "@agentick/spec";
@@ -432,7 +431,7 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
       tools: { registry: [logToolDeclaration()], resolveHandler: logHandlerResolver },
     });
     const received: Array<{ level: string; data: unknown }> = [];
-    client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/message", async (n) => {
       received.push({ level: n.params.level, data: n.params.data });
     });
 
@@ -450,7 +449,7 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
       tools: { registry: [logToolDeclaration()], resolveHandler: logHandlerResolver },
     });
     const received: Array<{ level: string; logger?: string; data: unknown }> = [];
-    client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/message", async (n) => {
       received.push({ level: n.params.level, logger: n.params.logger, data: n.params.data });
     });
 
@@ -471,7 +470,7 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
       tools: { registry: [allLevelsToolDeclaration()], resolveHandler: allLevelsHandlerResolver },
     });
     const received: string[] = [];
-    client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/message", async (n) => {
       received.push(n.params.level);
     });
 
@@ -509,10 +508,10 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
     await clientB.connect(await transportB.connect());
     const recvA: string[] = [];
     const recvB: string[] = [];
-    clientA.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    clientA.setNotificationHandler("notifications/message", async (n) => {
       recvA.push(n.params.level);
     });
-    clientB.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    clientB.setNotificationHandler("notifications/message", async (n) => {
       recvB.push(n.params.level);
     });
 
@@ -538,7 +537,7 @@ describe("logging projection — ctx.log round-trip + level filter", () => {
       tools: { registry: [logToolDeclaration()], resolveHandler: logHandlerResolver },
     });
     const received: unknown[] = [];
-    client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/message", async (n) => {
       received.push(n);
     });
     // `ctx.log` is always present, so the handler still emits a

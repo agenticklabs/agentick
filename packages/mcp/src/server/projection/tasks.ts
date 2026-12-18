@@ -21,18 +21,20 @@
  * its own `TasksHarness` into `ctx.tasks` per request.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CancelTaskRequestSchema,
   GetTaskPayloadRequestSchema,
   GetTaskRequestSchema,
   ListTasksRequestSchema,
-  type CancelTaskResult,
-  type GetTaskResult,
-  type ListTasksResult,
-  type CreateTaskResult,
-  type CallToolResult,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/core";
+import type {
+  Server as SdkServer,
+  CancelTaskResult,
+  GetTaskResult,
+  ListTasksResult,
+  CreateTaskResult,
+  CallToolResult,
+} from "@modelcontextprotocol/server";
 import type { ContentBlock, TaskHandle, TaskInfo, TaskStatus } from "@agentick/spec";
 
 import { TASK_STATUS_NOTIFICATION_METHOD } from "../../wire/task-codec.js";
@@ -209,7 +211,13 @@ export interface InstallTasksHandlersOptions {
 }
 
 /**
- * Install the four wire-method handlers on an SDK Server:
+ * Install the four wire-method handlers on an SDK Server — the 2025-11-25
+ * experimental task wire, which is what a legacy-era connection speaks. The
+ * 2026-07-28 revision moves tasks into the Tasks extension
+ * (`io.modelcontextprotocol/tasks`, `TasksExtension` over a `TaskStore` in
+ * `@modelcontextprotocol/server/ext/tasks`); it plugs in here once the server
+ * serves that revision.
+ *
  *   - `tasks/get`     — return the current snapshot of a task
  *   - `tasks/result`  — return the final `CallToolResult` payload
  *   - `tasks/cancel`  — best-effort cancel
@@ -221,63 +229,81 @@ export interface InstallTasksHandlersOptions {
 export function installTasksHandlers(options: InstallTasksHandlersOptions): void {
   const { sdkServer, registry } = options;
 
-  sdkServer.setRequestHandler(GetTaskRequestSchema, async (request) => {
-    const taskId = request.params.taskId;
-    const handle = registry.get(taskId);
-    if (!handle) throw new Error(`unknown task: ${taskId}`);
-    return toGetTaskResult(handle.info());
-  });
+  // The 2025-11-25 task wire is outside the SDK's typed method union, so each
+  // handler registers by name with core's schema for its params.
+  sdkServer.setRequestHandler(
+    "tasks/get",
+    { params: GetTaskRequestSchema.shape.params },
+    async (params) => {
+      const taskId = params.taskId;
+      const handle = registry.get(taskId);
+      if (!handle) throw new Error(`unknown task: ${taskId}`);
+      return toGetTaskResult(handle.info());
+    },
+  );
 
-  sdkServer.setRequestHandler(GetTaskPayloadRequestSchema, async (request) => {
-    const taskId = request.params.taskId;
-    const handle = registry.get(taskId);
-    if (!handle) throw new Error(`unknown task: ${taskId}`);
-    try {
-      const blocks = await handle.result;
-      const callResult: CallToolResult = {
-        content: blocks as CallToolResult["content"],
-        isError: false,
-      };
-      return callResult;
-    } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : String(cause);
-      return {
-        content: [{ type: "text", text: `task failed: ${reason}` }],
-        isError: true,
-      } as CallToolResult;
-    }
-  });
-
-  sdkServer.setRequestHandler(CancelTaskRequestSchema, async (request) => {
-    const taskId = request.params.taskId;
-    const handle = registry.get(taskId);
-    if (handle) {
+  sdkServer.setRequestHandler(
+    "tasks/result",
+    { params: GetTaskPayloadRequestSchema.shape.params },
+    async (params) => {
+      const taskId = params.taskId;
+      const handle = registry.get(taskId);
+      if (!handle) throw new Error(`unknown task: ${taskId}`);
       try {
-        await handle.cancel();
-      } catch {
-        // best-effort
+        const blocks = await handle.result;
+        const callResult: CallToolResult = {
+          content: blocks as CallToolResult["content"],
+          isError: false,
+        };
+        return callResult;
+      } catch (cause) {
+        const reason = cause instanceof Error ? cause.message : String(cause);
+        return {
+          content: [{ type: "text", text: `task failed: ${reason}` }],
+          isError: true,
+        } as CallToolResult;
       }
-      // After cancel, return the current task snapshot — the MCP
-      // wire's CancelTaskResult IS structurally a task snapshot (per
-      // the spec, the server reports the post-cancel task state).
-      const info = handle.info();
-      return wireTaskFromInfo(info) as CancelTaskResult;
-    }
-    // Unknown taskId — return a synthesized "cancelled" snapshot so
-    // the client sees the requested terminal state without us
-    // throwing a JSON-RPC protocol error.
-    return {
-      taskId,
-      status: "cancelled" as const,
-      ttl: null,
-      createdAt: new Date().toISOString(),
-      lastUpdatedAt: new Date().toISOString(),
-    } as CancelTaskResult;
-  });
+    },
+  );
 
-  sdkServer.setRequestHandler(ListTasksRequestSchema, async () => {
-    return toListTasksResult(registry.list());
-  });
+  sdkServer.setRequestHandler(
+    "tasks/cancel",
+    { params: CancelTaskRequestSchema.shape.params },
+    async (params) => {
+      const taskId = params.taskId;
+      const handle = registry.get(taskId);
+      if (handle) {
+        try {
+          await handle.cancel();
+        } catch {
+          // best-effort
+        }
+        // After cancel, return the current task snapshot — the MCP
+        // wire's CancelTaskResult IS structurally a task snapshot (per
+        // the spec, the server reports the post-cancel task state).
+        const info = handle.info();
+        return wireTaskFromInfo(info) as CancelTaskResult;
+      }
+      // Unknown taskId — return a synthesized "cancelled" snapshot so
+      // the client sees the requested terminal state without us
+      // throwing a JSON-RPC protocol error.
+      return {
+        taskId,
+        status: "cancelled" as const,
+        ttl: null,
+        createdAt: new Date().toISOString(),
+        lastUpdatedAt: new Date().toISOString(),
+      } as CancelTaskResult;
+    },
+  );
+
+  sdkServer.setRequestHandler(
+    "tasks/list",
+    { params: ListTasksRequestSchema.shape.params },
+    async () => {
+      return toListTasksResult(registry.list());
+    },
+  );
 }
 
 // Re-export `toCreateTaskResult` so the tools projection can render a

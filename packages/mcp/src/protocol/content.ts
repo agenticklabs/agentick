@@ -35,7 +35,7 @@
  * @see integration/content-mapper.ts — the inbound direction.
  */
 
-import type { ContentBlock as McpWireContentBlock } from "@modelcontextprotocol/sdk/types.js";
+import type { ContentBlock as McpWireContentBlock } from "@modelcontextprotocol/client";
 import type {
   AudioBlock,
   ContentBlock,

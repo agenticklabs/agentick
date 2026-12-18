@@ -16,8 +16,7 @@
  * @see docs/proposals/v2/blueprint/65-roots-as-projection.md
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { ListRootsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, McpRoot, ToolDeclaration } from "@agentick/spec";
@@ -53,7 +52,7 @@ function rootsClient(name: string, initial: readonly McpRoot[]) {
     { name, version: "0.0.0" },
     { capabilities: { roots: { listChanged: true } } },
   );
-  client.setRequestHandler(ListRootsRequestSchema, async () => ({ roots: [...roots] }));
+  client.setRequestHandler("roots/list", async () => ({ roots: [...roots] }));
   return {
     client,
     async setRoots(next: readonly McpRoot[]): Promise<void> {

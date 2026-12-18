@@ -20,11 +20,7 @@
  * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  LoggingMessageNotificationSchema,
-  ProgressNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, ToolDeclaration } from "@agentick/spec";
@@ -61,10 +57,10 @@ function capture(client: McpClient): {
 } {
   const logs: unknown[] = [];
   const progress: unknown[] = [];
-  client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+  client.setNotificationHandler("notifications/message", async (n) => {
     logs.push(n.params);
   });
-  client.setNotificationHandler(ProgressNotificationSchema, async (n) => {
+  client.setNotificationHandler("notifications/progress", async (n) => {
     progress.push(n.params);
   });
   return { logs, progress };

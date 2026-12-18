@@ -21,8 +21,7 @@
 
 import React from "react";
 import { describe, expect, it } from "vitest";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 
 import { createApp } from "@agentick/app/react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
@@ -71,7 +70,7 @@ async function mkEchoServer(): Promise<{
     { name: "factory-test-srv", version: "1.0.0" },
     { capabilities: { tools: {} } },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "echo",
@@ -85,7 +84,7 @@ async function mkEchoServer(): Promise<{
       },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  server.setRequestHandler("tools/call", async (req) => {
     const args = req.params.arguments as { message?: string } | undefined;
     return { content: [blocks.text(`echo: ${args?.message ?? ""}`)] };
   });

@@ -84,12 +84,12 @@ a config before constructing the harness.
 The harness mounts every transport at `start()`; each can accept many
 concurrent connections.
 
-| Factory                     | Wire     | Notes                                                                                                                                                                                                      |
-| --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stdioTransport()`          | stdio    | Default for `spawnStandaloneMcpServer`. One process = one connection. Adopter owns SIGINT.                                                                                                                 |
-| `inMemoryServerTransport()` | in-proc  | Adopter-driven test fixture. Returns `.connect()` that yields the client end.                                                                                                                              |
-| `httpTransport({ port })`   | HTTP+SSE | **Landed** — Streamable HTTP listener (multi-connection). Wraps the SDK `StreamableHTTPServerTransport`; per-`Mcp-Session-Id` routing; `port: 0` binds ephemeral. Accepts a caller-supplied `http.Server`. |
-| Custom                      | any      | Implement `ServerTransport`; the harness only cares about `listen(accept) → close()` + transport.                                                                                                          |
+| Factory                     | Wire     | Notes                                                                                                                                                                                                          |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stdioTransport()`          | stdio    | Default for `spawnStandaloneMcpServer`. One process = one connection. Adopter owns SIGINT.                                                                                                                     |
+| `inMemoryServerTransport()` | in-proc  | Adopter-driven test fixture. Returns `.connect()` that yields the client end.                                                                                                                                  |
+| `httpTransport({ port })`   | HTTP+SSE | **Landed** — Streamable HTTP listener (multi-connection). Wraps the SDK `NodeStreamableHTTPServerTransport`; per-`Mcp-Session-Id` routing; `port: 0` binds ephemeral. Accepts a caller-supplied `http.Server`. |
+| Custom                      | any      | Implement `ServerTransport`; the harness only cares about `listen(accept) → close()` + transport.                                                                                                              |
 
 Transports carry their own `kind` discriminator (`"stdio"` / `"http"` / etc.)
 which the security pipeline reads for transport-aware defaults — stdio +
@@ -704,7 +704,7 @@ paths and leaves everything else for the caller's other routes
 
 ```ts
 import { httpTransport } from "@agentick/mcp/server";
-import type { OAuthProtectedResourceMetadata } from "@modelcontextprotocol/sdk/shared/auth.js";
+import type { OAuthProtectedResourceMetadata } from "@modelcontextprotocol/server";
 
 const metadata: OAuthProtectedResourceMetadata = {
   resource: "https://api.example.com/mcp",
@@ -752,7 +752,7 @@ The RFC 9728 flow expects an unauthorized HTTP request to return `401`
 with `WWW-Authenticate: Bearer resource_metadata="…"` so the client can
 _discover_ the metadata endpoint. A per-operation `Authenticator` cannot
 emit this: it runs inside an SDK request handler, by which point the
-SDK's `StreamableHTTPServerTransport` has already committed a `200`
+SDK's `NodeStreamableHTTPServerTransport` has already committed a `200`
 response (SSE / JSON) and dispatched to it (`webStandardStreamableHttp.js`
 — `handlePostRequest` opens the SSE stream / resolves the JSON promise
 _before_ invoking `onmessage`) — from there the transport can neither

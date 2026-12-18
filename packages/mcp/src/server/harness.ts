@@ -52,8 +52,7 @@ import {
 import { createNotifier, type Notifier } from "@agentick/pubsub";
 import { PromptsHarness } from "@agentick/prompts";
 import { TasksHarness } from "@agentick/tasks";
-import { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { Server as SdkServer, type Transport } from "@modelcontextprotocol/server";
 
 import {
   resolveCompletionsOption,
@@ -892,7 +891,7 @@ export class McpServerHarness
           // wire metadata flips it.
           toolCallId: requestToolCallId,
           // the CALLER's cancellation, straight from the SDK request
-          // handler (`RequestHandlerExtra.signal`): it fires on
+          // handler (`ctx.mcpReq.signal`): it fires on
           // `notifications/cancelled` for this request id AND on connection
           // close, so a handler awaiting `ctx.signal` stops when the client
           // gives up instead of running to completion against a dead peer.
@@ -1002,8 +1001,8 @@ export class McpServerHarness
       // `credentialsPerRequest === false` alone would break an in-process caller that
       // deliberately states no identity and wants the configured authenticator to decide.
       const forwarded = info.credentialsPerRequest === false ? info.authenticatedUser : undefined;
-      const requestHeaders = crossing.extra?.requestInfo?.headers;
-      const headers = requestHeaders && flattenHeaders(requestHeaders);
+      const requestHeaders = crossing.extra?.http?.req?.headers;
+      const headers = requestHeaders && flattenHeaders(Object.fromEntries(requestHeaders));
       let resolvedUser: McpAuthenticatedUser | null | undefined;
       if (forwarded !== undefined) {
         resolvedUser = forwarded;
@@ -1028,7 +1027,7 @@ export class McpServerHarness
           user: resolvedUser,
           identity,
           progressToken: crossing.progressToken,
-          signal: crossing.extra?.signal,
+          signal: crossing.extra?.mcpReq.signal,
           headers,
           ctxExtras: crossing.ctxExtras,
         }),

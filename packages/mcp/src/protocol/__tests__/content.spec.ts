@@ -14,7 +14,7 @@
  *    projected kind (lossy, but never silent).
  */
 
-import { ContentBlockSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ContentBlockSchema } from "@modelcontextprotocol/core";
 import { describe, expect, it } from "vitest";
 import type { BlockType, ContentBlock } from "@agentick/spec";
 import { audio, image, json, reasoning, source, text, toolUse } from "@agentick/spec/blocks";

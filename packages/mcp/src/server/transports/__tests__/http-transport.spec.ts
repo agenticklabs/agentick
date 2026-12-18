@@ -25,9 +25,8 @@
 import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import type { OAuthProtectedResourceMetadata } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { OAuthProtectedResourceMetadata, Transport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -644,10 +643,11 @@ describe("streamableHttpTransport — client factory + OAuth threading", () => {
     })(deps);
     expect(transport).toBeInstanceOf(StreamableHTTPClientTransport);
 
-    // The SDK transport carries the bridged provider.
+    // The SDK transport carries the bridged provider (v2 keeps the OAuth provider it
+    // was given as `_oauthProvider`, beside the adapted `_authProvider` it calls).
     const provider = (
-      transport as unknown as { _authProvider?: { redirectToAuthorization?: unknown } }
-    )._authProvider;
+      transport as unknown as { _oauthProvider?: { redirectToAuthorization?: unknown } }
+    )._oauthProvider;
     expect(provider).toBeDefined();
     expect(typeof provider!.redirectToAuthorization).toBe("function");
 

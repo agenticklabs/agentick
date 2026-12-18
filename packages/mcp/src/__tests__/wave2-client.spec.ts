@@ -14,20 +14,13 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import {
-  CompleteRequestSchema,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
-  ListResourceTemplatesRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
-  SetLevelRequestSchema,
-  type CallToolResult,
-  type CompleteRequest,
-  type CreateMessageRequest,
-  type LoggingLevel,
-} from "@modelcontextprotocol/sdk/types.js";
+import type {
+  CallToolResult,
+  CompleteRequest,
+  CreateMessageRequest,
+  LoggingLevel,
+} from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import { isResourceBlock } from "@agentick/spec";
 import { text } from "@agentick/spec/blocks";
@@ -58,18 +51,18 @@ function makeServer(): { server: Server; fixture: ServerFixture } {
   );
 
   // — Resources —
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+  server.setRequestHandler("resources/list", async () => ({
     resources: [
       { uri: "mem://doc.txt", name: "doc", mimeType: "text/plain", description: "a text doc" },
       { uri: "mem://pic.png", name: "pic", mimeType: "image/png" },
     ],
   }));
-  server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({
+  server.setRequestHandler("resources/templates/list", async () => ({
     resourceTemplates: [
       { uriTemplate: "mem://users/{id}", name: "user", mimeType: "application/json" },
     ],
   }));
-  server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
+  server.setRequestHandler("resources/read", async (req) => {
     const uri = req.params.uri;
     if (uri === "mem://pic.png") {
       return { contents: [{ uri, mimeType: "image/png", blob: "YmluYXJ5" }] };
@@ -78,7 +71,7 @@ function makeServer(): { server: Server; fixture: ServerFixture } {
   });
 
   // — Prompts —
-  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+  server.setRequestHandler("prompts/list", async () => ({
     prompts: [
       {
         name: "greet",
@@ -87,7 +80,7 @@ function makeServer(): { server: Server; fixture: ServerFixture } {
       },
     ],
   }));
-  server.setRequestHandler(GetPromptRequestSchema, async (req) => {
+  server.setRequestHandler("prompts/get", async (req) => {
     const who = req.params.arguments?.who ?? "world";
     return {
       description: "a greeting",
@@ -105,7 +98,7 @@ function makeServer(): { server: Server; fixture: ServerFixture } {
   });
 
   // — Completion —
-  server.setRequestHandler(CompleteRequestSchema, async (req) => {
+  server.setRequestHandler("completion/complete", async (req) => {
     completeParams = req.params;
     if (req.params.ref.type === "ref/prompt") {
       return { completion: { values: ["alice", "alan"], total: 2, hasMore: false } };
@@ -114,7 +107,7 @@ function makeServer(): { server: Server; fixture: ServerFixture } {
   });
 
   // — Logging —
-  server.setRequestHandler(SetLevelRequestSchema, async (req) => {
+  server.setRequestHandler("logging/setLevel", async (req) => {
     level = req.params.level;
     return {};
   });

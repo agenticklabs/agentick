@@ -36,8 +36,11 @@ import { omitUndefined } from "@agentick/utils";
 import type { McpAuthenticatedUser } from "@agentick/spec";
 import { InMemoryMcpTransport } from "../../transport/in-memory.js";
 
-import type { ConnectionHeaders } from "./headers.js";
+import { fetchHeaders, type ConnectionHeaders } from "./headers.js";
 import type { ServerTransport, AcceptHandler } from "./types.js";
+
+/** The URL an in-memory message is stamped as having arrived on; only its headers are read. */
+const IN_MEMORY_URL = "http://in-memory.invalid/mcp";
 
 /**
  * Construct an in-memory server transport plus a `connect()` helper.
@@ -106,7 +109,9 @@ export function inMemoryServerTransport(): InMemoryServerTransportHandle {
       const headersNow = typeof headers === "function" ? headers : () => headers;
       if (headers !== undefined) {
         clientSide.stampOutgoing(async () => ({
-          requestInfo: { headers: (await headersNow()) ?? {} },
+          request: new Request(IN_MEMORY_URL, {
+            headers: fetchHeaders((await headersNow()) ?? {}),
+          }),
         }));
       }
       await acceptCallback(serverSide, {

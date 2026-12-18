@@ -46,7 +46,7 @@ import {
 } from "@agentick/tool";
 import type { ToolTransform } from "@agentick/tool/transforms";
 import { isObject } from "@agentick/utils";
-import type { ServerCapabilities } from "@modelcontextprotocol/sdk/types.js";
+import type { ServerCapabilities } from "@modelcontextprotocol/server";
 
 import type {
   Authenticator,

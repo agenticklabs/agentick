@@ -26,8 +26,8 @@
  *     wiring).
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
-import { ElicitResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ElicitResultSchema } from "@modelcontextprotocol/core";
+import type { Server as SdkServer } from "@modelcontextprotocol/server";
 import {
   ElicitationCancelled,
   ElicitationDeclined,

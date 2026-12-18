@@ -18,11 +18,7 @@
  *  - Connection close tears down subscriptions (no leak)
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  ResourceListChangedNotificationSchema,
-  ResourceUpdatedNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ResourceContents } from "@agentick/spec";
@@ -247,7 +243,7 @@ describe("resources projection — notifications", () => {
     const client = await makeClient(await transport.connect());
 
     const updated: string[] = [];
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/resources/updated", async (n) => {
       updated.push(n.params.uri);
     });
 
@@ -268,7 +264,7 @@ describe("resources projection — notifications", () => {
     const client = await makeClient(await transport.connect());
 
     let updates = 0;
-    client.setNotificationHandler(ResourceUpdatedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/resources/updated", async () => {
       updates += 1;
     });
 
@@ -293,7 +289,7 @@ describe("resources projection — notifications", () => {
     const client = await makeClient(await transport.connect());
 
     let notified = 0;
-    client.setNotificationHandler(ResourceListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/resources/list_changed", async () => {
       notified += 1;
     });
 
@@ -317,7 +313,7 @@ describe("resources projection — notifications", () => {
     const client = await makeClient(await transport.connect());
 
     let notified = 0;
-    client.setNotificationHandler(ResourceListChangedNotificationSchema, async () => {
+    client.setNotificationHandler("notifications/resources/list_changed", async () => {
       notified += 1;
     });
 

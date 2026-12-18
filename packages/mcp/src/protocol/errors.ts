@@ -6,8 +6,7 @@
  * Pure functions, no framework coupling.
  */
 
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { McpError } from "@modelcontextprotocol/sdk/types.js";
+import { type CallToolResult, ProtocolError } from "@modelcontextprotocol/client";
 import type { ContentBlock } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
@@ -114,49 +113,18 @@ export function safeToolHandler<
 // Protocol errors
 // ============================================================================
 
-/**
- * Throw a JSON-RPC protocol error from a server handler.
- *
- * SDK quirk: `new McpError(code, message)` calls
- * `super("MCP error {code}: {message}")`, so `error.message` carries
- * a prefix at construction. The SDK's serialization layer then ships
- * `error.message` verbatim, and the receiving client SDK reconstructs
- * an `McpError` adding ANOTHER prefix — yielding doubled
- * `"MCP error -32601: MCP error -32601: ..."` on the client side.
- *
- * `protocolError` sidesteps the double-prefix by throwing a plain
- * `Error` with `code` (and optional `data`) properties. The SDK's
- * error serialization reads `error.code` / `error.message` directly
- * (no `instanceof McpError` check), so the client receives a clean
- * message and the client SDK adds exactly one prefix.
- */
+/** Throw a JSON-RPC protocol error from a server handler; the SDK answers with its code, message and data. */
 export function protocolError(code: number, message: string, data?: unknown): never {
-  const err = new Error(message) as Error & { code: number; data?: unknown };
-  err.code = code;
-  if (data !== undefined) err.data = data;
-  throw err;
+  throw new ProtocolError(code, message, data);
 }
 
 /**
- * Strip the SDK's `"MCP error {code}: "` prefix from a message if
- * present. Used defensively on handler-thrown `McpError` values so
- * they don't inflict the double-prefix on the client either.
- */
-export function stripMcpErrorPrefix(message: string): string {
-  return message.replace(/^MCP error -?\d+:\s*/, "");
-}
-
-/**
- * Re-throw a caller-supplied error as a clean protocol error if it
- * is protocol-shaped (has a numeric `code`). Strips the McpError
- * prefix on round-trip so the client sees a single prefix. Returns
- * `false` if `err` isn't protocol-shaped — caller treats it as an
- * execution error or other failure.
+ * Re-throw a caller-supplied error as a protocol error if it is
+ * protocol-shaped (has a numeric `code`, as a `ProtocolError` does).
+ * Returns `false` if `err` isn't protocol-shaped — caller treats it as
+ * an execution error or other failure.
  */
 export function rethrowAsProtocolError(err: unknown): boolean {
-  if (err instanceof McpError) {
-    protocolError(err.code, stripMcpErrorPrefix(err.message), err.data);
-  }
   if (err instanceof Error && typeof (err as Error & { code?: unknown }).code === "number") {
     // Already protocol-shaped — propagate verbatim.
     throw err;

@@ -41,15 +41,13 @@ import { drainRejection } from "@agentick/utils/testing";
 // for assertions / direct cancellation.
 import "@agentick/tasks";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import type { Task } from "@modelcontextprotocol/client";
 import {
-  CallToolRequestSchema,
   CancelTaskRequestSchema,
   GetTaskPayloadRequestSchema,
   GetTaskRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import type { Task } from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/core";
+import { Server } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../index.js";
 import { RELATED_TASK_META_KEY } from "../wire/task-codec.js";
@@ -133,7 +131,7 @@ async function mkFakeMcpServer(opts: {
     return { ...task };
   }
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "slow_task",
@@ -152,7 +150,7 @@ async function mkFakeMcpServer(opts: {
     ],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  server.setRequestHandler("tools/call", async (req) => {
     // Was task augmentation requested?
     const taskParam = (req.params as { task?: { ttl?: number } }).task;
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
@@ -204,47 +202,60 @@ async function mkFakeMcpServer(opts: {
       });
     }
 
-    return { task: snapshot(task) };
+    // The SDK validates `tools/call` results and wants `content` beside a `task`.
+    return { task: snapshot(task), content: [] };
   });
 
-  server.setRequestHandler(GetTaskRequestSchema, async (req) => {
-    const entry = tasks.get(req.params.taskId);
-    if (!entry) throw new Error(`unknown task ${req.params.taskId}`);
-    return { ...snapshot(entry.task) };
-  });
+  server.setRequestHandler(
+    "tasks/get",
+    { params: GetTaskRequestSchema.shape.params },
+    async (params) => {
+      const entry = tasks.get(params.taskId);
+      if (!entry) throw new Error(`unknown task ${params.taskId}`);
+      return { ...snapshot(entry.task) };
+    },
+  );
 
-  server.setRequestHandler(GetTaskPayloadRequestSchema, async (req) => {
-    const entry = tasks.get(req.params.taskId);
-    if (!entry) throw new Error(`unknown task ${req.params.taskId}`);
-    if (entry.task.status !== "completed") {
-      throw new Error(`task ${req.params.taskId} not completed (status: ${entry.task.status})`);
-    }
-    return { content: [{ type: "text", text: entry.payload ?? "" }] };
-  });
+  server.setRequestHandler(
+    "tasks/result",
+    { params: GetTaskPayloadRequestSchema.shape.params },
+    async (params) => {
+      const entry = tasks.get(params.taskId);
+      if (!entry) throw new Error(`unknown task ${params.taskId}`);
+      if (entry.task.status !== "completed") {
+        throw new Error(`task ${params.taskId} not completed (status: ${entry.task.status})`);
+      }
+      return { content: [{ type: "text", text: entry.payload ?? "" }] };
+    },
+  );
 
-  server.setRequestHandler(CancelTaskRequestSchema, async (req) => {
-    const entry = tasks.get(req.params.taskId);
-    if (!entry) throw new Error(`unknown task ${req.params.taskId}`);
-    if (entry.task.status === "working" || entry.task.status === "input_required") {
-      const cancelled: Task = {
-        ...entry.task,
-        status: "cancelled",
-        lastUpdatedAt: new Date().toISOString(),
-        statusMessage: "cancelled by client",
-      };
-      tasks.set(req.params.taskId, { ...entry, task: cancelled });
-      // Notify the client that the task transitioned.
-      void drainRejection(
-        server.notification({
-          method: "notifications/tasks/status",
-          params: snapshot(cancelled),
-        }),
-      );
-      cancelResolve(req.params.taskId);
-      return { ...snapshot(cancelled) };
-    }
-    return { ...snapshot(entry.task) };
-  });
+  server.setRequestHandler(
+    "tasks/cancel",
+    { params: CancelTaskRequestSchema.shape.params },
+    async (params) => {
+      const entry = tasks.get(params.taskId);
+      if (!entry) throw new Error(`unknown task ${params.taskId}`);
+      if (entry.task.status === "working" || entry.task.status === "input_required") {
+        const cancelled: Task = {
+          ...entry.task,
+          status: "cancelled",
+          lastUpdatedAt: new Date().toISOString(),
+          statusMessage: "cancelled by client",
+        };
+        tasks.set(params.taskId, { ...entry, task: cancelled });
+        // Notify the client that the task transitioned.
+        void drainRejection(
+          server.notification({
+            method: "notifications/tasks/status",
+            params: snapshot(cancelled),
+          }),
+        );
+        cancelResolve(params.taskId);
+        return { ...snapshot(cancelled) };
+      }
+      return { ...snapshot(entry.task) };
+    },
+  );
 
   await server.connect(serverTransport);
 

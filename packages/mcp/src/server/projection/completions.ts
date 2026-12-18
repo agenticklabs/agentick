@@ -52,9 +52,11 @@
  * capped at all.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
-import type { CompleteRequest, CompleteResult } from "@modelcontextprotocol/sdk/types.js";
-import { CompleteRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import type {
+  Server as SdkServer,
+  CompleteRequest,
+  CompleteResult,
+} from "@modelcontextprotocol/server";
 import type { Unsubscribe } from "@agentick/runtime";
 import type {
   Completions,
@@ -140,7 +142,7 @@ export function installCompletionsHandlers(
   options: CompletionsProjectionOptions,
 ): Unsubscribe {
   sdkServer.setRequestHandler(
-    CompleteRequestSchema,
+    "completion/complete",
     async (request: CompleteRequest, extra: McpHandlerExtra): Promise<CompleteResult> => {
       const { ref, argument } = request.params;
       const resolvedArguments = request.params.context?.arguments ?? {};

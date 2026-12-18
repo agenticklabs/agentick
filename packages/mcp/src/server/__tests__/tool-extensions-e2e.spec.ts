@@ -16,8 +16,7 @@
  *    `CallToolResult` with no `_meta` (byte-identical result-side).
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import { createTool, type ToolDefinition } from "@agentick/tool";
@@ -81,10 +80,7 @@ describe("3b-0b-B — result-side _meta (step-up auth) reaches the wire", () => 
     const { harness, transport } = await makeServer([stepUp]);
     const client = await connect(transport);
 
-    const result = await client.callTool(
-      { name: "pay_invoice", arguments: { q: "inv-1" } },
-      CallToolResultSchema,
-    );
+    const result = await client.callTool({ name: "pay_invoice", arguments: { q: "inv-1" } });
 
     expect(result.isError).toBe(true);
     expect(result._meta).toBeDefined();
@@ -105,10 +101,7 @@ describe("3b-0b-B — result-side _meta (step-up auth) reaches the wire", () => 
     const { harness, transport } = await makeServer([plain]);
     const client = await connect(transport);
 
-    const result = await client.callTool(
-      { name: "echo", arguments: { q: "hi" } },
-      CallToolResultSchema,
-    );
+    const result = await client.callTool({ name: "echo", arguments: { q: "hi" } });
     expect(result.content).toEqual([blocks.text("echo: hi")]);
     expect(result._meta).toBeUndefined();
 

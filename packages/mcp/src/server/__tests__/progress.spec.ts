@@ -20,8 +20,7 @@
  *      correlation proof — a wrong echoed token would never route.
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { ProgressNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { Effect } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -109,7 +108,7 @@ describe("progress projection — client-token correlation (ADR 64 / A1)", () =>
       total?: number;
       message?: string;
     }> = [];
-    client.setNotificationHandler(ProgressNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/progress", async (n) => {
       received.push({
         progressToken: n.params.progressToken,
         progress: n.params.progress,
@@ -148,11 +147,14 @@ describe("progress projection — client-token correlation (ADR 64 / A1)", () =>
     // is exercised. It only fires `onprogress` when the notification's
     // token maps back to THIS in-flight request, so its firing proves the
     // server echoed the SDK-generated token verbatim.
-    await client.callTool({ name: "do_work", arguments: {} }, undefined, {
-      onprogress: (p) => {
-        received.push({ progress: p.progress, total: p.total, message: p.message });
+    await client.callTool(
+      { name: "do_work", arguments: {} },
+      {
+        onprogress: (p) => {
+          received.push({ progress: p.progress, total: p.total, message: p.message });
+        },
       },
-    });
+    );
     await new Promise((r) => setTimeout(r, 20));
 
     // The SDK generated a token and threaded it through `_meta`; the
@@ -173,7 +175,7 @@ describe("progress projection — client-token correlation (ADR 64 / A1)", () =>
       tools: { registry: [progressToolDeclaration()], resolveHandler: makeResolver(seen) },
     });
     const received: unknown[] = [];
-    client.setNotificationHandler(ProgressNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/progress", async (n) => {
       received.push(n.params);
     });
 

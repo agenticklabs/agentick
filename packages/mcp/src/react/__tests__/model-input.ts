@@ -1,7 +1,6 @@
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../../index.js";
 
@@ -17,7 +16,7 @@ export async function connectedMcp() {
       instructions: "# Usage\n\nAlways read acme://me before answering.",
     },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
+  server.setRequestHandler("tools/list", async () => ({ tools: [] }));
   await server.connect(serverTransport);
   return {
     server,

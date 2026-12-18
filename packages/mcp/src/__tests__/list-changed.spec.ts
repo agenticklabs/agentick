@@ -19,9 +19,8 @@ import { FakeLanguageModelExecutor } from "@agentick/model-executor";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import { waitFor } from "@agentick/utils/testing";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { Tool } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../index.js";
 import * as blocks from "@agentick/spec/blocks";
@@ -69,11 +68,11 @@ async function mkMutableServer(): Promise<{
     { capabilities: { tools: { listChanged: true } } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [...currentTools],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  server.setRequestHandler("tools/call", async (req) => {
     const tool = currentTools.find((t) => t.name === req.params.name);
     if (!tool) {
       return {
@@ -191,7 +190,7 @@ describe("withMCP — notifications/tools/list_changed reactivity", () => {
         },
       },
     );
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
+    server.setRequestHandler("tools/list", async () => ({ tools: [] }));
     await server.connect(serverTransport);
 
     const observed: string[] = [];

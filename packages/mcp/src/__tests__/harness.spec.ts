@@ -23,8 +23,7 @@ import { describe, expect, it } from "vitest";
 import { Chunk, Effect, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { ProtocolEvent } from "@agentick/spec";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 
 import {
   CanonicalPassthroughCodec,
@@ -56,7 +55,7 @@ async function makeFixture(options?: Partial<McpClientHarnessOptions>): Promise<
     { name: "fake-server", version: "1.0.0" },
     { capabilities: { tools: {} } },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "echo",
@@ -69,7 +68,7 @@ async function makeFixture(options?: Partial<McpClientHarnessOptions>): Promise<
       },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (req) => ({
+  server.setRequestHandler("tools/call", async (req) => ({
     content: [
       {
         type: "text",

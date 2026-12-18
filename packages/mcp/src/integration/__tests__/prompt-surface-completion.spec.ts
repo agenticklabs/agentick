@@ -12,15 +12,12 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
-  CompleteRequestSchema,
-  GetPromptRequestSchema,
-  ListPromptsRequestSchema,
+  Client as McpClient,
+  type Transport,
   type ServerCapabilities,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import { PromptsHarness } from "@agentick/prompts";
 
@@ -49,7 +46,7 @@ function makeServer(spec: ServerSpec = {}): Server {
   const capabilities = spec.capabilities ?? { prompts: {}, completions: {} };
   const server = new Server({ name: "jobs-server", version: "0.0.0" }, { capabilities });
 
-  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+  server.setRequestHandler("prompts/list", async () => ({
     prompts: [
       {
         name: "change_order",
@@ -61,14 +58,14 @@ function makeServer(spec: ServerSpec = {}): Server {
       },
     ],
   }));
-  server.setRequestHandler(GetPromptRequestSchema, async () => ({
+  server.setRequestHandler("prompts/get", async () => ({
     messages: [{ role: "user", content: blocks.text("draft it") }],
   }));
 
   // A server that did not advertise `completions` cannot register the handler at all —
   // the SDK refuses, which is the same fact the client-side gate reads off `initialize`.
   if (spec.noCompletionHandler !== true && capabilities.completions !== undefined) {
-    server.setRequestHandler(CompleteRequestSchema, async (req) => {
+    server.setRequestHandler("completion/complete", async (req) => {
       const { argument, context } = req.params;
       // A phase is only knowable once the job is: this is the conditional completion the
       // whole chain exists to serve.

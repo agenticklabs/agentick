@@ -3,7 +3,7 @@
  *
  * A **multi-connection** listener (unlike stdio / in-memory, which
  * deliver exactly one connection). Mounts a Node `http.Server` and, for
- * each MCP session, creates an SDK `StreamableHTTPServerTransport` and
+ * each MCP session, creates an SDK `NodeStreamableHTTPServerTransport` and
  * hands it to the harness via `accept(sdkTransport, info)` — awaited for
  * backpressure. The harness owns SDK-`Server` construction + the
  * security pipeline; this transport owns the wire (session routing,
@@ -66,10 +66,12 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { EventStore } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { OAuthProtectedResourceMetadata } from "@modelcontextprotocol/sdk/shared/auth.js";
-import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
+import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
+import {
+  type EventStore,
+  type OAuthProtectedResourceMetadata,
+  isInitializeRequest,
+} from "@modelcontextprotocol/server";
 
 import type { McpAuthenticatedUser } from "@agentick/spec";
 
@@ -104,7 +106,7 @@ export interface OAuthTransportOptions {
    * /.well-known/oauth-protected-resource` (and the RFC-9728
    * path-suffixed variant derived from `metadata.resource`) with this
    * JSON document. Reuse the SDK's `OAuthProtectedResourceMetadata`
-   * shape (`@modelcontextprotocol/sdk/shared/auth.js`) to build it.
+   * shape (`@modelcontextprotocol/server`) to build it.
    */
   readonly metadata?: OAuthProtectedResourceMetadata;
 
@@ -268,12 +270,8 @@ function buildConnectionInfo(req: IncomingMessage): McpConnectionInfo {
  * Derive the RFC 9728 well-known path(s) at which a protected-resource
  * metadata document is served, from its `resource` identifier.
  *
- * Mirrors the SDK's `getOAuthProtectedResourceMetadataUrl`
- * (`@modelcontextprotocol/sdk/server/auth/router.js`) — reimplemented
- * inline because that module's type surface imports `express`, which is
- * not a dependency of this package (importing it would break `tsc`).
- *
- * Serves both the bare well-known path and the path-suffixed variant
+ * The SDK's `getOAuthProtectedResourceMetadataUrl` gives the path-suffixed
+ * URL only. This serves both the bare well-known path and the path-suffixed variant
  * (RFC 9728 §3.1) so that clients using either discovery convention
  * resolve the document. The two collapse to one when `resource` has no
  * path component.
@@ -364,7 +362,7 @@ const DEFAULT_IDLE_TTL_MS = 30 * 60_000;
 
 /** A live SDK transport plus the last time a request touched its session. */
 interface ManagedSession {
-  readonly transport: StreamableHTTPServerTransport;
+  readonly transport: NodeStreamableHTTPServerTransport;
   lastActivityAt: number;
 }
 
@@ -621,7 +619,7 @@ function createHttpCore(options: {
     // Make room BEFORE minting a new session, so the cap is a true ceiling.
     evictUntilUnderCap();
 
-    const sdkTransport = new StreamableHTTPServerTransport({
+    const sdkTransport = new NodeStreamableHTTPServerTransport({
       sessionIdGenerator: options.sessionIdGenerator ?? (() => randomUUID()),
       onsessioninitialized: (sid) => {
         sessions.set(sid, { transport: sdkTransport, lastActivityAt: Date.now() });

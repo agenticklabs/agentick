@@ -19,9 +19,8 @@
  * @see docs/proposals/v2/blueprint/92-operation-grammar-completion.md
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
+import type { Transport } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -242,7 +241,7 @@ describe("the identity stamp never carries credential material", () => {
   it("no journal record, serialized, contains the credential or a fragment of it", async () => {
     const r = (active = await rig());
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     // EVERY record — so a leak through any surface's envelope fails this too.
@@ -259,7 +258,7 @@ describe("the identity stamp never carries credential material", () => {
   it("no bus envelope, serialized, contains the credential or a fragment of it", async () => {
     const r = (active = await rig());
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await client.listTools();
     await settle();
 
@@ -277,7 +276,7 @@ describe("the identity stamp never carries credential material", () => {
     // its scope.
     const r = (active = await rig());
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     const serialized = `${JSON.stringify(r.events)}${JSON.stringify(await journaled(r.journal))}`;
@@ -292,7 +291,7 @@ describe("the identity stamp never carries credential material", () => {
   it("the default projection copies the DECLARED fields and drops the open bag", async () => {
     const r = (active = await rig());
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     const identity = identityOf(r.events, "mcp:command:call-tool");
@@ -335,7 +334,7 @@ describe("identityProjection — the adopter's PII/credential redaction seam", (
       identityProjection: (user) => ({ id: user.id, tenant: "acme", email: user.email }),
     }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     const identity = identityOf(r.events, "mcp:command:call-tool");
@@ -348,7 +347,7 @@ describe("identityProjection — the adopter's PII/credential redaction seam", (
   it("a hook returning undefined omits identity.user entirely", async () => {
     const r = (active = await rig({ identityProjection: () => undefined }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     const identity = identityOf(r.events, "mcp:command:call-tool");
@@ -363,7 +362,7 @@ describe("identityProjection — the adopter's PII/credential redaction seam", (
       identityProjection: (user) => ({ id: user.id, token: user.token }),
     }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     expect(identityOf(r.events, "mcp:command:call-tool").user).toEqual({
@@ -387,7 +386,7 @@ describe("the full record still reaches the tool handler", () => {
       },
     }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     expect(seen?.mcp?.user).toEqual(TOKEN_BEARING_USER);
@@ -460,7 +459,7 @@ describe("in-process identity — connect({ authenticatedUser })", () => {
       journal,
       events,
       call: async () => {
-        await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+        await client.callTool({ name: "echo", arguments: {} });
         await settle();
       },
       stop: async () => {
@@ -549,7 +548,7 @@ describe("in-process identity — connect({ authenticatedUser })", () => {
     const client = new McpClient({ name: "c", version: "0.0.0" }, { capabilities: {} });
     await client.connect(clientTransport as unknown as Transport);
     try {
-      await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+      await client.callTool({ name: "echo", arguments: {} });
       await settle();
       expect(seen?.mcp?.user ?? null).toBeNull();
     } finally {

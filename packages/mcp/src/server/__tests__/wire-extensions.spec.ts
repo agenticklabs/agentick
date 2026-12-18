@@ -21,7 +21,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { IconSchema, IconsSchema } from "@modelcontextprotocol/sdk/types.js";
+import { IconSchema, IconsSchema } from "@modelcontextprotocol/core";
 import { jsonSchema, type ToolDeclaration } from "@agentick/spec";
 import type { IconDescriptor } from "@agentick/tool/transforms";
 

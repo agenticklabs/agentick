@@ -19,8 +19,7 @@
  * @see docs/proposals/v2/blueprint/64-runtime-signal-family.md
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { LoggingMessageNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -90,7 +89,7 @@ describe("below-level log still emits on the bus", () => {
 
     // Wire-facing capture.
     const wireLogs: Array<{ level: string; data: unknown }> = [];
-    client.setNotificationHandler(LoggingMessageNotificationSchema, async (n) => {
+    client.setNotificationHandler("notifications/message", async (n) => {
       wireLogs.push({ level: n.params.level, data: n.params.data });
     });
 

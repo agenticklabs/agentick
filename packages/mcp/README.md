@@ -395,7 +395,7 @@ per-kind table.
 ### Protocol utilities
 
 `ErrorCodes`, `protocolError`, `rethrowAsProtocolError`, `safeToolHandler`,
-`sanitizeErrorMessage`, `stripMcpErrorPrefix`, `toMCPResult`, `toolError`,
+`sanitizeErrorMessage`, `toMCPResult`, `toolError`,
 `toolResult`; and for completions, `completeFromList`, `completeFromEnum`,
 `completeFromAsync`, `completePrefixMatch`, `completeDependent`,
 `normalizeCompletionResult` — re-exported from

@@ -41,8 +41,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { EventEnvelope } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../index.js";
 
@@ -80,7 +79,7 @@ async function mkElicitingServer(): Promise<{
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "ask_name",
@@ -91,7 +90,7 @@ async function mkElicitingServer(): Promise<{
     ],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  server.setRequestHandler("tools/call", async (req) => {
     if (req.params.name !== "ask_name") {
       return {
         content: [blocks.text(`unknown tool ${req.params.name}`)],
@@ -290,7 +289,7 @@ async function mkUrlElicitingServer(): Promise<{
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "start_oauth",
@@ -301,7 +300,7 @@ async function mkUrlElicitingServer(): Promise<{
     ],
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async () => {
+  server.setRequestHandler("tools/call", async () => {
     const elicitResult = await server.elicitInput({
       mode: "url",
       message: "Open your bank's OAuth page to authorize",
@@ -358,7 +357,7 @@ describe("ElicitationBridge — capability + concurrency", () => {
       { name: "two-elicit-server", version: "1.0.0" },
       { capabilities: { tools: {} } },
     );
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    server.setRequestHandler("tools/list", async () => ({
       tools: [
         {
           name: "ask",
@@ -371,7 +370,7 @@ describe("ElicitationBridge — capability + concurrency", () => {
         },
       ],
     }));
-    server.setRequestHandler(CallToolRequestSchema, async (req) => {
+    server.setRequestHandler("tools/call", async (req) => {
       const q = (req.params.arguments as { q: string }).q;
       const r = await server.elicitInput({
         message: `elicit-for: ${q}`,
@@ -464,7 +463,7 @@ describe("ElicitationBridge — related-task routing", () => {
       { name: "related-task-eliciting-server", version: "1.0.0" },
       { capabilities: { tools: {} } },
     );
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    server.setRequestHandler("tools/list", async () => ({
       tools: [
         {
           name: "ask_with_task",
@@ -473,7 +472,7 @@ describe("ElicitationBridge — related-task routing", () => {
         },
       ],
     }));
-    server.setRequestHandler(CallToolRequestSchema, async () => {
+    server.setRequestHandler("tools/call", async () => {
       const r = await server.elicitInput({
         message: "Confirm shell command?",
         requestedSchema: {

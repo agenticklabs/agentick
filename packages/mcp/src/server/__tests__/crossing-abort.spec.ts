@@ -18,8 +18,8 @@
  *  - A crossing that is never cancelled leaves `ctx.signal` un-aborted.
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
+import { CallToolResultSchema } from "@modelcontextprotocol/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { McpRequestContext, ToolDeclaration } from "@agentick/spec";

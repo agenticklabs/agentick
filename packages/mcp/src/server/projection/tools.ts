@@ -23,9 +23,8 @@ import type {
   ListToolsRequest,
   ListToolsResult,
   Tool as McpWireTool,
-} from "@modelcontextprotocol/sdk/types.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
+  Server as SdkServer,
+} from "@modelcontextprotocol/server";
 import {
   toJsonSchema,
   type ToolDeclaration,
@@ -180,7 +179,7 @@ export function installToolsHandlers(
 
   // ─────────── tools/list ───────────
   sdkServer.setRequestHandler(
-    ListToolsRequestSchema,
+    "tools/list",
     async (request: ListToolsRequest, extra: McpHandlerExtra): Promise<ListToolsResult> =>
       options.runCrossing({
         verb: "list-tools",
@@ -205,7 +204,7 @@ export function installToolsHandlers(
 
   // ─────────── tools/call ───────────
   sdkServer.setRequestHandler(
-    CallToolRequestSchema,
+    "tools/call",
     async (request: CallToolRequest, extra: McpHandlerExtra): Promise<CallToolResult> => {
       // the client's per-call `_meta.progressToken` rides into the
       // ctx mint so a handler calling `ctx.progress(ctx.mcp!.progressToken!, …)`
@@ -288,13 +287,10 @@ export function installToolsHandlers(
                 };
               }
               options.tasks.register(result.handle);
-              // The CreateTaskResult shape is structurally compatible
-              // with the SDK's CallToolResult union via the discriminator
-              // field `task`; cast through `unknown` because the SDK's
-              // CallToolResult type doesn't include the task variant
-              // (the wire spec evolved in 2025-11-25 and the SDK's
-              // typings cover both via separate aliases).
-              return toCreateTaskResult(result.handle.info()) as unknown as CallToolResult;
+              // The 2025-11-25 `CreateTaskResult`, discriminated by its `task`
+              // field. The SDK validates every `tools/call` result and requires
+              // `content` beside a `task`, so it carries an empty one.
+              return { ...toCreateTaskResult(result.handle.info()), content: [] };
             }
             // Thread the handler's structuredContent + soft isError
             // onto the wire result. `structuredContent` only when present;

@@ -19,8 +19,7 @@
  *  - Connection-tracking via `harness.connections()` + `onConnectionChange`
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, ToolDeclaration } from "@agentick/spec";
@@ -168,7 +167,8 @@ describe("end-to-end: initialize + tools/list + tools/call", () => {
     const clientTransport = await transport.connect();
     const client = await makeClient(clientTransport);
 
-    const first = await client.listTools();
+    // The raw request: the SDK's `listTools()` without a cursor walks every page itself.
+    const first = await client.request({ method: "tools/list", params: {} });
     expect(first.tools).toHaveLength(100);
     expect(first.nextCursor).toBe("100");
 
@@ -208,10 +208,7 @@ describe("end-to-end: initialize + tools/list + tools/call", () => {
     const clientTransport = await transport.connect();
     const client = await makeClient(clientTransport);
 
-    const result = await client.callTool(
-      { name: "search", arguments: { q: "hello" } },
-      CallToolResultSchema,
-    );
+    const result = await client.callTool({ name: "search", arguments: { q: "hello" } });
     expect(result.isError).toBeFalsy();
     expect(result.content).toEqual([blocks.text("searched: hello")]);
 
@@ -233,10 +230,7 @@ describe("end-to-end: initialize + tools/list + tools/call", () => {
     const clientTransport = await transport.connect();
     const client = await makeClient(clientTransport);
 
-    const result = await client.callTool(
-      { name: "internal_secret", arguments: { q: "x" } },
-      CallToolResultSchema,
-    );
+    const result = await client.callTool({ name: "internal_secret", arguments: { q: "x" } });
     expect(result.isError).toBe(true);
     const block = (result.content as { type: string; text: string }[])[0]!;
     expect(block.text).toMatch(/not found|not available/);
@@ -254,10 +248,7 @@ describe("end-to-end: initialize + tools/list + tools/call", () => {
     const clientTransport = await transport.connect();
     const client = await makeClient(clientTransport);
 
-    const result = await client.callTool(
-      { name: "crash", arguments: { q: "x" } },
-      CallToolResultSchema,
-    );
+    const result = await client.callTool({ name: "crash", arguments: { q: "x" } });
     expect(result.isError).toBe(true);
     const block = (result.content as { type: string; text: string }[])[0]!;
     expect(block.text).toContain("handler boom");
@@ -287,8 +278,8 @@ describe("end-to-end: multi-connection isolation", () => {
     expect(harness.connections()).toHaveLength(2);
 
     const [resultA, resultB] = await Promise.all([
-      clientA.callTool({ name: "echo", arguments: { q: "A" } }, CallToolResultSchema),
-      clientB.callTool({ name: "echo", arguments: { q: "B" } }, CallToolResultSchema),
+      clientA.callTool({ name: "echo", arguments: { q: "A" } }),
+      clientB.callTool({ name: "echo", arguments: { q: "B" } }),
     ]);
     expect((resultA.content as { text: string }[])[0]!.text).toBe("echo: A");
     expect((resultB.content as { text: string }[])[0]!.text).toBe("echo: B");

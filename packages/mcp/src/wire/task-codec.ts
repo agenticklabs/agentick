@@ -33,24 +33,24 @@
 import { omitUndefined } from "@agentick/utils";
 
 import {
+  RELATED_TASK_META_KEY,
+  type CallToolResult,
+  type CancelTaskResult,
+  type CreateTaskResult,
+  type GetTaskPayloadResult,
+  type GetTaskResult,
+  type ProgressNotification,
+  type Task,
+  type TaskStatusNotification,
+} from "@modelcontextprotocol/client";
+import {
   CallToolResultSchema,
   CancelTaskResultSchema,
   CreateTaskResultSchema,
   GetTaskPayloadResultSchema,
   GetTaskResultSchema,
-  RELATED_TASK_META_KEY,
   TaskStatusNotificationSchema,
-} from "@modelcontextprotocol/sdk/types.js";
-import type {
-  CallToolResult,
-  CancelTaskResult,
-  CreateTaskResult,
-  GetTaskPayloadResult,
-  GetTaskResult,
-  ProgressNotification,
-  Task,
-  TaskStatusNotification,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/core";
 
 // ============================================================================
 // Request builders

@@ -23,8 +23,7 @@
  * The `current()` accessor + the ctx read survive unchanged.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
-import { RootsListChangedNotificationSchema } from "@modelcontextprotocol/sdk/types.js";
+import type { Server as SdkServer } from "@modelcontextprotocol/server";
 import type { McpRoot } from "@agentick/spec";
 import type { Unsubscribe } from "@agentick/runtime";
 
@@ -76,7 +75,7 @@ export function installClientRootsIngest(sdkServer: SdkServer): ClientRootsInges
   sdkServer.oninitialized = (): void => {
     void pull();
   };
-  sdkServer.setNotificationHandler(RootsListChangedNotificationSchema, () => {
+  sdkServer.setNotificationHandler("notifications/roots/list_changed", () => {
     void pull();
   });
 

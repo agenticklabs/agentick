@@ -30,9 +30,7 @@
  * diagnostics.
  */
 
-import type { Server as SdkServer } from "@modelcontextprotocol/sdk/server/index.js";
-import type { LoggingMessageNotification } from "@modelcontextprotocol/sdk/types.js";
-import { SetLevelRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import type { Server as SdkServer, LoggingMessageNotification } from "@modelcontextprotocol/server";
 import type {
   EventBus,
   EventScope,
@@ -83,7 +81,7 @@ export function createConnectionLogState(): ConnectionLogState {
  * the SDK's `assertRequestHandlerCapability` throws otherwise.
  */
 export function installLoggingHandler(sdkServer: SdkServer, state: ConnectionLogState): void {
-  sdkServer.setRequestHandler(SetLevelRequestSchema, async (request) => {
+  sdkServer.setRequestHandler("logging/setLevel", async (request) => {
     state.level = request.params.level;
     return {};
   });

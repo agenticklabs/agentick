@@ -28,8 +28,7 @@ import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { ToolExecutorProtocol } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server, type ListToolsResult } from "@modelcontextprotocol/server";
 
 import { InMemoryMcpTransport, NoneAuth, withMCP } from "../index.js";
 
@@ -71,47 +70,50 @@ async function mkMcpServer(): Promise<{
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [
-      {
-        name: "echo",
-        description: "echoes the input",
-        inputSchema: {
-          type: "object",
-          properties: { message: { type: "string" } },
-          required: ["message"],
-        },
-        annotations: { readOnlyHint: true },
-      },
-      {
-        name: "render_widget",
-        description: "returns a result carrying an MCP-Apps ui descriptor",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true },
-      },
-      {
-        name: "fail_soft",
-        description: "returns a domain error",
-        inputSchema: { type: "object", properties: {} },
-        annotations: { readOnlyHint: true },
-      },
-      {
-        name: "add",
-        description: "adds two numbers",
-        inputSchema: {
-          type: "object",
-          properties: {
-            a: { type: "number" },
-            b: { type: "number" },
+  server.setRequestHandler(
+    "tools/list",
+    async (): Promise<ListToolsResult> => ({
+      tools: [
+        {
+          name: "echo",
+          description: "echoes the input",
+          inputSchema: {
+            type: "object",
+            properties: { message: { type: "string" } },
+            required: ["message"],
           },
-          required: ["a", "b"],
+          annotations: { readOnlyHint: true },
         },
-        annotations: { readOnlyHint: true },
-      },
-    ],
-  }));
+        {
+          name: "render_widget",
+          description: "returns a result carrying an MCP-Apps ui descriptor",
+          inputSchema: { type: "object", properties: {} },
+          annotations: { readOnlyHint: true },
+        },
+        {
+          name: "fail_soft",
+          description: "returns a domain error",
+          inputSchema: { type: "object", properties: {} },
+          annotations: { readOnlyHint: true },
+        },
+        {
+          name: "add",
+          description: "adds two numbers",
+          inputSchema: {
+            type: "object",
+            properties: {
+              a: { type: "number" },
+              b: { type: "number" },
+            },
+            required: ["a", "b"],
+          },
+          annotations: { readOnlyHint: true },
+        },
+      ],
+    }),
+  );
 
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  server.setRequestHandler("tools/call", async (req) => {
     const args = req.params.arguments as Record<string, unknown> | undefined;
     if (req.params.name === "echo") {
       return {
@@ -172,14 +174,14 @@ async function mkPagedMcpServer(): Promise<{
     annotations: { readOnlyHint: true },
   });
 
-  server.setRequestHandler(ListToolsRequestSchema, async (req) => {
+  server.setRequestHandler("tools/list", async (req) => {
     const cursor = req.params?.cursor;
     listCursors.push(cursor);
     return cursor === undefined
       ? { tools: [decl("first_page_tool")], nextCursor: "page-2" }
       : { tools: [decl("second_page_tool")] };
   });
-  server.setRequestHandler(CallToolRequestSchema, async (req) => ({
+  server.setRequestHandler("tools/call", async (req) => ({
     content: [blocks.text(`ran ${req.params.name}`)],
   }));
 
@@ -436,7 +438,7 @@ async function mkPartlyAnnotatedMcpServer(): Promise<{
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  server.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: "wipe",
@@ -451,7 +453,7 @@ async function mkPartlyAnnotatedMcpServer(): Promise<{
       },
     ],
   }));
-  server.setRequestHandler(CallToolRequestSchema, async (req) => ({
+  server.setRequestHandler("tools/call", async (req) => ({
     content: [blocks.text(`ran ${req.params.name}`)],
   }));
 

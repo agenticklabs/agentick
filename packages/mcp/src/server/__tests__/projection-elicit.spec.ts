@@ -18,8 +18,7 @@
  *  - Method on a server without elicit-wired returns `undefined` ctx.elicit
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema, ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Client as McpClient, type ElicitResult } from "@modelcontextprotocol/client";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type { ContentBlock, ToolDeclaration } from "@agentick/spec";
@@ -94,10 +93,7 @@ async function makeElicitClient(
   transport: Awaited<ReturnType<ReturnType<typeof inMemoryServerTransport>["connect"]>>,
   respond: (req: {
     params: { message: string; requestedSchema: Readonly<Record<string, unknown>> };
-  }) => {
-    action: "accept" | "decline" | "cancel";
-    content?: Readonly<Record<string, unknown>>;
-  },
+  }) => ElicitResult,
   clientCapabilities: Readonly<Record<string, unknown>> = { elicitation: { form: {} } },
 ): Promise<McpClient> {
   const client = new McpClient(
@@ -108,13 +104,13 @@ async function makeElicitClient(
   // advertised. Only install the elicit handler when this client opted
   // in — otherwise the client's role is "doesn't support elicitation".
   if ("elicitation" in clientCapabilities) {
-    client.setRequestHandler(ElicitRequestSchema, async (req) => {
+    client.setRequestHandler("elicitation/create", async (req) => {
       const out = respond(
         req as {
           params: { message: string; requestedSchema: Readonly<Record<string, unknown>> };
         },
       );
-      return out as Awaited<ReturnType<NonNullable<Parameters<McpClient["setRequestHandler"]>[1]>>>;
+      return out;
     });
   }
   await client.connect(transport);
@@ -142,7 +138,7 @@ describe("elicitation projection — ctx.elicit presence", () => {
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, () => ({ action: "cancel" }));
 
-    await client.callTool({ name: "probe", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "probe", arguments: {} });
     expect(elicitPresent).toBe(true);
 
     await client.close();
@@ -164,7 +160,7 @@ describe("elicitation projection — ctx.elicit presence", () => {
     // Client connects WITHOUT advertising elicitation capability.
     const client = await makeElicitClient(clientTransport, () => ({ action: "cancel" }), {});
 
-    await client.callTool({ name: "probe", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "probe", arguments: {} });
     expect(elicitPresent).toBe(false);
 
     await client.close();
@@ -183,7 +179,7 @@ describe("elicitation projection — ctx.elicit presence", () => {
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, () => ({ action: "cancel" }));
 
-    await client.callTool({ name: "probe", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "probe", arguments: {} });
     expect(elicitPresent).toBe(true);
 
     await client.close();
@@ -217,7 +213,7 @@ describe("elicitation projection — ctx.elicit presence", () => {
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, () => ({ action: "cancel" }));
 
-    await client.callTool({ name: "probe", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "probe", arguments: {} });
     expect(elicitPresent).toBe(false);
 
     await client.close();
@@ -270,7 +266,7 @@ describe("elicitation projection — round-trip happy paths", () => {
     );
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, respond);
-    await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "run", arguments: {} });
     await client.close();
     await harness.close();
     if (caught !== null) throw caught;
@@ -340,7 +336,7 @@ describe("elicitation projection — decline + cancel", () => {
     );
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, respond);
-    await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "run", arguments: {} });
     await client.close();
     await harness.close();
     expect(caught).toBeInstanceOf(errorClass);
@@ -377,7 +373,7 @@ describe("elicitation projection — try* variants return ElicitOutcome (no thro
     });
     const clientTransport = await transport.connect();
     const client = await makeElicitClient(clientTransport, respond);
-    await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "run", arguments: {} });
     await client.close();
     await harness.close();
     return captured as T;
@@ -447,7 +443,7 @@ describe("elicitation projection — URL mode", () => {
       elicitation: { form: {}, url: {} },
     });
 
-    await client.callTool({ name: "both", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "both", arguments: {} });
     expect(resolved).toBe(true);
     expect(tryOutcome).toEqual({ status: "accept" });
 
@@ -477,7 +473,7 @@ describe("elicitation projection — URL mode", () => {
       { elicitation: { form: {} } }, // form-only, no url
     );
 
-    await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "run", arguments: {} });
     expect(caught).toBeInstanceOf(ElicitationNotSupported);
     expect((caught as ElicitationNotSupported).mode).toBe("url");
 
@@ -505,7 +501,7 @@ describe("elicitation projection — URL mode", () => {
       elicitation: { url: {} },
     });
 
-    await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "run", arguments: {} });
     expect(caught).toBeInstanceOf(ElicitationDeclined);
 
     await client.close();
@@ -539,7 +535,7 @@ describe("elicitation projection — requireUrls (deferred auth)", () => {
     const client = await makeElicitClient(clientTransport, () => ({ action: "cancel" }));
 
     // The handler throws — tools/call returns isError: true.
-    const result = await client.callTool({ name: "run", arguments: {} }, CallToolResultSchema);
+    const result = await client.callTool({ name: "run", arguments: {} });
     expect(result.isError).toBe(true);
 
     expect(caught).toBeInstanceOf(UrlElicitationRequired);

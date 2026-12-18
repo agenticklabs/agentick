@@ -35,11 +35,11 @@
  * @see ../oauth/default-provider.ts for the provider this wires
  */
 
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
+  type Transport,
   StreamableHTTPClientTransport,
   type StreamableHTTPClientTransportOptions,
-} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+} from "@modelcontextprotocol/client";
 
 import { DefaultOAuthProvider } from "../oauth/default-provider.js";
 import { createSDKProvider, type OAuthClientMetadata } from "../oauth/provider.js";

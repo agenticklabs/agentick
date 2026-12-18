@@ -8,3 +8,7 @@
 
 export { InMemoryMcpTransport } from "./in-memory.js";
 export { StdioClientTransport, type StdioServerParameters } from "./stdio.js";
+export {
+  StreamableHTTPClientTransport,
+  type StreamableHTTPClientTransportOptions,
+} from "./streamable-http.js";

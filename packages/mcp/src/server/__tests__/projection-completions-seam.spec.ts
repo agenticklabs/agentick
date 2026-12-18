@@ -25,8 +25,8 @@
  *    MCP and all 150 through the harness's own door
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
+import type { Transport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
 import type {

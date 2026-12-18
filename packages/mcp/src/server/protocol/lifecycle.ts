@@ -14,7 +14,7 @@
  * verbatim and the adopter owns the truth of the claim.
  */
 
-import type { ServerCapabilities } from "@modelcontextprotocol/sdk/types.js";
+import type { ServerCapabilities } from "@modelcontextprotocol/server";
 
 import type { McpServerCapabilitiesOptions, McpServerExtensionsOptions } from "../config.js";
 

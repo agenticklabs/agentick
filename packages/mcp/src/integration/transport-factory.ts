@@ -14,7 +14,7 @@
  * before; the factory is purely additive.
  */
 
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
 import type {
   CredentialsHarnessProtocol,
   ElicitationResult,

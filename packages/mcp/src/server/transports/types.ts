@@ -14,7 +14,7 @@
  */
 
 import type { McpAuthenticatedUser } from "@agentick/spec";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/server";
 
 import type { McpConnectionInfo } from "../security/stages.js";
 
@@ -33,7 +33,7 @@ export type AcceptHandler = (transport: Transport, info: McpConnectionInfo) => P
 /**
  * HTTP-level authentication pre-gate (MCP authorization spec / RFC 9728).
  *
- * The SDK's `StreamableHTTPServerTransport` commits a `200` (opens the
+ * The SDK's `NodeStreamableHTTPServerTransport` commits a `200` (opens the
  * SSE stream / resolves the JSON promise) BEFORE any per-operation
  * `Authenticator` runs inside a request handler — so an auth rejection
  * there can only travel as a JSON-RPC error, never as `401 +

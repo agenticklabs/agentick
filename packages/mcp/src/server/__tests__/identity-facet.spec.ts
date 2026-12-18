@@ -20,9 +20,8 @@
  * @see ./identity-redaction.spec.ts — the law this must not break
  */
 
-import { Client as McpClient } from "@modelcontextprotocol/sdk/client/index.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { Client as McpClient } from "@modelcontextprotocol/client";
+import type { Transport } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { Effect, Fiber, Stream } from "effect";
 import { LocalEventBus, LocalInbox, MemoryJournal, generateId } from "@agentick/runtime";
@@ -205,7 +204,7 @@ describe("the mcp facet reaches the in-fiber seams", () => {
       },
     }));
     const client = await r.connect();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await settle();
 
     // The trunk identity is the REDACTED projection …
@@ -386,7 +385,7 @@ describe("the facet never leaks through a serialization path", () => {
     }));
     const client = await r.connect();
     await client.listTools();
-    await client.callTool({ name: "echo", arguments: {} }, CallToolResultSchema);
+    await client.callTool({ name: "echo", arguments: {} });
     await client.getPrompt({ name: "whoami" });
     await client.readResource({ uri: "mem://who" });
     await client.complete({

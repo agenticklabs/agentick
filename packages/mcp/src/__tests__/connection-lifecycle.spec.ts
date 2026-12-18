@@ -25,8 +25,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 
@@ -51,8 +50,8 @@ async function mkRealServerPair(): Promise<{
     { name: "fake-mcp-server", version: "1.0.0" },
     { capabilities: { tools: {} } },
   );
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [] }));
-  server.setRequestHandler(CallToolRequestSchema, async () => ({ content: [] }));
+  server.setRequestHandler("tools/list", async () => ({ tools: [] }));
+  server.setRequestHandler("tools/call", async () => ({ content: [] }));
   await server.connect(serverTransport);
   return { server, clientTransport };
 }

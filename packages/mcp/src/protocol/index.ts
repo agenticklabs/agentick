@@ -12,7 +12,6 @@ export {
   rethrowAsProtocolError,
   safeToolHandler,
   sanitizeErrorMessage,
-  stripMcpErrorPrefix,
   toMCPResult,
   toolError,
   toolResult,

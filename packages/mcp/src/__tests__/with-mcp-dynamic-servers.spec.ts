@@ -14,9 +14,8 @@ import type { SessionHarnessProtocol } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { waitFor } from "@agentick/utils/testing";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 
 import {
   InMemoryMcpTransport,
@@ -49,7 +48,7 @@ async function mkExecutor(): Promise<FakeLanguageModelExecutor> {
 async function connectTo(tool: string): Promise<Transport> {
   const [client, server] = InMemoryMcpTransport.createLinkedPair();
   const s = new Server({ name: tool, version: "1.0.0" }, { capabilities: { tools: {} } });
-  s.setRequestHandler(ListToolsRequestSchema, async () => ({
+  s.setRequestHandler("tools/list", async () => ({
     tools: [
       {
         name: tool,
@@ -59,7 +58,7 @@ async function connectTo(tool: string): Promise<Transport> {
       },
     ],
   }));
-  s.setRequestHandler(CallToolRequestSchema, async () => ({
+  s.setRequestHandler("tools/call", async () => ({
     content: [blocks.text(`${tool} ok`)],
   }));
   await s.connect(server);
