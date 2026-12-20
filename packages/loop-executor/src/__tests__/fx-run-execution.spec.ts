@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type {
+  ContentBlock,
   LanguageModelExecutionResult,
   CompilerProtocol,
   RenderedTree,
@@ -131,6 +132,8 @@ describe("LoopExecutorHarness — .fx.runExecution dual-typed edge", () => {
 
     expect(fromFx.outcome).toBe(fromPromise.outcome);
     expect(fromFx.result?.ticks).toBe(fromPromise.result?.ticks);
-    expect(fromFx.result?.output).toEqual(fromPromise.result?.output);
+    const untimed = (output: readonly ContentBlock[] | undefined) =>
+      output?.map(({ createdAt: _c, completedAt: _d, ...block }) => block);
+    expect(untimed(fromFx.result?.output)).toEqual(untimed(fromPromise.result?.output));
   });
 });

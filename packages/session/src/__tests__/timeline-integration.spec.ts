@@ -161,6 +161,33 @@ describe("SessionHarness + timeline — state applicators", () => {
     await session.end();
   });
 
+  it("applyToolResults stamps each result with when its call ran", async () => {
+    const session = await mkSession("tl-int-apply-times");
+    await session.applyToolResults({
+      sessionId: "tl-int-apply-times",
+      executionId: "exec-t",
+      tickId: "tick-t",
+      results: [
+        {
+          toolCallId: "tc-1",
+          toolName: "calc",
+          succeeded: true,
+          content: [blocks.text("42")],
+          durationMs: 1_500,
+          startedAt: Date.UTC(2026, 11, 19, 12, 0, 0),
+        },
+      ],
+    });
+    const [result] = persisted(session).flatMap((e) =>
+      e.kind === "message" && e.message.role === "tool" ? e.message.content : [],
+    );
+    expect([result?.createdAt, result?.completedAt]).toEqual([
+      "2026-12-19T12:00:00.000Z",
+      "2026-12-19T12:00:01.500Z",
+    ]);
+    await session.end();
+  });
+
   it("applyToolResults appends one tool message per result", async () => {
     const session = await mkSession("tl-int-apply-3");
     await session.applyToolResults({

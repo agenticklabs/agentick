@@ -69,6 +69,7 @@ export type BaseBlockKey =
   | "id"
   | "messageId"
   | "createdAt"
+  | "completedAt"
   | "mimeType"
   | "index"
   | "metadata"

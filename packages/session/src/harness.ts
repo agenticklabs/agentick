@@ -4405,12 +4405,15 @@ export class SessionHarness<P = unknown>
     return Effect.gen(this, function* () {
       const ids: string[] = [];
       for (const tr of input.results) {
-        const block: ContentBlock = blocks.toolResult(
-          tr.toolCallId,
-          tr.toolName,
-          tr.content,
-          tr.succeeded === false ? { isError: true } : {},
-        );
+        const block: ContentBlock = blocks.toolResult(tr.toolCallId, tr.toolName, tr.content, {
+          ...(tr.succeeded === false ? { isError: true } : {}),
+          ...(tr.startedAt !== undefined
+            ? {
+                createdAt: new Date(tr.startedAt).toISOString(),
+                completedAt: new Date(tr.startedAt + tr.durationMs).toISOString(),
+              }
+            : {}),
+        });
         const id = yield* this.appendMessageEntryFx({
           role: "tool",
           content: [block],

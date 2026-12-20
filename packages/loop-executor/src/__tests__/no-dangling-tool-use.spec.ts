@@ -288,8 +288,8 @@ describe("LoopExecutorHarness — tool calls continue the loop regardless of sto
     // The aggregate carries BOTH ticks' output; what matters is that the second
     // tick — the one that saw the tool result — is in there at all.
     expect(terminal.result!.output).toEqual([
-      blocks.text("let me look that up"),
-      blocks.text("here is what I found"),
+      expect.objectContaining(blocks.text("let me look that up")),
+      expect.objectContaining(blocks.text("here is what I found")),
     ]);
   });
 

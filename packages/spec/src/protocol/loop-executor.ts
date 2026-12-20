@@ -139,6 +139,8 @@ export interface LoopToolResult {
    */
   readonly internal?: boolean;
   readonly durationMs: number;
+  /** Epoch ms the dispatch began; with `durationMs`, the result's place in time. */
+  readonly startedAt?: number;
   readonly error?: unknown;
 }
 

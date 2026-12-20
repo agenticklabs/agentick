@@ -137,6 +137,7 @@ import {
   validateStructuredOutput,
 } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
+import { StreamedBlockTimes } from "./block-times.js";
 import { mergeAbortSignals, omitUndefined, pick, reasonOf } from "@agentick/utils";
 
 // ADR 80/83 — light up the execution-lifecycle verb. `loop:run-execution`
@@ -1336,6 +1337,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           return failedTickResult(input, streamTerminal(projectedOrFailure.left));
         }
         const projected = projectedOrFailure.right;
+        const blockTimes = new StreamedBlockTimes();
         const streamed = yield* Effect.either(
           tickModelExecutor.fx.executeStream(
             {
@@ -1344,7 +1346,10 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
               scope: modelScope,
               signal: execSignal,
             },
-            (delta) => input.emit({ kind: "model", tick: tickIndex, delta: stampInternal(delta) }),
+            (delta) => {
+              blockTimes.observe(delta);
+              return input.emit({ kind: "model", tick: tickIndex, delta: stampInternal(delta) });
+            },
           ),
         );
         if (Either.isLeft(streamed)) {
@@ -1372,6 +1377,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
           outcome: "succeeded",
           result: {
             ...normalized,
+            output: blockTimes.stamp(normalized.output),
             ...(tickModelExecutor.estimateInput
               ? { estimate: tickModelExecutor.estimateInput(projected, tickTarget) }
               : {}),
@@ -1605,6 +1611,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
               succeeded: dispatchSucceeded,
               content: ok.content,
               durationMs,
+              startedAt,
               ...(toolInternal ? { internal: true } : {}),
             };
           }
@@ -1640,6 +1647,7 @@ export class LoopExecutorHarness extends BaseHarness<"loop"> implements LoopExec
             succeeded: false,
             content,
             durationMs,
+            startedAt,
             error: err,
             ...(toolInternal ? { internal: true } : {}),
           };

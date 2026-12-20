@@ -113,8 +113,10 @@ export interface BaseContentBlock {
   readonly type: BlockType;
   readonly id?: string;
   readonly messageId?: string;
-  /** ISO 8601 timestamp. */
+  /** ISO 8601 timestamp. On a block the model streamed, when its first event arrived; on a tool result, when the call was dispatched. */
   readonly createdAt?: string;
+  /** ISO 8601 timestamp: when the block finished streaming, or its tool call returned. */
+  readonly completedAt?: string;
   readonly mimeType?: string;
   readonly index?: number;
   readonly metadata?: Record<string, unknown>;
