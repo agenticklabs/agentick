@@ -37,5 +37,6 @@ export function isolateCapabilities(config: SecureExecConfig = {}): CodeCapabili
     name: `isolate${config.language === "typescript" ? "+ts" : ""}`,
     enforces: ENFORCES,
     persistentContext: true,
+    suspends: false,
   };
 }

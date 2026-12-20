@@ -20,6 +20,8 @@ import { AgentickError, registerAgentickError } from "@agentick/spec";
 
 export abstract class CodeError extends AgentickError {}
 
+export type CodeRuntimePhase = "create-context" | "execute" | "suspend" | "resume" | "dispose";
+
 /**
  * `createContext` / `execute` with no runtime bound — which now means the default
  * could not be resolved either, so the message names the install rather than
@@ -88,11 +90,11 @@ registerAgentickError("CodeContextDisposed", CodeContextDisposed);
 export class CodeRuntimeFailed extends CodeError {
   readonly _tag = "CodeRuntimeFailed" as const;
   readonly provider: string;
-  readonly phase: "create-context" | "execute" | "dispose";
+  readonly phase: CodeRuntimePhase;
   override readonly cause: unknown;
   constructor(args: {
     readonly provider: string;
-    readonly phase: "create-context" | "execute" | "dispose";
+    readonly phase: CodeRuntimePhase;
     readonly cause: unknown;
   }) {
     super(`code runtime ${args.provider} failed at ${args.phase}`, { cause: args.cause });
@@ -211,6 +213,118 @@ export class CodeAborted extends CodeError {
 }
 registerAgentickError("CodeAborted", CodeAborted);
 
+/** `suspend` or `resume` on an engine declaring `suspends: false`. */
+export class CodeSuspendUnsupported extends CodeError {
+  readonly _tag = "CodeSuspendUnsupported" as const;
+  readonly provider: string;
+  constructor(args: { readonly provider: string; readonly cause?: unknown }) {
+    super(`code runtime ${args.provider} cannot suspend an execution`, { cause: args.cause });
+    this.provider = args.provider;
+  }
+}
+registerAgentickError("CodeSuspendUnsupported", CodeSuspendUnsupported);
+
+/** One binding call that kept a suspend from happening. */
+export interface CodeBlockingCall {
+  readonly binding: string;
+  readonly key: string;
+}
+
+/**
+ * A suspend the engine cannot honor now — a binding call that cannot be repeated is in flight,
+ * or the state cannot be saved — and so did not do. The execution goes on; ask again once
+ * `inFlight` has settled, or make the binding durable.
+ */
+export class CodeSuspendRefused extends CodeError {
+  readonly _tag = "CodeSuspendRefused" as const;
+  readonly provider: string;
+  /** The calls in the way. Empty when the state itself could not be saved. */
+  readonly inFlight: readonly CodeBlockingCall[];
+  constructor(args: {
+    readonly provider: string;
+    readonly inFlight: readonly CodeBlockingCall[];
+    readonly cause?: unknown;
+  }) {
+    super(
+      args.inFlight.length === 0
+        ? `code runtime ${args.provider} cannot save this execution`
+        : `code runtime ${args.provider} cannot suspend while ${args.inFlight.map((call) => call.binding).join(", ")} ${args.inFlight.length === 1 ? "is" : "are"} in flight`,
+      { cause: args.cause },
+    );
+    this.provider = args.provider;
+    this.inFlight = args.inFlight;
+  }
+}
+registerAgentickError("CodeSuspendRefused", CodeSuspendRefused);
+
+/**
+ * A suspended state this runtime cannot continue: another engine wrote it, or another build of
+ * this one, or it ran with other binding names. Expected across an upgrade rather than a fault —
+ * the caller runs the program again. The engine's own account is the `cause`.
+ */
+export class CodeStateIncompatible extends CodeError {
+  readonly _tag = "CodeStateIncompatible" as const;
+  readonly provider: string;
+  /** The engine the state names as its writer. */
+  readonly engine: string;
+  constructor(args: {
+    readonly provider: string;
+    readonly engine: string;
+    readonly cause?: unknown;
+  }) {
+    super(`code runtime ${args.provider} cannot continue a state written by ${args.engine}`, {
+      cause: args.cause,
+    });
+    this.provider = args.provider;
+    this.engine = args.engine;
+  }
+}
+registerAgentickError("CodeStateIncompatible", CodeStateIncompatible);
+
+/**
+ * Not a suspended state at all. The cause is chained, not interpolated: a state is the program's
+ * heap, and whatever the engine quotes from it does not belong in a log line.
+ */
+export class CodeStateMalformed extends CodeError {
+  readonly _tag = "CodeStateMalformed" as const;
+  readonly provider: string;
+  constructor(args: { readonly provider: string; readonly cause?: unknown }) {
+    super(`code runtime ${args.provider} cannot read this as a suspended state`, {
+      cause: args.cause,
+    });
+    this.provider = args.provider;
+  }
+}
+registerAgentickError("CodeStateMalformed", CodeStateMalformed);
+
+/**
+ * A state reference the store could not honor: it has nothing under `ref`, or what it handed
+ * back is not the state the reference names (another digest, another engine). Not
+ * `CodeStateMalformed`, which is an engine's verdict on bytes it was given: here no engine has
+ * seen anything, and the state itself may be fine — the fault is retention or integrity at the
+ * store, which is what an operator needs to be told.
+ */
+export class CodeStateUnavailable extends CodeError {
+  readonly _tag = "CodeStateUnavailable" as const;
+  readonly ref: string;
+  readonly reason: "missing" | "mismatch";
+  constructor(args: {
+    readonly ref: string;
+    readonly reason: "missing" | "mismatch";
+    readonly cause?: unknown;
+  }) {
+    super(
+      args.reason === "missing"
+        ? `no suspended state is stored under ${args.ref}`
+        : `the state stored under ${args.ref} is not the one its reference names`,
+      { cause: args.cause },
+    );
+    this.ref = args.ref;
+    this.reason = args.reason;
+  }
+}
+registerAgentickError("CodeStateUnavailable", CodeStateUnavailable);
+
 export type CodeErrorChannel =
   | CodeProviderMissing
   | CodeBudgetUnsupported
@@ -220,4 +334,9 @@ export type CodeErrorChannel =
   | CodeBindingNameInvalid
   | CodeRuntimeAlreadyBound
   | CodeHarnessClosed
-  | CodeAborted;
+  | CodeAborted
+  | CodeSuspendUnsupported
+  | CodeSuspendRefused
+  | CodeStateIncompatible
+  | CodeStateMalformed
+  | CodeStateUnavailable;

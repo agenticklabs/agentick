@@ -41,8 +41,36 @@ export type CodeBinding = (input: unknown) => Promise<unknown>;
 /** Data a binding can carry. JSON-shaped, because every placement is a membrane. */
 export type CodeBindingScalar = string | number | boolean | null;
 
+/** What each phase of one durable call is handed. */
+export interface CodeDurableCall {
+  /** The call's key: the same in every phase, and across every resume of the execution. */
+  readonly key: string;
+  /** Fires when the call is stopped: the execution ended, was aborted, or is being suspended. */
+  readonly signal: AbortSignal;
+}
+
+export const CODE_DURABLE_BINDING: unique symbol = Symbol("agentick.codeDurableBinding");
+
 /**
- * One entry: a callable, a nested record, or data.
+ * A binding whose work outlives a suspended execution — made by `durableBinding`,
+ * because a plain `{ start, wait }` record is a namespace.
+ *
+ * `start` runs once per call and returns JSON, which a suspended state keeps. `wait` turns that
+ * into the answer; it runs after `start` and again after every resume until it answers, so it
+ * must be safe to repeat. `cancel` runs when the execution ends with the call still pending.
+ *
+ * On an engine that does not suspend, the call is `start` then `wait`, inline, and `cancel` never
+ * runs — so one binding set runs on every engine.
+ */
+export interface CodeDurableBinding {
+  readonly [CODE_DURABLE_BINDING]: true;
+  start(input: unknown, call: CodeDurableCall): Promise<unknown>;
+  wait(data: unknown, call: CodeDurableCall): Promise<unknown>;
+  cancel?(data: unknown, call: CodeDurableCall): Promise<void>;
+}
+
+/**
+ * One entry: a callable, a durable callable, a nested record, or data.
  *
  * There is deliberately no separate type for a data OBJECT — a plain record is
  * a namespace whether it holds functions or numbers, which is the same thing
@@ -55,6 +83,7 @@ export type CodeBindingScalar = string | number | boolean | null;
  */
 export type CodeBindingEntry =
   | CodeBinding
+  | CodeDurableBinding
   | CodeBindings
   | readonly CodeBindingEntry[]
   | CodeBindingScalar;
@@ -127,6 +156,13 @@ export interface CodeCapabilities {
    * provider that starts fresh per execute declares `false`.
    */
   readonly persistentContext: boolean;
+  /**
+   * Can an execution in flight be stopped as state and continued in another runtime instance
+   *? `true` obliges `suspend` and `resume` on every context, and the suspension cases
+   * of `runCodeConformance` hold the engine to them. `false`, and the harness refuses both with
+   * `CodeSuspendUnsupported` before the provider is touched.
+   */
+  readonly suspends: boolean;
 }
 
 // ============================================================================
@@ -185,7 +221,81 @@ export interface CodeBudgetExceeded extends CodeOutput {
   readonly limit: number;
 }
 
-export type CodeExecuteResult = CodeReturned | CodeNoValue | CodeThrew | CodeBudgetExceeded;
+/**
+ * The execution was stopped on request and saved: what a caller stores to continue it later with
+ * `resume`. An OUTCOME rather than a rejection, unlike an abort, because the caller
+ * asked for it and must act on what it carries.
+ */
+export interface CodeSuspended extends CodeOutput {
+  readonly outcome: "suspended";
+  readonly state: CodeSuspendedState;
+  /** The durable calls in flight when it stopped. Empty when it stopped between calls. */
+  readonly waitingOn: readonly CodePendingCall[];
+}
+
+/**
+ * A suspended execution as a caller holds it: the state itself, or — when the harness has a
+ * {@link CodeStateStore} — a reference to where the store keeps it. A caller stores whichever it
+ * got and hands it back to `resume`; the harness reads a reference back through the store.
+ */
+export type CodeSuspendedState = CodeEngineState | CodeStateReference;
+
+/**
+ * A suspended execution as data, as its engine wrote it. Only that engine can read `data`, and
+ * only the same build of it: a state does not survive an engine upgrade.
+ */
+export interface CodeEngineState {
+  /** `capabilities.name` of the engine that wrote it. */
+  readonly engine: string;
+  /** Opaque. Text rather than bytes, so it journals and stores as JSON without loss. */
+  readonly data: string;
+}
+
+/** A claim on a state a {@link CodeStateStore} keeps — what the journal carries in its place. */
+export interface CodeStateReference {
+  readonly engine: string;
+  /** What the store's `put` answered. */
+  readonly ref: string;
+  /** Hex SHA-256 of the state's `data`, checked when the store hands it back. */
+  readonly stateHash: string;
+}
+
+/**
+ * Where suspended states live when not in the journal. Configured once, beside the runtime;
+ * without one, a state rides the journal whole.
+ *
+ * `put` answers a reference of the store's choosing; the harness puts the state's digest beside
+ * it, so a store that hands back other bytes is caught, whatever it is.
+ */
+export interface CodeStateStore {
+  put(state: CodeEngineState, meta: CodeStateMeta): Promise<string>;
+  /** Reject when there is no state under `reference.ref`. */
+  get(reference: CodeStateReference): Promise<CodeEngineState>;
+}
+
+/** What a store is told about a state it keeps. */
+export interface CodeStateMeta {
+  readonly stateHash: string;
+  readonly contextId: string;
+  readonly waitingOn: readonly CodePendingCall[];
+}
+
+/** One durable call a suspended execution waits on. */
+export interface CodePendingCall {
+  /** The binding's dotted path, as the audit record names it. */
+  readonly binding: string;
+  /** The call's key, stable across resumes — what to match an answer by. */
+  readonly key: string;
+  /** What the binding's `start` returned. */
+  readonly data: unknown;
+}
+
+export type CodeExecuteResult =
+  | CodeReturned
+  | CodeNoValue
+  | CodeThrew
+  | CodeBudgetExceeded
+  | CodeSuspended;
 
 // ============================================================================
 // Declared-command input (ADR 51) — the audit record
@@ -206,6 +316,20 @@ export interface CodeExecuteInput {
   /** Binding names in scope for this context. Never their functions or values. */
   readonly bindings: readonly string[];
   readonly budgets?: CodeBudgets;
+}
+
+/**
+ * Payload for `code:resume` — the journal entry for every continuation. Its budgets are not
+ * here: they are the state's, set when the execution started.
+ */
+export interface CodeResumeInput {
+  readonly contextId: string;
+  /** The state, or the reference a store answered for it: what the caller handed `resume`. */
+  readonly state: CodeSuspendedState;
+  /** Hex SHA-256 of the state's `data`. Two resumes of one state share it, so a guard can refuse the second. */
+  readonly stateHash: string;
+  /** Binding names in scope for this context. */
+  readonly bindings: readonly string[];
 }
 
 // ============================================================================
@@ -252,6 +376,31 @@ export interface CodeContext {
    */
   execute(source: string): Promise<CodeExecuteResult>;
   /**
+   * Stop the execution in flight and save it. Resolves once it has settled —
+   * `suspended`, or whatever it finished with first — and with nothing in flight, at once. The
+   * result arrives where it always does: through the `execute` or `resume` that started it.
+   *
+   * A method, not a signal, because a suspend can be refused and a caller must know before it
+   * lets go of the process.
+   *
+   * @throws {CodeSuspendUnsupported} the engine declares `suspends: false`.
+   * @throws {CodeSuspendRefused} a binding call that cannot be repeated is in flight, or the
+   * state cannot be saved. The execution goes on.
+   */
+  suspend(): Promise<void>;
+  /**
+   * Continue a suspended execution in this context, queued like an `execute`. Function bindings
+   * are this context's; value bindings and budgets are the state's, as they were when it stopped.
+   *
+   * @throws {CodeSuspendUnsupported} the engine declares `suspends: false`.
+   * @throws {CodeStateIncompatible} another engine or another build wrote it, or this context's
+   * binding names are not the ones it ran with.
+   * @throws {CodeStateMalformed} it is not a state this engine can read.
+   * @throws {CodeStateUnavailable} it is a reference, and the store has no state for it, or
+   * handed back a different one.
+   */
+  resume(state: CodeSuspendedState): Promise<CodeExecuteResult>;
+  /**
    * Idempotent. A second call is a no-op, not a failure.
    *
    * Disposing ABORTS whatever is running: in-flight executions settle
@@ -289,6 +438,12 @@ export interface CodeExecuteRequest {
   readonly source: string;
 }
 
+/** What a caller may ask of `code:resume`; the harness derives the rest of the record. */
+export interface CodeResumeRequest {
+  readonly contextId: string;
+  readonly state: CodeSuspendedState;
+}
+
 /**
  * The Effect twin of `code:execute`. A caller already inside an
  * operation — the code-mode tool dispatching a program — composes this with
@@ -307,6 +462,9 @@ export interface CodeExecuteRequest {
 export interface CodeFx extends HarnessFx {
   execute(
     request: CodeExecuteRequest,
+  ): Effect.Effect<CodeExecuteResult, CodeErrorChannel | SubstrateError, never>;
+  resume(
+    request: CodeResumeRequest,
   ): Effect.Effect<CodeExecuteResult, CodeErrorChannel | SubstrateError, never>;
 }
 
@@ -378,9 +536,11 @@ export function isCodeInstance(v: unknown): v is Code {
  * What the harness guarantees a provider, so an implementation does not
  * re-check it: budgets are ones this provider declared it enforces; binding
  * names are unique across groups, are plain identifiers, and are none of
- * `__proto__` / `constructor` / `prototype`; and `execute` calls on one context
- * are SERIALIZED — a provider may assume no second execution starts before the
- * previous one settles.
+ * `__proto__` / `constructor` / `prototype`; `execute` and `resume` calls on one
+ * context are SERIALIZED — a provider may assume no second execution starts
+ * before the previous one settles; and `suspend` / `resume` reach only a provider
+ * declaring `suspends`, `resume` only with a state its own `capabilities.name`
+ * wrote.
  *
  * What the harness does on the way back: it NORMALIZES the result. A missing
  * `truncated`, an unknown `outcome`, a `returned` arm with no value — these are
@@ -483,6 +643,19 @@ export interface CodeExecuteOptions {
  */
 export interface CodeRuntimeContext {
   execute(source: string, options?: CodeExecuteOptions): Promise<CodeExecuteResult>;
+  /**
+   * Required when `capabilities.suspends`. Stop the execution in flight and make the `execute`
+   * or `resume` that started it settle `suspended`; resolve once it has, and at once with nothing
+   * in flight. Reject `CodeSuspendRefused`, leaving the execution running, when it cannot stop
+   * there.
+   */
+  suspend?(): Promise<void>;
+  /**
+   * Required when `capabilities.suspends`. Continue `state` with this context's function
+   * bindings, honoring `options.signal` as `execute` does. Reject `CodeStateIncompatible` or
+   * `CodeStateMalformed` for a state it cannot continue — never a raw engine error.
+   */
+  resume?(state: CodeEngineState, options?: CodeExecuteOptions): Promise<CodeExecuteResult>;
   /** Idempotent. */
   dispose(): Promise<void>;
 }

@@ -92,6 +92,8 @@ switch (result.outcome) {
 
 A program that throws is a **result**, not a rejection — it is an answer you hand back to the model. A rejection means the machinery failed: no runtime bound, a membrane that would not open, a context already disposed.
 
+A fifth outcome, `suspended`, appears only when you asked for it: see [Suspending a program](#suspending-a-program).
+
 ## Bindings are the program's context
 
 `bindings` is the context the program runs in — the `vm.createContext` model. Every key is injected **verbatim** as an ambient name: a function becomes a callable, a nested record becomes a namespace, anything else is a value.
@@ -141,6 +143,81 @@ try {
 Executions on one context are **serialized** by the harness: a second call queues behind the first, so the REPL axis reads the same way against every provider instead of depending on whether that engine happens to be reentrant. Disposing **aborts** whatever is running — the program is stopped and the execution settles `CodeAborted`; the provider's context is torn down only once it has, never out from under a running program. The same rule governs session close.
 
 Whether state actually survives between executions is the provider's claim — `code.capabilities().persistentContext` — and the conformance suite holds it to that claim in BOTH directions, including that one context never reads another's state.
+
+## Suspending a program
+
+Some programs wait on something that will not answer soon: a question to a person, an approval, a job that runs for hours. On an engine that declares `code.capabilities().suspends`, a run can stop as data and continue later, in this process or another ([ADR 116](../../docs/proposals/v2/blueprint/116-suspendable-code-execution.md)).
+
+The binding it waits on is **durable**:
+
+```ts
+import { durableBinding } from "@agentick/code";
+
+const ask = durableBinding({
+  start: async (question, call) => ({ id: await questions.file(call.key, question) }),
+  wait: ({ id }, call) => questions.answered(id, call.signal),
+});
+```
+
+`start` runs once per call and returns JSON, which a suspended state keeps. `wait` turns that into the answer. It runs again after every resume until it answers, so it must be safe to repeat. An optional `cancel` runs if the execution ends while the call is still pending. `call.key` is the same in every phase and across every resume, which makes it the key to file work under. On an engine that does not suspend, the same binding is `start` then `wait`, inline, so one binding set works on every engine.
+
+Suspending is a request to a context, because it can be refused:
+
+```ts
+const context = await code.createContext({ bindings: { tools: { ask } } });
+const running = context.execute(source);
+
+// …later, when this process wants to let go:
+await context.suspend();
+const result = await running;
+if (result.outcome === "suspended") {
+  await store.save(result.state); // { engine, data } — JSON, opaque
+  void result.waitingOn; // [{ binding: "tools.ask", key, data: { id } }]
+}
+```
+
+`suspend()` resolves once the execution has settled. Its result arrives through `execute`, as always: `suspended`, or whatever it finished with first. With a plain binding call in flight it rejects `CodeSuspendRefused`, naming the call, and the program runs on. A plain call cannot be cut off and run again; make the binding durable if a program must be able to stop during it.
+
+To continue, open a context with the same bindings and resume into it:
+
+```ts
+const later = await code.createContext({ bindings: { tools: { ask } } });
+const finished = await later.resume(await store.load());
+```
+
+A resumed run calls the function bindings of the context it resumes into. Its value bindings and budgets come from the state: what the program saw when it stopped, and what it may still spend. A resume cannot raise the ceiling the execution started under. Each resume is its own journaled op, `code:resume`, so `guard({ codeResume })` refuses a continuation the way `guard({ codeExecute })` refuses a program.
+
+A state belongs to the build of the engine that wrote it. One that cannot be continued rejects with a typed error, which a caller turns into "this was paused across an upgrade; run it again":
+
+| Error                    | When                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `CodeStateIncompatible`  | another engine or build wrote it, or the context lacks the bindings it ran with |
+| `CodeStateMalformed`     | it is not a suspended state at all                                              |
+| `CodeStateUnavailable`   | it is a store reference, and the store has no state for it or a different one   |
+| `CodeSuspendUnsupported` | the engine declares `suspends: false`                                           |
+
+> [!WARNING]
+> A state holds the program and its heap. Store it as you would store code: whoever can edit one controls the resumed run.
+
+### Where a state lives
+
+By default a state rides the journal whole: in the `code:execute` terminal that recorded the suspension, and in the `code:resume` input that continued it. A state is the program's heap, from a few kilobytes to megabytes, so you can keep it somewhere else instead:
+
+```ts
+const stateStore: CodeStateStore = {
+  put: async (state, { stateHash }) => {
+    await bucket.write(stateHash, JSON.stringify(state));
+    return stateHash;
+  },
+  get: async ({ ref }) => JSON.parse(await bucket.read(ref)),
+};
+
+createApp(<Agent />, { code: defineCode({ runtime, stateStore }) });
+```
+
+With a store, a suspension hands back a reference, `{ engine, ref, stateHash }`, where it would have handed back the state, and the journal records the reference. Store and resume it exactly as you would a state; `resume` reads it back through `get` and checks it against `stateHash`. If the store has nothing under `ref`, or hands back anything else, the resume fails with `CodeStateUnavailable` (`reason: "missing"` or `"mismatch"`) before an engine sees a byte. If `put` fails, the state stays in the result and a warning is logged, so a storage outage never loses a parked program.
+
+The store is configured once, beside the runtime. `put` is told the state's digest, the context and what it waits on, so a store can key, expire or scope by any of them. A store that keys by `stateHash`, as above, is content-addressed, and storing one state twice costs nothing.
 
 ## Budgets
 
@@ -351,7 +428,7 @@ import type { Runtime, CodeRuntimeContext } from "@agentick/code";
 
 export function myRuntime(config: MyConfig): Runtime {
   return {
-    capabilities: { name: "mine", enforces: ["timeMs"], persistentContext: false },
+    capabilities: { name: "mine", enforces: ["timeMs"], persistentContext: false, suspends: false },
     async createContext({ bindings, budgets }): Promise<CodeRuntimeContext> {
       const child = await spawnEngine(config, bindings, budgets);
       return {
@@ -392,6 +469,8 @@ runCodeConformance({
 ```
 
 Every budget you declare in `enforces` must come with an `exceeds` program that really overruns it, and `persistentContext: true` must come with `remembers` / `recalls`. A capability nobody can exercise is a capability nobody should believe. `blocks` has no such escape: the suite aborts it mid-flight and requires the run to settle.
+
+An engine that can suspend declares `suspends: true` and implements `suspend` and `resume` on its contexts. The suite's suspension cases then run against it, and need `callsInOrder`, `callsThenReads` and, if it enforces `timeMs`, `callsThenExceeds`. They suspend a run waiting on a durable binding, carry its state through JSON, and resume it in a fresh runtime. They check that a completed call does not run again, that the interrupted `wait` does, that a plain call in flight refuses the suspend, that values and budgets travel with the state, that a foreign or garbled state is refused with a typed error, and that a state round-trips through a state store unchanged. Supply `makeRuntimeWithStateCeiling(maxBytes)` on the probe if your engine can cap a state's size, and the suite holds that ceiling to refusing the suspend. Against an engine declaring `suspends: false` they report as skipped.
 
 ## Mounting — a definition or a live instance
 
@@ -437,11 +516,12 @@ const executeCode = createTool({
 
 `defineCode` / `withCode` take:
 
-| Field      | Default               | What it is                                                          |
-| ---------- | --------------------- | ------------------------------------------------------------------- |
-| `runtime`  | `@agentick/code-host` | A live `Runtime` or a `RuntimeProvider`. Absent → the default host. |
-| `bindings` | none                  | The base context every program gets; a context merges over it.      |
-| `budgets`  | none                  | Base ceilings, overridden per key by a context.                     |
+| Field        | Default               | What it is                                                                    |
+| ------------ | --------------------- | ----------------------------------------------------------------------------- |
+| `runtime`    | `@agentick/code-host` | A live `Runtime` or a `RuntimeProvider`. Absent → the default host.           |
+| `bindings`   | none                  | The base context every program gets; a context merges over it.                |
+| `budgets`    | none                  | Base ceilings, overridden per key by a context.                               |
+| `stateStore` | the journal           | Where suspended states live; see [Where a state lives](#where-a-state-lives). |
 
 The default runtime is `@agentick/code-host`, imported by name rather than depended on — that package depends on this one, and an edge back would be a cycle. The engine is resolved at install (to read its capabilities), so `code: {}` with the package absent fails `CodeProviderMissing` — naming it — at session creation rather than at boot. An explicit `runtime` skips the lookup entirely.
 
@@ -461,13 +541,13 @@ The one-shot takes ONE bag — `{ source, bindings?, budgets?, signal? }`, typed
 
 The method is named for the command it rides. `context.execute(source)` on an OPEN context is the same verb, and stays positional on purpose: it is a REPL call whose whole point is that the context was already configured, and a guard sees the command's bag either way.
 
-Errors: `CodeProviderMissing`, `CodeBudgetUnsupported`, `CodeContextDisposed`, `CodeRuntimeFailed`, `CodeAborted`, `CodeResultInvalid` (the provider broke the result contract), `CodeBindingNameInvalid` (refused at `createContext`), `CodeRuntimeAlreadyBound` (`bindRuntime` binds once), `CodeHarnessClosed`.
+Errors: `CodeProviderMissing`, `CodeBudgetUnsupported`, `CodeContextDisposed`, `CodeRuntimeFailed`, `CodeAborted`, `CodeResultInvalid` (the provider broke the result contract), `CodeBindingNameInvalid` (refused at `createContext`), `CodeRuntimeAlreadyBound` (`bindRuntime` binds once), `CodeHarnessClosed`; and for suspension, `CodeSuspendUnsupported`, `CodeSuspendRefused`, `CodeStateIncompatible`, `CodeStateMalformed`, `CodeStateUnavailable`.
 
 `fx.execute` takes only `{ contextId, source }`. The digest and the binding names in the audit record are the harness's to derive — if a caller could supply them, a guard deciding on those fields could be handed a description of a different program.
 
 ## Testing
 
-`@agentick/code/testing` ships a working runtime whose language is a recorded instruction list — deliberately not a JavaScript evaluator, so a test that passes against it is a statement about the contract rather than about `eval`:
+`@agentick/code/testing` ships a working runtime whose language is a recorded instruction list — deliberately not a JavaScript evaluator, so a test that passes against it is a statement about the contract rather than about `eval`. `fakeCode({ suspends: true })` also suspends, at a durable call's `wait` or a `block`, and `fakeStateStore()` is an in-memory state store whose `states` map a test can empty or corrupt:
 
 ```ts
 import { fakeCode, fakeCodeHarness, fakeCodeSource, fakeProgram } from "@agentick/code/testing";
@@ -486,9 +566,9 @@ const result = await harness.execute({ source: fakeProgram({ op: "return", value
 
 ## Roadmap & known gaps
 
-- **One runtime ships.** [@agentick/code-host](../code-host) runs programs in a subprocess of the host's own engine. `fakeCode` remains a test double, and an in-process isolate is still to come.
+- **Three runtimes ship.** [@agentick/code-host](../code-host) runs programs in a subprocess of the host's own engine, [@agentick/code-secure-exec](../code-secure-exec) in an in-process V8 isolate, and [@agentick/code-psychoscript](../code-psychoscript) on a confined interpreter, the one that suspends. `fakeCode` remains a test double.
 - **No model-facing tool.** Deciding which tools a program may reach, generating the type stubs that tell the model what is in scope, and the `execute_code` tool itself belong to a code-mode layer built on top of this one. Nothing here is exposed to a model by default.
-- **Contexts do not survive a restart.** A context holds live provider resources; a checkpoint and resume recreate nothing. Programs are journaled, contexts are not.
+- **Contexts do not survive a restart; on a suspending engine, executions can.** A context holds live provider resources, and a checkpoint and resume recreate nothing. A suspended execution is data, but nothing stores it for you: the caller keeps `result.state` and resumes it.
 - **`code:execute` is in-process only.** It is deliberately not addressable over the inbox or the wire, so there is no remote path to it and no client surface for it.
 - **Multiple runtimes in one session** — a trusted runtime beside an untrusted one — is not built. Binding at config leaves room for it additively.
 - **A signal is per-context, not per-execution.** Aborting a long-lived context cancels the program in flight and every one after it, because the signal stays aborted. For a single bounded program, use the one-shot `code.execute`, which is a context used once.
@@ -497,5 +577,6 @@ const result = await harness.execute({ source: fakeProgram({ op: "return", value
 
 - `src/__tests__/conformance.spec.ts` runs the exported suite (`src/conformance.ts`) against the reference runtime twice — fully capable, and declaring neither budgets nor persistent context — so both sides of every capability branch execute. The suite holds ONLY provider-differentiating claims: the context lifecycle and the one-shot `execute`; all four result discriminants; function and value bindings reachable by name, a nested one reachable through its namespace, and a namespace that cannot be swapped; stdout staying a side channel; an undeclared budget refused; every declared budget really enforced, with `outputBytes` shaping (the value still returned) where the others kill; `persistentContext` asserted in both directions plus cross-context isolation; a mid-flight abort stopping the PROGRAM, proven by a sentinel binding a still-running program would have reached; and the requested envelope naming bindings without carrying their values, beside its honest counterpart — a program that RETURNS a secret publishes it.
 - `src/__tests__/harness.spec.ts` — everything true of the envelope rather than of a provider: inert until `bindRuntime` and bound only once; a provider failure at context creation surfacing as `CodeRuntimeFailed`; the guard seeing source, digest and binding names, and being able to replace an answer without running it; `fx.execute` composing in the caller's fiber, journaling the true digest, and offering no field through which a binding-name veto could be defeated; interrupting the operation fiber reaching a program given no caller signal at all; dispose and close aborting an in-flight program and tearing down only after it settles; two concurrent executions on one context strictly ordered; duplicate, prototype-member and non-identifier binding names refused before the provider is touched; `createContext` after close refused; a malformed provider result rejected and an omitted `truncated` filled; the one-shot returning the answer when disposal fails; the verb's internal exposure and an inbox message naming it refused; every envelope carrying its `codeContextId`; `capabilities()` reading synchronously off the engine; and `defineCode` being identity plus a non-enumerable brand.
+- `src/__tests__/suspension.spec.ts` — what the harness owns of suspension: an engine declaring `suspends: false` refused at both doors before the provider is touched; a suspend with nothing in flight resolving at once; the suspension journaled as the `code:execute` terminal and the resume as its own `code:resume` op, carrying the state, its digest and the binding names but no budgets; a `guard({ codeResume })` veto; `fx.resume` composing in the caller's fiber; a provider answering `suspended` without declaring it refused as `CodeResultInvalid`; a provider's `CodeSuspendRefused` passing through typed and any other suspend failure becoming `CodeRuntimeFailed`; a store whose `put` fails leaving the state in the result; a whole state resuming where a store is configured; and a durable binding walked as a named leaf with a start-then-wait lowering, where a plain `{ start, wait }` record stays a namespace. The suspension cases of the suite run against `fakeCode({ suspends: true })`, so the reference fake proves them without a JavaScript engine, including the store cases (a reference in the journal, a resume through the store in a fresh runtime, `CodeStateUnavailable` for a missing or altered state) and the state ceiling; every engine runs the case that a durable binding answers inline.
 - `src/__tests__/readme-examples.type.spec.ts` — every example on this page, compiled against the current exports.
 - [@agentick/app](../app) proves the adopter entry point: a bound runtime round-tripping through `session.code.execute` with `bridges.code` naming the same instance; an adopter-owned harness present, failing until `bindRuntime`, and — the point of the facade — surviving session close with its runtime undisposed; an omitted slot installing nothing; and a dispatched tool handler reaching the harness through `ctx.code`.

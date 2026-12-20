@@ -38,12 +38,28 @@ export const fakeCodeSource: CodeSourceVocabulary = {
       : fakeProgram({ op: "sleep", ms: limit * 2 }, { op: "return", value: "unreachable" }),
   remembers: (key, value) => fakeProgram({ op: "remember", key, value }),
   recalls: (key) => fakeProgram({ op: "recall", key }, { op: "return-last" }),
+  callsInOrder: (names, input) =>
+    fakeProgram(
+      ...names.map((binding) => ({ op: "call" as const, binding, input })),
+      {
+        op: "return-calls",
+      },
+    ),
+  callsThenReads: (binding, name) =>
+    fakeProgram({ op: "call", binding, input: {} }, { op: "value", name }, { op: "return-last" }),
+  callsThenExceeds: (binding, limit) =>
+    fakeProgram(
+      { op: "call", binding, input: {} },
+      { op: "sleep", ms: limit * 2 },
+      { op: "return", value: "unreachable" },
+    ),
 };
 
 export function fakeCodeProbe(options: FakeCodeOptions = {}): CodeConformanceProbe {
   return {
     label: options.name ?? "fakeCode",
     makeRuntime: () => fakeCode(options),
+    makeRuntimeWithStateCeiling: (maxStateBytes) => fakeCode({ ...options, maxStateBytes }),
     source: fakeCodeSource,
   };
 }

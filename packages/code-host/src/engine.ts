@@ -57,5 +57,6 @@ export function hostCapabilities(
     // reaches carry over. A program's own `const` does not — the body is a
     // fresh async function each time.
     persistentContext: true,
+    suspends: false,
   };
 }

@@ -7,8 +7,16 @@
  * disagree with the record a guard already decided on.
  */
 
+import { generateId, omitUndefined } from "@agentick/utils";
+
 import { CodeBindingNameInvalid } from "./errors.js";
-import type { CodeBinding, CodeBindings } from "./contract.js";
+import {
+  CODE_DURABLE_BINDING,
+  type CodeBinding,
+  type CodeBindings,
+  type CodeDurableBinding,
+  type CodeDurableCall,
+} from "./contract.js";
 
 /** Ambient names and property paths: plain identifiers only. */
 const SAFE_SEGMENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -23,8 +31,13 @@ export const BINDING_PATH_SEPARATOR = ".";
 export const MAX_BINDING_DEPTH = 3;
 
 export interface FlatBindings {
-  /** Every callable, by dotted path — the key a provider marshals against. */
+  /**
+   * Every callable, by dotted path — the key a provider marshals against. A durable one is here
+   * as `start` then `wait`, so an engine that does not suspend needs nothing else.
+   */
   readonly functions: ReadonlyMap<string, CodeBinding>;
+  /** The durable callables as declared, by the same paths, for an engine that suspends. */
+  readonly durables: ReadonlyMap<string, CodeDurableBinding>;
   /** The same tree with the callables removed: what crosses a membrane as data. */
   readonly values: Readonly<Record<string, unknown>>;
   /** Every leaf's dotted path, sorted. The audit record. */
@@ -33,10 +46,52 @@ export interface FlatBindings {
 
 export function flattenBindings(bindings: CodeBindings | undefined): FlatBindings {
   const functions = new Map<string, CodeBinding>();
+  const durables = new Map<string, CodeDurableBinding>();
   const values: Record<string, unknown> = {};
   const names: string[] = [];
-  if (bindings !== undefined) walk(bindings, "", 1, { functions, values, names });
-  return { functions, values, names: names.sort() };
+  if (bindings !== undefined) walk(bindings, "", 1, { functions, durables, values, names });
+  return { functions, durables, values, names: names.sort() };
+}
+
+/**
+ * A durable binding: `start` once per call, keeping JSON a suspended state holds;
+ * `wait` for the answer, again after every resume; `cancel` if the execution ends without it.
+ *
+ * ```ts
+ * bindings: {
+ *   tools: {
+ *     ask: durableBinding({
+ *       start: async (question, call) => ({ id: await questions.file(call.key, question) }),
+ *       wait: ({ id }, call) => questions.answered(id, call.signal),
+ *     }),
+ *   },
+ * }
+ * ```
+ */
+export function durableBinding<Data>(phases: {
+  start(input: unknown, call: CodeDurableCall): Promise<Data>;
+  wait(data: Data, call: CodeDurableCall): Promise<unknown>;
+  cancel?(data: Data, call: CodeDurableCall): Promise<void>;
+}): CodeDurableBinding {
+  return Object.freeze({
+    [CODE_DURABLE_BINDING]: true as const,
+    start: phases.start,
+    wait: phases.wait,
+    ...omitUndefined({ cancel: phases.cancel }),
+  });
+}
+
+export function isDurableBinding(entry: unknown): entry is CodeDurableBinding {
+  return typeof entry === "object" && entry !== null && CODE_DURABLE_BINDING in entry;
+}
+
+const NEVER_STOPPED = new AbortController().signal;
+
+function startThenWait(binding: CodeDurableBinding): CodeBinding {
+  return async (input) => {
+    const call: CodeDurableCall = { key: generateId(), signal: NEVER_STOPPED };
+    return binding.wait(await binding.start(input, call), call);
+  };
 }
 
 /** Every binding name a {@link CodeBindings} puts in scope, as dotted paths, sorted. */
@@ -58,6 +113,7 @@ function isNamespace(entry: unknown): entry is Record<string, unknown> {
 
 interface Collected {
   readonly functions: Map<string, CodeBinding>;
+  readonly durables: Map<string, CodeDurableBinding>;
   readonly values: Record<string, unknown>;
   readonly names: string[];
 }
@@ -66,6 +122,12 @@ function walk(node: object, prefix: string, depth: number, into: Collected): voi
   for (const [key, entry] of Object.entries(node)) {
     assertUsableSegment(key, prefix);
     const path = prefix === "" ? key : `${prefix}${BINDING_PATH_SEPARATOR}${key}`;
+    if (isDurableBinding(entry)) {
+      into.durables.set(path, entry);
+      into.functions.set(path, startThenWait(entry));
+      into.names.push(path);
+      continue;
+    }
     if (typeof entry === "function") {
       into.functions.set(path, entry as CodeBinding);
       into.names.push(path);

@@ -166,7 +166,7 @@ describe("CodeHarness — provider binding", () => {
 
   it("a provider failure at createContext surfaces as CodeRuntimeFailed, not as a program error", async () => {
     const broken: Runtime = {
-      capabilities: { name: "broken", enforces: [], persistentContext: false },
+      capabilities: { name: "broken", enforces: [], persistentContext: false, suspends: false },
       createContext: () => Promise.reject(new Error("membrane refused")),
       dispose: async () => {},
     };
@@ -356,7 +356,7 @@ describe("CodeHarness — the operation envelope", () => {
     // A recording provider rather than the fake: the subject is what the
     // HARNESS hands the provider, so the double's whole job is to keep it.
     const recording: Runtime = {
-      capabilities: { name: "recording", enforces: [], persistentContext: false },
+      capabilities: { name: "recording", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => ({
         execute: (_source, options) =>
           new Promise((_resolve, reject) => {
@@ -659,7 +659,7 @@ describe("CodeHarness — teardown aborts, drains, then disposes (H2)", () => {
       startedResolve = r;
     });
     const runtime: Runtime = {
-      capabilities: { name: "gated", enforces: [], persistentContext: false },
+      capabilities: { name: "gated", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => ({
         execute: (_source, options) =>
           new Promise((_resolve, reject) => {
@@ -725,7 +725,7 @@ describe("CodeHarness — teardown aborts, drains, then disposes (H2)", () => {
     let reached = false;
     const { harness, close } = await fakeCodeHarness({
       runtime: {
-        capabilities: { name: "r", enforces: [], persistentContext: false },
+        capabilities: { name: "r", enforces: [], persistentContext: false, suspends: false },
         createContext: async () => ({
           execute: async (): Promise<CodeExecuteResult> => {
             reached = true;
@@ -759,7 +759,7 @@ describe("CodeHarness — one context runs one program at a time (M9)", () => {
     const order: string[] = [];
     let n = 0;
     const recording: Runtime = {
-      capabilities: { name: "seq", enforces: [], persistentContext: false },
+      capabilities: { name: "seq", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => ({
         execute: async (source): Promise<CodeExecuteResult> => {
           order.push(`start:${source}`);
@@ -828,7 +828,7 @@ describe("CodeHarness — refusals at the boundary", () => {
   it("a rejected binding leaves no context behind — the provider is never touched", async () => {
     let created = 0;
     const counting: Runtime = {
-      capabilities: { name: "counting", enforces: [], persistentContext: false },
+      capabilities: { name: "counting", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => {
         created += 1;
         return { execute: async () => ({}) as CodeExecuteResult, dispose: async () => {} };
@@ -863,7 +863,7 @@ describe("CodeHarness — refusals at the boundary", () => {
 describe("CodeHarness — the provider is held to the result union (H4)", () => {
   function answering(result: unknown): Runtime {
     return {
-      capabilities: { name: "odd", enforces: [], persistentContext: false },
+      capabilities: { name: "odd", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => ({
         execute: async () => result as CodeExecuteResult,
         dispose: async () => {},
@@ -903,7 +903,7 @@ describe("CodeHarness — the provider is held to the result union (H4)", () => 
 describe("CodeHarness — the one-shot answers even when teardown does not (H3)", () => {
   it("a dispose failure after the program answered is logged, not thrown", async () => {
     const failing: Runtime = {
-      capabilities: { name: "leaky", enforces: [], persistentContext: false },
+      capabilities: { name: "leaky", enforces: [], persistentContext: false, suspends: false },
       createContext: async () => ({
         execute: async (): Promise<CodeExecuteResult> => ({
           outcome: "returned",

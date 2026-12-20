@@ -51,11 +51,19 @@ import type {
   CodeContext,
   CodeContextOptions,
   CodeExecuteInput,
+  CodeExecuteOptions,
   CodeExecuteRequest,
   CodeExecuteResult,
   CodeFx,
   CodeOneShotInput,
+  CodeResumeInput,
+  CodeResumeRequest,
   CodeRuntimeContext,
+  CodeEngineState,
+  CodeStateReference,
+  CodeStateStore,
+  CodeSuspended,
+  CodeSuspendedState,
   Runtime,
   RuntimeProvider,
 } from "./contract.js";
@@ -69,7 +77,13 @@ import {
   CodeResultInvalid,
   CodeRuntimeAlreadyBound,
   CodeRuntimeFailed,
+  CodeStateIncompatible,
+  CodeStateMalformed,
+  CodeStateUnavailable,
+  CodeSuspendRefused,
+  CodeSuspendUnsupported,
   type CodeErrorChannel,
+  type CodeRuntimePhase,
 } from "./errors.js";
 
 const SURFACE = "code" as const;
@@ -87,6 +101,9 @@ function layered<T extends object>(base: T | undefined, over: T | undefined): T 
 
 const DISPOSE_ABORT_REASON = "the code context was disposed";
 
+/** `suspend` reports that the execution settled; how it settled is `execute`'s to report. */
+function settledEitherWay(): void {}
+
 /**
  * A middleware changed the program between the request and the execution. The
  * journal names both digests and carries the source that actually ran.
@@ -98,6 +115,7 @@ export const CODE_EXECUTE_REWRITTEN = "code:execute:rewritten";
 declare module "@agentick/runtime" {
   interface CommandRegistry {
     "code:execute": { input: CodeExecuteInput; output: CodeExecuteResult };
+    "code:resume": { input: CodeResumeInput; output: CodeExecuteResult };
   }
 }
 
@@ -123,6 +141,8 @@ export interface CodeHarnessOptions extends BaseHarnessOptions<unknown, "code"> 
   readonly bindings?: CodeBindings;
   /** Base ceilings, overridden per key at `createContext`. */
   readonly budgets?: CodeBudgets;
+  /** Where suspended states live; without one, they ride the journal. */
+  readonly stateStore?: CodeStateStore;
 }
 
 /**
@@ -144,6 +164,8 @@ interface OpenContext {
    * dispose await work that was issued before it.
    */
   queue: Promise<void>;
+  /** The provider's answer to the execution running now — what `suspend` waits out. */
+  running: Promise<unknown> | undefined;
   disposed: boolean;
 }
 
@@ -161,10 +183,12 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
   private resolution: Promise<Runtime> | undefined;
   private readonly baseBindings: CodeBindings | undefined;
   private readonly baseBudgets: CodeBudgets | undefined;
+  private readonly stateStore: CodeStateStore | undefined;
   private closed = false;
   private readonly contexts = new Map<string, OpenContext>();
 
   private readonly executeCommand: (input: CodeExecuteInput) => Promise<CodeExecuteResult>;
+  private readonly resumeCommand: (input: CodeResumeInput) => Promise<CodeExecuteResult>;
 
   get id(): string {
     return this.scopeId;
@@ -189,6 +213,7 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
     this.installer = options.installer;
     this.baseBindings = options.bindings;
     this.baseBudgets = options.budgets;
+    this.stateStore = options.stateStore;
     this.executeCommand = this.command({
       name: "code:execute",
       exposure: "internal",
@@ -197,6 +222,15 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
       // several, so `sessionId` cannot separate their executions.
       scope: (input: CodeExecuteInput) => ({ codeContextId: input.contextId }),
       handler: (input: CodeExecuteInput) => this.applyExecute(input),
+    });
+    // A continuation runs code too, so it is its own op: journaled, and vetoable by
+    // `guard({ codeResume })`. A guard on `codeExecute` sees only programs as written.
+    this.resumeCommand = this.command({
+      name: "code:resume",
+      exposure: "internal",
+      description: "Continue a suspended execution in an open code context.",
+      scope: (input: CodeResumeInput) => ({ codeContextId: input.contextId }),
+      handler: (input: CodeResumeInput) => this.dispatchResume(input),
     });
   }
 
@@ -276,23 +310,34 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
   get fx(): CodeFx {
     return this.fxProxy({
       execute: ((request: CodeExecuteRequest) =>
-        Effect.gen(this, function* () {
-          const open = this.openFor(request.contextId);
-          // Same queue the Promise door uses, so ordering holds across both.
-          const release = yield* Effect.promise(() => this.acquireTurn(open));
-          const input = yield* Effect.promise(() =>
-            this.auditInput(open, request.contextId, request.source),
-          );
-          // `commandEffect`, NOT the Promise method: the twin exists so the op
-          // parents under the CALLER's fiber. Going through the facade would
-          // re-enter Effect on a fresh root, and an interrupt upstream would
-          // never reach the running program.
-          return yield* this.commandEffect<CodeExecuteInput, CodeExecuteResult, CodeErrorChannel>(
-            "code:execute",
-            input,
-          ).pipe(Effect.ensuring(Effect.sync(release)));
-        })) as never,
+        this.queuedEffect(request.contextId, "code:execute", (open) =>
+          this.auditInput(open, request.contextId, request.source),
+        )) as never,
+      resume: ((request: CodeResumeRequest) =>
+        this.queuedEffect(request.contextId, "code:resume", (open) =>
+          this.resumeAudit(open, request.contextId, request.state),
+        )) as never,
     }) as unknown as CodeFx;
+  }
+
+  private queuedEffect<I>(
+    contextId: string,
+    command: "code:execute" | "code:resume",
+    audit: (open: OpenContext) => Promise<I>,
+  ) {
+    return Effect.gen(this, function* () {
+      const open = this.openFor(contextId);
+      // Same queue the Promise door uses, so ordering holds across both.
+      const release = yield* Effect.promise(() => this.acquireTurn(open));
+      const input = yield* Effect.promise(() => audit(open));
+      // `commandEffect`, NOT the Promise method: the twin exists so the op
+      // parents under the CALLER's fiber. Going through the facade would
+      // re-enter Effect on a fresh root, and an interrupt upstream would
+      // never reach the running program.
+      return yield* this.commandEffect<I, CodeExecuteResult, CodeErrorChannel>(command, input).pipe(
+        Effect.ensuring(Effect.sync(release)),
+      );
+    });
   }
 
   // ─────────── Context lifecycle (plain methods — ADR 51 §1.2) ───────────
@@ -325,6 +370,7 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
       // ONE signal for the provider: the caller's door and the harness's.
       signal: mergeAbortSignals(options.signal, abort.signal) ?? abort.signal,
       queue: Promise.resolve(),
+      running: undefined,
       disposed: false,
       ...omitUndefined({ budgets: settings.budgets }),
     });
@@ -332,6 +378,8 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
       id,
       bindings: names,
       execute: (source: string) => this.executeIn(id, source),
+      suspend: () => this.suspendIn(id),
+      resume: (state: CodeSuspendedState) => this.resumeIn(id, state),
       dispose: () => this.disposeContext(id),
     };
   }
@@ -428,33 +476,125 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
   private dispatchExecute(
     input: CodeExecuteInput,
   ): Effect.Effect<CodeExecuteResult, CodeErrorChannel, never> {
+    return this.dispatch(input.contextId, "execute", (context, options) =>
+      context.execute(input.source, options),
+    );
+  }
+
+  /**
+   * Refused before the provider is touched when the engine cannot suspend, or did not write
+   * this state — the provider is promised only states its own name wrote.
+   */
+  private dispatchResume(
+    input: CodeResumeInput,
+  ): Effect.Effect<CodeExecuteResult, CodeErrorChannel, never> {
     return Effect.suspend(() => {
-      const open = this.contexts.get(input.contextId);
-      if (open === undefined) {
-        return Effect.fail(new CodeContextDisposed({ contextId: input.contextId }));
+      const provider = this.providerName();
+      if (this.capabilitiesCache?.suspends !== true) {
+        return Effect.fail(new CodeSuspendUnsupported({ provider }));
       }
+      if (input.state.engine !== provider) {
+        return Effect.fail(new CodeStateIncompatible({ provider, engine: input.state.engine }));
+      }
+      return this.dispatch(input.contextId, "resume", async (context, options) => {
+        if (context.resume === undefined) throw new CodeSuspendUnsupported({ provider });
+        return context.resume(await this.retrieved(input.state), options);
+      });
+    });
+  }
+
+  /**
+   * A suspended result with its state put in the store, and a reference in its place — inside
+   * the command, so the terminal the journal records is the reference. A store that fails to
+   * keep it leaves the state in the result: losing a parked program over a storage outage is
+   * the one outcome a caller cannot recover from, and the journal is where it would have gone
+   * anyway.
+   */
+  private async kept(contextId: string, result: CodeExecuteResult): Promise<CodeExecuteResult> {
+    const store = this.stateStore;
+    if (store === undefined || result.outcome !== "suspended" || !("data" in result.state)) {
+      return result;
+    }
+    const state = result.state;
+    const stateHash = await sha256Hex(state.data);
+    try {
+      const ref = await store.put(state, { stateHash, contextId, waitingOn: result.waitingOn });
+      const reference: CodeStateReference = { engine: state.engine, ref, stateHash };
+      return { ...result, state: reference } satisfies CodeSuspended;
+    } catch (cause) {
+      this.deriveOperationCtx(this.parentScope ?? {}).log.warn(
+        {
+          msg: "the state store did not keep a suspended state; it stays in the result",
+          contextId,
+          error: String(cause),
+        },
+        "@agentick/code",
+      );
+      return result;
+    }
+  }
+
+  /** The engine's state for a resume: as given, or read back through the store and checked. */
+  private async retrieved(state: CodeSuspendedState): Promise<CodeEngineState> {
+    if ("data" in state) return state;
+    const store = this.stateStore;
+    if (store === undefined) {
+      throw new CodeStateUnavailable({
+        ref: state.ref,
+        reason: "missing",
+        cause: new Error("no state store is configured"),
+      });
+    }
+    let kept: CodeEngineState;
+    try {
+      kept = await store.get(state);
+    } catch (cause) {
+      throw new CodeStateUnavailable({ ref: state.ref, reason: "missing", cause });
+    }
+    if (kept.engine !== state.engine || (await sha256Hex(kept.data)) !== state.stateHash) {
+      throw new CodeStateUnavailable({ ref: state.ref, reason: "mismatch" });
+    }
+    return kept;
+  }
+
+  private dispatch(
+    contextId: string,
+    phase: "execute" | "resume",
+    run: (context: CodeRuntimeContext, options: CodeExecuteOptions) => Promise<CodeExecuteResult>,
+  ): Effect.Effect<CodeExecuteResult, CodeErrorChannel, never> {
+    return Effect.suspend(() => {
+      const open = this.contexts.get(contextId);
+      if (open === undefined) return Effect.fail(new CodeContextDisposed({ contextId }));
       // Abort is checked BEFORE disposal: a dispose fires the context's abort
       // and then waits, so work still queued behind it was stopped, not
       // orphaned, and `CodeAborted` is the accurate report.
-      if (open.signal.aborted) return Effect.fail(this.aborted(input.contextId, open.signal));
-      if (open.disposed) {
-        return Effect.fail(new CodeContextDisposed({ contextId: input.contextId }));
-      }
+      if (open.signal.aborted) return Effect.fail(this.aborted(contextId, open.signal));
+      if (open.disposed) return Effect.fail(new CodeContextDisposed({ contextId }));
       return Effect.tryPromise({
         try: (fiberSignal) =>
-          open.runtimeContext
-            .execute(
-              input.source,
+          this.whileRunning(
+            open,
+            run(
+              open.runtimeContext,
               omitUndefined({ signal: mergeAbortSignals(open.signal, fiberSignal) }),
-            )
-            .then((result) => this.normalized(result)),
+            ),
+          )
+            .then((result) => this.normalized(result))
+            .then((result) => this.kept(contextId, result)),
         // A provider that rejects on an aborted signal is reporting the abort,
         // whatever it threw to do it — so the abort wins the classification.
         catch: (cause): CodeErrorChannel =>
           open.signal.aborted
-            ? this.aborted(input.contextId, open.signal, cause)
-            : this.executeFailure(cause),
+            ? this.aborted(contextId, open.signal, cause)
+            : this.providerFailure(phase, cause),
       });
+    });
+  }
+
+  private whileRunning<T>(open: OpenContext, running: Promise<T>): Promise<T> {
+    open.running = running;
+    return running.finally(() => {
+      if (open.running === running) open.running = undefined;
     });
   }
 
@@ -494,15 +634,44 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
           throw new CodeResultInvalid({ provider, reason: '"budget-exceeded" carries no limit' });
         }
         return filled;
+      case "suspended":
+        if (this.capabilitiesCache?.suspends !== true) {
+          throw new CodeResultInvalid({
+            provider,
+            reason: '"suspended" from an engine that does not suspend',
+          });
+        }
+        if (
+          filled.state?.engine !== provider ||
+          !("data" in filled.state) ||
+          typeof filled.state.data !== "string"
+        ) {
+          throw new CodeResultInvalid({
+            provider,
+            reason: '"suspended" carries no state this engine wrote',
+          });
+        }
+        if (!Array.isArray(filled.waitingOn)) {
+          throw new CodeResultInvalid({ provider, reason: '"suspended" carries no waitingOn' });
+        }
+        return filled;
       default:
         throw new CodeResultInvalid({ provider, reason: `unknown outcome "${String(outcome)}"` });
     }
   }
 
-  /** A normalization failure is already typed; anything else is the provider's. */
-  private executeFailure(cause: unknown): CodeErrorChannel {
-    if (cause instanceof CodeResultInvalid) return cause;
-    return new CodeRuntimeFailed({ provider: this.providerName(), phase: "execute", cause });
+  /** A failure already typed — by normalization, or by a provider's verdict on a state — stands. */
+  private providerFailure(phase: CodeRuntimePhase, cause: unknown): CodeErrorChannel {
+    if (
+      cause instanceof CodeResultInvalid ||
+      cause instanceof CodeStateIncompatible ||
+      cause instanceof CodeStateMalformed ||
+      cause instanceof CodeStateUnavailable ||
+      cause instanceof CodeSuspendUnsupported
+    ) {
+      return cause;
+    }
+    return new CodeRuntimeFailed({ provider: this.providerName(), phase, cause });
   }
 
   private aborted(contextId: string, signal: AbortSignal, cause?: unknown): CodeAborted {
@@ -517,24 +686,61 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
 
   // ─────────── Internals ───────────
 
+  private executeIn(contextId: string, source: string): Promise<CodeExecuteResult> {
+    return this.queued(contextId, async (open) =>
+      this.executeCommand(await this.auditInput(open, contextId, source)),
+    );
+  }
+
+  private resumeIn(contextId: string, state: CodeSuspendedState): Promise<CodeExecuteResult> {
+    return this.queued(contextId, async (open) =>
+      this.resumeCommand(await this.resumeAudit(open, contextId, state)),
+    );
+  }
+
   /**
-   * Link this program onto the context's chain and dispatch it.
+   * Link an execution or a resume onto the context's chain and dispatch it.
    *
    * The link is made SYNCHRONOUSLY, before any await. That is what makes two
    * concurrent executions serial (a provider may assume it), and it is also
    * what lets `dispose` wait for work that was already issued: without it, the
-   * digest computation below yields the event loop, and a dispose landing in
+   * digest computation yields the event loop, and a dispose landing in
    * that window would tear the context down under a program the caller had
    * every right to expect would run.
    */
-  private async executeIn(contextId: string, source: string): Promise<CodeExecuteResult> {
+  private async queued(
+    contextId: string,
+    run: (open: OpenContext) => Promise<CodeExecuteResult>,
+  ): Promise<CodeExecuteResult> {
     const open = this.openFor(contextId);
     const release = await this.acquireTurn(open);
     try {
-      return await this.executeCommand(await this.auditInput(open, contextId, source));
+      return await run(open);
     } finally {
       release();
     }
+  }
+
+  /**
+   * Stop what is running on this context, then wait for its `execute` or `resume` to settle.
+   * Not queued: it acts on the execution holding the turn, and waiting for the turn would wait
+   * for the very thing it was asked to stop.
+   */
+  private async suspendIn(contextId: string): Promise<void> {
+    const open = this.openFor(contextId);
+    const provider = this.providerName();
+    if (this.capabilitiesCache?.suspends !== true || open.runtimeContext.suspend === undefined) {
+      throw new CodeSuspendUnsupported({ provider });
+    }
+    const running = open.running;
+    if (running === undefined) return;
+    try {
+      await open.runtimeContext.suspend();
+    } catch (cause) {
+      if (cause instanceof CodeSuspendRefused) throw cause;
+      throw new CodeRuntimeFailed({ provider, phase: "suspend", cause });
+    }
+    await running.then(settledEitherWay, settledEitherWay);
   }
 
   /** The context, or the typed reason there isn't one. Shared by both doors. */
@@ -583,6 +789,19 @@ export class CodeHarness extends BaseHarness<typeof SURFACE> implements Code {
       codeHash: await sha256Hex(source),
       bindings: open.bindings,
       ...omitUndefined({ budgets: open.budgets }),
+    };
+  }
+
+  private async resumeAudit(
+    open: OpenContext,
+    contextId: string,
+    state: CodeSuspendedState,
+  ): Promise<CodeResumeInput> {
+    return {
+      contextId,
+      state,
+      stateHash: "data" in state ? await sha256Hex(state.data) : state.stateHash,
+      bindings: open.bindings,
     };
   }
 

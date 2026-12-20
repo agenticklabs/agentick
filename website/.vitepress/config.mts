@@ -98,6 +98,7 @@ const PACKAGE_GROUPS: Array<{ label: string; packages: string[] }> = [
       "@agentick/code",
       "@agentick/code-host",
       "@agentick/code-secure-exec",
+      "@agentick/code-psychoscript",
       "@agentick/sandbox",
       "@agentick/sandbox-local",
       "@agentick/sandbox-docker",

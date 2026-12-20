@@ -21,11 +21,25 @@
 
 import { describe, expect, it } from "vitest";
 import { Chunk, Effect, Stream } from "effect";
+import { omitUndefined } from "@agentick/utils";
 import type { MemoryJournal } from "@agentick/runtime";
 import type { ProtocolEvent } from "@agentick/spec";
 
-import type { CodeBudgetKey, CodeExecuteInput, CodeStream, Runtime } from "./contract.js";
+import { durableBinding } from "./bindings.js";
+import type {
+  CodeBindings,
+  CodeBudgetKey,
+  CodeDurableBinding,
+  CodeExecuteInput,
+  CodeExecuteResult,
+  CodeStateStore,
+  CodeStream,
+  CodeSuspended,
+  CodeSuspendedState,
+  Runtime,
+} from "./contract.js";
 import { fakeCodeHarness, type FakeCodeHarnessBundle } from "./testing/fake-code-harness.js";
+import { fakeStateStore } from "./testing/fake-state-store.js";
 
 // ============================================================================
 // Probe contract
@@ -79,6 +93,18 @@ export interface CodeSourceVocabulary {
   remembers?(key: string, value: unknown): string;
   /** Returns what `remembers` stored. Required iff `persistentContext`. */
   recalls?(key: string): string;
+  /**
+   * Calls each binding in `names`, in order, with `input`, and returns their answers as a list.
+   * Required iff `suspends`.
+   */
+  callsInOrder?(names: readonly string[], input: unknown): string;
+  /** Calls binding `name`, then returns the value binding `value`. Required iff `suspends`. */
+  callsThenReads?(name: string, value: string): string;
+  /**
+   * Calls binding `name`, then overruns `timeMs` given `limit`. Required iff `suspends` and
+   * `timeMs` is enforced.
+   */
+  callsThenExceeds?(name: string, limit: number): string;
 }
 
 export interface CodeConformanceProbe {
@@ -86,6 +112,11 @@ export interface CodeConformanceProbe {
   readonly label: string;
   /** A FRESH runtime per call — the suite closes each harness it opens. */
   makeRuntime(): Runtime | Promise<Runtime>;
+  /**
+   * A FRESH runtime refusing to save a state larger than `maxBytes`, for an engine whose
+   * configuration can cap one. Without it, the ceiling case reports as skipped.
+   */
+  makeRuntimeWithStateCeiling?(maxBytes: number): Runtime | Promise<Runtime>;
   readonly source: CodeSourceVocabulary;
 }
 
@@ -337,6 +368,30 @@ export function runCodeConformance(probe: CodeConformanceProbe): void {
       await runtime.dispose();
     });
 
+    it("a durable binding answers on every engine: start once, then wait on what it returned", async () => {
+      const { harness, close } = await open();
+      const starts: unknown[] = [];
+      const result = await harness.execute({
+        source: source.callsBinding("tools.ask", { q: "color?" }),
+        bindings: {
+          tools: {
+            ask: durableBinding({
+              start: async (input, call) => {
+                starts.push(input);
+                return { asked: input, key: call.key };
+              },
+              wait: async (data, call) => ({ answer: "blue", sameKey: data.key === call.key }),
+            }),
+          },
+        },
+      });
+      expect(starts).toEqual([{ q: "color?" }]);
+      expect(result.outcome).toBe("returned");
+      if (result.outcome === "returned")
+        expect(result.value).toEqual({ answer: "blue", sameKey: true });
+      await close();
+    });
+
     it("the REQUESTED envelope names bindings without carrying their values", async () => {
       const { harness, journal, close } = await open();
       const program = source.callsBinding("tools.recall", { q: "audit" });
@@ -386,6 +441,354 @@ export function runCodeConformance(probe: CodeConformanceProbe): void {
       await close();
     });
   });
+
+  runSuspensionConformance(probe);
+}
+
+/**
+ * The cases a `suspends: true` engine is held to. They read the capability from a
+ * runtime, so against an engine that declares `false` every one of them reports as skipped.
+ */
+function runSuspensionConformance(probe: CodeConformanceProbe): void {
+  const { source } = probe;
+
+  describe(`Runtime suspension conformance — ${probe.label}`, () => {
+    async function open(stateStore?: CodeStateStore): Promise<FakeCodeHarnessBundle> {
+      return fakeCodeHarness({
+        runtime: await probe.makeRuntime(),
+        ...omitUndefined({ stateStore }),
+      });
+    }
+
+    async function suspends(): Promise<boolean> {
+      const { harness, close } = await open();
+      const declared = harness.capabilities().suspends;
+      await close();
+      return declared;
+    }
+
+    /** Opens a FRESH runtime, starts `program` there, and suspends it once `ask` is waiting. */
+    async function suspendWhileAsking(
+      bindings: (ask: CodeDurableBinding) => CodeBindings,
+      program: string,
+      options: {
+        readonly budgets?: { readonly timeMs: number };
+        readonly stateStore?: CodeStateStore;
+      } = {},
+    ): Promise<{
+      readonly suspended: CodeSuspended;
+      readonly asked: Asking;
+      readonly journaled: string;
+    }> {
+      const { budgets, stateStore } = options;
+      const asked = asking();
+      const { harness, journal, close } = await open(stateStore);
+      const context = await harness.createContext({
+        bindings: bindings(asked.binding),
+        ...omitUndefined({ budgets }),
+      });
+      const running = context.execute(program);
+      await asked.waiting;
+      await context.suspend();
+      const result = await running;
+      await context.dispose();
+      const journaled = JSON.stringify(await collect(journal));
+      await close();
+      return { suspended: expectSuspended(result), asked, journaled };
+    }
+
+    /** Resumes `state` in a FRESH runtime, the way a later process would. */
+    async function resumeElsewhere(
+      bindings: CodeBindings,
+      state: CodeSuspendedState,
+      stateStore?: CodeStateStore,
+    ): Promise<CodeExecuteResult> {
+      const { harness, close } = await open(stateStore);
+      try {
+        const context = await harness.createContext({ bindings });
+        return await context.resume(state);
+      } finally {
+        await close();
+      }
+    }
+
+    it("a run waiting on a durable call suspends, survives as JSON, and finishes in a fresh runtime", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const callsInOrder = required(source.callsInOrder, "callsInOrder()");
+      let before = 0;
+      const plain = async (): Promise<unknown> => {
+        before += 1;
+        return "first";
+      };
+      const { suspended, asked } = await suspendWhileAsking(
+        (ask) => ({ before: plain, tools: { ask } }),
+        callsInOrder(["before", "tools.ask"], { q: "color?" }),
+      );
+      const key = asked.waits[0]!.key;
+      expect(suspended.waitingOn).toEqual([
+        { binding: "tools.ask", key, data: { question: { q: "color?" } } },
+      ]);
+      expect(asked.stopped()).toBe(true);
+
+      const stored: CodeSuspendedState = JSON.parse(JSON.stringify(suspended.state));
+      const later = asking({ answer: "blue" });
+      const resumed = await resumeElsewhere(
+        { before: plain, tools: { ask: later.binding } },
+        stored,
+      );
+
+      expect(resumed.outcome).toBe("returned");
+      if (resumed.outcome === "returned") expect(resumed.value).toEqual(["first", "blue"]);
+      // A completed call is not repeated; a started durable call is not started again; the
+      // wait that was cut off runs again, under the same key, with what start returned.
+      expect(before).toBe(1);
+      expect(asked.starts).toHaveLength(1);
+      expect(later.starts).toHaveLength(0);
+      expect(later.waits).toEqual([{ key, data: { question: { q: "color?" } } }]);
+    });
+
+    it("a plain call in flight refuses the suspend, and the execution goes on", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const { harness, close } = await open();
+      let entered!: () => void;
+      const inFlight = new Promise<void>((resolve) => (entered = resolve));
+      let finish!: (answer: unknown) => void;
+      const context = await harness.createContext({
+        bindings: {
+          slow: () => {
+            entered();
+            return new Promise((resolve) => (finish = resolve));
+          },
+        },
+      });
+      const running = context.execute(source.callsBinding("slow", {}));
+      await inFlight;
+
+      await expect(context.suspend()).rejects.toMatchObject({
+        _tag: "CodeSuspendRefused",
+        inFlight: [{ binding: "slow" }],
+      });
+      finish("done");
+      const result = await running;
+      expect(result.outcome).toBe("returned");
+      if (result.outcome === "returned") expect(result.value).toBe("done");
+      await context.dispose();
+      await close();
+    });
+
+    it("value bindings and budgets travel with the state; functions are the resuming context's", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const callsThenReads = required(source.callsThenReads, "callsThenReads()");
+      const { suspended } = await suspendWhileAsking(
+        (ask) => ({ tools: { ask }, mood: "when it stopped" }),
+        callsThenReads("tools.ask", "mood"),
+      );
+      const later = asking({ answer: "ok" });
+      const resumed = await resumeElsewhere(
+        { tools: { ask: later.binding }, mood: "when it resumed" },
+        suspended.state,
+      );
+      expect(resumed.outcome).toBe("returned");
+      if (resumed.outcome === "returned") expect(resumed.value).toBe("when it stopped");
+      expect(later.waits).toHaveLength(1);
+    });
+
+    it("a resume cannot raise the ceiling the execution started under", async ({ skip }) => {
+      if (!(await suspends())) return skip();
+      const { harness, close } = await open();
+      const enforcesTime = harness.capabilities().enforces.includes("timeMs");
+      await close();
+      if (!enforcesTime) return skip();
+      const callsThenExceeds = required(source.callsThenExceeds, "callsThenExceeds()");
+      const limit = 200;
+      const { suspended } = await suspendWhileAsking(
+        (ask) => ({ tools: { ask } }),
+        callsThenExceeds("tools.ask", limit),
+        { budgets: { timeMs: limit } },
+      );
+      const resumed = await resumeElsewhere(
+        { tools: { ask: asking({ answer: "ok" }).binding } },
+        suspended.state,
+      );
+      expect(resumed.outcome).toBe("budget-exceeded");
+      if (resumed.outcome === "budget-exceeded") {
+        expect(resumed.budget).toBe("timeMs");
+        expect(resumed.limit).toBe(limit);
+      }
+    });
+
+    it("a state is refused, typed, under other binding names, from another engine, or as noise", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const callsInOrder = required(source.callsInOrder, "callsInOrder()");
+      const { suspended } = await suspendWhileAsking(
+        (ask) => ({ tools: { ask } }),
+        callsInOrder(["tools.ask"], {}),
+      );
+      const ask = asking({ answer: "ok" }).binding;
+
+      await expect(resumeElsewhere({ kit: { ask } }, suspended.state)).rejects.toMatchObject({
+        _tag: "CodeStateIncompatible",
+      });
+      await expect(
+        resumeElsewhere({ tools: { ask } }, { ...suspended.state, engine: "elsewhere" }),
+      ).rejects.toMatchObject({ _tag: "CodeStateIncompatible", engine: "elsewhere" });
+      await expect(
+        resumeElsewhere(
+          { tools: { ask } },
+          { engine: suspended.state.engine, data: "not a suspended state" },
+        ),
+      ).rejects.toMatchObject({ _tag: "CodeStateMalformed" });
+    });
+
+    it("with a state store, the journal carries a reference and a fresh runtime resumes through the store", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const callsInOrder = required(source.callsInOrder, "callsInOrder()");
+      const store = fakeStateStore();
+      const { suspended, journaled } = await suspendWhileAsking(
+        (ask) => ({ tools: { ask } }),
+        callsInOrder(["tools.ask"], { q: "color?" }),
+        { stateStore: store },
+      );
+      const reference = suspended.state;
+      if ("data" in reference) throw new Error("expected a reference, got the state");
+      const kept = store.states.get(reference.ref);
+      expect(kept?.engine).toBe(reference.engine);
+      expect(store.puts).toEqual([
+        {
+          stateHash: reference.stateHash,
+          contextId: expect.any(String),
+          waitingOn: suspended.waitingOn,
+        },
+      ]);
+      expect(journaled).not.toContain(JSON.stringify(kept?.data).slice(1, -1));
+      expect(journaled).toContain(reference.ref);
+
+      const later = asking({ answer: "blue" });
+      const { harness, journal, close } = await open(store);
+      const context = await harness.createContext({ bindings: { tools: { ask: later.binding } } });
+      const resumed = await context.resume(JSON.parse(JSON.stringify(reference)));
+      expect(resumed.outcome).toBe("returned");
+      if (resumed.outcome === "returned") expect(resumed.value).toEqual(["blue"]);
+      const requested = (await collect(journal)).find(
+        (e) => e.name === "code:command:resume" && e.phase === "requested",
+      );
+      expect(requested?.payload).toMatchObject({
+        state: reference,
+        stateHash: reference.stateHash,
+      });
+      await close();
+    });
+
+    it("a reference the store cannot honor is CodeStateUnavailable, missing or mismatched", async ({
+      skip,
+    }) => {
+      if (!(await suspends())) return skip();
+      const callsInOrder = required(source.callsInOrder, "callsInOrder()");
+      const store = fakeStateStore();
+      const { suspended } = await suspendWhileAsking(
+        (ask) => ({ tools: { ask } }),
+        callsInOrder(["tools.ask"], {}),
+        { stateStore: store },
+      );
+      const reference = suspended.state;
+      if ("data" in reference) throw new Error("expected a reference, got the state");
+      const kept = store.states.get(reference.ref)!;
+      const ask = asking({ answer: "ok" }).binding;
+
+      await expect(resumeElsewhere({ tools: { ask } }, reference)).rejects.toMatchObject({
+        _tag: "CodeStateUnavailable",
+        reason: "missing",
+      });
+      store.states.set(reference.ref, { ...kept, data: `${kept.data} ` });
+      await expect(resumeElsewhere({ tools: { ask } }, reference, store)).rejects.toMatchObject({
+        _tag: "CodeStateUnavailable",
+        reason: "mismatch",
+      });
+      store.states.delete(reference.ref);
+      await expect(resumeElsewhere({ tools: { ask } }, reference, store)).rejects.toMatchObject({
+        _tag: "CodeStateUnavailable",
+        reason: "missing",
+      });
+    });
+
+    it("a state over the engine's ceiling refuses the suspend, and the run goes on", async ({
+      skip,
+    }) => {
+      if (!(await suspends()) || probe.makeRuntimeWithStateCeiling === undefined) return skip();
+      const callsInOrder = required(source.callsInOrder, "callsInOrder()");
+      const asked = asking();
+      const { harness, close } = await fakeCodeHarness({
+        runtime: await probe.makeRuntimeWithStateCeiling(64),
+      });
+      const context = await harness.createContext({ bindings: { tools: { ask: asked.binding } } });
+      const running = context.execute(callsInOrder(["tools.ask"], {}));
+      await asked.waiting;
+
+      await expect(context.suspend()).rejects.toMatchObject({
+        _tag: "CodeSuspendRefused",
+        inFlight: [],
+      });
+      expect(asked.stopped()).toBe(false);
+      await context.dispose();
+      await expect(running).rejects.toMatchObject({ _tag: "CodeAborted" });
+      await close();
+    });
+  });
+}
+
+/** A durable binding that records its phases and answers only if given an answer. */
+interface Asking {
+  readonly binding: CodeDurableBinding;
+  readonly starts: unknown[];
+  readonly waits: { readonly key: string; readonly data: unknown }[];
+  /** Settles once `wait` is running. */
+  readonly waiting: Promise<void>;
+  /** Whether a `wait` was stopped by its signal. */
+  stopped(): boolean;
+}
+
+function asking(reply?: { readonly answer: unknown }): Asking {
+  const starts: unknown[] = [];
+  const waits: { readonly key: string; readonly data: unknown }[] = [];
+  let stopped = false;
+  let entered!: () => void;
+  const waiting = new Promise<void>((resolve) => (entered = resolve));
+  const binding = durableBinding({
+    start: async (input) => {
+      starts.push(input);
+      return { question: input };
+    },
+    wait: (data, call) => {
+      waits.push({ key: call.key, data });
+      entered();
+      if (reply !== undefined) return Promise.resolve(reply.answer);
+      return new Promise((_resolve, reject) => {
+        const stop = (): void => {
+          stopped = true;
+          reject(new Error("stopped"));
+        };
+        if (call.signal.aborted) stop();
+        else call.signal.addEventListener("abort", stop, { once: true });
+      });
+    },
+  });
+  return { binding, starts, waits, waiting, stopped: () => stopped };
+}
+
+function expectSuspended(result: CodeExecuteResult): CodeSuspended {
+  expect(result.outcome).toBe("suspended");
+  if (result.outcome !== "suspended") throw new Error(`expected suspended, got ${result.outcome}`);
+  return result;
 }
 
 // ============================================================================

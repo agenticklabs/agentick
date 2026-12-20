@@ -72,6 +72,7 @@ export function withCode(config: CodeConfig = {}): SessionExtension {
           ...omitUndefined({
             bindings: config.bindings,
             budgets: config.budgets,
+            stateStore: config.stateStore,
             hooks: config.hooks,
             guards: config.guards,
           }),

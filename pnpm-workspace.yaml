@@ -45,6 +45,7 @@ versioning:
       - "@agentick/cluster-ws"
       - "@agentick/code"
       - "@agentick/code-host"
+      - "@agentick/code-psychoscript"
       - "@agentick/code-secure-exec"
       - "@agentick/compiler"
       - "@agentick/compiler-react"
@@ -117,6 +118,7 @@ versioning:
     "@agentick/cluster-ws": next
     "@agentick/code": next
     "@agentick/code-host": next
+    "@agentick/code-psychoscript": next
     "@agentick/code-secure-exec": next
     "@agentick/compiler": next
     "@agentick/compiler-react": next
@@ -196,3 +198,4 @@ minimumReleaseAgeExclude:
   - '@anthropic-ai/bedrock-sdk@0.36.0'
   - '@anthropic-ai/vertex-sdk@0.22.0'
   - '@google/genai@3.9.0'
+  - psychoscript@0.19.0

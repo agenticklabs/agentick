@@ -19,7 +19,14 @@
 
 import type { HarnessInterceptors } from "@agentick/runtime";
 
-import type { Code, CodeBindings, CodeBudgets, Runtime, RuntimeProvider } from "./contract.js";
+import type {
+  Code,
+  CodeBindings,
+  CodeBudgets,
+  CodeStateStore,
+  Runtime,
+  RuntimeProvider,
+} from "./contract.js";
 
 /** Symbol-keyed and non-enumerable, so it stays out of spread-visible shape. */
 const CODE_DEFINITION: unique symbol = Symbol("agentick.codeDefinition");
@@ -40,6 +47,12 @@ export interface CodeDefinition extends HarnessInterceptors<"code"> {
   readonly bindings?: CodeBindings;
   /** Base ceilings, overridden per key by `createContext({ budgets })`. */
   readonly budgets?: CodeBudgets;
+  /**
+   * Where suspended states live. Omitted, a state rides the journal whole — in the
+   * `code:execute` terminal and the `code:resume` input. Given, both carry a reference and the
+   * state's digest instead, and a resume reads the state back through the store.
+   */
+  readonly stateStore?: CodeStateStore;
 }
 
 export type BrandedCodeDefinition = CodeDefinition & {

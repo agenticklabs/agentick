@@ -1,0 +1,81 @@
+{
+  "name": "@agentick/code-psychoscript",
+  "version": "1.0.0-next.247",
+  "description": "Confined, suspendable Runtime for @agentick/code — runs model-authored code on psychoscript's bytecode VM, which reaches nothing but the bindings it is handed and can save a run mid-flight to state and resume it in another runtime. timeMs and outputBytes enforced; durable bindings park across a suspend. No native build.",
+  "keywords": [
+    "agent",
+    "agentick",
+    "ai",
+    "code",
+    "interpreter",
+    "psychoscript",
+    "resumable",
+    "runtime",
+    "sandbox"
+  ],
+  "license": "MIT",
+  "author": "Ryan Lindgren",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agenticklabs/agentick.git",
+    "directory": "packages/code-psychoscript"
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo.build"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "import": "./src/testing/index.ts",
+      "default": "./src/testing/index.ts"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing/index.d.ts",
+        "import": "./dist/testing/index.js",
+        "default": "./dist/testing/index.js"
+      }
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "typesVersions": {
+      "*": {
+        "testing": [
+          "./dist/testing/index.d.ts"
+        ]
+      }
+    }
+  },
+  "scripts": {
+    "build": "node ../../scripts/build-package.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "oxlint src/",
+    "format:check": "oxfmt --check src/",
+    "clean": "rm -rf dist tsconfig.build.tsbuildinfo"
+  },
+  "dependencies": {
+    "@agentick/code": "workspace:*",
+    "@agentick/utils": "workspace:*",
+    "psychoscript": "0.19.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

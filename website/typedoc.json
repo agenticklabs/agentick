@@ -35,6 +35,7 @@
     "../packages/code",
     "../packages/code-host",
     "../packages/code-secure-exec",
+    "../packages/code-psychoscript",
     "../packages/formatters",
     "../packages/subscriptions",
     "../packages/spec-conformance",

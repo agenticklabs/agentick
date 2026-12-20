@@ -9,10 +9,13 @@
 import { describe, it } from "vitest";
 import {
   defineCode,
+  durableBinding,
   withCode,
   type Code,
   type CodeExecuteResult,
   type CodeRuntimeContext,
+  type CodeStateStore,
+  type CodeSuspendedState,
   type Runtime,
 } from "../index.js";
 import {
@@ -33,6 +36,18 @@ declare const source: string;
 declare const tenantId: string;
 declare const MAX_PROGRAM_BYTES: number;
 declare const existingCodeHarness: Code;
+declare const questions: {
+  file(key: string, question: unknown): Promise<string>;
+  answered(id: string, signal: AbortSignal): Promise<unknown>;
+};
+declare const bucket: {
+  write(key: string, text: string): Promise<void>;
+  read(key: string): Promise<string>;
+};
+declare const store: {
+  save(state: CodeSuspendedState): Promise<void>;
+  load(): Promise<CodeSuspendedState>;
+};
 
 // ── Quick start
 declare const model: unknown;
@@ -97,6 +112,33 @@ async function quickStart(): Promise<void> {
   } finally {
     await context.dispose();
   }
+
+  // ── Suspending a program
+  const ask = durableBinding({
+    start: async (question, call) => ({ id: await questions.file(call.key, question) }),
+    wait: ({ id }, call) => questions.answered(id, call.signal),
+  });
+  const parking = await code.createContext({ bindings: { tools: { ask } } });
+  const waiting = parking.execute(source);
+  await parking.suspend();
+  const parked = await waiting;
+  if (parked.outcome === "suspended") {
+    await store.save(parked.state);
+    void parked.waitingOn;
+  }
+  const later = await code.createContext({ bindings: { tools: { ask } } });
+  const finished: CodeExecuteResult = await later.resume(await store.load());
+  void finished;
+
+  // ── Where a state lives
+  const stateStore: CodeStateStore = {
+    put: async (state, { stateHash }) => {
+      await bucket.write(stateHash, JSON.stringify(state));
+      return stateHash;
+    },
+    get: async ({ ref }) => JSON.parse(await bucket.read(ref)),
+  };
+  await createApp(null, { code: defineCode({ runtime: fakeCode(), stateStore }) });
 
   // ── Budgets
   code.capabilities();
@@ -224,7 +266,7 @@ declare function spawnEngine(
 
 function myRuntime(config: unknown): Runtime {
   return {
-    capabilities: { name: "mine", enforces: ["timeMs"], persistentContext: false },
+    capabilities: { name: "mine", enforces: ["timeMs"], persistentContext: false, suspends: false },
     async createContext({ bindings, budgets }): Promise<CodeRuntimeContext> {
       const child = await spawnEngine(config, bindings, budgets);
       return {
