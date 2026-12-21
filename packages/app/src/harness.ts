@@ -129,6 +129,7 @@ import {
   toRegistration,
 } from "@agentick/spec";
 import { mergeLayered, omitUndefined } from "@agentick/utils";
+import type { SessionAdmission, SessionAdmissionRequest } from "./admission.js";
 import type {
   AbortExecutionTreeInput,
   AbortExecutionTreeResult,
@@ -583,6 +584,11 @@ export interface AppHarnessOptions<P = unknown, R = unknown> extends NamespaceSl
     readonly maxActive?: number;
     /** Idle-eviction threshold in ms; a background sweep evicts sessions idle this long. */
     readonly idleTimeout?: number;
+    /**
+     * Bounds concurrent session builds through the create and resume doors — see
+     * {@link SessionAdmission}. Absent, builds are unbounded.
+     */
+    readonly admission?: SessionAdmission;
     /**
      * Spawn depth ceiling. The maximum `spawnPath.length` a session may
      * have and still `spawn()` a child — a session already at this depth
@@ -1105,6 +1111,7 @@ export class AppHarness<P = unknown, R = unknown>
   private readonly maxActive: number | undefined;
   /** Idle-eviction threshold in ms (PA3). `undefined` → no idle sweep. */
   private readonly idleTimeout: number | undefined;
+  private readonly admission: SessionAdmission | undefined;
   /**
    * Spawn depth ceiling, stamped onto every session. Default 10 (v1
    * `MAX_SPAWN_DEPTH`). See {@link AppHarnessOptions.sessions}.
@@ -1559,6 +1566,7 @@ export class AppHarness<P = unknown, R = unknown>
     this.appSignal = options.signal;
     this.maxActive = options.sessions?.maxActive;
     this.idleTimeout = options.sessions?.idleTimeout;
+    this.admission = options.sessions?.admission;
     this.title = options.title;
     this.description = options.description;
     this.maxSpawnDepth = options.sessions?.maxSpawnDepth ?? 10;
@@ -2037,10 +2045,19 @@ export class AppHarness<P = unknown, R = unknown>
     return this.runWithTelemetry(
       this.runOperation(op, (i) =>
         Effect.tryPromise({
-          try: async () => {
-            const session = await this.createSessionBody(i, /* ephemeral */ false);
-            await this.reconcileInterruption(session.id);
-            return session;
+          try: () => {
+            const build = async () => {
+              const session = await this.createSessionBody(i, /* ephemeral */ false);
+              await this.reconcileInterruption(session.id);
+              return session;
+            };
+            const live = i.sessionId === undefined ? undefined : this.registry.get(i.sessionId);
+            return live !== undefined
+              ? build()
+              : this.admitted(
+                  { ...omitUndefined({ sessionId: i.sessionId }), door: "create" },
+                  build,
+                );
           },
           catch: (cause): AppError => mapAppError(cause),
         }),
@@ -2151,9 +2168,31 @@ export class AppHarness<P = unknown, R = unknown>
     }
     const record = await this.sessionStore.get(sessionId, this.storeCtx());
     if (record === undefined || isTerminalSessionStatus(record.status)) return undefined;
-    const session = await this.rebuildFromRecord(record);
-    await this.reconcileInterruption(sessionId);
-    return session;
+    return this.admitted({ sessionId, door: "resume" }, async () => {
+      // Another door may have built it while this one queued.
+      const built = this.registry.get(sessionId);
+      if (built !== undefined) {
+        this.touchActivity(sessionId);
+        return built.session;
+      }
+      const session = await this.rebuildFromRecord(record);
+      await this.reconcileInterruption(sessionId);
+      return session;
+    });
+  }
+
+  /** Run a front-door build under {@link SessionAdmission}. */
+  private async admitted(
+    request: SessionAdmissionRequest,
+    build: () => Promise<SessionHarnessProtocol<P>>,
+  ): Promise<SessionHarnessProtocol<P>> {
+    if (this.admission === undefined) return build();
+    const release = await this.admission.acquire(request);
+    try {
+      return await build();
+    } finally {
+      release();
+    }
   }
 
   /**

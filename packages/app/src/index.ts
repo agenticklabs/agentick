@@ -9,6 +9,11 @@
 export { AppHarness, type AppHarnessOptions, type SessionNodeContext } from "./harness.js";
 export { createApp, type CreateAppOptions } from "./create-app.js";
 export {
+  concurrencyLimit,
+  type SessionAdmission,
+  type SessionAdmissionRequest,
+} from "./admission.js";
+export {
   createTelemetry,
   buildTelemetryExport,
   type BuiltTelemetryExport,
