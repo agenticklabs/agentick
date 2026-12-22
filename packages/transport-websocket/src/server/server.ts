@@ -32,6 +32,7 @@
 import type { Server as HttpServer, IncomingMessage } from "node:http";
 import { WebSocketServer, type WebSocket as WSConnection } from "ws";
 import {
+  type DrainOptions,
   ErrorCode,
   type IngressIdentity,
   type JsonRpcFrame,
@@ -112,8 +113,44 @@ export interface WebSocketServerOptions extends Omit<WebSecurityOptions, "csrf">
   readonly allowQueryToken?: boolean;
 }
 
+/** RFC 6455 registry: "Service Restart" — come back, it is not you. */
+const SERVICE_RESTART = 1012;
+
+/** How often a drain looks again when only connections owed a reply are left. */
+const REPLY_POLL_MS = 1_000;
+
 export interface WebSocketServerHandle {
+  /** See `ServerTransport.drain`. */
+  drain(options: DrainOptions): Promise<void>;
   close(): Promise<void>;
+}
+
+function batchSize(batch: number | `${number}%`, total: number): number {
+  const size = typeof batch === "number" ? batch : (parseFloat(batch) / 100) * total;
+  if (!(size > 0) && total > 0) throw new RangeError(`drain batch must be positive, got ${batch}`);
+  return Math.max(1, Math.round(size));
+}
+
+/** One connection that will not close cleanly must not hold up the rest. */
+function sendAway(ws: WSConnection): void {
+  try {
+    ws.close(SERVICE_RESTART, "service restart");
+  } catch {
+    ws.terminate();
+  }
+}
+
+/** Sleeps, or wakes at once when the signal aborts. */
+function rest(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const wake = (): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", wake);
+      resolve();
+    };
+    const timer = setTimeout(wake, ms);
+    signal?.addEventListener("abort", wake);
+  });
 }
 
 export function websocketServer(options: WebSocketServerOptions): WebSocketServerHandle {
@@ -215,7 +252,7 @@ export function websocketServer(options: WebSocketServerOptions): WebSocketServe
 
   const heartbeatMs = options.heartbeatIntervalMs ?? 30_000;
   const transportId = options.transportId ?? "websocket";
-  const liveSockets = new Set<WSConnection>();
+  const liveSockets = new Map<WSConnection, ConnectionContext>();
 
   wss.on("connection", (ws: WSConnection, req: IncomingMessage) => {
     const conn = ws as WSConnection & {
@@ -257,8 +294,8 @@ export function websocketServer(options: WebSocketServerOptions): WebSocketServe
     connectionId: string,
     identity?: import("@agentick/spec").IngressIdentity,
   ): void {
-    liveSockets.add(ws);
     const ctx = new ConnectionContext(ws, options.gateway, connectionId, identity);
+    liveSockets.set(ws, ctx);
 
     let alive = true;
     ws.on("pong", () => {
@@ -295,9 +332,28 @@ export function websocketServer(options: WebSocketServerOptions): WebSocketServe
   }
 
   return {
+    async drain({ overMs, batch = 1, waitForReplies = true, signal }) {
+      const deadline = performance.now() + overMs;
+      // Only who is here now: a client that comes back to this server stays.
+      const leaving = new Map(liveSockets);
+      const size = batchSize(batch, leaving.size);
+      const everyMs = overMs / Math.ceil(leaving.size / size);
+      while (!signal?.aborted) {
+        for (const ws of leaving.keys()) if (!liveSockets.has(ws)) leaving.delete(ws);
+        const ready = [...leaving].filter(([, ctx]) => !(waitForReplies && ctx.awaitingReply));
+        for (const [ws] of ready.slice(0, size)) {
+          leaving.delete(ws);
+          sendAway(ws);
+        }
+        const left = deadline - performance.now();
+        if (leaving.size === 0 || left <= 0) return;
+        const pause = ready.length > size ? everyMs : Math.min(everyMs, REPLY_POLL_MS);
+        await rest(Math.min(pause, left), signal);
+      }
+    },
     async close() {
       options.httpServer.off("upgrade", upgradeHandler);
-      for (const ws of liveSockets) ws.terminate();
+      for (const ws of liveSockets.keys()) ws.terminate();
       liveSockets.clear();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
     },
@@ -313,6 +369,8 @@ export function websocketServer(options: WebSocketServerOptions): WebSocketServe
 // ============================================================================
 
 class ConnectionContext extends BaseConnectionContext {
+  private pendingReplies = 0;
+
   constructor(
     private readonly ws: WSConnection,
     gateway: DispatchHost,
@@ -322,7 +380,20 @@ class ConnectionContext extends BaseConnectionContext {
     super(gateway, identity, SERVER_DESCRIPTOR, connectionId);
   }
 
+  get awaitingReply(): boolean {
+    return this.pendingReplies > 0;
+  }
+
   async handleMessage(raw: unknown): Promise<void> {
+    this.pendingReplies++;
+    try {
+      await this.answer(raw);
+    } finally {
+      this.pendingReplies--;
+    }
+  }
+
+  private async answer(raw: unknown): Promise<void> {
     const decoded = decodeFrame(raw as Buffer | string);
     if (!decoded.ok) {
       this.sendError(null, decoded.error);

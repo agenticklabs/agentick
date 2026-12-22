@@ -20,7 +20,7 @@
  */
 
 import { createServer, type Server as NodeHttpServer } from "node:http";
-import type { GatewayHarnessProtocol, ServerTransport } from "@agentick/spec";
+import type { DrainOptions, GatewayHarnessProtocol, ServerTransport } from "@agentick/spec";
 import { DEFAULT_BIND_HOST } from "@agentick/transport";
 import {
   websocketServer,
@@ -101,6 +101,10 @@ export function webSocketServerTransport(config: WebSocketServerTransportConfig)
           resolve();
         });
       });
+    },
+
+    async drain(options: DrainOptions): Promise<void> {
+      await wsHandle?.drain(options);
     },
 
     async close(): Promise<void> {

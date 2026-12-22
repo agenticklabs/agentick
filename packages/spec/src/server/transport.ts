@@ -1,3 +1,15 @@
+/** How a transport lets its connections go. See {@link ServerTransport.drain}. */
+export interface DrainOptions {
+  /** The window the batches are spread over. */
+  readonly overMs: number;
+  /** Connections closed per batch: a count, or a share of those open at the start. Default `1`. */
+  readonly batch?: number | `${number}%`;
+  /** Whether a connection still owed a reply is passed over until it has it. Default `true`. */
+  readonly waitForReplies?: boolean;
+  /** Stops the drain where it is; the connections left stay open. */
+  readonly signal?: AbortSignal;
+}
+
 /**
  * `ServerTransport` — the server-side symmetry of {@link ClientTransport}.
  *
@@ -54,6 +66,15 @@ export interface ServerTransport {
    * safe no-op while already bound.
    */
   listen(host: GatewayHarnessProtocol): Promise<void>;
+
+  /**
+   * Hand the clients on: close the connections open now in batches spread
+   * evenly over a window, so they reconnect elsewhere a few at a time.
+   * Resolves when they are gone, the window ends or `signal` aborts, whichever
+   * is first; `close()` ends the rest. Still accepts, so a deployment that
+   * turns out not to be going away loses nobody.
+   */
+  drain?(options: DrainOptions): Promise<void>;
 
   /**
    * Stop accepting and tear the wire down. Idempotent: closing an unbound or
