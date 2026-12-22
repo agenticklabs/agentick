@@ -189,6 +189,104 @@ describe("PA3 — idleTimeout eviction", () => {
   });
 });
 
+describe("PA3 — a sweep over many idle sessions shares the event loop", () => {
+  async function sweptApp(opts: {
+    readonly idleTimeout: number;
+    readonly onEvict: (sessionId: string) => void | Promise<void>;
+  }) {
+    const journal = new MemoryJournal();
+    const bus = new LocalEventBus();
+    const inbox = new LocalInbox();
+    const executor = new FakeLanguageModelExecutor("sweep-many", journal, bus, inbox, {
+      scripted: plainScript(),
+    });
+    await executor.ready;
+    return createApp(React.createElement(PlainAgent), {
+      modelExecutor: executor,
+      target: mkTarget(),
+      journal,
+      bus,
+      inbox,
+      sessions: { idleTimeout: opts.idleTimeout },
+      hooks: {
+        onBeforeAppEvictSession: (input: { sessionId: string }) => opts.onEvict(input.sessionId),
+      },
+    });
+  }
+
+  const burn = (ms: number) => {
+    const until = performance.now() + ms;
+    while (performance.now() < until);
+  };
+
+  it("answers other work between evictions", async () => {
+    const COUNT = 100;
+    const COST_MS = 5;
+    let evicted = 0;
+    let turnsDuringSweep = 0;
+    const app = await sweptApp({
+      idleTimeout: 200,
+      onEvict: () => {
+        evicted++;
+        burn(COST_MS);
+      },
+    });
+    for (let i = 0; i < COUNT; i++) await app.createSession({ sessionId: `many-${i}` });
+
+    const otherWork = setInterval(() => {
+      if (evicted > 0 && evicted < COUNT) turnsDuringSweep++;
+    }, 1);
+    await waitFor(() => evicted === COUNT, { timeoutMs: 10_000, pollMs: 10 });
+    clearInterval(otherWork);
+
+    expect(turnsDuringSweep).toBeGreaterThanOrEqual(COUNT / 2);
+    await app.closeApp();
+  }, 15_000);
+
+  it("spares a session that became active after the sweep began", async () => {
+    const evicted: string[] = [];
+    const app = await sweptApp({
+      idleTimeout: 300,
+      onEvict: (sessionId) => {
+        evicted.push(sessionId);
+        burn(20);
+      },
+    });
+    for (const id of ["first", "second", "returning"]) await app.createSession({ sessionId: id });
+    const returning = app.getSession("returning")!;
+
+    await waitFor(() => evicted.includes("first"), { timeoutMs: 5000, pollMs: 1 });
+    await returning.snapshot();
+    await waitFor(() => evicted.includes("second"), { timeoutMs: 5000, pollMs: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    expect(evicted).toEqual(["first", "second"]);
+    expect(app.getSession("returning")).toBe(returning);
+    await app.closeApp();
+  });
+
+  it("runs one sweep at a time when a sweep outlasts its interval", async () => {
+    const COUNT = 12;
+    let evicted = 0;
+    let running = 0;
+    let mostAtOnce = 0;
+    const app = await sweptApp({
+      idleTimeout: 40,
+      onEvict: async () => {
+        mostAtOnce = Math.max(mostAtOnce, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        running--;
+        evicted++;
+      },
+    });
+    for (let i = 0; i < COUNT; i++) await app.createSession({ sessionId: `slow-${i}` });
+
+    await waitFor(() => evicted === COUNT, { timeoutMs: 5000, pollMs: 10 });
+    expect(mostAtOnce).toBe(1);
+    await app.closeApp();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // PA2/PA3 — eviction is paging, not deletion (rehydrate round-trip)
 // ---------------------------------------------------------------------------

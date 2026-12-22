@@ -1122,6 +1122,7 @@ export class AppHarness<P = unknown, R = unknown>
    * set; unref'd so it never keeps the process alive; cleared in `closeApp`.
    */
   private idleSweepTimer: ReturnType<typeof setInterval> | undefined;
+  private sweeping = false;
   /**
    * Activity subscription teardown (PA2/PA3). Present only when eviction is
    * configured — the app subscribes to `requested`-phase envelopes and
@@ -4246,21 +4247,36 @@ export class AppHarness<P = unknown, R = unknown>
    * aborted eviction, which leaves that session live) does not block the rest.
    */
   private async sweepIdle(idleMs: number): Promise<void> {
-    if (this._closed) return;
-    const cutoff = Date.now() - idleMs;
-    const stale = [...this.registry.values()].filter(
-      (e) => this.isEvictable(e) && (e.lastActiveAt ?? e.createdAt) <= cutoff,
-    );
-    for (const entry of stale) {
-      try {
-        // Through the OPERATION — same reason as the LRU path above: the
-        // sweep's evictions must be observable (minted hooks) and guardable,
-        // or "triggers are callers" is a doc claim the automatic callers break.
-        await this.evictSession(entry.id);
-      } catch {
-        // the session stays live; the next sweep tries again
+    if (this.sweeping) return;
+    this.sweeping = true;
+    try {
+      for (const entry of [...this.registry.values()]) {
+        if (this._closed) return;
+        if (!this.isIdle(entry, idleMs)) continue;
+        const startedAt = performance.now();
+        try {
+          // Through the OPERATION — same reason as the LRU path above: the
+          // sweep's evictions must be observable (minted hooks) and guardable,
+          // or "triggers are callers" is a doc claim the automatic callers break.
+          await this.evictSession(entry.id);
+        } catch {
+          // the session stays live; the next sweep tries again
+        }
+        // A teardown can settle on microtasks alone, so awaiting it yields nothing:
+        // rest as long as it took, and the sweep never holds more than half the loop.
+        await restFor(performance.now() - startedAt);
       }
+    } finally {
+      this.sweeping = false;
     }
+  }
+
+  private isIdle(entry: InternalSessionEntry<P>, idleMs: number): boolean {
+    return (
+      this.registry.get(entry.id) === entry &&
+      this.isEvictable(entry) &&
+      (entry.lastActiveAt ?? entry.createdAt) <= Date.now() - idleMs
+    );
   }
 
   private assertOpen(): void {
@@ -4274,6 +4290,10 @@ export class AppHarness<P = unknown, R = unknown>
 // ============================================================================
 // Helpers
 // ============================================================================
+
+function restFor(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /** A session's view of the app resolver; `release` drops every handler the session registered. */
 function scopedToolBridge(resolver: InMemoryHandlerResolver): ToolBridge & { release(): void } {
