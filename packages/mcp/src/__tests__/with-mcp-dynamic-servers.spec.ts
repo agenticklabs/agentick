@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 
 import { createApp } from "@agentick/app/react";
 import { FakeLanguageModelExecutor } from "@agentick/model-executor";
-import { LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
+import { PromptsHarness, withPrompts } from "@agentick/prompts";
+import { forkBusSubscription, LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
 import type { SessionHarnessProtocol } from "@agentick/spec";
 import * as blocks from "@agentick/spec/blocks";
 import { waitFor } from "@agentick/utils/testing";
@@ -61,6 +62,14 @@ async function connectTo(tool: string): Promise<Transport> {
   s.setRequestHandler("tools/call", async () => ({
     content: [blocks.text(`${tool} ok`)],
   }));
+  await s.connect(server);
+  return client;
+}
+
+async function promptServer(): Promise<Transport> {
+  const [client, server] = InMemoryMcpTransport.createLinkedPair();
+  const s = new Server({ name: "library", version: "1.0.0" }, { capabilities: { prompts: {} } });
+  s.setRequestHandler("prompts/list", async () => ({ prompts: [{ name: "greet" }] }));
   await s.connect(server);
   return client;
 }
@@ -122,6 +131,8 @@ const toolNames = async (session: SessionHarnessProtocol) =>
     .map((t) => t.name)
     .filter((n) => n.includes("__"))
     .sort();
+
+const namesIn = async (prompts: PromptsHarness) => (await prompts.list()).map((p) => p.name);
 
 describe("withMCP — servers resolved per session", () => {
   it("asks the host for each session's servers, with its owner", async () => {
@@ -206,6 +217,62 @@ describe("withMCP — servers resolved per session", () => {
     await session.end();
     expect(clients.map((c) => c.status.kind)).toEqual(["disconnected", "disconnected"]);
     await app.closeApp();
+  });
+
+  it("ending a session does not remove its tools one by one; a sync still does", async () => {
+    const bus = new LocalEventBus();
+    const removed: string[] = [];
+    const unsubscribe = forkBusSubscription(
+      bus,
+      { name: { exact: "tool:command:unregister" }, phase: "requested" },
+      (event) => void removed.push(event.scope.sessionId ?? ""),
+    );
+    let servers = [server("knowify"), server("calendar")];
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      bus,
+      extensions: [withMCP({ servers: () => servers })],
+    });
+
+    const session = await app.createSession({ sessionId: "s-synced" });
+    servers = [server("knowify")];
+    await mcpOf(session).sync();
+    await waitFor(() => removed.length === 1, { timeoutMs: 2000, pollMs: 5 });
+
+    await app.evictSession("s-synced");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(removed).toHaveLength(1);
+
+    unsubscribe();
+    await app.closeApp();
+  });
+
+  it("a prompt library shared between sessions loses an ended session's prompts", async () => {
+    const prompts = new PromptsHarness(
+      "shared",
+      new MemoryJournal(),
+      new LocalEventBus(),
+      new LocalInbox(),
+    );
+    await prompts.ready;
+    const app = await createApp(React.createElement(Agent), {
+      modelExecutor: await mkExecutor(),
+      extensions: [
+        withPrompts(prompts),
+        withMCP({
+          servers: [{ serverId: "library", transport: promptServer, auth: new NoneAuth() }],
+        }),
+      ],
+    });
+
+    const session = await app.createSession({ sessionId: "s-prompts" });
+    expect(await namesIn(prompts)).toEqual(["library__greet"]);
+    await session.end();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await namesIn(prompts)).toEqual([]);
+
+    await app.closeApp();
+    await prompts.close();
   });
 
   describe("a host store", () => {

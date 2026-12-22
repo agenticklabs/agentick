@@ -549,6 +549,8 @@ function mapMcpTaskSupport(
 interface Mounted {
   readonly harness: McpClientHarness;
   readonly unmount: () => Promise<void>;
+  /** Let go of it as the session ends. Its tools stay: their executor ends with the session. */
+  readonly release: () => Promise<void>;
   /** The revision it was mounted at; a sync answering another remounts it. */
   readonly revision?: string | undefined;
 }
@@ -934,15 +936,27 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         }
         await refreshing;
 
+        const stopRefreshing = async (): Promise<void> => {
+          unsubStatus();
+          unsubListChanged();
+          await refreshing;
+        };
+        const removeSurfaces = (): void => {
+          for (const surface of Object.values(surfaces)) for (const u of surface.unsubs) u();
+        };
+
         return {
           harness,
           unmount: async () => {
-            unsubStatus();
-            unsubListChanged();
-            await refreshing;
+            await stopRefreshing();
             for (const unsubs of tools.values()) for (const u of unsubs) u();
-            for (const surface of Object.values(surfaces)) for (const u of surface.unsubs) u();
+            removeSurfaces();
             await installer.toolsSettled().catch(() => undefined);
+            await harness.close();
+          },
+          release: async () => {
+            await stopRefreshing();
+            removeSurfaces();
             await harness.close();
           },
         };
@@ -994,7 +1008,7 @@ export function withMCP(options: WithMCPOptions): SessionExtension {
         closed = true;
         unsubscribe?.();
         await syncing;
-        for (const server of mounted.values()) await server.unmount();
+        for (const server of mounted.values()) await server.release();
         mounted.clear();
       });
 
