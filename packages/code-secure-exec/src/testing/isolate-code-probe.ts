@@ -48,7 +48,7 @@ export const isolateCodeSource: CodeSourceVocabulary = {
       case "memoryMb":
         return `const held = []; for (;;) held.push(new Array(50_000).fill("x"));`;
       case "outputBytes":
-        return `return "unreachable";`;
+        return `console.log("x".repeat(${limit * 4})); return "finished";`;
     }
   },
   // The isolate global outlives the execution; a program's own `const` is scoped

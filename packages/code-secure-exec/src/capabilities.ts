@@ -3,10 +3,9 @@
  *
  * Unlike the host engine — where `memoryMb` depends on whether the running
  * engine honors a heap flag — a V8 isolate ALWAYS carries a memory ceiling, so
- * both `timeMs` (the `script.run` timeout) and `memoryMb` (the isolate's
- * `memoryLimit`) are genuinely enforced. `outputBytes` is not: the isolate
- * captures narration but does not cut it, so the budget is left undeclared and
- * the harness refuses it rather than pretending.
+ * `timeMs` (the `script.run` timeout, then a watchdog once the program awaits),
+ * `memoryMb` (the isolate's `memoryLimit`) and `outputBytes` (cut as it is written)
+ * are all genuinely enforced.
  */
 
 import type { CodeBudgetKey, CodeCapabilities } from "@agentick/code";
@@ -30,7 +29,7 @@ export interface SecureExecConfig {
   readonly memoryLimitMb?: number;
 }
 
-const ENFORCES: readonly CodeBudgetKey[] = ["timeMs", "memoryMb"];
+const ENFORCES: readonly CodeBudgetKey[] = ["timeMs", "memoryMb", "outputBytes"];
 
 export function isolateCapabilities(config: SecureExecConfig = {}): CodeCapabilities {
   return {

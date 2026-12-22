@@ -117,7 +117,7 @@ Two budgets, both genuinely enforced — which is exactly what `capabilities.enf
 | `timeMs`   | `script.run({ timeout })` on the isolate | `outcome: "budget-exceeded"`, `budget: "timeMs"` — the isolate survives; the context stays usable   |
 | `memoryMb` | `new Isolate({ memoryLimit })`           | `outcome: "budget-exceeded"`, `budget: "memoryMb"` — the isolate is torn down; the context is spent |
 
-`outputBytes` is **not** enforced: the isolate captures narration but does not cut it, so the budget is left out of `enforces` and asking for it is a `CodeBudgetUnsupported` error rather than a ceiling that quietly does nothing. `timeMs` bounds **synchronous** execution — a program parked on an unresolved promise consumes no time; stop that with an abort, not a timeout.
+`outputBytes` is the combined stdout and stderr ceiling: output is cut as it is written, `truncated` names the streams that lost some, and the program runs on. `timeMs` bounds the time a program spends **running**, before and after an `await` — a program parked on an unresolved promise consumes no time; stop that with an abort, not a timeout. A program stopped after an `await` takes its context with it.
 
 `memoryLimitMb` on the config sets the ceiling for contexts that pass no `memoryMb` budget (default `128`).
 
@@ -186,7 +186,7 @@ runCodeConformance(isolateCodeProbe({ language: "typescript" }));
 
 ## Roadmap & known gaps
 
-- **CPU-time budget for async-blocked programs.** `timeMs` bounds synchronous execution (the `script.run` timeout); a program suspended on a never-resolving promise is stopped by an abort, not by the timeout. A wall-clock kill for that case would dispose the isolate the way a memory overrun does — deferred until a consumer needs it.
+- **A wall-clock budget.** `timeMs` counts running time only, so a program suspended on a never-resolving promise is stopped by an abort, not by the budget — deferred until a consumer needs it.
 - **The portable tier is a separate package.** A `quickjs`-based engine (`quickjs-emscripten`, pure WASM, no native build, runs in the browser/edge) is the portable sibling on the same `Runtime` contract. It is intentionally _not_ this package — it is a smaller engine and a second build, warranted when a real edge/browser consumer appears, not before.
-- **`outputBytes` is uncapped.** Narration is captured but never truncated; a chatty program's output is bounded only by its `memoryMb` ceiling.
+- **Output is uncapped unless you set `outputBytes`.** The buffer is host memory, not the isolate's, so `memoryMb` does not bound it.
 - **Binding errors carry the host stack.** A binding that throws copies its `Error` back including `.stack`, which can reference host file paths — an _information_ leak (not an authority leak): a program that catches a binding error can read those paths. Scrub the error on the host side of a binding if the paths are sensitive.

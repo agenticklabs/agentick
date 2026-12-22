@@ -92,7 +92,11 @@ interface InFlight {
   readonly startedAt: number;
   readonly out: string[];
   readonly err: string[];
+  bytes: number;
+  readonly truncated: Set<CodeStream>;
 }
+
+const RUN_TIME_CHECK_MS = 100;
 
 export class IsolateContext implements CodeRuntimeContext {
   private inFlight: InFlight | undefined;
@@ -155,7 +159,13 @@ export class IsolateContext implements CodeRuntimeContext {
     throwIfAborted(signal);
 
     const compiled = await this.compile(source);
-    const run: InFlight = { startedAt: Date.now(), out: [], err: [] };
+    const run: InFlight = {
+      startedAt: Date.now(),
+      out: [],
+      err: [],
+      bytes: 0,
+      truncated: new Set(),
+    };
     this.inFlight = run;
     try {
       if (!compiled.ok) return didNotParse(compiled.message, run);
@@ -167,7 +177,7 @@ export class IsolateContext implements CodeRuntimeContext {
         return didNotParse(messageOf(cause), run);
       }
 
-      let killedFor: "abort" | undefined;
+      let killedFor: "abort" | "timeMs" | undefined;
       let abortCause: Error | undefined;
       const onAbort = (): void => {
         killedFor = "abort";
@@ -178,17 +188,32 @@ export class IsolateContext implements CodeRuntimeContext {
       throwIfAborted(signal);
       signal?.addEventListener("abort", onAbort, { once: true });
 
+      // The engine's timeout lapses at the program's first `await`, so what resumes
+      // after one is held to the same budget here. Time spent parked is not counted.
+      const { timeMs } = this.budgets;
+      const ranBefore = this.isolate.wallTime;
+      const watchdog =
+        timeMs === undefined
+          ? undefined
+          : setInterval(() => {
+              if (this.isolate.isDisposed) return;
+              if (Number(this.isolate.wallTime - ranBefore) / 1e6 < timeMs + RUN_TIME_CHECK_MS)
+                return;
+              killedFor ??= "timeMs";
+              this.terminate("the isolate ran past its time budget");
+            }, RUN_TIME_CHECK_MS);
+
       try {
         const outcome = (await script.run(this.context, {
           promise: true,
           copy: true,
-          ...(this.budgets.timeMs === undefined ? {} : { timeout: this.budgets.timeMs }),
+          ...(timeMs === undefined ? {} : { timeout: timeMs }),
         })) as IsolateOutcome;
         return this.settle(outcome, run);
       } catch (cause) {
         if (killedFor === "abort") throw abortCause ?? abortError(signal!);
-        if (isTimeout(cause) && this.budgets.timeMs !== undefined) {
-          return exceeded("timeMs", this.budgets.timeMs, run);
+        if (timeMs !== undefined && (killedFor === "timeMs" || isTimeout(cause))) {
+          return exceeded("timeMs", timeMs, run);
         }
         if (isMemoryLimit(cause) || this.isolate.isDisposed) {
           this.dead ??= "the isolate hit its memory limit — this context is dead; open another";
@@ -196,6 +221,7 @@ export class IsolateContext implements CodeRuntimeContext {
         }
         throw new Error(`${this.providerName}: ${messageOf(cause)}`, { cause });
       } finally {
+        clearInterval(watchdog);
         signal?.removeEventListener("abort", onAbort);
       }
     } finally {
@@ -233,10 +259,18 @@ export class IsolateContext implements CodeRuntimeContext {
     return fn(input);
   };
 
+  /** Cut at the combined `outputBytes` ceiling as it arrives: this buffer is host memory. */
   private writeStream = (stream: unknown, text: unknown): void => {
     const run = this.inFlight;
     if (run === undefined) return;
-    (stream === "stderr" ? run.err : run.out).push(String(text));
+    const name: CodeStream = stream === "stderr" ? "stderr" : "stdout";
+    const chunk = String(text);
+    const limit = this.budgets.outputBytes;
+    const kept = limit === undefined ? chunk : withinBytes(chunk, limit - run.bytes);
+    if (kept.length < chunk.length) run.truncated.add(name);
+    if (kept === "") return;
+    run.bytes += Buffer.byteLength(kept);
+    (name === "stderr" ? run.err : run.out).push(kept);
   };
 
   private settle(outcome: IsolateOutcome, run: InFlight): CodeExecuteResult {
@@ -262,9 +296,19 @@ function output(run: InFlight): CapturedOutput {
   return {
     stdout: run.out.join(""),
     stderr: run.err.join(""),
-    truncated: [],
+    truncated: [...run.truncated],
     durationMs: Date.now() - run.startedAt,
   };
+}
+
+/** The longest prefix of `text` that fits, never splitting a character. */
+function withinBytes(text: string, bytes: number): string {
+  if (bytes <= 0) return "";
+  if (Buffer.byteLength(text) <= bytes) return text;
+  let end = bytes;
+  const encoded = Buffer.from(text);
+  while (end > 0 && (encoded[end]! & 0xc0) === 0x80) end--;
+  return encoded.toString("utf8", 0, end);
 }
 
 function didNotParse(message: string, run: InFlight): CodeExecuteResult {

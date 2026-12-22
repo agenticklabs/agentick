@@ -488,14 +488,21 @@ function methodScope(method: string): string {
  * `session-tree` scope `sub/subscribe` names it by. Without the scope, a tree
  * subscription reached the authorizer with no target, so `allow({ sessions: "own" })`
  * had nothing to refuse and another principal's or an unowned session's events flowed.
+ *
+ * A request naming two different sessions is refused: the handler acts on one of them,
+ * and only one can be the target that was authorized.
  */
 export function targetSessionIdOf(params: Record<string, unknown>): string | undefined {
-  if (typeof params.sessionId === "string") return params.sessionId;
+  const named = typeof params.sessionId === "string" ? params.sessionId : undefined;
   const scope = params.scope as { readonly kind?: unknown; readonly id?: unknown } | undefined;
-  return (scope?.kind === "session" || scope?.kind === "session-tree") &&
-    typeof scope.id === "string"
-    ? scope.id
-    : undefined;
+  const scoped =
+    (scope?.kind === "session" || scope?.kind === "session-tree") && typeof scope.id === "string"
+      ? scope.id
+      : undefined;
+  if (named !== undefined && scoped !== undefined && named !== scoped) {
+    throw WireRpcError.forbidden(`session:${scoped}`);
+  }
+  return named ?? scoped;
 }
 
 async function authorizeDispatch(

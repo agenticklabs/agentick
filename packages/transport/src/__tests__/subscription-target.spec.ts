@@ -61,13 +61,20 @@ const req = (kind: string, id?: string): JsonRpcRequest => ({
 
 describe("the session a scoped request targets", () => {
   it("is its sessionId, else a session or session-tree scope's id", () => {
-    expect(targetSessionIdOf({ sessionId: "s1", scope: { kind: "session-tree", id: "s2" } })).toBe(
-      "s1",
-    );
+    expect(targetSessionIdOf({ sessionId: "s1" })).toBe("s1");
+    expect(targetSessionIdOf({ sessionId: "s1", scope: { kind: "session", id: "s1" } })).toBe("s1");
     expect(targetSessionIdOf({ scope: { kind: "session-tree", id: "s2" } })).toBe("s2");
     expect(targetSessionIdOf({ scope: { kind: "session", id: "s3" } })).toBe("s3");
     expect(targetSessionIdOf({ scope: { kind: "app", id: "a1" } })).toBeUndefined();
     expect(targetSessionIdOf({})).toBeUndefined();
+  });
+
+  it("cannot be two sessions — a decoy sessionId does not vouch for the scope", () => {
+    for (const kind of ["session", "session-tree"]) {
+      expect(() => targetSessionIdOf({ sessionId: "mine", scope: { kind, id: "theirs" } })).toThrow(
+        /not authorized/,
+      );
+    }
   });
 
   it("is refused under allow({ sessions: 'own' }) when the tree's root is unowned or another principal's", async () => {
@@ -87,6 +94,33 @@ describe("the session a scoped request targets", () => {
     expect("error" in (await as("session-tree", theirs.id))).toBe(true);
     expect("error" in (await as("session-tree", background.id))).toBe(true);
     expect("error" in (await as("session", background.id))).toBe(true);
+    await gw.close();
+  });
+
+  it("does not let alice subscribe to bob's session by naming her own beside it", async () => {
+    const gw = await createGateway({ authorizer: allow({ sessions: "own" }) });
+    await gw.listen();
+    const app = await gw.createApp({} as unknown, appOptions as never);
+    const mine = await app.createSession({ principal: "alice" });
+    const theirs = await app.createSession({ principal: "bob" });
+    const subscribed: string[] = [];
+    const subscribe = (kind: string, id: string) =>
+      dispatchRequest(
+        gw,
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "sub/subscribe",
+          params: { sessionId: mine.id, subscriptionId: `${kind}:${id}`, scope: { kind, id } },
+        },
+        { ...sink, registerSubscription: (id: string) => void subscribed.push(id) },
+        { identity: { principal: "alice", scopes: [] } },
+      );
+
+    expect("result" in (await subscribe("session", mine.id))).toBe(true);
+    expect("error" in (await subscribe("session", theirs.id))).toBe(true);
+    expect("error" in (await subscribe("session-tree", theirs.id))).toBe(true);
+    expect(subscribed).toHaveLength(1);
     await gw.close();
   });
 });
