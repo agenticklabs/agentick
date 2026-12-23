@@ -23,6 +23,7 @@ import {
   useBridges,
   useContextInfo,
   useOnTickEnd,
+  useOnTickStart,
   useOnExecutionStart,
   useOnExecutionEnd,
   useOnToolStart,
@@ -263,10 +264,14 @@ async function mkSession(
   agent: React.ReactElement,
   executor: FakeLanguageModelExecutor,
   targetOverride?: ExecutionTarget,
+  echo: () => Promise<void> = async () => {},
 ): Promise<{ session: SessionHarness; tools: ToolExecutorHarness }> {
   const { journal, bus, inbox } = stack;
   const resolver = new InMemoryHandlerResolver();
-  resolver.register("h.echo", async () => [blocks.text("ok")]);
+  resolver.register("h.echo", async () => {
+    await echo();
+    return [blocks.text("ok")];
+  });
   resolver.register("h.boom", async () => {
     throw new Error("handler exploded");
   });
@@ -339,8 +344,8 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     expect(aTicks.length).toBeGreaterThan(0);
     expect(bTicks).toHaveLength(0);
 
-    // Unsubscribe cascades on close: after A closes, B's run doesn't
-    // trip A's (now-unhooked) forwarders.
+    // A's forwarders ride A's calls only, so B's run after A closes never
+    // reaches them.
     await a.session.end();
     const hb = await b.session.send({
       messages: [{ role: "user", content: "hi" }],
@@ -353,6 +358,116 @@ describe("lifecycle projection wiring (ADR 89 §4)", () => {
     await b.session.end();
     await a.tools.close();
     await b.tools.close();
+  });
+
+  it("a loaded session adds nothing to the shared loop, so it costs other sessions' turns nothing", async () => {
+    const stack = await mkStack(`shared-${Math.random()}`);
+    const before = stack.loop.listInterceptors("loop:tick").length;
+
+    const agent = React.createElement(System, null, "idle");
+    const loaded = await Promise.all(
+      [1, 2, 3].map((n) =>
+        mkSession(stack, `shared-${n}-${Math.random()}`, agent, toolThenReplyExec()),
+      ),
+    );
+
+    expect(stack.loop.listInterceptors("loop:tick")).toHaveLength(before);
+
+    for (const { session, tools } of loaded) {
+      await session.end();
+      await tools.close();
+    }
+  });
+
+  it("a session run from another session's tool reports its ticks to its own tree only", async () => {
+    const stack = await mkStack(`nested-${Math.random()}`);
+    const outerId = `nested-outer-${Math.random()}`;
+    const innerId = `nested-inner-${Math.random()}`;
+    const outerEvents: string[] = [];
+    const innerEvents: string[] = [];
+    const recorder = (into: string[]) =>
+      function Agent() {
+        useOnExecutionStart((e) => void into.push(`start ${e.executionId}`));
+        useOnTickEnd((e) => void into.push(`tick ${e.executionId}`));
+        useOnExecutionEnd((e) => void into.push(`end ${e.executionId}`));
+        return React.createElement(System, null, "agent");
+      };
+
+    const inner = await mkSession(
+      stack,
+      innerId,
+      React.createElement(recorder(innerEvents)),
+      toolThenReplyExec(),
+    );
+    const input = { messages: [{ role: "user" as const, content: "hi" }], tools: [echoTool] };
+    const outer = await mkSession(
+      stack,
+      outerId,
+      React.createElement(recorder(outerEvents)),
+      toolThenReplyExec(),
+      undefined,
+      async () => {
+        await (
+          await inner.session.send(input)
+        ).result;
+      },
+    );
+
+    await (
+      await outer.session.send(input)
+    ).result;
+
+    for (const events of [outerEvents, innerEvents]) {
+      expect(events.map((e) => e.split(" ")[0])).toEqual(["start", "tick", "tick", "end"]);
+      expect(new Set(events.map((e) => e.split(" ")[1])).size).toBe(1);
+    }
+
+    for (const { session, tools } of [outer, inner]) {
+      await session.end();
+      await tools.close();
+    }
+  });
+
+  it("the tree is told about a tick outside the loop's own hooks: started before them, ended with their result", async () => {
+    const stack = await mkStack(`order-${Math.random()}`);
+    const order: string[] = [];
+    stack.loop.hook({
+      onBeforeLoopTick: () => void order.push("loop before"),
+      onAfterLoopTick: (result: TickResult) => {
+        order.push("loop after");
+        return { ...result, cost: { ...result.cost, total: 42 } } as TickResult;
+      },
+    } as never);
+    const costs: unknown[] = [];
+    function Agent() {
+      useOnTickStart(() => void order.push("tree tick-start"));
+      useOnTickEnd((e) => {
+        order.push("tree tick-end");
+        costs.push(e.metadata?.cost);
+      });
+      return React.createElement(System, null, "agent");
+    }
+    const { session, tools } = await mkSession(
+      stack,
+      `order-s-${Math.random()}`,
+      React.createElement(Agent),
+      toolThenReplyExec(),
+    );
+
+    await (
+      await session.send({ messages: [{ role: "user", content: "hi" }], tools: [echoTool] })
+    ).result;
+
+    expect(order.slice(0, 4)).toEqual([
+      "tree tick-start",
+      "loop before",
+      "loop after",
+      "tree tick-end",
+    ]);
+    expect(costs[0]).toMatchObject({ total: 42 });
+
+    await session.end();
+    await tools.close();
   });
 
   it("THE BARRIER: a knob mutated by an ASYNC useOnTickEnd effect is visible to the DECIDE (settle-before-decide, ADR 67)", async () => {

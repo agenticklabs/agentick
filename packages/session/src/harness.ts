@@ -1248,19 +1248,14 @@ export class SessionHarness<P = unknown>
     this.mountId = `mount:${options.sessionId}`;
 
     // ADR 89 §4 — the session is the composition root, so IT wires the
-    // lifecycle projection: forwarders on the loop's / tool executor's
-    // command hooks (tier 2, identity-filtered — the loop is app-shared)
-    // route the real command lifecycle into the compiler's per-mount
-    // dispatch, and the `model:generate[_stream]` forwarders ride each
-    // send as tier-4 call middleware (see sendBody) so a per-tick
-    // swapped executor still projects. Absent when the compiler
+    // lifecycle projection: forwarders that route the real command
+    // lifecycle into the compiler's per-mount dispatch. They ride each send
+    // as tier-4 call middleware (see sendBody). Absent when the compiler
     // doesn't expose the `LifecycleProjectionTarget` capability.
-    // Unsubscribed on close().
     this.lifecycleProjection = wireLifecycleProjection({
       sessionId: options.sessionId,
       mountId: this.mountId,
       compiler: this.compiler,
-      loop: this.loop,
     });
 
     // ADR 89 §4 (tree-side) — the in-path interceptor forwarder. Built once
@@ -2351,9 +2346,6 @@ export class SessionHarness<P = unknown>
       }
     }
     this.runtime.setStatus(this.terminalStatus);
-    // ADR 89 §4 — unhook the lifecycle forwarders from the (app-shared)
-    // loop + tool executor before the mount goes away.
-    this.lifecycleProjection?.dispose();
     // Tear down the compiler mount; ignore errors during shutdown.
     try {
       await this.compiler.unmount({ mountId: this.mountId });
@@ -3785,8 +3777,7 @@ export class SessionHarness<P = unknown>
         // execution via FiberRef `parentOpId` auto-threading. `undefined`
         // runtime → default → behavior-preserving (no-op tracer).
         //
-        // ADR 89 §4 — the `tool:dispatch` and `model:generate[_stream]`
-        // lifecycle forwarders ride THIS call as tier-4 call-scoped middleware (`withCall
+        // ADR 89 §4 — the lifecycle forwarders ride THIS call as tier-4 call-scoped middleware (`withCall
         // Middleware`): the one-fiber spine threads them into every nested
         // `runOperation` the send touches, so the projection reaches
         // WHICHEVER model-executor instance runs a tick — including a
@@ -3797,7 +3788,7 @@ export class SessionHarness<P = unknown>
           runHarnessProtocol(
             withCallMiddleware(
               // ADR 89 §2 + §4 — two tier-4 seams ride each send: the §4
-              // `tool:dispatch` / `model:generate[_stream]` lifecycle forwarders AND
+              // lifecycle forwarders AND
               // the §2 `session.model` interceptors (use/guard). Both reach
               // WHICHEVER executor runs a tick (per-tick `<Model>` swap OR a
               // `setModel` swap) via the one-fiber spine — the §2 interceptors

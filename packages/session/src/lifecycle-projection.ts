@@ -1,6 +1,6 @@
 /**
  * Lifecycle projection wiring — the SESSION is the
- * composition root, so IT registers the forwarders that project the
+ * composition root, so IT supplies the forwarders that project the
  * real command-hook lifecycle into the compiler's per-mount dispatch.
  * There is no bespoke lifecycle feed: the retired
  * `CompilerProtocol.notifyLifecycle` (the loop hand-feeding the
@@ -36,24 +36,26 @@
  *    BOTH tick paths mint a command: the streaming tick rides
  *    `model:generate_stream`, the non-streaming `fx.run` composes through
  *    `model:generate` — so these fire on either path (the event's `stream`
- *    flag distinguishes them). These are NOT registered on the session's
- *    default executor
- *    instance: the loop may run a per-tick `<Model>`-swapped executor,
- * which is adopter-constructed and outside the session's
- *    interceptor tree. The ONLY seam that reaches whichever executor
- *    instance issues this send's model calls is the tier-4
- *    call-scoped middleware, which the one-fiber spine threads
- *    through every nested `runOperation` — so the session wraps each
- *    `loop.fx.runExecution` in `withCallMiddleware(projection
- *    .callMiddleware, …)`.
+ *    flag distinguishes them).
  *
- * ## Routing + isolation
+ * ## Scope
  *
- * The loop is an APP-SHARED singleton, so every tier-2 forwarder
- * filters by the identity the hook payload carries (`TickInput.mountId`
- * / `TickResult.sessionId` / `DispatchInput.context.sessionId`) before
- * dispatching to THIS session's mount. The tier-4 model forwarders need
- * no filter — they exist only inside this session's execution fiber.
+ * Every forwarder is call-scoped (tier 4): the session wraps each
+ * `loop.fx.runExecution` in `withCallMiddleware(projection.callMiddleware, …)`
+ * and the one-fiber spine threads them through every nested `runOperation`.
+ * Nothing is registered on the loop, which the whole app shares: a hook there
+ * would run in every session's ticks. It also reaches a per-tick
+ * `<Model>`-swapped executor, which is outside the session's interceptor tree.
+ *
+ * Call scope composes outside the loop's own hooks, so the tree sees the
+ * `TickResult` those hooks settled on — the one the DECIDE reads.
+ *
+ * ## Isolation
+ *
+ * The loop and tool forwarders filter by the identity the payload carries
+ * (`TickInput.mountId` / `TickResult.sessionId` /
+ * `DispatchInput.context.sessionId`), because another session's execution can
+ * run inside this one's call.
  * Fire-and-forget dispatches swallow rejections (`NotMounted` during
  * teardown must not float); the awaited tick-start / tick-end
  * dispatches PROPAGATE (a missing mount fails the run — pinned).
@@ -77,37 +79,27 @@ import type {
   LifecycleEvent,
   LifecycleProjectionTarget,
   LifecycleToolEnd,
-  LoopExecutorProtocol,
   CompilerProtocol,
   RunExecutionInput,
   TickInput,
   TickResult,
-  Unsubscribe,
 } from "@agentick/spec";
 import { supportsLifecycleProjection, TOOL_NARRATION_FIELD } from "@agentick/spec";
 import { omitUndefined } from "@agentick/utils";
 
 export interface LifecycleProjection {
-  /**
-   * The `tool:dispatch` and `model:generate[_stream]` forwarders, as
-   * call-scoped (tier-4) middleware. The session wraps each
-   * `loop.fx.runExecution` effect in `withCallMiddleware(projection.callMiddleware, …)`
-   * so the projection reaches WHICHEVER executor instance runs a tick.
-   */
+  /** Every forwarder, for the session to wrap around each `loop.fx.runExecution`. */
   readonly callMiddleware: readonly Middleware<unknown, unknown, unknown>[];
-  /** Unsubscribe every tier-2 forwarder (the loop's). */
-  dispose(): void;
 }
 
 export interface WireLifecycleProjectionOptions {
   readonly sessionId: string;
   readonly mountId: string;
   readonly compiler: CompilerProtocol;
-  readonly loop: LoopExecutorProtocol;
 }
 
 /**
- * Register the session's lifecycle forwarders. Returns `undefined` when
+ * Build the session's lifecycle forwarders. Returns `undefined` when
  * the compiler does not expose the `LifecycleProjectionTarget`
  * capability (a compiler with no in-tree lifecycle surface) — the
  * projection is simply absent.
@@ -115,7 +107,7 @@ export interface WireLifecycleProjectionOptions {
 export function wireLifecycleProjection(
   opts: WireLifecycleProjectionOptions,
 ): LifecycleProjection | undefined {
-  const { sessionId, mountId, loop, compiler } = opts;
+  const { sessionId, mountId, compiler } = opts;
   if (!supportsLifecycleProjection(compiler)) return undefined;
   const target: LifecycleProjectionTarget = compiler;
 
@@ -137,7 +129,7 @@ export function wireLifecycleProjection(
       .catch(() => {});
   };
 
-  // ── loop forwarders (tier 2 on the app-shared loop; identity-filtered) ──
+  // ── loop forwarders (identity-filtered) ──
   const loopHooks = {
     onBeforeLoopRunExecution: (input: RunExecutionInput, ctx: InterceptorCtx): void => {
       if (input.mountId !== mountId) return;
@@ -302,7 +294,7 @@ export function wireLifecycleProjection(
     },
   };
 
-  // ── model forwarders (tier 4 — ride the send's fiber to ANY executor) ──
+  // ── model forwarders ──
   const modelHooks = {
     onBeforeModelGenerate: (_input: unknown, ctx: InterceptorCtx): void => {
       notify(modelEvent("model-generate-start", false, ctx), ctx);
@@ -325,23 +317,15 @@ export function wireLifecycleProjection(
   // not import the packages whose `CommandRegistry` augmentations mint
   // the typed keys; the handlers above are explicitly typed against the
   // spec shapes instead.
-  const unsubs: Unsubscribe[] = [];
-  for (const mw of hooksToMiddlewares(loopHooks as CommandHooks)) {
-    unsubs.push(loop.fx.use(mw));
-  }
   const callMiddleware = [
     ...hooksToMiddlewares(toolHooks as unknown as CommandHooks).map((mw) =>
       tagInterceptor("guard", mw),
     ),
+    ...hooksToMiddlewares(loopHooks as CommandHooks),
     ...hooksToMiddlewares(modelHooks as CommandHooks),
   ];
 
-  return {
-    callMiddleware,
-    dispose(): void {
-      for (const off of unsubs.splice(0)) off();
-    },
-  };
+  return { callMiddleware };
 }
 
 const VERDICT_OUTCOME: Record<OperationSignal["_signal"], LifecycleToolEnd["outcome"]> = {
