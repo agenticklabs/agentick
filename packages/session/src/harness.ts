@@ -3530,11 +3530,8 @@ export class SessionHarness<P = unknown>
             return handle;
           }
         }
-        // Terminal window: wait for the previous execution's cleanup
-        // (.finally clears the reservation), then run fresh.
-        await (this._currentExecution ?? Promise.resolve()).catch(() => {});
-        await Promise.resolve(); // let .finally clear the reservation
-        if (this._handleReservation === null) break;
+        // Its last entries are still being saved, which can take real I/O.
+        await this._settled;
       }
     }
 
