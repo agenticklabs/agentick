@@ -115,6 +115,17 @@ import type { ResourceLoader, ResourceLoaderItem } from "./loaders.js";
 import { InMemoryResourceStore } from "./store.js";
 import { compileUriTemplate, matchesTemplate } from "./uri-template.js";
 
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "resources:read": { input: ResourcesReadInput; output: readonly ResourceContents[] };
+    "resources:list": { input: ResourcesListInput; output: ResourcesListResult };
+    "resources:listTemplates": {
+      input: ResourcesListTemplatesInput;
+      output: ResourcesListTemplatesResult;
+    };
+  }
+}
+
 const SURFACE = "resources" as const;
 type ResourcesSurface = typeof SURFACE;
 

@@ -108,6 +108,14 @@ import {
   type KnobStoreQuery,
 } from "./store.js";
 
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "knobs:set": { input: KnobsSetInput; output: void };
+    "knobs:register": { input: KnobsRegisterInput; output: void };
+    "knobs:dispatch": { input: KnobsDispatchInput; output: readonly ContentBlock[] };
+  }
+}
+
 reserveChannel(KNOBS_STATE_CHANNEL);
 
 // ============================================================================

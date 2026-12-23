@@ -85,6 +85,7 @@ export {
   type CommandHooks,
   type CommandMiddlewares,
   type HookRegistrars,
+  type CommandName,
   type CommandRegistry,
   type GuardDecider,
   type HarnessInterceptors,

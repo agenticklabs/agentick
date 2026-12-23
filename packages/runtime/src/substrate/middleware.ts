@@ -189,6 +189,9 @@ export type AsyncMiddleware<I = unknown, R = unknown> = (
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface CommandRegistry extends WireCommandMap {}
 
+/** A command the registry knows: `"tool:dispatch"`. */
+export type CommandName = Extract<keyof CommandRegistry, string>;
+
 /**
  * The bare `on<Command>` full-middleware key half of {@link CommandHooks}
  * — the whole `(input, next, ctx) => output` wrapper (wrap /

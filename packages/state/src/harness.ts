@@ -73,6 +73,16 @@ import {
   type StateStoreQuery,
 } from "./store.js";
 
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "state:set": { input: StateSetInput; output: void };
+    "state:delete": { input: StateDeleteInput; output: void };
+    "state:update": { input: StateUpdateInput; output: void };
+    "state:get": { input: { readonly key: string }; output: unknown };
+    "state:list": { input: void; output: readonly StateListEntry[] };
+  }
+}
+
 /**
  * Construction options for {@link StateHarness}. Minimal — state takes its
  * substrate positionally; this carries only the durable store override.

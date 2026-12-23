@@ -197,6 +197,7 @@ import {
   type HarnessInterceptors,
   type HookRegistrars,
   type InterceptorCtx,
+  type CommandName,
 } from "./middleware.js";
 export {
   MiddlewareChain,
@@ -221,6 +222,7 @@ export {
   type CommandGuards,
   type CommandHooks,
   type CommandMiddlewares,
+  type CommandName,
   type CommandRegistry,
   type GuardRegistrars,
   type HarnessInterceptors,
@@ -1919,7 +1921,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   protected command<I, R, E>(def: {
     /** Canonical verb — must be prefixed `"${this.surface}:"`. */
-    readonly name: string;
+    readonly name: CommandName;
     /** Standard Schema for the payload; validated at inbox dispatch. */
     readonly input?: StandardSchemaV1<I>;
     /** Reachability. Default `"addressable"`. */
@@ -2038,7 +2040,7 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    */
   protected commandStream<I, Chunk, R, E>(def: {
     /** Canonical verb — must be prefixed `"${this.surface}:"`. */
-    readonly name: string;
+    readonly name: CommandName;
     /** Standard Schema for the payload; validated at inbox dispatch. */
     readonly input?: StandardSchemaV1<I>;
     /** Reachability. Default `"addressable"`. */

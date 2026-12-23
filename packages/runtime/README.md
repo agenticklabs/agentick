@@ -107,7 +107,7 @@ interface Credit {
   readonly amount: number;
 }
 
-// Opt the verb into typed hooks: one line, in the package that owns it.
+// Every verb has a row, in the package that owns it: it types the name and the hooks.
 declare module "@agentick/runtime" {
   interface CommandRegistry {
     "ledger:credit": { input: Credit; output: number };
@@ -146,7 +146,7 @@ The name is load-bearing in four places at once: it is the inbox message type, t
 
 That meta-verb is what makes a declaration self-describing rather than something a client has to be told about: a remote caller asks `<surface>/commands` and gets back every declared verb with its `exposure`, so a harness mounted on a session announces its own capability. It is one of the two discovery doors — [@agentick/gateway](../gateway#discovery--two-doors) documents it alongside `_extensions/list`, which answers the different question of what the server registered.
 
-Hook names are a total function of the verb: `on` + `Before|After` + PascalCase of the id. `ledger:credit` mints `onBeforeLedgerCredit` / `onAfterLedgerCredit` plus the bare `onLedgerCredit` full-middleware key. Only augmented verbs are typed keys, so a typo does not compile.
+Hook names are a total function of the verb: `on` + `Before|After` + PascalCase of the id. `ledger:credit` mints `onBeforeLedgerCredit` / `onAfterLedgerCredit` plus the bare `onLedgerCredit` full-middleware key. A verb without a `CommandRegistry` row can't be declared, and a misspelled name or hook does not compile.
 
 > [!IMPORTANT]
 > Commands carry verbs plus serializable data only. An operation with a required function parameter must not be declared — give it a construction-bound default and declare the data-only signal form, keeping the function-arg variant as a plain method.
@@ -172,6 +172,12 @@ import { Effect } from "effect";
 import { HandlerError } from "@agentick/spec";
 import type { AsyncStream, MessageEnvelope, MessageHandlerError } from "@agentick/spec";
 import { BaseHarness, LocalEventBus, LocalInbox, MemoryJournal } from "@agentick/runtime";
+
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "ledger:ticks": { input: { readonly n: number }; output: number; chunk: number };
+  }
+}
 
 class TickerHarness extends BaseHarness<"ledger"> {
   readonly ticks: (input: { readonly n: number }) => AsyncStream<number, number>;

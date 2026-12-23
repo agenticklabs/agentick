@@ -60,6 +60,15 @@ import {
 } from "./controller.js";
 import type { GateValue } from "./descriptor.js";
 
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "gates:list": { input: void; output: readonly GateInfo[] };
+    "gates:clear": { input: GatesClearInput; output: void };
+    "gates:defer": { input: GatesDeferInput; output: void };
+    "gates:override": { input: GatesOverrideInput; output: void };
+  }
+}
+
 const SURFACE = "gates" as const;
 
 /**

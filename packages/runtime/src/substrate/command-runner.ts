@@ -36,6 +36,7 @@ import type {
   Unsubscribe,
 } from "@agentick/spec";
 import { CommandDeclarationError, deriveChunkHookName } from "@agentick/spec";
+import type { CommandName } from "./middleware.js";
 import { getContext, type RuntimeContext } from "./runtime-context.js";
 import { generateId } from "@agentick/utils";
 import type { Owner } from "@agentick/utils/crossings";
@@ -103,7 +104,7 @@ export interface CommandInvokeOpts {
 /** The declaration shape for a non-streaming command ({@link CommandRunner.command}). */
 export interface CommandDef<I, R, E> {
   /** Canonical verb — must be prefixed `"${surface}:"`. */
-  readonly name: string;
+  readonly name: CommandName;
   /** Standard Schema for the payload; validated at inbox dispatch. */
   readonly input?: StandardSchemaV1<I>;
   /** Reachability. Default `"addressable"`. */
@@ -130,7 +131,7 @@ export interface CommandDef<I, R, E> {
 /** The declaration shape for a streaming command ({@link CommandRunner.commandStream}). */
 export interface StreamCommandDef<I, Chunk, R, E> {
   /** Canonical verb — must be prefixed `"${surface}:"`. */
-  readonly name: string;
+  readonly name: CommandName;
   /** Standard Schema for the payload; validated at inbox dispatch. */
   readonly input?: StandardSchemaV1<I>;
   /** Reachability. Default `"addressable"`. */

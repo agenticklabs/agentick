@@ -92,15 +92,16 @@ import {
   SandboxUnsupportedError,
 } from "./errors.js";
 
-// ADR 80/83 — light up the sandbox exec verb. `sandbox:exec` is a declared
-// command (`execCmd`) routed through `runOperation`, so typing it mints
-// `onBeforeSandboxExec` / `onAfterSandboxExec` on the derived `CommandHooks`
-// surface. Generics are the `execCmd` declaration site's (`SandboxExecInput` →
-// `SandboxExecResult`). Only `exec` is requested; the sibling file verbs
-// (`read-file`/`write-file`/…) stay `mechanism` until asked for.
 declare module "@agentick/runtime" {
   interface CommandRegistry {
     "sandbox:exec": { input: SandboxExecInput; output: SandboxExecResult };
+    "sandbox:read-file": { input: SandboxReadFileInput; output: string };
+    "sandbox:write-file": { input: SandboxWriteFileInput; output: void };
+    "sandbox:edit-file": { input: SandboxEditFileInput; output: SandboxEditResult };
+    "sandbox:add-mount": { input: SandboxAddMountInput; output: void };
+    "sandbox:remove-mount": { input: SandboxRemoveMountInput; output: void };
+    "sandbox:list-mounts": { input: void; output: readonly SandboxMount[] };
+    "sandbox:destroy": { input: void; output: void };
   }
 }
 

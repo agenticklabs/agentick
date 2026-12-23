@@ -38,7 +38,7 @@ import type {
 } from "@agentick/spec";
 import { HandlerError, ProviderRejected, isExecuteError } from "@agentick/spec";
 import { defaultMapProviderError, mediaDeclineReason } from "@agentick/model";
-import { BaseHarness, type BaseHarnessOptions } from "@agentick/runtime";
+import { BaseHarness, type BaseHarnessOptions, type CommandName } from "@agentick/runtime";
 
 const SURFACE = "model" as const;
 
@@ -92,7 +92,7 @@ abstract class ModalityExecutor<I, R> extends BaseHarness<typeof SURFACE> {
     inbox: MessageInbox,
     options: Pick<BaseHarnessOptions, "inheritedInterceptors" | "interceptorParent">,
     modality: ModalityAdapter<I, R>,
-    command: { readonly name: string; readonly description: string },
+    command: { readonly name: CommandName; readonly description: string },
   ) {
     super(SURFACE, scopeId, journal, bus, inbox, {
       inheritedInterceptors: options.inheritedInterceptors,

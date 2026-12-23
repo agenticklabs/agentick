@@ -325,6 +325,25 @@ export {
 import { McpClientNotReadyError, McpCredentialsRequiredError } from "@agentick/spec";
 import type { McpClientError } from "@agentick/spec";
 
+declare module "@agentick/runtime" {
+  interface CommandRegistry {
+    "mcp:list-tools": { input: McpCursorInput; output: McpToolPage };
+    "mcp:call-tool": { input: McpCallToolInput; output: CallToolResult };
+    "mcp:call-tool-as-task": { input: CallToolAsTaskParams; output: CallToolOrTaskOutcome };
+    "mcp:get-task": { input: { readonly taskId: string }; output: GetTaskResult };
+    "mcp:get-task-result": { input: { readonly taskId: string }; output: CallToolResult };
+    "mcp:list-tasks": { input: Readonly<Record<string, never>>; output: ListTasksResult };
+    "mcp:cancel-task": { input: { readonly taskId: string }; output: CancelTaskResult };
+    "mcp:list-resources": { input: McpCursorInput; output: McpResourcePage };
+    "mcp:list-resource-templates": { input: McpCursorInput; output: McpResourceTemplatePage };
+    "mcp:read-resource": { input: McpReadResourceInput; output: readonly ResourceContents[] };
+    "mcp:list-prompts": { input: McpCursorInput; output: McpPromptPage };
+    "mcp:get-prompt": { input: McpGetPromptInput; output: McpGetPromptResult };
+    "mcp:complete": { input: McpCompleteInput; output: CompletionResult };
+    "mcp:set-logging-level": { input: McpSetLoggingLevelInput; output: void };
+  }
+}
+
 // ============================================================================
 // Harness
 // ============================================================================

@@ -174,4 +174,15 @@ describe("forCommands", () => {
     // @ts-expect-error -- tool:run carries a string
     forCommands("tool:run", (input, next) => next(input.toFixed()));
   });
+
+  it("cannot be declared without a registry row", () => {
+    class Misspelled extends Probe {
+      readonly rnu = this.command({
+        // @ts-expect-error -- no such command
+        name: "tool:rnu",
+        handler: () => Effect.void,
+      });
+    }
+    expect(Misspelled).toBeDefined();
+  });
 });
