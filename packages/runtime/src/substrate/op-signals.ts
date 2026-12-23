@@ -108,6 +108,30 @@ export function interceptorKind(mw: Middleware<unknown, unknown, unknown>): Inte
   return k === "guard" || k === "observe" ? k : "transform";
 }
 
+const COMMANDS = Symbol.for("agentick.interceptorCommands");
+
+/** Record that `mw` acts on these commands only. Use `forCommands`, which also holds it to that. */
+export function tagCommands<I, R, E>(
+  commands: readonly string[],
+  mw: Middleware<I, R, E>,
+): Middleware<I, R, E> {
+  (mw as unknown as Record<symbol, unknown>)[COMMANDS] = commands;
+  return mw;
+}
+
+/** The interceptors that can act on `command`, in composed order. One that names no commands acts on all. */
+export function interceptorsFor(
+  command: string,
+  list: readonly Middleware<unknown, unknown, unknown>[],
+): Middleware<unknown, unknown, unknown>[] {
+  return orderInterceptors(
+    list.filter((mw) => {
+      const commands = (mw as { readonly [COMMANDS]?: readonly string[] })[COMMANDS];
+      return commands === undefined || commands.includes(command);
+    }),
+  );
+}
+
 const KIND_RANK: Record<InterceptorKind, number> = { guard: 0, transform: 1, observe: 2 };
 
 /**

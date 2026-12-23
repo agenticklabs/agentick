@@ -96,11 +96,9 @@ export interface RuntimeContext extends EventScope {
   readonly parentOpId?: string;
   /**
    * The current operation's command SUFFIX — the Pascal
-   * key `deriveHookNames` yields for `op.name` (e.g. `"tool:command:dispatch"`
+   * key `pascalOfCommand` yields for `op.name` (e.g. `"tool:command:dispatch"`
    * → `"ToolDispatch"`). Set by `runOperation` for the op's lifetime. An
-   * `on<Command>` middleware (a hook desugared onto the shared `.use` chain via
-   * `scopeToCommand`) self-scopes by comparing `ctx.op` to its command — the
-   * per-middleware replacement for the old keyed `Hooks` map lookup.
+   * interceptor scoped by `forCommands` acts where this is one of its commands.
    */
   readonly op?: string;
 

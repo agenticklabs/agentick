@@ -16,10 +16,9 @@ import {
   BaseHarness,
   busAsyncIterator,
   forkBusSubscription,
-  getContext,
   liftMiddleware,
   runHarnessProtocol,
-  scopeToCommand,
+  forCommandTags,
   signalFromVerdict,
   tagInterceptor,
   generateId,
@@ -95,10 +94,9 @@ import type {
   WireResult,
 } from "@agentick/spec";
 import {
+  pascalOfCommand,
   AppAlreadyExistsError,
   DEFAULT_JOURNALING_POLICY,
-  deriveHookNames,
-  parseHookKey,
   GATEWAY_ADMISSION_FAILED,
   GATEWAY_CAPABILITIES_CHANGED,
   GatewayBridgeSlotOccupied,
@@ -997,7 +995,7 @@ export class GatewayHarness<R = unknown>
    * control-signal on veto/defer/replace); each middleware to a `transform`;
    * `spanAttributes` to an `observe` that annotates the op span. All three
    * self-scope to the wire op's command (`ctx.op` — the Pascal of the op name,
-   * e.g. `WireSessionSend`) via {@link scopeToCommand}, so they act ONLY on the
+   * e.g. `WireSessionSend`) via {@link forCommandTags}, so they act ONLY on the
    * wire op and never on the nested `session:send` / `tool:dispatch` ops the
    * handler triggers under the same call-scoped fiber. Empty list when the
    * method declared no op config.
@@ -1013,10 +1011,7 @@ export class GatewayHarness<R = unknown>
       | WireOpConfig
       | undefined;
     if (cfg === undefined) return [];
-    // The wire op's command tag — the exact value `runOperation` stamps on
-    // `ctx.op` (`parseHookKey(deriveHookNames(name)[0]).command`). Guards /
-    // middleware compare against it to fire only on this op.
-    const command = parseHookKey(deriveHookNames(opName)[0])?.command as string;
+    const tags = [pascalOfCommand(opName)];
     const out: Middleware<unknown, unknown, unknown>[] = [];
 
     if (cfg.guard !== undefined) {
@@ -1028,13 +1023,7 @@ export class GatewayHarness<R = unknown>
         if (verdict && verdict.kind !== "proceed") throw signalFromVerdict(verdict);
         return next(input);
       };
-      out.push(
-        tagInterceptor("guard", liftMiddleware(scopeToCommand(command, guardMw))) as Middleware<
-          unknown,
-          unknown,
-          unknown
-        >,
-      );
+      out.push(tagInterceptor("guard", forCommandTags(tags, liftMiddleware(guardMw))));
     }
 
     for (const mw of cfg.middleware ?? []) {
@@ -1045,26 +1034,15 @@ export class GatewayHarness<R = unknown>
           next as (p: WireParams<WireMethod>) => Promise<WireResult<WireMethod>>,
           ctx,
         );
-      out.push(
-        tagInterceptor("transform", liftMiddleware(scopeToCommand(command, asyncMw))) as Middleware<
-          unknown,
-          unknown,
-          unknown
-        >,
-      );
+      out.push(tagInterceptor("transform", forCommandTags(tags, liftMiddleware(asyncMw))));
     }
 
     if (cfg.spanAttributes !== undefined) {
       const attrs = cfg.spanAttributes;
       // Effect-native `observe` — annotate the ambient (wire op) span in-fiber.
-      // Self-scopes by `ctx.op` so it never annotates nested op spans.
       const spanMw: Middleware<unknown, unknown, unknown> = (input, next) =>
-        Effect.gen(function* () {
-          const rc = yield* getContext;
-          if (rc.op === command) yield* annotateOperationSpan(attrs);
-          return yield* next(input);
-        });
-      out.push(tagInterceptor("observe", spanMw));
+        Effect.zipRight(annotateOperationSpan(attrs), next(input));
+      out.push(tagInterceptor("observe", forCommandTags(tags, spanMw)));
     }
 
     return out;

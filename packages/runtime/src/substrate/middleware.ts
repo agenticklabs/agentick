@@ -9,7 +9,7 @@
  * how a pure-JS async middleware lifts onto the Effect channel while preserving
  * the fiber's world ({@link liftMiddleware}), how a declarative command-hook
  * config desugars to op-scoped middleware ({@link commandHookMiddleware} /
- * {@link hooksToMiddlewares} / {@link scopeToCommand}), and the tier-4
+ * {@link hooksToMiddlewares} / {@link forCommands}), and the tier-4
  * call-scoped FiberRef ({@link withCallMiddleware}). The STORAGE and
  * PROPAGATION of interceptor state — the LIVE construction-tree inheritance
  * (`interceptorParent`, the descendant Set, push-on-register) —
@@ -50,7 +50,7 @@ import {
 } from "@agentick/spec";
 import { getContext, type RuntimeContext } from "./runtime-context.js";
 import { NOOP_METRICS, OFF_TRACE } from "./observability.js";
-import { signalFromVerdict, tagInterceptor } from "./op-signals.js";
+import { interceptorKind, signalFromVerdict, tagCommands, tagInterceptor } from "./op-signals.js";
 
 // ============================================================================
 // InterceptorCtx — the facet-bearing ctx handed to every interceptor
@@ -346,11 +346,7 @@ export function commandGuardMiddleware(
     // op's typed failure, which is exactly how the signal must travel.
     throw signalFromVerdict(verdict as HandlerVerdict<unknown>);
   };
-  return tagInterceptor("guard", liftMiddleware(scopeToCommand(command, mw))) as Middleware<
-    unknown,
-    unknown,
-    unknown
-  >;
+  return tagInterceptor("guard", forCommandTags([command], liftMiddleware(mw)));
 }
 
 /**
@@ -636,17 +632,44 @@ const asAfter =
   };
 
 /**
- * Self-scope an {@link AsyncMiddleware} to a single command on the shared `.use`
- * chain. The lifted middleware composes on EVERY op; this
- * wrapper compares the op's `ctx.op` (the command suffix `runOperation` stamps)
- * to `command` and delegates to `mw` only on a match, otherwise passes straight
- * through to `next`. This is the per-middleware `ctx` compare that replaced the
- * old keyed `Hooks` map — one chain, one cascade, op-scoping by tag + compare.
+ * Make an interceptor act on these commands only. The operation runner leaves
+ * it out of every other operation. The second overload is for an interceptor
+ * that doesn't look inside what it carries.
  */
-export const scopeToCommand =
-  <I, R>(command: string, mw: AsyncMiddleware<I, R>): AsyncMiddleware<I, R> =>
-  (input, next, ctx) =>
-    ctx.op === command ? mw(input, next, ctx) : next(input);
+export function forCommands<K extends keyof CommandRegistry>(
+  commands: K | readonly K[],
+  mw: Middleware<CommandRegistry[K]["input"], CommandRegistry[K]["output"], unknown>,
+): Middleware<unknown, unknown, unknown>;
+export function forCommands<K extends keyof CommandRegistry>(
+  commands: K | readonly K[],
+  mw: Middleware<unknown, unknown, unknown>,
+): Middleware<unknown, unknown, unknown>;
+export function forCommands(
+  commands: string | readonly string[],
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  mw: Middleware<any, any, unknown>,
+): Middleware<unknown, unknown, unknown> {
+  const names = typeof commands === "string" ? [commands] : commands;
+  return forCommandTags(names.map(pascalOfCommand), mw);
+}
+
+/**
+ * {@link forCommands} for a caller that works the command out at runtime, by the
+ * tag it carries as `ctx.op`. Nothing checks the tag: one that matches no
+ * command never acts, which for a guard means it never guards.
+ */
+export function forCommandTags(
+  tags: readonly string[],
+  mw: Middleware<unknown, unknown, unknown>,
+): Middleware<unknown, unknown, unknown> {
+  // The runner has already left this out where it can't act; checking again
+  // keeps it to its commands wherever else it is composed.
+  const scoped: Middleware<unknown, unknown, unknown> = (input, next) =>
+    Effect.flatMap(getContext, ({ op }) =>
+      op !== undefined && tags.includes(op) ? mw(input, next) : next(input),
+    );
+  return tagCommands(tags, tagInterceptor(interceptorKind(mw), scoped));
+}
 
 // ============================================================================
 // Chunk carriers — how a chunk interceptor rides the middleware channel
@@ -713,7 +736,7 @@ export function readChunkCarrier(
  * {@link hooksToMiddlewares} (the declarative session-config fold).
  * `before`/`after` keys desugar via {@link asBefore}/{@link asAfter}; a bare
  * `on<Command>` key IS already an {@link AsyncMiddleware} (used as-is). The
- * result is op-scoped via {@link scopeToCommand}, lifted through the SAME
+ * result is op-scoped via {@link forCommandTags}, lifted through the SAME
  * {@link liftMiddleware} fiber path `.use` uses, and tagged `transform`.
  * Returns `undefined` for a non-hook key (defensive).
  */
@@ -736,10 +759,7 @@ export function commandHookMiddleware(
       : parsed.kind === "after"
         ? asAfter(fn as AfterHook<unknown>)
         : (fn as AsyncMiddleware<unknown, unknown>);
-  return tagInterceptor(
-    "transform",
-    liftMiddleware(scopeToCommand(parsed.command, wrapped)),
-  ) as Middleware<unknown, unknown, unknown>;
+  return tagInterceptor("transform", forCommandTags([parsed.command], liftMiddleware(wrapped)));
 }
 
 /**

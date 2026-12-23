@@ -43,11 +43,10 @@ import type {
 import {
   createProgress,
   DEFAULT_JOURNALING_POLICY,
-  deriveHookNames,
+  pascalOfCommand,
   HandlerError,
   McpServerAuthRejected,
   McpServerClosed,
-  parseHookKey,
 } from "@agentick/spec";
 import { createNotifier, type Notifier } from "@agentick/pubsub";
 import { PromptsHarness } from "@agentick/prompts";
@@ -1056,7 +1055,7 @@ export class McpServerHarness
       };
       // The command tag `runOperation` stamps on `ctx.op` — the value each
       // security stage compares against so it fires on the crossing only.
-      const command = parseHookKey(deriveHookNames(opName)[0])?.command as string;
+      const command = pascalOfCommand(opName);
       const interceptors = securityStageInterceptors({
         security: this.security,
         ctx,

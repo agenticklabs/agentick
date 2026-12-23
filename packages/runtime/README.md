@@ -655,7 +655,8 @@ Spans export on every door. `session.tools.dispatch(...)` or `session.state.set(
 | `signalFromVerdict` · `isOperationSignal` · `OperationOutcomeError`            | Verdict desugaring and the non-success terminal error                                 |
 | `hooksToMiddlewares` · `guardsToMiddlewares` · `commandGuardMiddleware`        | Declarative bags → op-scoped interceptors                                             |
 | `qualifyNamespaceHooks` · `qualifyNamespaceGuards`                             | Bare-verb definition bags → discriminated command keys                                |
-| `deriveHookNames` · `deriveChunkHookName` · `scopeToCommand`                   | Hook-name derivation and op-scoping                                                   |
+| `deriveHookNames` · `deriveChunkHookName`                                      | Hook-name derivation                                                                  |
+| `forCommands(commands, mw)` · `forCommandTags(tags, mw)`                       | Keep an interceptor to some commands, typed by the registry or by a runtime tag       |
 | `annotateOperationSpan` · `spanAttributes` · `spanMiddleware`                  | The three span-enrichment seams                                                       |
 | `runHarnessProtocol` · `runHarnessProtocolOn` · `runHarnessStream`             | The Effect → Promise / AsyncStream edge bridges                                       |
 | `createOperationRunner` · `createCommandRunner`                                | The two engines `BaseHarness` composes (journaling/phases; registry/manufacture)      |
@@ -677,7 +678,7 @@ Key types: `Middleware` · `AsyncMiddleware` · `InterceptorKind` · `CommandReg
 | `use(mw)` / `fx.use(mw)`                        | public     | Register an async / Effect-native interceptor; returns `Unsubscribe`                                             |
 | `guard(decide)` / `guard(bag)`                  | public     | Admission control, per harness or per named verb                                                                 |
 | `hook(config)` / `hooks.on<Verb>(fn)`           | public     | Command lifecycle hooks, declaratively or per verb                                                               |
-| `listInterceptors(op)`                          | public     | Enumerate the composed kinds, outermost first                                                                    |
+| `listInterceptors(op)`                          | public     | Enumerate the kinds that act on `op`, outermost first                                                            |
 | `onMessage(type, handler)`                      | public     | Add or override inbox handling for one message type                                                              |
 | `commands()`                                    | public     | Wire-safe summaries of the declared verbs                                                                        |
 | `address` · `principal` · `metadata` · `input`  | public     | Construction identity                                                                                            |

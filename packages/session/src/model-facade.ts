@@ -8,7 +8,7 @@
 import { Effect } from "effect";
 
 import {
-  deriveHookNames,
+  forCommands,
   getContext,
   liftMiddleware,
   signalFromVerdict,
@@ -66,21 +66,8 @@ export interface ModelFacadeHost {
   readonly setDefault: (model: ModelSource) => Promise<void>;
 }
 
-// ── op-scoping ──────────────────────────────────────────────────────
-//
-// A `runOperation` op stamps `ctx.op` with the PascalCase hook suffix
-// (`deriveHookNames("model:command:generate")[0]` → `onBeforeModelGenerate`
-// → `ModelGenerate`) — the same value `scopeToCommand` / the declarative
-// hook fold compare against. Derive the two model-call op tags from the
-// canonical op names so the facade never hardcodes the Pascal strings.
-const GENERATE_OP = deriveHookNames("model:command:generate")[0].slice("onBefore".length);
-const GENERATE_STREAM_OP = deriveHookNames("model:command:generate_stream")[0].slice(
-  "onBefore".length,
-);
-
-/** True when the ambient op is one of the model-call commands. */
-const isModelGenerateOp = (op: string | undefined): boolean =>
-  op === GENERATE_OP || op === GENERATE_STREAM_OP;
+/** The commands a model answers. */
+const MODEL_COMMANDS = ["model:generate", "model:generate_stream"] as const;
 
 function isThenable(value: unknown): value is Promise<unknown> {
   return (
@@ -107,9 +94,7 @@ export class SessionModelFacade implements ModelSelectionHandle {
   }
 
   use(mw: AsyncMiddleware): Unsubscribe {
-    const scoped: AsyncMiddleware = (input, next, ctx) =>
-      isModelGenerateOp(ctx.op) ? mw(input, next, ctx) : next(input);
-    return this.push(tagInterceptor("transform", liftMiddleware(scoped)));
+    return this.push(tagInterceptor("transform", forCommands(MODEL_COMMANDS, liftMiddleware(mw))));
   }
 
   guard<I = unknown, R = unknown>(
@@ -121,7 +106,6 @@ export class SessionModelFacade implements ModelSelectionHandle {
     const mw: Middleware<unknown, unknown, unknown> = (input, next) =>
       Effect.gen(function* () {
         const ctx = yield* getContext;
-        if (!isModelGenerateOp(ctx.op)) return yield* next(input);
         const raw = decide(input as I, ctx);
         const verdict =
           (isThenable(raw)
@@ -134,7 +118,7 @@ export class SessionModelFacade implements ModelSelectionHandle {
         // OUTERMOST, so no transform can swallow the veto.
         return yield* Effect.fail(signalFromVerdict(verdict));
       });
-    return this.push(tagInterceptor("guard", mw));
+    return this.push(tagInterceptor("guard", forCommands(MODEL_COMMANDS, mw)));
   }
 
   /**

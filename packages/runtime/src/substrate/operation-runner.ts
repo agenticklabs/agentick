@@ -82,8 +82,7 @@ import type {
 } from "@agentick/spec";
 import {
   AgentickError,
-  deriveHookNames,
-  parseHookKey,
+  pascalOfCommand,
   parseTraceparent,
   registerAgentickError,
 } from "@agentick/spec";
@@ -99,7 +98,7 @@ import {
 } from "./middleware.js";
 import {
   isOperationSignal,
-  orderInterceptors,
+  interceptorsFor,
   type OperationReplace,
   type OperationSignal,
 } from "./op-signals.js";
@@ -349,6 +348,7 @@ class OperationRunnerImpl implements OperationRunner {
         ),
         ...(this.principal !== undefined ? { principal: this.principal } : {}),
       });
+      const command = pascalOfCommand(resolvedOp.name);
       const ctxScope: RuntimeContext = {
         ...scope,
         // The op's authorization identity (ADR 51) — `"host"` / `"wire"` /
@@ -364,8 +364,8 @@ class OperationRunnerImpl implements OperationRunner {
         requestId: resolvedOp.requestId,
         // ADR 83 amendment — the op's command SUFFIX, the same Pascal key the
         // old `hookLayer` map keyed on. An `on<Command>` middleware self-scopes
-        // by comparing `ctx.op` to this (see `scopeToCommand`).
-        op: parseHookKey(deriveHookNames(resolvedOp.name)[0])?.command,
+        // by comparing `ctx.op` to this (see `forCommands`).
+        op: command,
       };
 
       return yield* withContext(
@@ -409,14 +409,15 @@ class OperationRunnerImpl implements OperationRunner {
             //    Then a STABLE guard-outermost sort floats every `guard`-kind
             //    interceptor ahead of the transforms (deny-before-transform),
             //    preserving tier order within each kind. Everything reduces to a
-            //    pass-through when nothing is registered. Each hook self-filters
-            //    by `ctx.op` (the command suffix set on the RuntimeContext above).
+            //    pass-through when nothing applies. An interceptor scoped to other
+            //    commands is left out here: composing one costs a fiber and
+            //    several promises, only for it to call `next`.
             const callMiddleware = yield* getCallMiddleware;
-            const assembled = [...callMiddleware, ...this.interceptors()];
-            const composed = composeMiddleware<I, R, E>(
-              orderInterceptors(assembled) as Middleware<I, R, E>[],
-              body,
-            );
+            const applicable = interceptorsFor(command, [
+              ...callMiddleware,
+              ...this.interceptors(),
+            ]);
+            const composed = composeMiddleware<I, R, E>(applicable as Middleware<I, R, E>[], body);
             // Settle: a raised OperationSignal (from a guard) maps to its
             // terminal (vetoed/replaced/deferred); a real failure re-raises
             // ORIGINAL (identity-preserving) after terminal:failed; success
@@ -436,13 +437,13 @@ class OperationRunnerImpl implements OperationRunner {
               ),
             );
             // Land the facet-bearing InterceptorCtx (ADR 64/78/19/83) for the
-            // cascade — ONLY when the op actually has interceptors AND a builder
+            // cascade — ONLY when an interceptor applies to the op AND a builder
             // is wired (bare runners skip it → detached off-path ctx). Capture
             // the op runtime IN-FIBER, inside the op span opened by
             // `withOperationSpan` below, so `ctx.trace` child spans + `ctx.run`
             // ops parent under this op.
             const withCtx =
-              this.buildInterceptorCtx !== undefined && assembled.length > 0
+              this.buildInterceptorCtx !== undefined && applicable.length > 0
                 ? Effect.gen(this, function* () {
                     const runtime = yield* Effect.runtime<never>();
                     const ictx = this.buildInterceptorCtx!(ctxScope, scope, runtime);

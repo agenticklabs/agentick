@@ -43,7 +43,7 @@ import { McpServerAuthzDenied, McpServerRateLimited } from "@agentick/spec";
 import {
   type AsyncMiddleware,
   liftMiddleware,
-  scopeToCommand,
+  forCommandTags,
   tagInterceptor,
 } from "@agentick/runtime";
 import { omitUndefined } from "@agentick/utils";
@@ -249,9 +249,9 @@ export function securityStageInterceptors(args: {
   };
 
   return [
-    tagInterceptor("guard", liftMiddleware(scopeToCommand(command, authorize))),
-    tagInterceptor("guard", liftMiddleware(scopeToCommand(command, rateLimit))),
-    tagInterceptor("transform", liftMiddleware(scopeToCommand(command, sanitize))),
+    tagInterceptor("guard", forCommandTags([command], liftMiddleware(authorize))),
+    tagInterceptor("guard", forCommandTags([command], liftMiddleware(rateLimit))),
+    tagInterceptor("transform", forCommandTags([command], liftMiddleware(sanitize))),
   ] as Middleware<unknown, unknown, unknown>[];
 }
 

@@ -38,12 +38,7 @@
  */
 
 import { Effect, Layer } from "effect";
-import {
-  annotateOperationSpan,
-  deriveHookNames,
-  getContext,
-  type Middleware,
-} from "@agentick/runtime";
+import { annotateOperationSpan, forCommands, type Middleware } from "@agentick/runtime";
 import { estimateCost } from "@agentick/model";
 import type { SpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { MetricReader } from "@opentelemetry/sdk-metrics";
@@ -127,40 +122,13 @@ export function normalizeTelemetry(setting: TelemetrySetting | undefined): Norma
   };
 }
 
-// The op-scoping key is `ctx.op` — the Pascal command suffix `runOperation`
-// stamps on the RuntimeContext (`deriveHookNames("x:command:y")[0]` minus the
-// "onBefore" prefix; the exact twin of `SessionModelFacade`'s GENERATE_OP).
-const opKey = (opName: string): string => deriveHookNames(opName)[0].slice("onBefore".length);
-const MODEL_GENERATE = opKey("model:command:generate");
-const MODEL_GENERATE_STREAM = opKey("model:command:generate_stream");
-const MODEL_RUN = opKey("model:command:run");
-const MODEL_NORMALIZE = opKey("model:command:normalize");
-
-/** Model-call ops whose result carries a normalized {@link UsageStats}. */
-const MODEL_USAGE_OPS = new Set([
-  MODEL_GENERATE,
-  MODEL_GENERATE_STREAM,
-  MODEL_RUN,
-  MODEL_NORMALIZE,
-]);
-
-/**
- * Scope an Effect-native {@link Middleware} to a set of `ctx.op` values — the
- * in-fiber twin of the substrate's `scopeToCommand` (which is AsyncMiddleware
- * only). Off-scope ops pass straight through, so the enrichment is inert on
- * every op it does not target.
- */
-function onOps<I, R>(
-  ops: ReadonlySet<string>,
-  mw: Middleware<I, R, unknown>,
-): Middleware<I, R, unknown> {
-  return (input, next) =>
-    Effect.gen(function* () {
-      const ctx = yield* getContext;
-      if (ctx.op !== undefined && ops.has(ctx.op)) return yield* mw(input, next);
-      return yield* next(input);
-    });
-}
+/** Model commands whose result carries a normalized {@link UsageStats}. */
+const MODEL_USAGE_COMMANDS = [
+  "model:generate",
+  "model:generate_stream",
+  "model:run",
+  "model:normalize",
+] as const;
 
 /** Read a `.target` off a model-call op input (best-effort, defensive). */
 function inputTarget(input: unknown): ExecutionTarget | undefined {
@@ -251,7 +219,7 @@ export function buildTelemetryInterceptors(ns: string): Middleware<unknown, unkn
       yield* annotateOperationSpan(attrs);
       return result;
     });
-  list.push(onOps(MODEL_USAGE_OPS, usageCost));
+  list.push(forCommands(MODEL_USAGE_COMMANDS, usageCost));
 
   return list;
 }

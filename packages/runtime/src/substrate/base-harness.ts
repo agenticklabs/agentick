@@ -73,6 +73,7 @@ import {
   HandlerError,
   InvalidPayload,
   MessageHandlerError,
+  pascalOfCommand,
 } from "@agentick/spec";
 import { resolveSyncSubstrateSlot } from "./resolve-slot.js";
 import { generateId } from "@agentick/utils";
@@ -99,7 +100,7 @@ import {
   type InterceptorKind,
   type OperationSignal,
   interceptorKind,
-  orderInterceptors,
+  interceptorsFor,
   signalFromVerdict,
   tagInterceptor,
 } from "./op-signals.js";
@@ -202,7 +203,8 @@ export {
   composeMiddleware,
   liftMiddleware,
   detachedInterceptorCtx,
-  scopeToCommand,
+  forCommands,
+  forCommandTags,
   hooksToMiddlewares,
   guardsToMiddlewares,
   commandGuardMiddleware,
@@ -1072,14 +1074,9 @@ export abstract class BaseHarness<Surface extends EventSurface = EventSurface, I
    * the tier-4 (FiberRef) call-scoped middleware, which is only resolvable
    * in-fiber.
    */
-  listInterceptors(_opName: string): InterceptorKind[] {
-    // Hooks now live on `this.middleware` as op-scoped `transform` middlewares
-    // (ADR 83 amendment), so `resolvedInterceptors()` already includes them —
-    // no separate hook-layer term. Each hook enumerates as `transform`
-    // regardless of `_opName` (the op-scoping is a runtime `ctx.op` compare,
-    // opaque to static kind introspection).
-    const assembled = [...this.inherited.snapshot(), ...this.middleware.snapshot()];
-    return orderInterceptors(assembled).map(interceptorKind);
+  listInterceptors(opName: string): InterceptorKind[] {
+    const registered = [...this.inherited.snapshot(), ...this.middleware.snapshot()];
+    return interceptorsFor(pascalOfCommand(opName), registered).map(interceptorKind);
   }
 
   /**

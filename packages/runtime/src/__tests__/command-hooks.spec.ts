@@ -266,7 +266,7 @@ describe("hooksToMiddlewares — indexing and op-scoping (ADR 83 amendment)", ()
 
   it("a hook self-scopes by ctx.op — it fires ONLY on its own command", async () => {
     // A `tool:probe`-keyed hook composed on a DIFFERENT op passes straight
-    // through: `scopeToCommand` compares `ctx.op` and delegates only on match.
+    // through: `forCommands` keeps it to its own.
     const seen: number[] = [];
     const h = await mkHarness({
       hooks: {
@@ -505,7 +505,7 @@ describe("on<Command> — the full-middleware primitive (ADR 83 amendment)", () 
 
   it("onToolProbe self-scopes: an around-middleware only wraps its own command", async () => {
     // Register the around-mw, then run a DIFFERENT op name through runOperation.
-    // `scopeToCommand` compares ctx.op and passes through on mismatch.
+    // `forCommands` keeps it to its own command.
     const h = await mkHarness();
     let wrapped = 0;
     h.hooks.onToolProbe(async (input, next) => {

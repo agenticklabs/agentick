@@ -1,10 +1,10 @@
 import {
-  deriveHookNames,
   liftMiddleware,
   signalFromVerdict,
   tagInterceptor,
   type CommandRegistry,
 } from "@agentick/runtime";
+import { pascalOfCommand } from "@agentick/spec";
 import type { HandlerVerdict, Middleware, OperationCtx, TreeHandlerCtx } from "@agentick/spec";
 
 /** The input type of the `CommandRegistry` row for `K` (`unknown` if none). */
@@ -63,7 +63,7 @@ export type AnyTreeInterceptorFn = GuardFn<unknown, unknown> | TransformFn<unkno
 
 /** The op tag (`ctx.op`) a command carries at dispatch: what the registry is keyed by. */
 export function interceptorCommandTag(commandName: string): string {
-  return deriveHookNames(commandName)[0].slice("onBefore".length);
+  return pascalOfCommand(commandName);
 }
 
 /** An in-path interceptor that calls `latest()` at dispatch, so it always runs the freshest closure. */
